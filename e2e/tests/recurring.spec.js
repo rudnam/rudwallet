@@ -7,8 +7,13 @@ test('recurring payments: suggested from the records, added, and counted in the 
   const cat = (name) => overview.categories.find((c) => c.name === name).id;
   const cash = overview.accounts[0].id;
   const now = new Date();
-  // The same day of each of the last four months (the 28th at most, so every month has it).
-  const monthsAgo = (n) => new Date(now.getFullYear(), now.getMonth() - n, Math.min(now.getDate(), 28), 9).toISOString();
+  // Today's day of each of the last four months, or the month's last day if
+  // it's shorter (so on the 29th to 31st the next payment is still due today).
+  const dayIn = (n) => Math.min(now.getDate(), new Date(now.getFullYear(), now.getMonth() - n + 1, 0).getDate());
+  const monthsAgo = (n) => new Date(now.getFullYear(), now.getMonth() - n, dayIn(n), 9).toISOString();
+  // After a shorter month (May 31 after April 30), last month's payment was
+  // due again yesterday: it's late, not still to come.
+  const dueToday = dayIn(1) === now.getDate();
   for (let n = 1; n <= 4; n++) {
     for (const [payee, amount] of [
       ['Netflix - ネットフリックス', 1590],
@@ -34,9 +39,13 @@ test('recurring payments: suggested from the records, added, and counted in the 
   await expect(page.getByRole('list', { name: 'Suggestions' })).toBeHidden();
   const subscriptions = page.getByRole('list', { name: 'Subscriptions' });
   await expect(subscriptions).toContainText('Netflix');
-  await expect(subscriptions).toContainText(/Paid .* · Next /);
-  // Due a month after the last payment: this month, still to come.
-  await expect(page.getByLabel('This month')).toContainText('Still to come¥1,590');
+  if (dueToday) {
+    await expect(subscriptions).toContainText(/Paid .* · Next /);
+    // Due a month after the last payment: this month, still to come.
+    await expect(page.getByLabel('This month')).toContainText('Still to come¥1,590');
+  } else {
+    await expect(subscriptions).toContainText('Was due');
+  }
 
   // Its records are listed when it's opened; stopped, it's no longer expected.
   await page.getByRole('button', { name: 'Edit Netflix' }).click();
