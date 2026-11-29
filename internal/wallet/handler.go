@@ -538,6 +538,23 @@ func (in transactionInput) transaction() (Transaction, error) {
 	return t, err
 }
 
+// CheckNew tidies and checks a record being added from outside this
+// package's API (the MCP server) the way the API checks its own, with
+// problems the caller can fix reported as an *InvalidError.
+func CheckNew(t Transaction) (Transaction, error) {
+	in := transactionInput{
+		Kind: t.Kind, Amount: t.Amount, AccountID: t.AccountID, ToAccountID: t.ToAccountID,
+		CategoryID: t.CategoryID, OccurredAt: t.OccurredAt, Payee: t.Payee, Note: t.Note,
+		Status: t.Status, Tags: t.Tags, ClientID: t.ClientID,
+	}
+	out, err := in.transaction()
+	var he *httpx.Error
+	if errors.As(err, &he) && he.Status == http.StatusBadRequest {
+		return out, &InvalidError{he.Message}
+	}
+	return out, err
+}
+
 func (h *Handler) createTransaction(w http.ResponseWriter, r *http.Request) error {
 	var in transactionInput
 	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {

@@ -155,6 +155,95 @@ var toolList = []*tool{
 		run:         listRecords,
 	},
 	{
+		Name:  "create_record",
+		Title: "Add a record",
+		Description: "Record a new expense, income or transfer (account and category IDs from get_overview; " +
+			"an expense needs an expense category, income an income category, and a transfer two accounts and no category). " +
+			"It counts in balances and spending at once. Check list_records first so it isn't added twice, " +
+			"and pass a client_id when retrying so a repeat call returns the same record instead of adding another.",
+		InputSchema: object(map[string]any{
+			"kind":          map[string]any{"type": "string", "enum": []string{"expense", "income", "transfer"}},
+			"amount":        map[string]any{"type": "string", "description": "Above zero, a decimal amount in the user's currency, e.g. \"1200\"."},
+			"account_id":    map[string]any{"type": "integer", "description": "For a transfer, the account it comes from."},
+			"to_account_id": map[string]any{"type": "integer", "description": "Transfers only: the account it goes to."},
+			"category_id":   map[string]any{"type": "integer", "description": "Optional (not for transfers)."},
+			"occurred_at":   dateArg("When it happened. Default: now."),
+			"payee":         map[string]any{"type": "string", "description": "Shop or person, at most 500 characters."},
+			"note":          map[string]any{"type": "string", "description": "At most 500 characters."},
+			"tags":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"client_id":     map[string]any{"type": "string", "description": "Optional, at most 64 characters: names this record, so sending it again doesn't add it twice."},
+		}, "kind", "amount", "account_id"),
+		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
+		run:         createRecord,
+	},
+	{
+		Name:  "update_record",
+		Title: "Edit a record",
+		Description: "Correct one record (ID from list_records): its kind, amount, accounts, category, date, payee, note or tags. " +
+			"Give only what changes; category_id or to_account_id null removes it, and tags replaces all of the record's tags.",
+		InputSchema: object(map[string]any{
+			"record_id":     map[string]any{"type": "integer"},
+			"kind":          map[string]any{"type": "string", "enum": []string{"expense", "income", "transfer"}},
+			"amount":        map[string]any{"type": "string", "description": "Above zero, a decimal amount in the user's currency."},
+			"account_id":    map[string]any{"type": "integer"},
+			"to_account_id": map[string]any{"type": []string{"integer", "null"}, "description": "Transfers only."},
+			"category_id":   map[string]any{"type": []string{"integer", "null"}},
+			"occurred_at":   dateArg("When it happened."),
+			"payee":         map[string]any{"type": "string"},
+			"note":          map[string]any{"type": "string"},
+			"tags":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		}, "record_id"),
+		Annotations: changes,
+		run:         updateRecord,
+	},
+	{
+		Name:  "income_and_spending",
+		Title: "Income and spending",
+		Description: "Confirmed income and expenses in a period (transfers count as neither): the totals, what's left (income minus spending), " +
+			"and the totals per day. For spending per category, use spending_by_category.",
+		InputSchema: object(map[string]any{
+			"from":       dateArg("Start of the period."),
+			"to":         dateArg("End of the period (not included)."),
+			"time_zone":  map[string]any{"type": "string", "description": "IANA zone days are counted in, e.g. Asia/Manila. Default: UTC."},
+			"account_id": map[string]any{"type": "integer", "description": "Only this account. Default: all."},
+		}, "from", "to"),
+		Annotations: readOnly,
+		run:         incomeAndSpending,
+	},
+	{
+		Name:        "list_tags",
+		Title:       "Tags",
+		Description: "The tags on the user's records, the most used first, with how many records have each. Reuse these rather than adding near-duplicates.",
+		InputSchema: object(map[string]any{}),
+		Annotations: readOnly,
+		run:         listTags,
+	},
+	{
+		Name:        "create_account",
+		Title:       "Create an account",
+		Description: "Add an account (a wallet, bank account, card...). Check get_overview first so it isn't added twice, and ask the user before adding one.",
+		InputSchema: object(map[string]any{
+			"name":    map[string]any{"type": "string", "description": "1 to 60 characters."},
+			"kind":    map[string]any{"type": "string", "enum": []string{"cash", "bank", "credit_card", "e_money", "savings", "other"}},
+			"balance": map[string]any{"type": "string", "description": "What it holds now, a decimal amount in the user's currency (negative for a card's debt). Default: 0."},
+		}, "name", "kind"),
+		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
+		run:         createAccount,
+	},
+	{
+		Name:  "update_category",
+		Title: "Update a category",
+		Description: "Rename a category, or move it (parent_id: put it under that main category of the same kind; null: make it a main category). " +
+			"Its records stay with it. Give only what changes.",
+		InputSchema: object(map[string]any{
+			"category_id": map[string]any{"type": "integer"},
+			"name":        map[string]any{"type": "string", "description": "1 to 60 characters."},
+			"parent_id":   map[string]any{"type": []string{"integer", "null"}},
+		}, "category_id"),
+		Annotations: changes,
+		run:         updateCategory,
+	},
+	{
 		Name:  "list_uncategorized_payees",
 		Title: "Uncategorised records by payee",
 		Description: "Confirmed records without a category, grouped by payee (or by note when there is no payee), most frequent first. " +
@@ -590,6 +679,293 @@ func setAccount(c *call, args json.RawMessage) (any, error) {
 		return nil, walletErr(err, "record")
 	}
 	return map[string]any{"id": t.ID, "account_id": t.AccountID, "to_account_id": t.ToAccountID}, nil
+}
+
+func createRecord(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		Kind        string   `json:"kind"`
+		Amount      string   `json:"amount"`
+		AccountID   int64    `json:"account_id"`
+		ToAccountID *int64   `json:"to_account_id"`
+		CategoryID  *int64   `json:"category_id"`
+		OccurredAt  string   `json:"occurred_at"`
+		Payee       string   `json:"payee"`
+		Note        string   `json:"note"`
+		Tags        []string `json:"tags"`
+		ClientID    string   `json:"client_id"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	if _, err := c.money(0); err != nil { // loads the currency
+		return nil, err
+	}
+	amount, ok := wallet.ParseMinor(in.Amount, c.currency)
+	if !ok {
+		return nil, toolErrorf("amount must be a decimal amount in %s, e.g. 1200", c.currency)
+	}
+	at, err := parseTime(in.OccurredAt, "occurred_at")
+	if err != nil {
+		return nil, err
+	}
+	if at.IsZero() {
+		at = time.Now()
+	}
+	t, err := wallet.CheckNew(wallet.Transaction{
+		Kind: in.Kind, Amount: amount, AccountID: in.AccountID, ToAccountID: in.ToAccountID,
+		CategoryID: in.CategoryID, OccurredAt: at, Payee: in.Payee, Note: in.Note,
+		Tags: in.Tags, ClientID: in.ClientID, Status: "confirmed",
+	})
+	if err != nil {
+		return nil, walletErr(err, "record")
+	}
+	t, err = c.h.wallet.Create(c.r.Context(), c.userID, t)
+	if err != nil {
+		return nil, walletErr(err, "record")
+	}
+	return c.record(t), nil
+}
+
+// optID reads an argument that may be an ID, null (clear it) or left out
+// (keep it): set is false when it was left out.
+func optID(raw json.RawMessage, name string) (id *int64, set bool, err error) {
+	if len(raw) == 0 {
+		return nil, false, nil
+	}
+	if string(raw) == "null" {
+		return nil, true, nil
+	}
+	var n int64
+	if json.Unmarshal(raw, &n) != nil || n <= 0 {
+		return nil, false, toolErrorf("%s must be an ID or null", name)
+	}
+	return &n, true, nil
+}
+
+func updateRecord(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		RecordID    int64           `json:"record_id"`
+		Kind        *string         `json:"kind"`
+		Amount      *string         `json:"amount"`
+		AccountID   *int64          `json:"account_id"`
+		ToAccountID json.RawMessage `json:"to_account_id"`
+		CategoryID  json.RawMessage `json:"category_id"`
+		OccurredAt  *string         `json:"occurred_at"`
+		Payee       *string         `json:"payee"`
+		Note        *string         `json:"note"`
+		Tags        []string        `json:"tags"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	ctx := c.r.Context()
+	t, err := c.h.wallet.Get(ctx, c.userID, in.RecordID)
+	if err != nil {
+		return nil, walletErr(err, "record")
+	}
+	if in.Kind != nil {
+		t.Kind = *in.Kind
+	}
+	if in.Amount != nil {
+		if _, err := c.money(0); err != nil { // loads the currency
+			return nil, err
+		}
+		var ok bool
+		if t.Amount, ok = wallet.ParseMinor(*in.Amount, c.currency); !ok {
+			return nil, toolErrorf("amount must be a decimal amount in %s, e.g. 1200", c.currency)
+		}
+	}
+	if in.AccountID != nil {
+		t.AccountID = *in.AccountID
+	}
+	if id, set, err := optID(in.ToAccountID, "to_account_id"); err != nil {
+		return nil, err
+	} else if set {
+		t.ToAccountID = id
+	}
+	if id, set, err := optID(in.CategoryID, "category_id"); err != nil {
+		return nil, err
+	} else if set {
+		t.CategoryID = id
+	}
+	if in.OccurredAt != nil {
+		if t.OccurredAt, err = parseTime(*in.OccurredAt, "occurred_at"); err != nil {
+			return nil, err
+		}
+	}
+	if in.Payee != nil {
+		t.Payee = *in.Payee
+	}
+	if in.Note != nil {
+		t.Note = *in.Note
+	}
+	t.Tags = in.Tags // nil keeps the record's tags
+	id := t.ID
+	if t, err = wallet.CheckNew(t); err != nil {
+		return nil, walletErr(err, "record")
+	}
+	t.ID = id
+	if t, err = c.h.wallet.Update(ctx, c.userID, t, true); err != nil {
+		return nil, walletErr(err, "record")
+	}
+	return c.record(t), nil
+}
+
+// record is a record as create_record and update_record answer it.
+func (c *call) record(t wallet.Transaction) map[string]any {
+	amount, _ := c.money(t.Amount)
+	tags := t.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	return map[string]any{
+		"id": t.ID, "kind": t.Kind, "amount": amount, "account_id": t.AccountID, "to_account_id": t.ToAccountID,
+		"category_id": t.CategoryID, "occurred_at": t.OccurredAt.Format(time.RFC3339),
+		"payee": t.Payee, "note": t.Note, "status": t.Status, "tags": tags,
+	}
+}
+
+func incomeAndSpending(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		From, To  string
+		TimeZone  string `json:"time_zone"`
+		AccountID int64  `json:"account_id"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	from, err := parseTime(in.From, "from")
+	if err != nil {
+		return nil, err
+	}
+	to, err := parseTime(in.To, "to")
+	if err != nil {
+		return nil, err
+	}
+	if from.IsZero() || to.IsZero() || !to.After(from) {
+		return nil, toolErrorf("give a from and a later to")
+	}
+	if to.Sub(from) > 20*366*24*time.Hour {
+		return nil, toolErrorf("the period can be at most 20 years")
+	}
+	tz := "UTC"
+	if in.TimeZone != "" {
+		if _, err := time.LoadLocation(in.TimeZone); err != nil {
+			return nil, toolErrorf("time_zone must be an IANA zone such as Asia/Manila")
+		}
+		tz = in.TimeZone
+	}
+	st, err := c.h.wallet.Stats(c.r.Context(), c.userID, from, to, tz, in.AccountID)
+	if err != nil {
+		return nil, walletErr(err, "account")
+	}
+	spent, err := c.money(st.Spent)
+	if err != nil {
+		return nil, err
+	}
+	income, _ := c.money(st.Income)
+	left, _ := c.money(st.Income - st.Spent)
+	type day struct {
+		Day    string `json:"day"`
+		Spent  string `json:"spent"`
+		Income string `json:"income"`
+	}
+	days := []day{}
+	for _, d := range st.Days {
+		s, _ := c.money(d.Spent)
+		i, _ := c.money(d.Income)
+		days = append(days, day{d.Day, s, i})
+	}
+	return map[string]any{"currency": c.currency, "spent": spent, "income": income, "left": left, "days": days}, nil
+}
+
+func listTags(c *call, _ json.RawMessage) (any, error) {
+	tags, err := c.h.wallet.Tags(c.r.Context(), c.userID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"tags": tags}, nil
+}
+
+func createAccount(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		Name, Kind string
+		Balance    string
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" || utf8.RuneCountInString(name) > 60 {
+		return nil, toolErrorf("an account name must be 1 to 60 characters")
+	}
+	if !slices.Contains([]string{"cash", "bank", "credit_card", "e_money", "savings", "other"}, in.Kind) {
+		return nil, toolErrorf("kind must be cash, bank, credit_card, e_money, savings or other")
+	}
+	if _, err := c.money(0); err != nil { // loads the currency
+		return nil, err
+	}
+	var balance int64
+	if in.Balance != "" {
+		var ok bool
+		if balance, ok = wallet.ParseMinor(in.Balance, c.currency); !ok {
+			return nil, toolErrorf("balance must be a decimal amount in %s, e.g. 4200", c.currency)
+		}
+	}
+	ctx := c.r.Context()
+	a, err := c.h.wallet.CreateAccount(ctx, c.userID, wallet.Account{Name: name, Kind: in.Kind, Color: "#2f5d50"})
+	if err != nil {
+		return nil, walletErr(err, "account")
+	}
+	if balance != 0 {
+		// A new account has no records, so its balance is its starting balance.
+		if a, err = c.h.wallet.SetBalance(ctx, c.userID, a.ID, balance); err != nil {
+			return nil, walletErr(err, "account")
+		}
+	}
+	bal, _ := c.money(a.Balance)
+	return outAccount{a.ID, a.Name, a.Kind, bal, a.Archived}, nil
+}
+
+func updateCategory(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		CategoryID int64           `json:"category_id"`
+		Name       *string         `json:"name"`
+		ParentID   json.RawMessage `json:"parent_id"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	parent, move, err := optID(in.ParentID, "parent_id")
+	if err != nil {
+		return nil, err
+	}
+	if in.Name == nil && !move {
+		return nil, toolErrorf("give a name or parent_id to change")
+	}
+	ctx := c.r.Context()
+	cats, err := c.h.wallet.Categories(ctx, c.userID)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(cats, func(cat wallet.Category) bool { return cat.ID == in.CategoryID })
+	if i < 0 {
+		return nil, toolErrorf("no such category")
+	}
+	cat := cats[i]
+	if in.Name != nil {
+		cat.Name = strings.TrimSpace(*in.Name)
+		if cat.Name == "" || utf8.RuneCountInString(cat.Name) > 60 {
+			return nil, toolErrorf("a category name must be 1 to 60 characters")
+		}
+	}
+	if move {
+		cat.ParentID = parent
+	}
+	if cat, err = c.h.wallet.UpdateCategory(ctx, c.userID, cat, move); err != nil {
+		return nil, walletErr(err, "category")
+	}
+	return outCategory{cat.ID, cat.Name, cat.Kind, cat.ParentID}, nil
 }
 
 func reconcileAccount(c *call, args json.RawMessage) (any, error) {
