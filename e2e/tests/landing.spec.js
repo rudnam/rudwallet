@@ -14,6 +14,7 @@ test('the path of a payment shows stop by stop, and everything shows once scroll
   for (const [name, size] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1280, height: 800 }]]) {
     await page.setViewportSize(size);
     await page.goto('/');
+    await expect(page.locator('.landing-card.front strong')).toHaveCSS('font-weight', '600');
     await page.screenshot({ path: test.info().outputPath(`${name}-hero.png`) });
     const flow = page.getByRole('heading', { name: 'From a payment to a record.' });
     await flow.scrollIntoViewIfNeeded();
@@ -24,6 +25,24 @@ test('the path of a payment shows stop by stop, and everything shows once scroll
     await expect(stops.nth(2)).toHaveClass(/\bin\b/);
     await page.waitForTimeout(900); // let the stops settle for the picture
     await page.screenshot({ path: test.info().outputPath(`${name}-flow.png`) });
+    const tiles = page.locator('.landing-tile');
+    await expect(tiles).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      const pad = await tiles.nth(i).evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { left: s.paddingLeft, right: s.paddingRight };
+      });
+      expect(pad).toEqual({ left: '0px', right: '0px' });
+    }
+    const svgs = page.locator('.landing-tile svg');
+    await expect(svgs).toHaveCount(2);
+    for (let i = 0; i < 2; i++) {
+      const svg = svgs.nth(i);
+      const tileBox = await svg.locator('..').boundingBox();
+      const svgBox = await svg.boundingBox();
+      expect(Math.abs((svgBox.x + svgBox.width / 2) - (tileBox.x + tileBox.width / 2))).toBeLessThanOrEqual(1);
+      expect(Math.abs((svgBox.y + svgBox.height / 2) - (tileBox.y + tileBox.height / 2))).toBeLessThanOrEqual(1);
+    }
     // Each section fades in as it arrives.
     const close = page.getByRole('heading', { name: 'Start with one card.' });
     await close.scrollIntoViewIfNeeded();
