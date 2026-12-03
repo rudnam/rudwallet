@@ -4,25 +4,24 @@ Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScr
 
 ## Verify your work before calling it done
 
-**On local, always run targeted commands first — never run full `./verify.sh` or full test suites locally if a targeted check or CI can do it.** Whenever you want a full check, **use GitHub CI instead**: CI runs `./verify.sh` (in the `verify` job) and Android tests + lint + release build (in the `android` job) on every pull request and on pushes to `main`:
+**Use GitHub CI whenever possible instead of local scripts (`./verify.sh`, Docker, or heavy local test suites).** Do not run `./verify.sh`, `./verify.sh go`, or `./verify.sh e2e` locally unless the user explicitly asks or you can't push. CI runs `./verify.sh` (in the `verify` job) and Android tests + lint + release build (in the `android` job) on every pull request and on pushes to `main`:
 
 1. Commit, push your branch (never `main`), and open a **draft** pull request if the branch doesn't have one yet (CI doesn't run on plain branch pushes).
 2. Follow it with `gh pr checks <number> --watch`.
 3. Read the `verify` / `android` check results: the `verify` log ends with `VERIFY PASSED` or `VERIFY FAILED`, and screenshots are in the run's `e2e-results` artifact.
 4. Report what CI actually printed (and say the result came from CI, not from this machine). If something was skipped or couldn't run, say so.
 
-### Targeted local checks (run these first while working)
+### Targeted local checks (fast host checks only)
 
-Run only the narrowest check for what you changed, and let CI run the full suite:
+Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh`, DB integration tests, and browser tests:
 
-- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Plain `go test` on the host **skips** the integration tests (they need `TEST_DATABASE_URL`); API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). Use `./verify.sh go` only when local integration tests are specifically needed, otherwise let CI run them.
+- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Plain `go test` on the host **skips** the integration tests (they need `TEST_DATABASE_URL`); API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). Let CI run them.
 - **Web:** `cd web && npm run typecheck` (run `npm install` first if needed; the Docker build type-checks the frontend, so a TypeScript error fails `./verify.sh`).
-- **Browser (E2E):** `./verify.sh e2e tests/<file>.spec.js` or `./verify.sh e2e -g <pattern>` (narrow to the relevant spec or test rather than running all browser tests). When a browser test fails, read its screenshot at `e2e/test-results/<test>/test-failed-1.png` before guessing.
 - **Android:** `cd android && ./gradlew :<module>:testDebugUnitTest --tests '*<TestName>'` (and `./gradlew lintNative` when checking lint). `./verify.sh` tests the server and the website, not `android/`; let CI's `android` job run the full test suite, lint, and release build.
 
-### Full local verify (last resort only)
+### Local verify (only if explicitly requested or offline)
 
-Run full `./verify.sh` locally **only** when the user explicitly asks for it, or when you can't push (no remote access, or the user doesn't want a PR yet):
+Run `./verify.sh` (full, `go`, or `e2e`) locally **only** when the user explicitly asks for it, or when you can't push (no remote access, or the user doesn't want a PR yet):
 
 ```sh
 ./verify.sh                 # everything: Go lint, vet, govulncheck and tests, browser tests (prefer CI)
@@ -39,8 +38,8 @@ Run full `./verify.sh` locally **only** when the user explicitly asks for it, or
 The user reviews changes by looking at them, not by deploying them. When you change anything visible:
 
 1. Extend a browser test in `e2e/tests/` (one file per feature; import `{ test, expect }` from `./fixtures`, which fails on any console error or CSP violation). For new screens, add a step to `e2e/tests/screens.spec.js`, which saves phone and desktop screenshots.
-2. Verify (on CI, as above, or with targeted `./verify.sh e2e ...`), then **Read the screenshots** from CI's `e2e-results` artifact (or `e2e/test-results/` after a local run) and check the change looks right at both widths.
-3. On the user's machine, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. In a cloud session the user can't open that address, so send them the screenshots instead. You don't need to stop it: it stops by itself after two hours (`PREVIEW_MINUTES`) and when the branch's pull request is merged or closed (or run `./preview.sh down`).
+2. Verify on CI, then **Read the screenshots** from CI's `e2e-results` artifact (or `e2e/test-results/` after a local run) and check the change looks right at both widths.
+3. **Do not run `./preview.sh` unless the user explicitly asks for it.** Only when the user asks for a local preview, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. In a cloud session the user can't open that address, so send them the screenshots instead. When started, it stops by itself after two hours (`PREVIEW_MINUTES`) and when the branch's pull request is merged or closed (or run `./preview.sh down`).
 
 ## Rules
 
