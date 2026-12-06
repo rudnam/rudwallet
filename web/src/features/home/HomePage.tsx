@@ -178,7 +178,7 @@ function WelcomeCurrency() {
           </p>
           <p className="muted">{t('One quick question, and your wallet is ready.')}</p>
         </div>
-        <WelcomePreview currency={currency} />
+        {!choosing && <WelcomePreview currency={currency} />}
         {choosing ? (
           <CurrencyPicker
             chosen={currency}
@@ -209,7 +209,7 @@ function WelcomeCurrency() {
             {error}
           </p>
         )}
-        <button type="submit" className="welcome-continue" disabled={busy || choosing}>
+        <button type="submit" className="welcome-continue" disabled={busy || choosing} data-autofocus>
           {t('Continue')}
         </button>
         <p className="muted small welcome-later">{t('You can change it in Settings until your first record.')}</p>
