@@ -29,6 +29,7 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.ui.Currencies
+import java.text.Collator
 import java.util.Locale
 import com.rudnam.wallet.core.ui.R as CoreUiR
 
@@ -64,8 +65,7 @@ internal fun LazyListScope.currencyPicker(
         )
     }
     if (query.isNotBlank()) {
-        val found = Currencies.codes.filter { Currencies.matches(it, query, locale) }
-            .sortedBy { Currencies.name(it, locale).lowercase(locale) }
+        val found = byName(Currencies.codes.filter { Currencies.matches(it, query, locale) }, locale)
         if (found.isEmpty()) {
             item(key = "none") {
                 Text(
@@ -86,8 +86,14 @@ internal fun LazyListScope.currencyPicker(
     }
     item(key = "all-header") { SectionHeader(stringResource(R.string.feature_settings_currency_all)) }
     item(key = "all") {
-        CurrencyChoices(Currencies.codes.sortedBy { Currencies.name(it, locale).lowercase(locale) }, chosen, locale, onChoose)
+        CurrencyChoices(byName(Currencies.codes, locale), chosen, locale, onChoose)
     }
+}
+
+/** Currencies in the order of their names in [locale], as its language sorts them. */
+private fun byName(codes: List<String>, locale: Locale): List<String> {
+    val collator = Collator.getInstance(locale)
+    return codes.sortedWith(compareBy(collator) { Currencies.name(it, locale) })
 }
 
 /** What to suggest: the phone's region's currencies, the current one, then the most used. */
