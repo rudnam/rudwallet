@@ -40,6 +40,7 @@ internal class OfflineFirstWalletRepository @Inject constructor(
     private val cache: WalletCache,
     private val stats: StatsCache,
     private val habits: HabitsCache,
+    private val changes: PendingChanges,
     @Dispatcher(WalletDispatchers.IO) private val io: CoroutineDispatcher,
 ) : WalletRepository {
     /** Records not on the server yet, as they're shown meanwhile. */
@@ -50,20 +51,23 @@ internal class OfflineFirstWalletRepository @Inject constructor(
         walletDao.observeAccounts(),
         walletDao.observeCategories(),
         pending,
-    ) { w, accounts, categories, waiting ->
+        changes.overlay,
+    ) { w, accounts, categories, waiting, overlay ->
         w?.let {
             Wallet(it.settings(), accounts.map { a -> a.asModel() }, categories.map { c -> c.asModel() }.wearingMainColours(), it.reviewCount)
                 .withPending(waiting.filter { t -> t.pending == com.rudnam.wallet.core.model.Pending.Waiting })
+                .withBalanceChanges(overlay.balance)
         }
     }
 
     override val budgets = budgetDao.observeBudgets().map { list -> list.map { it.asModel() } }
 
-    /** The server's records and, among them by date, those still on their way to it. */
+    /** The server's records as changes not sent yet leave them and, among them by date, records still on their way to it. */
     override fun transactions(from: Instant, to: Instant): Flow<List<Transaction>> =
-        combine(transactionDao.observeRange(from, to), pending) { saved, waiting ->
-            val here = waiting.filter { it.occurredAt >= from && it.occurredAt < to }
-            (saved.map { it.asModel() } + here).sortedWith(compareByDescending<Transaction> { it.occurredAt }.thenByDescending { it.id })
+        combine(transactionDao.observeRange(from, to), pending, changes.overlay) { saved, waiting, overlay ->
+            val inRange = { t: Transaction -> t.occurredAt >= from && t.occurredAt < to }
+            val here = waiting.filter(inRange)
+            (overlay.apply(saved.map { it.asModel() }, inRange) + here).sortedWith(compareByDescending<Transaction> { it.occurredAt }.thenByDescending { it.id })
         }
 
     override suspend fun refresh(from: Instant, to: Instant): SyncResult = sync {

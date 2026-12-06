@@ -71,6 +71,19 @@ data class Transaction(
         }
 }
 
+/** Adds what this record does to its accounts' balances, times [sign] (1, or -1 to take it away), to [change]. */
+fun Transaction.addBalanceEffect(change: MutableMap<Long, Long>, sign: Long) {
+    if (!confirmed) return
+    when (kind) {
+        TransactionKind.Expense -> change.merge(accountId, -sign * amount, Long::plus)
+        TransactionKind.Income -> change.merge(accountId, sign * amount, Long::plus)
+        TransactionKind.Transfer -> {
+            change.merge(accountId, -sign * amount, Long::plus)
+            toAccountId?.let { change.merge(it, sign * amount, Long::plus) }
+        }
+    }
+}
+
 /** What a budget has spent among these records: its category's confirmed spending, or all of it. */
 fun Budget.spentIn(records: List<Transaction>, wallet: Wallet? = null): Long = records
     .filter { it.kind == TransactionKind.Expense && it.confirmed && RecordFilter(categoryId = categoryId).matches(it, wallet) }

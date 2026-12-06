@@ -236,13 +236,17 @@ class OfflineFirstWalletRepositoryTest {
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
     private val clock = java.time.Clock.fixed(Instant.parse("2026-11-20T00:00:00Z"), ZoneId.of("Asia/Tokyo"))
 
+    private fun changes(io: kotlinx.coroutines.CoroutineDispatcher) = com.rudnam.wallet.core.data.repository.PendingChanges(
+        db.changeDao(), db.transactionDao(), json, clock, object : com.rudnam.wallet.core.data.sync.OutboxScheduler { override fun schedule() {} }, io,
+    )
+
     private val from = Instant.parse("2026-10-31T15:00:00Z")
     private val to = Instant.parse("2026-11-30T15:00:00Z")
 
     @Test
     fun `a refresh fills the phone, offline keeps it, and signing out empties it`() = runTest {
         val network = FakeNetwork()
-        val repository = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), StandardTestDispatcher(testScheduler))
+        val repository = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(StandardTestDispatcher(testScheduler)), StandardTestDispatcher(testScheduler))
         assertNull(repository.wallet.first())
 
         assertEquals(SyncResult.Done, repository.refresh(from, to))
@@ -271,7 +275,7 @@ class OfflineFirstWalletRepositoryTest {
         val network = FakeNetwork()
         val io = StandardTestDispatcher(testScheduler)
         val stats = StatsCache()
-        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), stats, HabitsCache(), io)
+        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), stats, HabitsCache(), changes(io), io)
         val insights = ServerInsightsRepository(network, db.budgetDao(), stats, db.answerDao(), json, clock, io)
         val query = StatsQuery(from, to, ZoneId.of("Asia/Tokyo"))
 
@@ -309,7 +313,7 @@ class OfflineFirstWalletRepositoryTest {
     fun `recurring payments are kept on the phone until sign-out`() = runTest {
         val network = FakeNetwork()
         val io = StandardTestDispatcher(testScheduler)
-        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), io)
+        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
         val recurring = ServerRecurringRepository(network, db.answerDao(), json, clock, io)
         assertNull(recurring.overview.first())
 
@@ -330,7 +334,7 @@ class OfflineFirstWalletRepositoryTest {
     fun `accounts, categories and the currency change on the server, then on the phone`() = runTest {
         val network = FakeNetwork()
         val io = StandardTestDispatcher(testScheduler)
-        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), io)
+        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
         val settings = ServerSettingsRepository(network, com.rudnam.wallet.core.network.Server(), db.walletDao(), db.transactionDao(), db.budgetDao(), io)
         wallet.refresh(from, to)
 
@@ -375,7 +379,7 @@ class OfflineFirstWalletRepositoryTest {
     fun `refresh preserves subcategory parentId and applies main category colour`() = runTest {
         val network = FakeNetwork()
         network.categories += com.rudnam.wallet.core.network.model.NetworkCategory(11, "Groceries", "expense", "grocery", "#e8833a", parentId = 10)
-        val repository = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), StandardTestDispatcher(testScheduler))
+        val repository = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(StandardTestDispatcher(testScheduler)), StandardTestDispatcher(testScheduler))
 
         assertEquals(SyncResult.Done, repository.refresh(from, to))
         val wallet = repository.wallet.first()!!

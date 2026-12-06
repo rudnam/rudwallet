@@ -4,6 +4,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.data.repository.OfflineFirstRecordRepository
 import com.rudnam.wallet.core.data.repository.OfflineFirstWalletRepository
+import com.rudnam.wallet.core.data.repository.OfflineFirstActivityRepository
+import com.rudnam.wallet.core.data.repository.PendingChanges
+import com.rudnam.wallet.core.data.repository.BulkOutcome
 import com.rudnam.wallet.core.data.repository.SaveResult
 import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.data.sync.OutboxScheduler
@@ -11,6 +14,8 @@ import com.rudnam.wallet.core.data.repository.HabitsCache
 import com.rudnam.wallet.core.data.repository.StatsCache
 import com.rudnam.wallet.core.database.WalletCache
 import com.rudnam.wallet.core.database.WalletDatabase
+import com.rudnam.wallet.core.model.BulkChange
+import com.rudnam.wallet.core.model.BulkResult
 import com.rudnam.wallet.core.model.Pending
 import com.rudnam.wallet.core.model.RecordInput
 import com.rudnam.wallet.core.model.TransactionKind
@@ -55,6 +60,10 @@ class OfflineFirstRecordRepositoryTest {
         var offline = false
         var refuse: String? = null
         val created = mutableListOf<NetworkRecordInput>()
+        val updated = mutableListOf<Pair<Long, NetworkRecordInput>>()
+        val deleted = mutableListOf<Long>()
+        val bulks = mutableListOf<com.rudnam.wallet.core.network.model.NetworkBulkChange>()
+        var records = emptyList<NetworkTransaction>()
         private var nextId = 100L
 
         private fun check() {
@@ -63,7 +72,7 @@ class OfflineFirstRecordRepositoryTest {
         }
 
         override suspend fun wallet() = NetworkWallet(NetworkSettings("JPY"), listOf(NetworkAccount(1, "Cash", "cash", balance = 10_000), NetworkAccount(2, "Bank", "bank", balance = 50_000)), emptyList())
-        override suspend fun transactions(from: Instant, to: Instant) = emptyList<NetworkTransaction>()
+        override suspend fun transactions(from: Instant, to: Instant) = check().let { records }
         override suspend fun budgets() = emptyList<com.rudnam.wallet.core.network.model.NetworkBudget>()
         override suspend fun notifications() = NetworkNotifications()
         override suspend fun recurring(zone: String) = error("not used")
@@ -77,8 +86,11 @@ class OfflineFirstRecordRepositoryTest {
             from: Instant?, to: Instant?, accountId: Long?, categoryId: String?, query: String?, tag: String?, status: String?,
             withSubcategories: Boolean,
         ) = emptyList<NetworkTransaction>()
-        override suspend fun bulk(change: com.rudnam.wallet.core.network.model.NetworkBulkChange) =
-            com.rudnam.wallet.core.network.model.NetworkBulkResult(change.ids.size, 0)
+        override suspend fun bulk(change: com.rudnam.wallet.core.network.model.NetworkBulkChange): com.rudnam.wallet.core.network.model.NetworkBulkResult {
+            check()
+            bulks += change
+            return com.rudnam.wallet.core.network.model.NetworkBulkResult(change.ids.size, 0)
+        }
         override suspend fun reconcile(accountId: Long, balance: Long) = com.rudnam.wallet.core.network.model.NetworkReconcileResult()
         override suspend fun setAccountOrder(ids: List<Long>) = Unit
         override suspend fun tags() = listOf(NetworkTag("trip", 3))
@@ -128,7 +140,10 @@ class OfflineFirstRecordRepositoryTest {
         override suspend fun updateBudget(id: Long, input: com.rudnam.wallet.core.network.model.NetworkBudgetInput) = error("not used")
         override suspend fun deleteBudget(id: Long) = Unit
         override suspend fun stats(from: Instant, to: Instant, zone: String, accountId: Long?) = com.rudnam.wallet.core.network.model.NetworkStats()
-        override suspend fun deleteRecord(id: Long) = check()
+        override suspend fun deleteRecord(id: Long) {
+            check()
+            deleted += id
+        }
         override suspend fun restoreRecords(ids: List<Long>) = check()
         override suspend fun setAside() = com.rudnam.wallet.core.network.model.NetworkSetAsideList()
 
@@ -140,6 +155,7 @@ class OfflineFirstRecordRepositoryTest {
 
         override suspend fun updateRecord(id: Long, input: NetworkRecordInput): NetworkTransaction {
             check()
+            updated += id to input
             return input.saved(id)
         }
 
@@ -149,6 +165,15 @@ class OfflineFirstRecordRepositoryTest {
     }
 
     private val at = Instant.parse("2026-11-14T00:30:00Z")
+
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
+
+    private var changes: PendingChanges? = null
+
+    // One for the test, as Hilt gives one to the app.
+    private fun changes(io: kotlinx.coroutines.CoroutineDispatcher) = changes ?: PendingChanges(
+        db.changeDao(), db.transactionDao(), json, Clock.fixed(at, ZoneOffset.UTC), object : OutboxScheduler { override fun schedule() {} }, io,
+    ).also { changes = it }
     private fun expense(amount: Long, payee: String) =
         RecordInput(TransactionKind.Expense, amount, 1, null, null, at, payee, "", TransactionStatus.Confirmed, emptyList())
 
@@ -159,9 +184,9 @@ class OfflineFirstRecordRepositoryTest {
         var scheduled = 0
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() { scheduled++ } }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), io,
+            object : OutboxScheduler { override fun schedule() { scheduled++ } }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
         )
-        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), io)
+        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
         val month = Instant.parse("2026-11-01T00:00:00Z") to Instant.parse("2026-12-01T00:00:00Z")
         wallet.refresh(month.first, month.second)
 
@@ -197,7 +222,7 @@ class OfflineFirstRecordRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), io,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
         )
         records.add(expense(800, "Shop"))
         network.offline = false
@@ -210,5 +235,73 @@ class OfflineFirstRecordRepositoryTest {
         assertEquals(SaveResult.Done, records.delete(-refused.localId))
         assertTrue(db.outboxDao().all().isEmpty())
         assertEquals(listOf("trip"), records.refreshHabits().tags)
+    }
+
+    private fun server(id: Long, amount: Long, status: String = "confirmed") = NetworkTransaction(
+        id, "expense", amount, 1, null, null, at.toString(), "Shop $id", "", status, "manual", "", null, at.toString(), emptyList(),
+    )
+
+    @Test
+    fun `offline, changes and deletes wait on the phone, show at once, and go in order`() = runTest {
+        val network = FakeNetwork().apply { records = listOf(server(7, 1_000), server(8, 300, status = "review")) }
+        val io = StandardTestDispatcher(testScheduler)
+        val records = OfflineFirstRecordRepository(
+            network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+        )
+        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
+        val activity = OfflineFirstActivityRepository(network, db.transactionDao(), db.walletDao(), changes(io), io)
+        val month = Instant.parse("2026-11-01T00:00:00Z") to Instant.parse("2026-12-01T00:00:00Z")
+        wallet.refresh(month.first, month.second)
+        suspend fun shown(id: Long) = wallet.transactions(month.first, month.second).first().singleOrNull { it.id == id }
+
+        // Offline: changed on the phone at once, counted in the balance, and changed again before it went.
+        network.offline = true
+        assertEquals(SaveResult.Queued, records.update(7, expense(1_500, "Shop 7")))
+        assertEquals(SaveResult.Queued, records.update(7, expense(1_600, "Shop 7")))
+        assertEquals(1_600L, shown(7)!!.amount)
+        assertEquals(Pending.Waiting, shown(7)!!.pending)
+        assertEquals(10_000L - 600, wallet.wallet.first()!!.account(1)!!.balance)
+        assertEquals(1, db.changeDao().all().size)
+
+        // Deleted, then brought back with Undo: nothing to send.
+        assertEquals(SaveResult.Done, records.delete(8))
+        assertEquals(null, shown(8))
+        assertTrue(activity.toReview.first().isEmpty())
+        assertEquals(SaveResult.Done, records.restore(8))
+        assertEquals(listOf(8L), activity.toReview.first().map { it.id })
+
+        // Many at once: a tag.
+        assertEquals(BulkOutcome.Done(BulkResult(1, 0)), activity.bulk(BulkChange.AddTag(listOf(7), "trip")))
+        assertEquals(listOf("trip"), shown(7)!!.tags)
+
+        // Back online, a refresh from the server (which hasn't had them yet) doesn't undo them.
+        network.offline = false
+        wallet.refresh(month.first, month.second)
+        assertEquals(1_600L, shown(7)!!.amount)
+        assertEquals(10_000L - 600, wallet.wallet.first()!!.account(1)!!.balance)
+
+        assertEquals(SyncResult.Done, records.sendPending())
+        assertEquals(listOf(7L to 1_600L), network.updated.map { it.first to it.second.amount })
+        assertEquals(listOf("tag"), network.bulks.map { it.action })
+        assertTrue(network.deleted.isEmpty())
+        assertTrue(db.changeDao().all().isEmpty())
+        assertEquals(1_600L, shown(7)!!.amount)
+        assertEquals(listOf("trip"), shown(7)!!.tags)
+        assertEquals(null, shown(7)!!.pending)
+
+        // A change the server refuses waits for the user.
+        network.offline = true
+        assertEquals(SaveResult.Queued, records.update(7, expense(1_700, "Shop 7")))
+        network.offline = false
+        network.refuse = "no such category"
+        assertEquals(SyncResult.Done, records.sendPending())
+        assertEquals(Pending.Refused("no such category"), records.get(7)!!.pending)
+        // Deleting it then goes, once there's nothing to refuse.
+        network.refuse = null
+        assertEquals(SaveResult.Done, records.delete(7))
+        assertEquals(SyncResult.Done, records.sendPending())
+        assertEquals(listOf(7L), network.deleted)
+        assertEquals(null, shown(7))
     }
 }
