@@ -278,7 +278,14 @@ function CurrencyPicker({
     <fieldset className="welcome-choices" aria-label={name}>
       {codes.map((c) => (
         <label key={c.code}>
-          <input type="radio" name="currency" checked={c.code === chosen} onChange={() => onChoose(c.code)} />
+          <input
+            type="radio"
+            name="currency"
+            checked={c.code === chosen}
+            onChange={() => onChoose(c.code)}
+            // Choosing the one already chosen changes nothing, but closes the list all the same.
+            onClick={() => c.code === chosen && onChoose(c.code)}
+          />
           <span className="grow">
             {currencyName(c.code)}
             <span className="muted small">
