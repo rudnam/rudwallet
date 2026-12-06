@@ -74,6 +74,12 @@ data class WalletSettings(
     val currencyExponent: Int,
     val autoConfirm: Boolean,
     val defaultAccountId: Long?,
+    /**
+     * The user chose [currency], or has records in it. A new wallet's is the
+     * server's guess from the phone's region until then, and the app asks
+     * (the welcome step). True from servers that don't say.
+     */
+    val currencyChosen: Boolean = true,
 )
 
 enum class AccountKind(val apiName: String) {

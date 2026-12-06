@@ -207,4 +207,5 @@
     </plurals>
     <string name="feature_imports_rechecking">選択に合わせて数え直しています…</string>
     <string name="feature_imports_file_rows">ファイルの内容</string>
+    <string name="feature_imports_japan_only">PayPay・MUFG・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。</string>
 </resources>

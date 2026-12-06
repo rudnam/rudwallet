@@ -216,7 +216,11 @@ func (s *Service) RetryStuck(ctx context.Context, userID int64, now time.Time) {
 
 // process reads a claimed notification and records its payment, if it is one.
 func (s *Service) process(ctx context.Context, userID int64, n Notification, at time.Time) (Notification, error) {
-	r := Parse(n.Package, n.Title, n.Text)
+	st, err := s.wallet.Settings(ctx, userID)
+	if err != nil {
+		return n, err
+	}
+	r := Parse(n.Package, n.Title, n.Text, st.Currency)
 	n.Status, n.Detail = r.Status, r.Detail
 	if r.Status == "payment" {
 		p := r.Payment

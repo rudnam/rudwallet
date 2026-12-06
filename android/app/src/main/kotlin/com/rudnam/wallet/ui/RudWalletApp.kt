@@ -113,6 +113,11 @@ fun RudWalletApp(
     LaunchedEffect(signedIn) {
         if (!signedIn) appState.showSignIn() else if (appState.onSignIn) appState.showWallet()
     }
+    // A new wallet: first its currency (the welcome step), then Wallet.
+    val needsCurrency = signedIn && settings?.currencyChosen == false
+    LaunchedEffect(needsCurrency) {
+        if (needsCurrency) appState.showWelcome() else if (appState.onWelcome) appState.showWallet()
+    }
     // An account deleted in Settings: the sign-in page says so.
     LaunchedEffect(signOuts) { signOuts.collect { if (it == SignOutReason.Deleted) appState.showSignIn(deleted = true) } }
     // Links into the app (the widgets: <package>://open/<page>).

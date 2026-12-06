@@ -14,11 +14,15 @@ import com.rudnam.wallet.feature.settings.NotificationsDestination
 import com.rudnam.wallet.feature.settings.RulesDestination
 import com.rudnam.wallet.feature.settings.SettingsDestination
 import com.rudnam.wallet.feature.settings.SettingsNavigation
+import com.rudnam.wallet.feature.settings.WelcomeDestination
 import com.rudnam.wallet.feature.settings.WidgetsDestination
 import kotlinx.serialization.Serializable
 
 /** Settings, the fourth tab: the website's #/settings. */
 @Serializable data object SettingsRoute
+
+/** A new wallet's first page, before Wallet: choosing its currency (the app opens it while the server says it isn't chosen). */
+@Serializable data object WelcomeRoute
 
 /**
  * A settings page drawn natively, by the website's ?section=…: accounts,
@@ -34,6 +38,7 @@ data class SettingsSectionRoute(val section: String) {
 
 fun NavGraphBuilder.settingsScreen(navigation: SettingsNavigation, snackbar: SnackbarHostState) {
     composable<SettingsRoute> { Page { SettingsDestination(navigation, snackbar) } }
+    composable<WelcomeRoute> { Page { WelcomeDestination() } }
     composable<SettingsSectionRoute> { entry ->
         Page {
             when (entry.arguments?.getString("section")) {

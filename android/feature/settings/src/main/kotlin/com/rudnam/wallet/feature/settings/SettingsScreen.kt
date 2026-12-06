@@ -34,6 +34,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import com.rudnam.wallet.core.ui.Currencies
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -386,24 +391,20 @@ internal fun LanguageScreen(chosen: String?, phone: String, onChoose: (String?) 
     }
 }
 
-/** The currencies offered, as on the website. */
-private val currencies = listOf("JPY", "USD", "EUR", "GBP", "PHP", "KRW", "CNY", "TWD", "AUD", "CAD", "SGD", "HKD", "THB", "INR")
-
 @Composable
 internal fun CurrencyDestination(navigation: SettingsNavigation, snackbar: SnackbarHostState, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsMessages(viewModel, snackbar)
-    CurrencyScreen(state.wallet?.settings?.currency, viewModel::setCurrency, navigation)
+    CurrencyScreen(state.wallet?.settings?.currency, viewModel::setCurrency, navigation, phone = remember { Currencies.phone() })
 }
 
 /** The main currency: only until the first record (Wallet's checklist links here; it's not in the menu). */
 @Composable
-internal fun CurrencyScreen(currency: String?, onChoose: (String) -> Unit, navigation: SettingsNavigation) {
+internal fun CurrencyScreen(currency: String?, onChoose: (String) -> Unit, navigation: SettingsNavigation, phone: List<String> = emptyList()) {
     val locale = LocalLocale.current.platformLocale
-    val list = if (currency == null || currency in currencies) currencies else listOf(currency) + currencies
-    val options = list.map { code -> code to (runCatching { java.util.Currency.getInstance(code).getDisplayName(locale) }.getOrNull()?.let { "$code · $it" } ?: code) }
+    var query by rememberSaveable { mutableStateOf("") }
     SettingsPage(stringResource(R.string.feature_settings_currency), navigation) {
         item { Text(stringResource(R.string.feature_settings_currency_detail), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted, modifier = Modifier.padding(horizontal = 4.dp)) }
-        if (currency != null) item { Choices(options, currency, onChoose) }
+        if (currency != null) currencyPicker(query, { query = it }, currency, suggestedCurrencies(phone, currency), locale, onChoose)
     }
 }

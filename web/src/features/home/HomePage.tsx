@@ -1,13 +1,14 @@
 // The overview: balances, this month's spending, budgets, latest records.
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
 import { withSubcategories } from '../../categories';
-import { api, type Account, type Budget, type Category, type Transaction } from '../../api';
+import { api, errorMessage, type Account, type Budget, type Category, type Transaction } from '../../api';
 import type { BarItem } from '../../components/charts';
 import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionList } from '../../components/TransactionList';
-import { addMonths, daysInMonth, monthStart } from '../../money';
+import { addMonths, currencyName, currencyOptions, currencySymbol, daysInMonth, formatMoney, monthStart } from '../../money';
+import { Dialog } from '../../components/Dialog';
 import { href, openingCard } from '../../router';
-import { CategoryIcon, Icon, icons } from '../../components/Icon';
+import { CategoryIcon, Icon, icons, Logo } from '../../components/Icon';
 import { Figure } from '../../components/Figure';
 import { AccountForm, accountKinds } from '../settings/SettingsPage';
 import { useRecords } from '../../useRecords';
@@ -36,6 +37,7 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
       {records !== null && budgets !== null && !w.me.demo && (
         <SetUp hasRecords={(records ?? []).length > 0} hasBudget={budgets.length > 0} />
       )}
+      {w.settings.currency_chosen === false && !w.me.demo && <WelcomeCurrency />}
 
       <section className="balance" aria-label={t('Total balance')}>
         <span className="balance-head">
@@ -138,6 +140,195 @@ function headline(
   return greeting();
 }
 
+/**
+ * A new wallet's first question: its currency, starting on the server's
+ * guess from the browser's language and region, so most people only press
+ * Continue. A preview of Wallet's cards shows money in the currency chosen;
+ * Change opens every currency, searchable by name or code. Closed without
+ * choosing, it asks again next time. (The Android app's WelcomeScreen.)
+ */
+function WelcomeCurrency() {
+  const w = useWallet();
+  const guessed = w.settings.currency;
+  const [currency, setCurrency] = useState(guessed);
+  const [choosing, setChoosing] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (closed) return null;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api.updateSettings({ ...w.settings, currency });
+      await w.refresh();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={t('Welcome to RudWallet')} className="welcome" onClose={() => setClosed(true)}>
+      <form className="stack" onSubmit={submit}>
+        <div className="welcome-hero">
+          <Logo />
+          <p className="welcome-title" aria-hidden="true">
+            {t('Welcome to RudWallet')}
+          </p>
+          <p className="muted">{t('One quick question, and your wallet is ready.')}</p>
+        </div>
+        {!choosing && <WelcomePreview currency={currency} />}
+        {choosing ? (
+          <CurrencyPicker
+            chosen={currency}
+            suggested={[guessed, ...commonCurrencies]}
+            onChoose={(code) => {
+              setCurrency(code);
+              setChoosing(false);
+            }}
+          />
+        ) : (
+          <div className="welcome-currency" role="group" aria-label={t('Which currency do you use?')}>
+            <span className="welcome-symbol" aria-hidden="true">
+              {currencySymbol({ currency })}
+            </span>
+            <span className="grow">
+              <strong>{currencyName(currency)}</strong>
+              <span className="muted small">
+                {currency} · {currency === guessed ? t("From your browser's language") : t('Your choice')}
+              </span>
+            </span>
+            <button type="button" className="secondary" onClick={() => setChoosing(true)}>
+              {t('Change')}
+            </button>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="welcome-continue" disabled={busy || choosing} data-autofocus>
+          {t('Continue')}
+        </button>
+        <p className="muted small welcome-later">{t('You can change it in Settings until your first record.')}</p>
+      </form>
+    </Dialog>
+  );
+}
+
+/** The most used worldwide, suggested after the guess (Currencies.common in the Android app). */
+const commonCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'INR', 'CAD', 'AUD'];
+
+/** What Wallet will look like: a bank card behind a cash card, in currency. */
+function WelcomePreview({ currency }: { currency: string }) {
+  const s = { currency, currency_exponent: exponentOf(currency) };
+  const major = 10 ** s.currency_exponent;
+  const cards = [
+    { name: t('Bank account'), color: '#3b82c4', amount: 182_400 * major, front: false },
+    { name: t('Cash'), color: '#2f5d50', amount: 12_850 * major, front: true },
+  ];
+  return (
+    <div className="welcome-cards" aria-hidden="true" key={currency}>
+      {cards.map((c) => (
+        <div
+          key={c.name}
+          className={`wallet-card ${inkOn(c.color)}${c.front ? ' front' : ''}`}
+          style={{ '--c': c.color } as CSSProperties}
+        >
+          <span className="wallet-card-head">
+            <span>{c.name}</span>
+          </span>
+          <span className="wallet-card-big">{formatMoney(c.amount, s)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A currency's digits after the point, as the browser knows it (JPY 0, USD 2, BHD 3). */
+function exponentOf(currency: string): number {
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+/**
+ * Every currency, as radio buttons: a search field, then suggested (the
+ * guess first), then all of them by name. Searching lists only the matches.
+ */
+function CurrencyPicker({
+  chosen,
+  suggested,
+  onChoose,
+}: {
+  chosen: string;
+  suggested: string[];
+  onChoose: (code: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const all = currencyOptions(chosen);
+  const q = query.trim().toLowerCase();
+  const found = q ? all.filter((c) => c.label.toLowerCase().includes(q) || currencySymbol({ currency: c.code }).toLowerCase() === q) : null;
+  const top = [...new Set(suggested)].slice(0, 6);
+  const list = (codes: { code: string; label: string }[], name: string) => (
+    <fieldset className="welcome-choices" aria-label={name}>
+      {codes.map((c) => (
+        <label key={c.code}>
+          <input
+            type="radio"
+            name="currency"
+            checked={c.code === chosen}
+            onChange={() => onChoose(c.code)}
+            // Choosing the one already chosen changes nothing, but closes the list all the same.
+            onClick={() => c.code === chosen && onChoose(c.code)}
+          />
+          <span className="grow">
+            {currencyName(c.code)}
+            <span className="muted small">
+              {c.code}
+              {currencySymbol({ currency: c.code }) !== c.code && ` · ${currencySymbol({ currency: c.code })}`}
+            </span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+  return (
+    <div className="welcome-picker">
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={t('Find a currency')}
+        aria-label={t('Find a currency')}
+        data-autofocus
+        autoFocus
+      />
+      {found ? (
+        found.length ? (
+          list(found, t('Currencies found'))
+        ) : (
+          <p className="muted small">{tx('No currency matches “{q}”.', { q: query.trim() })}</p>
+        )
+      ) : (
+        <>
+          <h3 className="section-label">{t('Suggested')}</h3>
+          {list(
+            top.map((code) => all.find((c) => c.code === code)!).filter(Boolean),
+            t('Suggested'),
+          )}
+          <h3 className="section-label">{t('All currencies')}</h3>
+          {list(all, t('All currencies'))}
+        </>
+      )}
+    </div>
+  );
+}
+
 const setupDoneKey = 'wallet:setup-dismissed';
 
 /**
@@ -169,7 +360,11 @@ function SetUp({ hasRecords, hasBudget }: { hasRecords: boolean; hasBudget: bool
     {
       done: !!notified,
       title: t('Turn on payment notifications'),
-      detail: t('PayPay and Google Wallet payments become records by themselves.'),
+      // PayPay is Japan's; Google Wallet is everywhere.
+      detail:
+        w.settings.currency === 'JPY'
+          ? t('PayPay and Google Wallet payments become records by themselves.')
+          : t('Google Wallet payments become records by themselves.'),
       action: <a href={href('settings', { section: 'notifications' })}>{t('Set up')}</a>,
     },
     {

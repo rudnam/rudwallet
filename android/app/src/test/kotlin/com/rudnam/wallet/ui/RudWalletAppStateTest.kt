@@ -21,6 +21,7 @@ import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsSectionRoute
+import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,12 +61,33 @@ class RudWalletAppStateTest {
                 composable<SignInRoute> {}
                 composable<SettingsRoute> {}
                 composable<SettingsSectionRoute> {}
+                composable<WelcomeRoute> {}
             }
             tab = state.currentTab
         }
     }
 
     private inline fun <reified T : Any> showing() = state.navController.currentBackStackEntry!!.destination.hasRoute<T>()
+
+    @Test
+    fun `the welcome step is the only page, without the tabs, until Wallet replaces it`() {
+        compose.runOnIdle { state.showWelcome() }
+        compose.runOnIdle {
+            assertTrue(state.onWelcome)
+            assertNull(tab)
+            // Back leaves the app rather than skipping the step.
+            assertNull(state.navController.previousBackStackEntry)
+            state.showWelcome() // asked again (the wallet refreshed): still one page
+        }
+        compose.runOnIdle {
+            assertNull(state.navController.previousBackStackEntry)
+            state.showWallet()
+        }
+        compose.runOnIdle {
+            assertFalse(state.onWelcome)
+            assertEquals(TopLevelDestination.Wallet, tab)
+        }
+    }
 
     @Test
     fun `a page opens over Wallet, and home goes back to it`() {

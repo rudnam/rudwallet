@@ -360,7 +360,9 @@ internal fun NotificationsScreen(
     onAllowAlerts: (() -> Unit)? = null,
 ) {
     SettingsPage(stringResource(R.string.feature_settings_notifications), navigation) {
-        item { Intro(stringResource(R.string.feature_settings_notifications_intro)) }
+        // PayPay and Vpass are Japan's: a wallet in another currency is told of Google Wallet.
+        val japan = wallet == null || wallet.settings.currency == "JPY"
+        item { Intro(stringResource(if (japan) R.string.feature_settings_notifications_intro else R.string.feature_settings_notifications_intro_google)) }
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -154,7 +154,8 @@ private const val RECENT_PREVIEW = 3
 /**
  * Settings › Import: where records can come from (a file from PayPay, MUFG
  * or BudgetBakers, or a transit IC card), each one row with how to get it a
- * tap away, and the recent imports, each of which can be undone.
+ * tap away, and the recent imports, each of which can be undone. A wallet
+ * not in yen sees BudgetBakers only, and a line saying the rest are Japan's.
  */
 @Composable
 internal fun ImportScreen(
@@ -175,8 +176,11 @@ internal fun ImportScreen(
         Triple(ImportSource.IcCard, R.string.feature_imports_ic_hint, R.string.feature_imports_ic_how),
         Triple(ImportSource.BudgetBakers, R.string.feature_imports_budgetbakers_hint, R.string.feature_imports_budgetbakers_how),
     )
+    // PayPay, MUFG, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
+    val japanOnly = wallet != null && wallet.settings.currency != "JPY"
+    val sources = if (japanOnly) allSources.filter { it.first == ImportSource.BudgetBakers } else allSources
     val q = query.trim()
-    val filteredSources = allSources.filter { (source, hint, _) ->
+    val filteredSources = sources.filter { (source, hint, _) ->
         q.isEmpty() || sourceLabel(source).contains(q, ignoreCase = true) || stringResource(hint).contains(q, ignoreCase = true)
     }
     ImportPage(stringResource(R.string.feature_imports_title), navigation) {
@@ -208,6 +212,16 @@ internal fun ImportScreen(
                         )
                     }
                 }
+            }
+        }
+        if (japanOnly) {
+            item {
+                Text(
+                    stringResource(R.string.feature_imports_japan_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WalletTheme.colors.muted,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
         }
         if (wallet != null && history.batches.isNotEmpty()) {

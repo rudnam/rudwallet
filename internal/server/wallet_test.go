@@ -66,6 +66,46 @@ func TestWalletSetUpInJapanese(t *testing.T) {
 	}
 }
 
+func TestWalletCurrencyGuessedThenChosen(t *testing.T) {
+	ts := newTestServer(t)
+	for _, tc := range []struct{ lang, want string }{
+		{"en-PH,fil-PH;q=0.9", "PHP"},
+		{"ja-JP", "JPY"},
+		{"ja", "JPY"},
+		{"en;q=0.5,de-DE", "EUR"},
+		{"en", "USD"},
+		{"es-419,es;q=0.9", "USD"},
+		{"pt-BR", "BRL"},
+	} {
+		c := newClient(t, ts)
+		c.signup(strings.ToLower(strings.NewReplacer(",", "", ";", "", "=", "", ".", "").Replace(tc.lang)) + "@example.com")
+		c.headers["Accept-Language"] = tc.lang
+		o := overview(t, c)
+		if o.Settings.Currency != tc.want || o.Settings.CurrencyChosen {
+			t.Errorf("%s: %+v, want %s not chosen yet", tc.lang, o.Settings, tc.want)
+		}
+	}
+
+	c := newClient(t, ts)
+	c.signup("chooses@example.com")
+	c.headers["Accept-Language"] = "en-US"
+	overview(t, c)
+	var st wallet.Settings
+	if code := c.do("PUT", "/api/settings", map[string]any{"currency": "USD"}, &st); code != 200 || !st.CurrencyChosen {
+		t.Fatalf("keeping the guess counts as choosing: %d %+v", code, st)
+	}
+
+	// A wallet with records has its currency, whether or not it was chosen.
+	c = newClient(t, ts)
+	c.signup("records@example.com")
+	c.headers["Accept-Language"] = "en-GB"
+	o := overview(t, c)
+	c.do("POST", "/api/transactions", map[string]any{"kind": "expense", "amount": 1250, "account_id": o.Accounts[0].ID, "occurred_at": time.Now()}, nil)
+	if o := overview(t, c); o.Settings.Currency != "GBP" || !o.Settings.CurrencyChosen {
+		t.Errorf("with records: %+v", o.Settings)
+	}
+}
+
 func TestRecordsAndBalances(t *testing.T) {
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)

@@ -33,7 +33,7 @@ import com.rudnam.wallet.core.database.model.WalletEntity
         WalletEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class, BudgetEntity::class,
         OutboxEntity::class, AnswerEntity::class, ChangeEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // 2: the outbox
@@ -48,6 +48,13 @@ abstract class WalletDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `categories` ADD COLUMN `parentId` INTEGER")
+            }
+        }
+
+        /** 6: whether the wallet's currency was chosen (the welcome step). */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `wallet` ADD COLUMN `currencyChosen` INTEGER NOT NULL DEFAULT 1")
             }
         }
     }

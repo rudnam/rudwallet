@@ -191,6 +191,17 @@ test('the currency can change until there are records', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText("the currency can't change once you have records");
 });
 
+test('a wallet outside yen is offered the imports that work for it', async ({ page }) => {
+  await signUp(page, { currency: 'EUR' });
+  await page.goto('/app/#/settings?section=import');
+  await expect(page.getByRole('button', { name: /^BudgetBakers/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^PayPay/ })).toHaveCount(0);
+  await expect(page.getByText('PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen')).toBeVisible();
+  // Its checklist names the payment app that works everywhere.
+  await page.goto('/app/#/');
+  await expect(page.getByLabel('Get set up')).toContainText('Google Wallet payments become records by themselves.');
+});
+
 test('import records exported from Wallet by BudgetBakers', async ({ page }) => {
   await signUp(page);
   await page.goto('/app/#/settings?section=import');

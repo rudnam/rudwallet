@@ -21,6 +21,8 @@ import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.testing.SampleWallet
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -106,6 +108,39 @@ class SettingsScreenshotTest {
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun menuJapanese() = shot("menu-ja") { SettingsScreen(state, null, settings, navigation) }
+
+    /** A new wallet's first page, for a phone in the Philippines: the peso chosen, so Continue is one tap. */
+    @Test
+    fun welcome() = shot("welcome") { WelcomeScreen(guessed = "PHP", phone = listOf("PHP"), confirming = false, onContinue = {}) }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun welcomeJapanese() = shot("welcome-ja") { WelcomeScreen(guessed = "JPY", phone = listOf("JPY"), confirming = false, onContinue = {}) }
+
+    @Test
+    fun welcomeChoosing() = shot("welcome-choosing") {
+        WelcomeScreen(guessed = "PHP", phone = listOf("PHP"), confirming = false, onContinue = {}, choosing = true)
+    }
+
+    @Test
+    fun welcomeContinuesWithTheChosenCurrency() {
+        var continued: String? = null
+        compose.setContent { WalletTheme { WelcomeScreen(guessed = "USD", phone = listOf("CAD"), confirming = false, onContinue = { continued = it }) } }
+        // The phone's region comes first, over the server's guess.
+        compose.onNodeWithText("Canadian Dollar").assertExists()
+        compose.onNodeWithText("Change").performClick()
+        compose.onNodeWithText("Search currencies").performTextInput("peso")
+        compose.onNodeWithText("Philippine Peso").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Philippine Peso").assertExists()
+        compose.onNodeWithText("Continue").performClick()
+        assertEquals("PHP", continued)
+    }
+
+    @Test
+    fun currencySearchFindsByCodeAndName() = shot("currency-search") {
+        CurrencyScreen("USD", {}, navigation, phone = listOf("USD"))
+    }
 
     @Test
     fun accountList() = shot("accounts") { AccountsScreen(SampleWallet.wallet, null, accounts, navigation) }

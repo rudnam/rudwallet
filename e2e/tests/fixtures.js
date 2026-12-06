@@ -31,9 +31,10 @@ const PASSWORD = 'a long password';
 
 /**
  * Creates a fresh account through the API (the browser context gets its
- * session cookie) and opens the app signed in.
+ * session cookie) and opens the app signed in, its wallet in currency
+ * (chosen in the welcome dialog: the tests' amounts are yen unless they say).
  */
-async function signUp(page) {
+async function signUp(page, { currency = 'JPY' } = {}) {
   const email = uniqueEmail();
   const res = await page.request.post('/api/signup', { data: { email, password: PASSWORD } });
   base.expect(res.status(), await res.text()).toBe(201);
@@ -41,7 +42,19 @@ async function signUp(page) {
   await page.request.get(await confirmationLink(page.request, email));
   await page.goto('/app/');
   await base.expect(page.getByText('Total balance')).toBeVisible();
+  if (currency) await chooseCurrency(page, currency); // null leaves the dialog open
   return email;
+}
+
+/** Answers a new wallet's welcome dialog with currency. */
+async function chooseCurrency(page, currency) {
+  const welcome = page.getByRole('dialog', { name: 'Welcome to RudWallet' });
+  await welcome.getByRole('button', { name: 'Change' }).click();
+  await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill(currency);
+  await welcome.getByRole('radio', { name: new RegExp(`\\b${currency}\\b`) }).click(); // choosing closes the list
+  await base.expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText(currency);
+  await welcome.getByRole('button', { name: 'Continue' }).click();
+  await base.expect(welcome).toBeHidden();
 }
 
 const MAIL_API = process.env.MAIL_API || 'http://mail:8025'; // the mail catcher in e2e/compose.yml
@@ -92,4 +105,4 @@ async function sendNotifications(request, ...notifications) {
   return (await res.json()).notifications;
 }
 
-module.exports = { test, expect: base.expect, signUp, uniqueEmail, PASSWORD, confirmationLink, resetLink, PAYPAY, payPayCard, sendNotifications };
+module.exports = { test, expect: base.expect, signUp, chooseCurrency, uniqueEmail, PASSWORD, confirmationLink, resetLink, PAYPAY, payPayCard, sendNotifications };

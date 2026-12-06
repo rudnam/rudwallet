@@ -134,8 +134,9 @@ func color(s, def string) (string, error) {
 // ---------- Overview and settings ----------
 
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) error {
-	// The app opens a new wallet here, so its categories are named in the app's language.
-	if err := h.store.SetUp(r.Context(), userID(r), httpx.Language(r)); err != nil {
+	// The app opens a new wallet here, so its categories are named in the app's
+	// language, and its currency guessed from the phone's region until the user chooses.
+	if err := h.store.SetUp(r.Context(), userID(r), httpx.Language(r), GuessCurrency(r)); err != nil {
 		return err
 	}
 	o, err := h.store.Overview(r.Context(), userID(r))
