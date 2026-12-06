@@ -48,7 +48,19 @@ data class PaymentNotification(
     val status: NotificationStatus,
     /** Why, in the server's words (English). */
     val detail: String,
+    /** From an app the user picked, and not read by what they taught RudWallet: they may teach it from this one. */
+    val teachable: Boolean = false,
+    /** Read by what the user taught RudWallet of its app. */
+    val learned: Boolean = false,
+    /** The app's package, as the phone knows it. */
+    val packageName: String = "",
 )
+
+/**
+ * How one app the user picked words a payment, taught by tapping its
+ * amount (and shop) in one of its notifications.
+ */
+data class NotificationLayout(val id: Long, val packageName: String, val app: String, val moneyIn: Boolean, val shop: Boolean)
 
 enum class NotificationStatus(val apiName: String) {
     Payment("payment"),

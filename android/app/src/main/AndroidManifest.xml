@@ -121,6 +121,14 @@
 
     <!-- Permissions -->
 
+    <!-- The apps with an icon in the launcher, to pick which ones' payment notifications to read (PaymentApps). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only to say that notification access went off (notify/AccessWatch.kt). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
