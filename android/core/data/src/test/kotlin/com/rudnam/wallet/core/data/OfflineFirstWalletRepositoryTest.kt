@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.OfflineFirstWalletRepository
+import com.rudnam.wallet.core.data.repository.ServerRecurringRepository
 import com.rudnam.wallet.core.data.repository.ServerSettingsRepository
 import com.rudnam.wallet.core.model.AccountInput
 import com.rudnam.wallet.core.model.AccountKind
@@ -79,7 +80,9 @@ class OfflineFirstWalletRepositoryTest {
         }
 
         override suspend fun notifications() = NetworkNotifications()
-        override suspend fun recurring(zone: String) = error("not used")
+        var recurring = com.rudnam.wallet.core.network.model.NetworkRecurringOverview(month = com.rudnam.wallet.core.network.model.NetworkRecurringMonth("2026-11-01", paid = 1200))
+
+        override suspend fun recurring(zone: String) = failure?.let { throw it } ?: recurring
         override suspend fun createRecurring(input: com.rudnam.wallet.core.network.model.NetworkRecurringInput) = Unit
         override suspend fun updateRecurring(id: Long, input: com.rudnam.wallet.core.network.model.NetworkRecurringInput) = Unit
         override suspend fun deleteRecurring(id: Long) = Unit
@@ -230,6 +233,9 @@ class OfflineFirstWalletRepositoryTest {
         }
     }
 
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
+    private val clock = java.time.Clock.fixed(Instant.parse("2026-11-20T00:00:00Z"), ZoneId.of("Asia/Tokyo"))
+
     private val from = Instant.parse("2026-10-31T15:00:00Z")
     private val to = Instant.parse("2026-11-30T15:00:00Z")
 
@@ -261,12 +267,12 @@ class OfflineFirstWalletRepositoryTest {
     }
 
     @Test
-    fun `stats are kept in memory until sign-out, and budgets saved here show at once`() = runTest {
+    fun `stats are kept on the phone until sign-out, and budgets saved here show at once`() = runTest {
         val network = FakeNetwork()
         val io = StandardTestDispatcher(testScheduler)
         val stats = StatsCache()
         val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), stats, HabitsCache(), io)
-        val insights = ServerInsightsRepository(network, db.budgetDao(), stats, io)
+        val insights = ServerInsightsRepository(network, db.budgetDao(), stats, db.answerDao(), json, clock, io)
         val query = StatsQuery(from, to, ZoneId.of("Asia/Tokyo"))
 
         assertNull(insights.seen(query))
@@ -280,6 +286,8 @@ class OfflineFirstWalletRepositoryTest {
         network.failure = IOException("offline")
         assertEquals(StatsResult.Offline, insights.stats(query))
         assertEquals(done.stats, insights.seen(query))
+        // The app started again, offline: the last answer is still there.
+        assertEquals(done.stats, ServerInsightsRepository(network, db.budgetDao(), StatsCache(), db.answerDao(), json, clock, io).seen(query))
         network.failure = null
 
         wallet.refresh(from, to)
@@ -295,6 +303,27 @@ class OfflineFirstWalletRepositoryTest {
 
         wallet.forget()
         assertNull(insights.seen(query))
+    }
+
+    @Test
+    fun `recurring payments are kept on the phone until sign-out`() = runTest {
+        val network = FakeNetwork()
+        val io = StandardTestDispatcher(testScheduler)
+        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), io)
+        val recurring = ServerRecurringRepository(network, db.answerDao(), json, clock, io)
+        assertNull(recurring.overview.first())
+
+        val done = recurring.refresh(ZoneId.of("Asia/Tokyo")) as Fetched.Done
+        assertEquals(done.value, recurring.overview.first())
+
+        // The app started again, offline: the last answer shows, and asking again says offline.
+        network.failure = IOException("offline")
+        val again = ServerRecurringRepository(network, db.answerDao(), json, clock, io)
+        assertEquals(done.value, again.overview.first())
+        assertTrue(again.refresh(ZoneId.of("Asia/Tokyo")) !is Fetched.Done)
+
+        wallet.forget()
+        assertNull(again.overview.first())
     }
 
     @Test

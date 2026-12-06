@@ -29,4 +29,7 @@ object DatabaseModule {
 
     @Provides
     fun outboxDao(db: WalletDatabase) = db.outboxDao()
+
+    @Provides
+    fun answerDao(db: WalletDatabase) = db.answerDao()
 }

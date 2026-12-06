@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/rudnam/wallet-app/internal/httpx"
@@ -91,10 +92,21 @@ func (s *Store) Stats(ctx context.Context, userID int64, from, to time.Time, tz 
 	return st, rows.Err()
 }
 
+// knownZones holds the zone names PostgreSQL has said it knows. Reading
+// pg_timezone_names reads every zone file, so each name is asked about once.
+// Only names it knows are kept: there are a few hundred of them.
+var knownZones sync.Map
+
 // knownTimeZone reports whether PostgreSQL knows the IANA zone name.
 func (s *Store) knownTimeZone(ctx context.Context, tz string) (bool, error) {
+	if _, ok := knownZones.Load(tz); ok {
+		return true, nil
+	}
 	var ok bool
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = $1)`, tz).Scan(&ok)
+	if err == nil && ok {
+		knownZones.Store(tz, struct{}{})
+	}
 	return ok, err
 }
 
