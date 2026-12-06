@@ -77,17 +77,33 @@ class ActivityScreenshotTest {
         ),
     )
 
-    private fun state(selected: Set<Long>? = null, filter: RecordFilter = RecordFilter(), caught: Int = 0) = ActivityUiState.Ready(
-        wallet = SampleWallet.wallet,
+    /** The same three in dollars, for the English store listing. */
+    private val worldReview = listOf(
+        ReviewItem(
+            SampleWallet.World.records.first { it.id == 19L }.copy(id = 33, status = TransactionStatus.Review, payee = "Home Store Online", amount = 4_994, categoryId = null, sourceLabel = "Credit card"),
+            categoryId = null, overriding = false, remember = false, match = null,
+        ),
+        ReviewItem(
+            SampleWallet.World.records.first { it.id == 19L }.copy(id = 31, status = TransactionStatus.Review, payee = "Corner Café Downtown", sourceLabel = "Card ending 1234"),
+            categoryId = 13, overriding = false, remember = false, match = null,
+        ),
+        ReviewItem(
+            SampleWallet.World.records.first { it.id == 16L }.copy(id = 32, status = TransactionStatus.Review, duplicateOfId = 16),
+            categoryId = 11, overriding = false, remember = false, match = SampleWallet.World.records.first { it.id == 16L },
+        ),
+    )
+
+    private fun state(selected: Set<Long>? = null, filter: RecordFilter = RecordFilter(), caught: Int = 0, world: Boolean = false, japanese: Boolean = false) = ActivityUiState.Ready(
+        wallet = if (world) SampleWallet.World.wallet else if (japanese) SampleWallet.InJapanese.wallet else SampleWallet.wallet,
         month = YearMonth.of(2026, 11),
         filter = filter,
-        records = SampleWallet.records.filter { it.confirmed || it.status != TransactionStatus.Review },
+        records = (if (world) SampleWallet.World.records else SampleWallet.records).filter { it.confirmed || it.status != TransactionStatus.Review },
         capped = false,
         searchOffline = false,
         spent = 19_570,
         income = 280_000,
         tags = listOf(Tag("dinner", 4), Tag("trip", 2)),
-        toReview = if (selected == null && !filter.everyMonth) review else emptyList(),
+        toReview = if (selected == null && !filter.everyMonth) (if (world) worldReview else review) else emptyList(),
         selected = selected,
         refreshing = false,
         busy = false,
@@ -101,6 +117,16 @@ class ActivityScreenshotTest {
 
     @Test
     fun month() = shot("month", state())
+
+    // The store listing's screenshots (android/store): 9:16, the English one in
+    // dollars (SampleWallet.World), the Japanese one in yen.
+    @Test
+    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
+    fun store() = shot("store", state(world = true))
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
+    fun storeJapanese() = shot("store-ja", state(japanese = true))
 
     @Test
     fun dark() = shot("month-dark", state(), dark = true)
