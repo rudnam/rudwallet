@@ -80,9 +80,17 @@ RudWallet works anywhere: a new wallet's currency is guessed from the phone's re
      - Financial info → Purchase history and Other financial info (records, balances, budgets; payment notifications and statement files become records): app functionality, required.
      - Nothing else: no location, contacts, photos, device IDs or analytics.
    - *Account deletion*: the same URL.
+   - *App access*: "All or some functionality is restricted", with instructions: the sign-in page's **Try the demo** opens a wallet with sample records and needs no account; or give reviewers an email and password for a test account kept for them. Without an answer here, review stops at the sign-in page and rejects the app.
 4. **Payment notifications** need no declaration form, but Play's policy on prominent disclosure applies: Settings › Payment notifications says what's read and that nothing else leaves the phone *before* opening Android's notification access. Keep it that way.
 5. **Trader status** (EU Digital Services Act): Account details. Not earning from the app: *not a trader*. A trader's address and phone number are shown to everyone in the EU.
-6. **Store listing**: en-US is the default and reaches every country; ja-JP is there too. Add translated listings (Store presence → Translations) where installs come from; the app itself is in English and Japanese.
+6. **Store listing**: `android/store/listing.md` has the name, descriptions and other fields, in en-US (the default, which reaches every country) and ja-JP, and `android/store/en-US/` and `ja-JP/` the feature graphic and five phone screenshots each. The English screenshots are of a wallet in dollars with names from nowhere in particular (`SampleWallet.World` in `core/testing`), the Japanese ones in yen; redraw them with the store screenshot tests and `android/store/frame.js` (see its top) when the screens change. Add translated listings (Store presence → Translations) where installs come from; the app itself is in English and Japanese.
+
+Outside the Play Console, before the first public release:
+
+7. **Google sign-in for everyone**: Google Cloud console → Google Auth Platform → Audience → *Publish app*, so the publishing status is **In production**. While it's *Testing*, only the test users listed there can continue with Google; everyone else gets Google's error. It asks only for the email address, so publishing needs no review from Google.
+8. **Email that arrives**: the server sends confirmation and reset links over the `SMTP_*` settings (README.md, "Configuration"). Use a sending service (Amazon SES with production access, which lifts its sandbox's verified-addresses-only rule; Resend; Postmark) on a domain with SPF, DKIM and DMARC, not a personal mailbox, whose daily limits and spam scoring don't suit mail to strangers. If it isn't Amazon, name it in `web/privacy.html` under the services that handle data.
+9. **A contact address that isn't your own inbox**: the privacy policy and the listing show it to everyone. An address on the app's domain that forwards to you (e.g. `support@rudnam.com`) keeps your personal address out of the store; change it in `web/privacy.html` (both languages) and the listing's contact details once it receives mail.
+10. **Backups and alarms** (rudnam/rudnam-infra): automated database backups with a retention you're happy with, restored once to check they work; an uptime check on `https://wallet.rudnam.com/healthz` (it checks the database too) that emails you; and an AWS budget alert, so a surge of sign-ups or a mistake shows up as an email rather than a bill.
 
 The demo's sample data is in yen wherever it's opened (`internal/demo`).
 

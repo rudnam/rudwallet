@@ -63,4 +63,45 @@ object SampleWallet {
         record(11, TransactionKind.Expense, 4_210, 2, 11, 3, 18, 45, "Life Supermarket"),
         record(10, TransactionKind.Expense, 1_500, 1, null, 2, 13, 0, "Flea market"),
     )
+
+    /**
+     * The same wallet in US dollars, with names from nowhere in particular: the
+     * English store listing's screenshots (it reaches every country). Its figures
+     * are the same numbers, read as cents, so a test's totals still add up.
+     */
+    object World {
+        private val accountNames = mapOf(3L to "E-wallet", 5L to "Credit card", 2L to "Checking")
+        private val payees = mapOf(
+            "FamilyMart" to "Corner Store",
+            "Doutor" to "Corner Café",
+            "Ramen Taro" to "Noodle Bar",
+            "Life Supermarket" to "Green Grocer",
+            "Suica top-up" to "Metro card top-up",
+            "Acme KK" to "Acme Inc.",
+            "Izakaya Hana" to "Bistro Lumière",
+            "Starbucks" to "Bean There Coffee",
+        )
+
+        /** A payee's name in this wallet. */
+        fun payee(name: String): String = payees[name] ?: name
+
+        val wallet = SampleWallet.wallet.copy(
+            settings = SampleWallet.wallet.settings.copy(currency = "USD", currencyExponent = 2),
+            accounts = SampleWallet.wallet.accounts.map { it.copy(name = accountNames[it.id] ?: it.name) },
+        )
+        val records = SampleWallet.records.map { it.copy(payee = payee(it.payee)) }
+        val budgets = SampleWallet.budgets
+    }
+
+    /** The same wallet with its categories, budgets and cash named in Japanese: the Japanese store listing's. */
+    object InJapanese {
+        private val categoryNames = mapOf(10L to "外食", 11L to "食料品", 12L to "交通", 13L to "カフェ", 14L to "給料")
+
+        val wallet = SampleWallet.wallet.copy(
+            accounts = SampleWallet.wallet.accounts.map { if (it.id == 1L) it.copy(name = "現金") else it },
+            categories = SampleWallet.wallet.categories.map { it.copy(name = categoryNames[it.id] ?: it.name) },
+        )
+        val records = SampleWallet.records
+        val budgets = listOf(Budget(1, "すべて", null, 60_000), Budget(2, "外食", 10, 8_000))
+    }
 }
