@@ -42,18 +42,24 @@ class WalletScreenshotTest {
         override fun addRecord() {}
     }
 
-    private fun ready(update: AppUpdate? = null, setup: SetupChecklist? = null, empty: Boolean = false, accessLost: Boolean = false) = WalletUiState.Ready(
-        wallet = SampleWallet.wallet,
-        accounts = SampleWallet.wallet.activeAccounts,
+    private fun ready(update: AppUpdate? = null, setup: SetupChecklist? = null, empty: Boolean = false, accessLost: Boolean = false, world: Boolean = false, japanese: Boolean = false) = WalletUiState.Ready(
+        wallet = sample(world, japanese),
+        accounts = sample(world, japanese).activeAccounts,
         month = YearMonth.of(2026, 11),
         spent = if (empty) 0 else 19_570,
         headline = if (empty) MonthHeadline.NothingSpent else monthHeadline(SampleWallet.records, SampleWallet.budgets, YearMonth.of(2026, 11), LocalDate.of(2026, 11, 14)),
-        latest = if (empty) emptyList() else SampleWallet.records.take(5),
+        latest = if (empty) emptyList() else (if (world) SampleWallet.World.records else SampleWallet.records).take(5),
         setup = setup,
         update = update,
         refreshing = false,
         notificationAccessLost = accessLost,
     )
+
+    private fun sample(world: Boolean, japanese: Boolean) = when {
+        world -> SampleWallet.World.wallet
+        japanese -> SampleWallet.InJapanese.wallet
+        else -> SampleWallet.wallet
+    }
 
     private fun shot(name: String, state: WalletUiState, dark: Boolean = false) {
         compose.setContent {
@@ -63,6 +69,17 @@ class WalletScreenshotTest {
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/wallet-$name.png")
     }
+
+
+    // The store listing's screenshots (android/store): 9:16, the English one in
+    // dollars (SampleWallet.World), the Japanese one in yen.
+    @Test
+    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
+    fun store() = shot("store", ready(world = true))
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
+    fun storeJapanese() = shot("store-ja", ready(japanese = true))
 
     @Test
     fun light() = shot("light", ready())

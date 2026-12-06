@@ -10,6 +10,7 @@ import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.PayeeRule
 import com.rudnam.wallet.core.model.CardRule
+import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.BudgetInput
@@ -26,6 +27,8 @@ import com.rudnam.wallet.core.model.TransactionStatus
 import com.rudnam.wallet.core.model.SetAsideRecord
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.WalletSettings
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -290,6 +293,29 @@ data class NetworkNotification(
     @SerialName("posted_at") val postedAt: String? = null,
     val status: String = "unparsed",
     val detail: String = "",
+    val teachable: Boolean = false,
+    val learned: Boolean = false,
+)
+
+@Serializable
+data class NetworkTemplates(val templates: List<NetworkTemplate> = emptyList())
+
+@Serializable
+data class NetworkTemplate(
+    val id: Long,
+    @SerialName("package") val packageName: String = "",
+    val app: String = "",
+    @SerialName("money_in") val moneyIn: Boolean = false,
+    val shop: Boolean = false,
+)
+
+/** What the user tapped in a notification: rune offsets into its title and text joined by a line break. */
+@Serializable
+data class NetworkTeach(
+    @SerialName("notification_id") val notificationId: Long,
+    val amount: List<Int>,
+    val shop: List<Int>? = null,
+    @SerialName("money_in") val moneyIn: Boolean,
 )
 
 /** A payment app's notification as the phone read it (internal/notify): [whenMillis] is when the payment was made. */
@@ -299,6 +325,10 @@ data class NetworkIncomingNotification(
     @SerialName("when") val whenMillis: Long,
     val title: String,
     val text: String,
+    /** The app's name on the phone, for an app the user picked; null for the built-in ones. Kept queues from before have none. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val app: String? = null,
 )
 
 @Serializable
@@ -421,7 +451,12 @@ fun NetworkNotification.asModel() = PaymentNotification(
     postedAt = postedAt?.let { OffsetDateTime.parse(it).toInstant() } ?: java.time.Instant.EPOCH,
     status = NotificationStatus.fromApi(status),
     detail = detail,
+    teachable = teachable,
+    learned = learned,
+    packageName = packageName,
 )
+
+fun NetworkTemplate.asModel() = NotificationLayout(id, packageName, app.ifEmpty { packageName }, moneyIn, shop)
 
 fun NetworkMcpToken.asModel() = McpToken(
     id = id,

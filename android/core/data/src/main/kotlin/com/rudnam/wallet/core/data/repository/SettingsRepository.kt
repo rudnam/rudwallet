@@ -11,12 +11,14 @@ import com.rudnam.wallet.core.model.AccountInput
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryInput
 import com.rudnam.wallet.core.model.McpToken
+import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.network.Server
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkTeach
 import com.rudnam.wallet.core.network.model.asModel
 import com.rudnam.wallet.core.network.model.asNetwork
 import com.rudnam.wallet.core.network.model.NetworkRegroupInput
@@ -66,6 +68,19 @@ interface SettingsRepository {
 
     /** The last payment notifications the phone sent, newest first. */
     suspend fun notifications(): Fetched<List<PaymentNotification>>
+
+    /** What the user taught RudWallet of the apps they picked, newest first. */
+    suspend fun layouts(): Fetched<List<NotificationLayout>>
+
+    /**
+     * Teaches RudWallet how a notification's app words a payment: [amount]
+     * and [shop] (null if skipped) are character ranges in its title and
+     * text joined by a line break. A notification not recorded yet is
+     * recorded now.
+     */
+    suspend fun teach(notification: PaymentNotification, amount: IntRange, shop: IntRange?, moneyIn: Boolean): ChangeResult
+
+    suspend fun forgetLayout(id: Long): ChangeResult
 
     /** Each shop's category and each card's account, as confirming payments taught them. */
     suspend fun rules(): Fetched<Rules>
@@ -176,6 +191,21 @@ internal class ServerSettingsRepository @Inject constructor(
     }
 
     override suspend fun notifications() = fetch(io) { network.notifications().notifications.map { it.asModel() } }
+
+    override suspend fun layouts() = fetch(io) { network.templates().templates.map { it.asModel() } }
+
+    override suspend fun teach(notification: PaymentNotification, amount: IntRange, shop: IntRange?, moneyIn: Boolean) = change(io) {
+        network.teach(
+            NetworkTeach(
+                notification.id,
+                listOf(amount.first, amount.last + 1),
+                shop?.let { listOf(it.first, it.last + 1) },
+                moneyIn,
+            ),
+        )
+    }
+
+    override suspend fun forgetLayout(id: Long) = change(io) { network.deleteTemplate(id) }
 
     override suspend fun rules() = fetch(io) { network.rules().asModel() }
 

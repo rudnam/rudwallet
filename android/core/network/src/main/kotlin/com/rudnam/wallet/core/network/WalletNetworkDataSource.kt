@@ -74,6 +74,14 @@ interface WalletNetworkDataSource {
     /** Payment notifications the phone has sent (for the first-run checklist). */
     suspend fun notifications(): NetworkNotifications
 
+    /** The notification layouts the user taught RudWallet, newest first. */
+    suspend fun templates(): com.rudnam.wallet.core.network.model.NetworkTemplates
+
+    /** Teaches RudWallet an app's layout from one of its notifications, and reads that one again by it. */
+    suspend fun teach(input: com.rudnam.wallet.core.network.model.NetworkTeach)
+
+    suspend fun deleteTemplate(id: Long)
+
     /** What the home screen widgets show for [from, to). */
     suspend fun widgetSummary(from: Instant, to: Instant): NetworkWidgetSummary
 

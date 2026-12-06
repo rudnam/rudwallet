@@ -306,6 +306,9 @@ type Payment struct {
 	// (PayPay's 支払いが完了しました after 支払いを受け付けました), so that
 	// record, the same amount on the same day, is this payment.
 	Day time.Time
+	// Unsure is set when the payment was read by general rules (an app the
+	// user picked), which can be wrong: it always waits for review.
+	Unsure bool
 }
 
 // SameMoment is how far apart two reports of one payment can be: a record
@@ -320,7 +323,8 @@ const SameMoment = 15 * time.Minute
 // A new record gets the account learned for the card (else the default
 // account, else a guess: see guessAccount) and the category learned for the
 // merchant. It waits for review unless the user turned on auto-confirm, the
-// category is known and the account wasn't a guess. A record with the same amount within a day is flagged
+// category is known, the account wasn't a guess and the payment wasn't read
+// by general rules (Unsure). A record with the same amount within a day is flagged
 // as a possible duplicate, and never confirmed automatically.
 func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Payment) (Transaction, bool, error) {
 	st, err := s.Settings(ctx, userID)
@@ -397,7 +401,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	case !errors.Is(err, sql.ErrNoRows):
 		return t, false, err
 	}
-	if st.AutoConfirm && !guessed && t.CategoryID != nil && t.DuplicateOfID == nil && t.Amount > 0 {
+	if st.AutoConfirm && !p.Unsure && !guessed && t.CategoryID != nil && t.DuplicateOfID == nil && t.Amount > 0 {
 		t.Status = "confirmed"
 	}
 	t, err = s.Create(ctx, userID, t)

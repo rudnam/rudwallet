@@ -67,7 +67,25 @@ var amountRe = func() *regexp.Regexp {
 // findAmount is the first amount in s in a currency it can tell, for a
 // wallet in mine: the number as written, its currency, and the whole match.
 func findAmount(s, mine string) (number, cur, found string) {
-	for pos := 0; pos < len(s); {
+	if all := amounts(s, mine, 1); len(all) > 0 {
+		a := all[0]
+		return a.number, a.currency, a.found
+	}
+	return "", "", ""
+}
+
+// amount is one amount found in a text, with where it is (byte offsets of
+// the whole match, sign and number).
+type amount struct {
+	number, currency, found string
+	start, end              int
+}
+
+// amounts are the amounts in s in a currency it can tell, for a wallet in
+// mine, in order: at most max of them (all if max < 0).
+func amounts(s, mine string, max int) []amount {
+	var out []amount
+	for pos := 0; pos < len(s) && (max < 0 || len(out) < max); {
 		m := amountRe.FindStringSubmatchIndex(s[pos:])
 		if m == nil {
 			break
@@ -95,10 +113,18 @@ func findAmount(s, mine string) (number, cur, found string) {
 			}
 		}
 		if c := currency(token, mine); c != "" {
-			return strings.TrimRight(n, ",.'\u00a0\u202f\u2009"), c, strings.TrimSpace(s[m[0]:m[1]])
+			start, end := m[0], m[1]
+			for start < end && s[start] == ' ' {
+				start++
+			}
+			for end > start && s[end-1] == ' ' {
+				end--
+			}
+			out = append(out, amount{strings.TrimRight(n, ",.'\u00a0\u202f\u2009"), c, s[start:end], start, end})
+			pos = m[1]
 		}
 	}
-	return "", "", ""
+	return out
 }
 
 // groupedRe is a whole number, its thousands grouped by commas or points
