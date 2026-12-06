@@ -31,23 +31,30 @@ type Read struct {
 }
 
 var (
-	// An amount with its currency before or after it: ¥1,280, $4.50, 1,280円, 12.00 EUR.
-	amountRe = regexp.MustCompile(`([¥￥$€£₩])\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?(円|(?:JPY|USD|EUR|GBP|KRW)\b)`)
 	// The card, as Google Wallet abbreviates it: "Visa •••• 1234", "Mastercard ··5678".
 	cardRe = regexp.MustCompile(`(?i)\b(visa|mastercard|master card|jcb|american express|amex|diners(?: club)?|discover)?\s*[•·*●]{2,}\s*(\d{4})`)
 	// Notifications with an amount that aren't a payment made: a declined
-	// card, a transit card's balance or top-up.
-	notPaymentRe = regexp.MustCompile(`(?i)declin|fail|couldn.t|could not|wasn.t|not complete|balance|top.?up|reload|拒否|失敗|できません|できませんでした|残高|チャージ|入金`)
-	refundRe     = regexp.MustCompile(`(?i)refund|返金|返品`)
-	atRe         = regexp.MustCompile(`(?i)\b(?:at|@)\s+(.+)$`)
+	// card, a transit card's balance or top-up. Google Wallet words them in
+	// the phone's language: English, Japanese, Spanish, Portuguese, French,
+	// German, Italian, Dutch, Polish, Turkish, Indonesian, Vietnamese, Thai,
+	// Korean and Chinese.
+	notPaymentRe = regexp.MustCompile(`(?i)declin|fail|couldn.t|could not|wasn.t|not complete|balance|top.?up|reload|` +
+		`拒否|失敗|できません|できませんでした|残高|チャージ|入金|` +
+		`rechaz|denegad|fallid|no se pudo|saldo|recarga|recusad|negad|falh|não foi|` +
+		`refus|échou|\bsolde\b|recharg|abgelehnt|fehlgeschlagen|nicht möglich|guthaben|aufgeladen|aufladung|` +
+		`rifiutat|non riuscit|ricaric|geweigerd|mislukt|opgewaardeerd|odrzucon|nieudan|doładowan|` +
+		`reddedildi|başarısız|bakiye|ditolak|gagal|isi ulang|bị từ chối|thất bại|số dư|nạp tiền|` +
+		`ถูกปฏิเสธ|ไม่สำเร็จ|ยอดคงเหลือ|เติมเงิน|거절|실패|잔액|충전|拒绝|失败|余额|充值|拒絕|餘額|儲值|加值`)
+	refundRe = regexp.MustCompile(`(?i)refund|返金|返品|reembols|devoluci|estorno|rembours|erstatt|rückerstatt|gutschrift|` +
+		`rimbors|terugbetal|zwrot|\biade|pengembalian dana|hoàn tiền|คืนเงิน|환불|退款`)
+	atRe = regexp.MustCompile(`(?i)\b(?:at|@)\s+(.+)$`)
 )
 
-var symbols = map[string]string{"¥": "JPY", "￥": "JPY", "円": "JPY", "$": "USD", "€": "EUR", "£": "GBP", "₩": "KRW"}
-
-// Parse reads a payment app's notification. Google Wallet's payment
-// notifications name the shop in the title and the amount and card in the
-// text, e.g. "Lawson" / "¥550 with Visa •••• 1234".
-func Parse(pkg, title, text string) Read {
+// Parse reads a payment app's notification for a wallet in currency mine.
+// Google Wallet's payment notifications name the shop in the title and the
+// amount and card in the text, e.g. "Lawson" / "¥550 with Visa •••• 1234",
+// in the phone's language and the shop's currency.
+func Parse(pkg, title, text, mine string) Read {
 	app, ok := apps[pkg]
 	if !ok {
 		return Read{Status: "ignored", Detail: "Not from a payment app this server reads."}
@@ -60,24 +67,16 @@ func Parse(pkg, title, text string) Read {
 		return vpass(title, text)
 	}
 	all := title + "\n" + text
-	m := amountRe.FindStringSubmatch(all)
-	if m == nil {
+	number, currency, found := findAmount(all, mine)
+	if found == "" {
 		return Read{Status: "ignored", Detail: "No amount, so not a payment."}
 	}
 	if notPaymentRe.MatchString(all) {
 		return Read{Status: "ignored", Detail: "Not a payment made (declined, a balance or a top-up)."}
 	}
-	symbol, number := m[1], m[2]
-	if symbol == "" {
-		symbol, number = m[4], m[3]
-	}
-	currency := symbols[symbol]
-	if currency == "" {
-		currency = symbol // an ISO code
-	}
 	amount, ok := minorUnits(number, wallet.CurrencyExponent(currency))
 	if !ok || amount <= 0 {
-		return Read{Status: "unparsed", Detail: "Couldn't read the amount " + m[0] + "."}
+		return Read{Status: "unparsed", Detail: "Couldn't read the amount " + found + "."}
 	}
 
 	p := wallet.Payment{Amount: amount, Currency: currency, Refund: refundRe.MatchString(all), Source: app}
@@ -90,7 +89,7 @@ func Parse(pkg, title, text string) Read {
 	}
 	// The shop is the title, unless the title is the amount ("¥550 at Lawson").
 	switch {
-	case !amountRe.MatchString(title) && title != app:
+	case !hasAmount(title, mine) && title != app:
 		p.Merchant = title
 	default:
 		for _, s := range []string{title, text} {
@@ -230,18 +229,9 @@ func vpass(title, text string) Read {
 	return Read{Status: "payment", Payment: p}
 }
 
-// minorUnits turns "1,280" or "4.50" into an amount in minor units.
-func minorUnits(s string, exponent int) (int64, bool) {
-	whole, frac, _ := strings.Cut(strings.ReplaceAll(s, ",", ""), ".")
-	if len(frac) > exponent {
-		if strings.Trim(frac[exponent:], "0") != "" {
-			return 0, false // more decimals than the currency has
-		}
-		frac = frac[:exponent]
-	}
-	frac += strings.Repeat("0", exponent-len(frac))
-	n, err := strconv.ParseInt(whole+frac, 10, 64)
-	return n, err == nil
+func hasAmount(s, mine string) bool {
+	_, _, found := findAmount(s, mine)
+	return found != ""
 }
 
 // halfWidth turns full-width letters, digits and spaces into ASCII.

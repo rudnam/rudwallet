@@ -29,6 +29,12 @@ export interface Settings {
   currency_exponent: number;
   auto_confirm: boolean;
   default_account_id: number | null;
+  /**
+   * The user chose the currency (or has records in it), rather than kept the
+   * one the server guessed from their language; until then the app asks.
+   * Absent from older servers.
+   */
+  currency_chosen?: boolean;
 }
 
 export type AccountKind = 'cash' | 'bank' | 'credit_card' | 'e_money' | 'savings' | 'other';
@@ -755,7 +761,7 @@ export const api = {
   },
 
   overview: () => request<Overview>('GET', '/api/wallet'),
-  updateSettings: ({ currency, auto_confirm, default_account_id }: Omit<Settings, 'currency_exponent'>) =>
+  updateSettings: ({ currency, auto_confirm, default_account_id }: Omit<Settings, 'currency_exponent' | 'currency_chosen'>) =>
     request<Settings>('PUT', '/api/settings', { currency, auto_confirm, default_account_id }),
 
   createAccount: (a: Omit<Account, 'id' | 'balance'>) => request<Account>('POST', '/api/accounts', a),

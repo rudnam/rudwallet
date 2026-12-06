@@ -65,6 +65,27 @@ The introduction page sends people to the Play Store (**Get it on Google Play**,
 
 A copy installed from the Play Store is signed by Google, so installing `wallet.apk` over it fails; uninstall it first.
 
+### Going to production, worldwide
+
+RudWallet works anywhere: a new wallet's currency is guessed from the phone's region and confirmed on the welcome page (`feature/settings`'s `WelcomeScreen`), Google Wallet's notifications are read in any language and currency, and the Japan-only imports (PayPay, MUFG, Vpass, IC cards) are hidden from wallets not in yen. What's left is in the Play Console:
+
+1. **The closed test**: at least 12 testers opted in for 14 days in a row (a personal account's rule), then Dashboard → *Apply for production*, answering Google's questions about the test.
+2. **Countries**: Test and release → Production → Countries/regions → Add countries/regions → all of them. The closed track has its own list; widen it too, so testers abroad can join.
+3. **App content** (Policy and programs → App content), each answered once:
+   - *Privacy policy*: `https://wallet.rudnam.com/privacy` (`web/privacy.html`; keep it true to what the code does).
+   - *Ads*: none. *Target audience*: 18 and over. *Content rating*: the questionnaire's Utility category, nothing to declare.
+   - *Financial features*: personal finance (budgeting and expense tracking) only; no loans, payments, banking, crypto or trading.
+   - *Data safety*: collected, not shared (service providers don't count), encrypted in transit, deletable on request (in the app, and `https://wallet.rudnam.com/delete-account`), nothing for ads or sold:
+     - Personal info → Email address: account management, required.
+     - Financial info → Purchase history and Other financial info (records, balances, budgets; payment notifications and statement files become records): app functionality, required.
+     - Nothing else: no location, contacts, photos, device IDs or analytics.
+   - *Account deletion*: the same URL.
+4. **Payment notifications** need no declaration form, but Play's policy on prominent disclosure applies: Settings › Payment notifications says what's read and that nothing else leaves the phone *before* opening Android's notification access. Keep it that way.
+5. **Trader status** (EU Digital Services Act): Account details. Not earning from the app: *not a trader*. A trader's address and phone number are shown to everyone in the EU.
+6. **Store listing**: en-US is the default and reaches every country; ja-JP is there too. Add translated listings (Store presence → Translations) where installs come from; the app itself is in English and Japanese.
+
+The demo's sample data is in yen wherever it's opened (`internal/demo`).
+
 ### Updates
 
 The app tells people when a newer APK is out. When it starts, and when it comes back into view (at most hourly), it asks `GET /api/downloads`, where the server reports the `versionCode` it reads from the APK's manifest, and compares it with its own (`UpdateRepository` in `core/data`). If the server's is higher, a banner offers **Update**, which downloads the APK in the phone's browser, or **Later**, which hides it until a still newer build. Every release gets a higher `versionCode` (`version.sh`), so everyone on a build that checks is told.

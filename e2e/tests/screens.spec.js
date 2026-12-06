@@ -1,7 +1,7 @@
 // Screenshots of the main screens at phone and desktop width. They land in
 // e2e/test-results/ (and in CI's artifacts), so you can look at a change
 // without running anything. Add your own screens here.
-const { test, expect, signUp, payPayCard, sendNotifications } = require('./fixtures');
+const { test, expect, signUp, chooseCurrency, payPayCard, sendNotifications } = require('./fixtures');
 
 /** Fills a fresh account with a believable month, through the API. */
 async function seed(page) {
@@ -105,7 +105,11 @@ for (const [name, viewport] of [
     await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
     await shot('1-sign-in');
 
-    await signUp(page);
+    // A new wallet's first question, on the guess from the browser (en-US).
+    await signUp(page, { currency: null });
+    await expect(page.getByRole('dialog', { name: 'Welcome to RudWallet' }).getByLabel('Which currency do you use?')).toHaveValue('USD');
+    await shot('2-currency');
+    await chooseCurrency(page, 'JPY');
     await expect(page.getByLabel('Get set up')).toBeVisible();
     await shot('2-welcome');
     await page.getByLabel('Get set up').getByRole('button', { name: 'Add account' }).click();

@@ -84,7 +84,7 @@ func TestParse(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			r := Parse(tc.pkg, tc.title, tc.text)
+			r := Parse(tc.pkg, tc.title, tc.text, "JPY")
 			if r.Status != tc.status {
 				t.Fatalf("status %q (%s), want %q", r.Status, r.Detail, tc.status)
 			}
@@ -101,7 +101,7 @@ func TestParse(t *testing.T) {
 
 // A PayPay Card payment carries its own time, in Japan time.
 func TestParsePayPayTime(t *testing.T) {
-	r := Parse(pp, "支払いを受け付けました", "お店：Visa国内加盟店\n金額：864円\n日時：2026年10月16日 18:20")
+	r := Parse(pp, "支払いを受け付けました", "お店：Visa国内加盟店\n金額：864円\n日時：2026年10月16日 18:20", "JPY")
 	if want := time.Date(2026, 10, 16, 9, 20, 0, 0, time.UTC); !r.Payment.OccurredAt.Equal(want) {
 		t.Errorf("occurred at %v, want %v", r.Payment.OccurredAt, want)
 	}
@@ -109,7 +109,7 @@ func TestParsePayPayTime(t *testing.T) {
 
 // A card payment abroad is recorded in yen, noting what was charged.
 func TestParsePayPayAbroad(t *testing.T) {
-	r := Parse(pp, "支払いを受け付けました", "お店：Visa海外加盟店\n金額：3,477円（22 USD）\n日時：2026年11月3日 08:09")
+	r := Parse(pp, "支払いを受け付けました", "お店：Visa海外加盟店\n金額：3,477円（22 USD）\n日時：2026年11月3日 08:09", "JPY")
 	if r.Payment.Amount != 3477 || r.Payment.Currency != "JPY" || r.Payment.Note != "Charged 22 USD." {
 		t.Errorf("payment %+v", r.Payment)
 	}
@@ -117,7 +117,7 @@ func TestParsePayPayAbroad(t *testing.T) {
 
 // A billed payment gives only its date: noon that day, Japan time.
 func TestParsePayPayDate(t *testing.T) {
-	r := Parse(pp, "支払いが完了しました", "お店：ソフトバンクM\n金額：7,065円\n日時：2026年10月15日")
+	r := Parse(pp, "支払いが完了しました", "お店：ソフトバンクM\n金額：7,065円\n日時：2026年10月15日", "JPY")
 	if want := time.Date(2026, 10, 15, 3, 0, 0, 0, time.UTC); !r.Payment.OccurredAt.Equal(want) {
 		t.Errorf("occurred at %v, want %v", r.Payment.OccurredAt, want)
 	}
@@ -128,8 +128,118 @@ func TestParsePayPayDate(t *testing.T) {
 
 // A Vpass alert carries its own time, in Japan time.
 func TestParseVpassTime(t *testing.T) {
-	r := Parse(vp, "ご利用のお知らせ", vpassAlert)
+	r := Parse(vp, "ご利用のお知らせ", vpassAlert, "JPY")
 	if want := time.Date(2026, 11, 8, 1, 22, 0, 0, time.UTC); !r.Payment.OccurredAt.Equal(want) {
 		t.Errorf("occurred at %v, want %v", r.Payment.OccurredAt, want)
+	}
+}
+
+// Google Wallet in other countries: in the phone's language and the shop's
+// currency, read for a wallet in mine.
+func TestParseGoogleWalletAbroad(t *testing.T) {
+	tests := []struct {
+		name, mine, title, text string
+		status                  string
+		amount                  int64
+		currency, merchant      string
+		refund                  bool
+	}{
+		{name: "dollars, US wallet", mine: "USD", title: "Target", text: "$12.34 with Visa ••1234",
+			status: "payment", amount: 1234, currency: "USD", merchant: "Target"},
+		{name: "dollars, Canadian wallet", mine: "CAD", title: "Tim Hortons", text: "$4.50 with Visa ••1234",
+			status: "payment", amount: 450, currency: "CAD", merchant: "Tim Hortons"},
+		{name: "dollars, Australian wallet", mine: "AUD", title: "Woolworths", text: "$1,234.50 with Mastercard ••5678",
+			status: "payment", amount: 123450, currency: "AUD", merchant: "Woolworths"},
+		{name: "US dollars named, Canadian wallet", mine: "CAD", title: "Amazon", text: "US$20.00 with Visa ••1234",
+			status: "payment", amount: 2000, currency: "USD", merchant: "Amazon"},
+		{name: "yen, Chinese wallet", mine: "CNY", title: "全家", text: "¥25.50 Visa ••1234",
+			status: "payment", amount: 2550, currency: "CNY", merchant: "全家"},
+		{name: "yen, Japanese wallet", mine: "JPY", title: "Lawson", text: "¥550 with Visa ••1234",
+			status: "payment", amount: 550, currency: "JPY", merchant: "Lawson"},
+		{name: "pesos", mine: "PHP", title: "Jollibee", text: "₱1,250.00 with Visa ••1234",
+			status: "payment", amount: 125000, currency: "PHP", merchant: "Jollibee"},
+		{name: "euros, decimal comma", mine: "EUR", title: "Lidl", text: "12,50 € mit Visa ••1234",
+			status: "payment", amount: 1250, currency: "EUR", merchant: "Lidl"},
+		{name: "euros, thousands with points", mine: "EUR", title: "MediaMarkt", text: "1.234,56 € con Mastercard ••5678",
+			status: "payment", amount: 123456, currency: "EUR", merchant: "MediaMarkt"},
+		{name: "euros, no-break space", mine: "EUR", title: "Fnac", text: "1 234,56 € avec Visa ••1234",
+			status: "payment", amount: 123456, currency: "EUR", merchant: "Fnac"},
+		{name: "zloty", mine: "PLN", title: "Biedronka", text: "45,99 zł Visa ••1234",
+			status: "payment", amount: 4599, currency: "PLN", merchant: "Biedronka"},
+		{name: "kronor, Swedish wallet", mine: "SEK", title: "ICA", text: "250 kr med Visa ••1234",
+			status: "payment", amount: 25000, currency: "SEK", merchant: "ICA"},
+		{name: "kroner, Norwegian wallet", mine: "NOK", title: "Rema 1000", text: "99,90 kr Visa ••1234",
+			status: "payment", amount: 9990, currency: "NOK", merchant: "Rema 1000"},
+		{name: "rupiah, points group thousands", mine: "IDR", title: "Indomaret", text: "Rp 50.000 dengan Visa ••1234",
+			status: "payment", amount: 5000000, currency: "IDR", merchant: "Indomaret"},
+		{name: "dong", mine: "VND", title: "Circle K", text: "45.000 ₫ Visa ••1234",
+			status: "payment", amount: 45000, currency: "VND", merchant: "Circle K"},
+		{name: "rupees", mine: "INR", title: "Swiggy", text: "₹499.00 with Visa ••1234",
+			status: "payment", amount: 49900, currency: "INR", merchant: "Swiggy"},
+		{name: "rand", mine: "ZAR", title: "Checkers", text: "R150.00 with Visa ••1234",
+			status: "payment", amount: 15000, currency: "ZAR", merchant: "Checkers"},
+		{name: "reais", mine: "BRL", title: "Padaria", text: "R$ 12,90 com Visa ••1234",
+			status: "payment", amount: 1290, currency: "BRL", merchant: "Padaria"},
+		{name: "francs, apostrophes", mine: "CHF", title: "Migros", text: "CHF 1'234.50 Visa ••1234",
+			status: "payment", amount: 123450, currency: "CHF", merchant: "Migros"},
+		{name: "dinars, three decimals", mine: "KWD", title: "Sultan Center", text: "KWD 1.250 with Visa ••1234",
+			status: "payment", amount: 1250, currency: "KWD", merchant: "Sultan Center"},
+		{name: "code after", mine: "USD", title: "Shop", text: "Paid 12.00 EUR with Visa ••1234",
+			status: "payment", amount: 1200, currency: "EUR", merchant: "Shop"},
+		{name: "end of a sentence", mine: "USD", title: "Shop", text: "You paid $8.75.",
+			status: "payment", amount: 875, currency: "USD", merchant: "Shop"},
+		{name: "amount in the title", mine: "GBP", title: "£3.20 at Pret A Manger", text: "Visa ••1234",
+			status: "payment", amount: 320, currency: "GBP", merchant: "Pret A Manger"},
+		{name: "a word with an R isn't rand", mine: "ZAR", title: "Bar 150", text: "No payment here",
+			status: "ignored"},
+		{name: "a code that isn't a currency", mine: "USD", title: "Order", text: "ABC 123 shipped",
+			status: "ignored"},
+
+		{name: "spanish refund", mine: "EUR", title: "Zara", text: "Reembolso de 29,95 € a Visa ••1234",
+			status: "payment", amount: 2995, currency: "EUR", merchant: "Zara", refund: true},
+		{name: "german refund", mine: "EUR", title: "Zalando", text: "Erstattung von 49,99 € auf Visa ••1234",
+			status: "payment", amount: 4999, currency: "EUR", merchant: "Zalando", refund: true},
+		{name: "spanish declined", mine: "EUR", title: "Mercadona", text: "Pago de 12,50 € rechazado", status: "ignored"},
+		{name: "portuguese declined", mine: "BRL", title: "Padaria", text: "Pagamento de R$ 12,90 recusado", status: "ignored"},
+		{name: "french declined", mine: "EUR", title: "Carrefour", text: "Paiement de 12,50 € refusé", status: "ignored"},
+		{name: "german declined", mine: "EUR", title: "Rewe", text: "Zahlung über 12,50 € abgelehnt", status: "ignored"},
+		{name: "indonesian failed", mine: "IDR", title: "Alfamart", text: "Pembayaran Rp 25.000 gagal", status: "ignored"},
+		{name: "transit balance, dutch", mine: "EUR", title: "OV-chipkaart", text: "Saldo € 12,40", status: "ignored"},
+		{name: "korean top-up", mine: "KRW", title: "T-money", text: "₩10,000 충전", status: "ignored"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Parse(gw, tc.title, tc.text, tc.mine)
+			if r.Status != tc.status {
+				t.Fatalf("status %q (%s), want %q", r.Status, r.Detail, tc.status)
+			}
+			if tc.status != "payment" {
+				return
+			}
+			p := r.Payment
+			if p.Amount != tc.amount || p.Currency != tc.currency || p.Merchant != tc.merchant || p.Refund != tc.refund {
+				t.Errorf("got %d %s %q refund=%v, want %d %s %q refund=%v",
+					p.Amount, p.Currency, p.Merchant, p.Refund, tc.amount, tc.currency, tc.merchant, tc.refund)
+			}
+		})
+	}
+}
+
+func TestMinorUnits(t *testing.T) {
+	for _, tc := range []struct {
+		in       string
+		exponent int
+		want     int64
+		ok       bool
+	}{
+		{"1,280", 0, 1280, true}, {"4.50", 2, 450, true}, {"12,50", 2, 1250, true}, {"1.234,56", 2, 123456, true},
+		{"1,234.56", 2, 123456, true}, {"1,23,456.00", 2, 12345600, true}, {"1'234.50", 2, 123450, true}, {"50.000", 2, 5000000, true},
+		{"1.250", 3, 1250, true}, {"1,250", 3, 1250000, true}, {"4.5", 2, 450, true}, {"550.00", 0, 550, true},
+		{"550.5", 0, 0, false}, {"1,2,3.4.5", 2, 0, false},
+	} {
+		got, ok := minorUnits(tc.in, tc.exponent)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("minorUnits(%q, %d) = %d %v, want %d %v", tc.in, tc.exponent, got, ok, tc.want, tc.ok)
+		}
 	}
 }

@@ -52,6 +52,7 @@ data class NetworkSettings(
     @SerialName("currency_exponent") val currencyExponent: Int = 0,
     @SerialName("auto_confirm") val autoConfirm: Boolean = false,
     @SerialName("default_account_id") val defaultAccountId: Long? = null,
+    @SerialName("currency_chosen") val currencyChosen: Boolean = true,
 )
 
 @Serializable
@@ -358,7 +359,7 @@ data class NetworkApk(
 )
 
 fun NetworkWallet.asModel() = Wallet(
-    settings = WalletSettings(settings.currency, settings.currencyExponent, settings.autoConfirm, settings.defaultAccountId),
+    settings = WalletSettings(settings.currency, settings.currencyExponent, settings.autoConfirm, settings.defaultAccountId, settings.currencyChosen),
     accounts = accounts.map { Account(it.id, it.name, AccountKind.fromApi(it.kind), it.initialBalance, it.balance, it.color, it.archived) },
     categories = categories.map { it.asModel() },
     reviewCount = reviewCount,

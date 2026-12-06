@@ -6,7 +6,7 @@ import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../cat
 import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type MUFGBalance, skipAccount } from '../../api';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
-import { amountInput, parseAmount } from '../../money';
+import { amountInput, currencyOptions, parseAmount } from '../../money';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
@@ -857,8 +857,6 @@ function CategoryForm({ category, under, onClose }: { category?: Category; under
 
 // ---------- General ----------
 
-const currencies = ['JPY', 'USD', 'EUR', 'GBP', 'PHP', 'KRW', 'CNY', 'TWD', 'AUD', 'CAD', 'SGD', 'HKD', 'THB', 'INR'];
-
 function General() {
   const w = useWallet();
   const [error, setError] = useState('');
@@ -876,8 +874,10 @@ function General() {
       <label className="field">
         {t('Main currency')}
         <select value={w.settings.currency} onChange={(e) => setCurrency(e.target.value)}>
-          {(currencies.includes(w.settings.currency) ? currencies : [w.settings.currency, ...currencies]).map((c) => (
-            <option key={c}>{c}</option>
+          {currencyOptions(w.settings.currency).map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.label}
+            </option>
           ))}
         </select>
       </label>
@@ -934,11 +934,15 @@ const importSources: ImportSourceEntry[] = [
 ];
 
 function Import() {
+  const w = useWallet();
   const [active, setActive] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const selected = importSources.find((s) => s.id === active);
+  // PayPay, MUFG, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
+  const japanOnly = w.settings.currency !== 'JPY';
+  const sources = japanOnly ? importSources.filter((s) => s.id === 'budgetbakers') : importSources;
+  const selected = sources.find((s) => s.id === active);
   const q = query.trim().toLowerCase();
-  const filtered = importSources.filter((s) => {
+  const filtered = sources.filter((s) => {
     if (!q) return true;
     const name = typeof s.name === 'function' ? s.name() : s.name;
     return name.toLowerCase().includes(q) || t(s.hint).toLowerCase().includes(q);
@@ -991,6 +995,11 @@ function Import() {
           <p className="muted small import-empty">{t('No service matches')}</p>
         )}
       </div>
+      {japanOnly && (
+        <p className="muted small">
+          {t('PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.')}
+        </p>
+      )}
       <RecentImports />
     </>
   );

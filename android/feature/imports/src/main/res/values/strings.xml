@@ -239,4 +239,5 @@
     </plurals>
     <string name="feature_imports_rechecking">Counting again for your choices…</string>
     <string name="feature_imports_file_rows">In the file</string>
+    <string name="feature_imports_japan_only">PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.</string>
 </resources>

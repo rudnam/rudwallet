@@ -19,6 +19,7 @@ import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
 import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsSectionRoute
+import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 import com.rudnam.wallet.navigation.TopLevelDestination
@@ -129,6 +130,15 @@ class RudWalletAppState(val navController: NavHostController) {
         val mode = if (signUpNext) "sign-up" else "sign-in"
         signUpNext = false
         navController.navigate(SignInRoute(mode, deleted)) { popUpTo(0) { inclusive = true } }
+    }
+
+    /** The welcome step is up (a new wallet's currency isn't chosen yet). */
+    val onWelcome: Boolean
+        get() = navController.currentBackStackEntry?.destination?.hasRoute<WelcomeRoute>() == true
+
+    /** Only the welcome step: Back leaves the app, rather than skipping it. */
+    fun showWelcome() {
+        if (!onWelcome) navController.navigate(WelcomeRoute) { popUpTo(0) { inclusive = true } }
     }
 
     fun showWallet() {

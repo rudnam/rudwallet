@@ -397,7 +397,13 @@ private fun SetupCard(setup: SetupChecklist, currency: String, openPage: (String
             SetupStep(setup.accountsAdded, R.string.feature_wallet_setup_accounts, R.string.feature_wallet_setup_accounts_detail, R.string.feature_wallet_setup_accounts_action) {
                 openPage("settings?section=accounts")
             }
-            SetupStep(setup.notificationsOn, R.string.feature_wallet_setup_notifications, R.string.feature_wallet_setup_notifications_detail, R.string.feature_wallet_setup_notifications_action) {
+            SetupStep(
+                setup.notificationsOn,
+                R.string.feature_wallet_setup_notifications,
+                // PayPay and Vpass are Japan's; Google Wallet is everywhere.
+                if (currency == "JPY") R.string.feature_wallet_setup_notifications_detail else R.string.feature_wallet_setup_notifications_detail_google,
+                R.string.feature_wallet_setup_notifications_action,
+            ) {
                 openPage("settings?section=notifications")
             }
             SetupStep(setup.budgetSet, R.string.feature_wallet_setup_budget, R.string.feature_wallet_setup_budget_detail, R.string.feature_wallet_setup_budget_action) {

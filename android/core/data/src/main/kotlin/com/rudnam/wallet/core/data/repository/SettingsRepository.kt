@@ -211,6 +211,7 @@ internal suspend fun WalletDao.save(wallet: Wallet) = replaceWallet(
         autoConfirm = wallet.settings.autoConfirm,
         defaultAccountId = wallet.settings.defaultAccountId,
         reviewCount = wallet.reviewCount,
+        currencyChosen = wallet.settings.currencyChosen,
     ),
     wallet.accounts.mapIndexed { i, a -> a.asEntity(i) },
     wallet.categories.mapIndexed { i, c -> c.asEntity(i) },

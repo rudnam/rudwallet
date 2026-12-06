@@ -626,6 +626,14 @@ export const ja = {
 
   // Settings › Currency
   'Main currency': 'メインの通貨',
+  'Google Wallet payments become records by themselves.': 'Googleウォレットでの支払いが自動で記録になります。',
+  'PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.':
+    'PayPay・MUFG・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。',
+  'Welcome to RudWallet': 'RudWalletへようこそ',
+  'Which currency do you use?': 'どの通貨を使いますか？',
+  'Your records are kept in it. You can change it in Settings until you add your first record.':
+    '記録はこの通貨で残ります。最初の記録を追加するまでは、設定から変更できます。',
+  Continue: '続ける',
   "Pick it before adding records; it can't change afterwards.": '記録を追加する前に選んでください。あとから変更できません。',
 
   // Settings › Import

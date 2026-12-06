@@ -1,5 +1,6 @@
 package com.rudnam.wallet.core.database.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -24,6 +25,8 @@ data class WalletEntity(
     val autoConfirm: Boolean,
     val defaultAccountId: Long?,
     val reviewCount: Int,
+    /** Version 4. */
+    @ColumnInfo(defaultValue = "1") val currencyChosen: Boolean = true,
 )
 
 @Entity(tableName = "accounts")
@@ -79,7 +82,7 @@ data class BudgetEntity(
     val amount: Long,
 )
 
-fun WalletEntity.settings() = WalletSettings(currency, currencyExponent, autoConfirm, defaultAccountId)
+fun WalletEntity.settings() = WalletSettings(currency, currencyExponent, autoConfirm, defaultAccountId, currencyChosen)
 
 fun AccountEntity.asModel() = Account(id, name, AccountKind.fromApi(kind), initialBalance, balance, color, archived)
 

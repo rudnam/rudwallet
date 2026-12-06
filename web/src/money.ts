@@ -112,3 +112,34 @@ export function currencySymbol(s: Pick<Settings, 'currency'>): string {
       .find((p) => p.type === 'currency')?.value ?? s.currency,
   );
 }
+
+/**
+ * The currencies a wallet can be in: the ISO 4217 currencies in use, as the
+ * server lists them (internal/wallet/currencies.go; the Android app's
+ * Currencies.kt keeps the same).
+ */
+export const currencyCodes = (
+  'AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY ' +
+  'COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ' +
+  'ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK ' +
+  'MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF ' +
+  'SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS ' +
+  'VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG'
+).split(' ');
+
+/** A currency's name in the app's language ("Philippine Peso"), else its code. */
+export function currencyName(code: string): string {
+  try {
+    return new Intl.DisplayNames([locale()], { type: 'currency' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** The choices for a currency select, by name, with [current] in them even if it isn't listed. */
+export function currencyOptions(current: string): { code: string; label: string }[] {
+  const codes = currencyCodes.includes(current) ? currencyCodes : [current, ...currencyCodes];
+  return codes
+    .map((code) => ({ code, label: `${currencyName(code)} (${code})` }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale()));
+}

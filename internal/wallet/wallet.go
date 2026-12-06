@@ -22,7 +22,11 @@ type Settings struct {
 	Currency string `json:"currency"`
 	// CurrencyExponent is how many decimal places amounts have: an amount of
 	// 1250 is 1250 yen, or 12.50 dollars.
-	CurrencyExponent int    `json:"currency_exponent"`
+	CurrencyExponent int `json:"currency_exponent"`
+	// CurrencyChosen: the user chose the currency (or has records in it),
+	// rather than kept the one guessed from their language. Until then the
+	// app asks them for it.
+	CurrencyChosen   bool   `json:"currency_chosen"`
 	AutoConfirm      bool   `json:"auto_confirm"`
 	DefaultAccountID *int64 `json:"default_account_id"`
 }
@@ -314,19 +318,20 @@ var cashName = map[string]string{"en": "Cash", "ja": "現金"}
 // setUp creates the user's settings, default categories and a Cash account
 // the first time they open the wallet. It is safe to call on every request.
 func (s *Store) setUp(ctx context.Context, userID int64) error {
-	return s.SetUp(ctx, userID, "en")
+	return s.SetUp(ctx, userID, "en", "")
 }
 
 // SetUp is setUp naming the categories and the Cash account in lang ("en"
-// or "ja"), for when the app opens the wallet for the first time, or a demo
-// starts.
-func (s *Store) SetUp(ctx context.Context, userID int64, lang string) error {
+// or "ja"), in currency (empty for the table's default), for when the app
+// opens the wallet for the first time, or a demo starts.
+func (s *Store) SetUp(ctx context.Context, userID int64, lang, currency string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO user_settings (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, userID)
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO user_settings (user_id, currency) VALUES ($1, COALESCE(NULLIF($2, ''), 'JPY')) ON CONFLICT DO NOTHING`, userID, currency)
 	if err != nil {
 		return err
 	}
@@ -392,8 +397,10 @@ func (s *Store) Settings(ctx context.Context, userID int64) (Settings, error) {
 	var st Settings
 	var def sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT currency, auto_confirm, default_account_id FROM user_settings WHERE user_id = $1`, userID).
-		Scan(&st.Currency, &st.AutoConfirm, &def)
+		`SELECT currency, auto_confirm, default_account_id,
+		        currency_chosen OR EXISTS (SELECT 1 FROM transactions t WHERE t.user_id = $1)
+		   FROM user_settings WHERE user_id = $1`, userID).
+		Scan(&st.Currency, &st.AutoConfirm, &def, &st.CurrencyChosen)
 	if def.Valid {
 		st.DefaultAccountID = &def.Int64
 	}
@@ -434,20 +441,9 @@ func (s *Store) UpdateSettings(ctx context.Context, userID int64, st Settings) e
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE user_settings SET currency = $2, auto_confirm = $3, default_account_id = $4 WHERE user_id = $1`,
+		`UPDATE user_settings SET currency = $2, auto_confirm = $3, default_account_id = $4, currency_chosen = true WHERE user_id = $1`,
 		userID, st.Currency, st.AutoConfirm, st.DefaultAccountID); err != nil {
 		return err
 	}
 	return tx.Commit()
-}
-
-// CurrencyExponent is the number of decimal places a currency uses.
-func CurrencyExponent(currency string) int {
-	switch strings.ToUpper(currency) {
-	case "JPY", "KRW", "VND", "CLP", "ISK", "PYG", "UGX", "XAF", "XOF":
-		return 0
-	case "BHD", "KWD", "OMR", "JOD", "TND":
-		return 3
-	}
-	return 2
 }

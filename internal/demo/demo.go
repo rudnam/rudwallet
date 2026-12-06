@@ -25,7 +25,7 @@ func Filler(w *wallet.Store) func(ctx context.Context, userID int64, lang string
 }
 
 func fill(ctx context.Context, w *wallet.Store, userID int64, lang string, now time.Time) error {
-	if err := w.SetUp(ctx, userID, lang); err != nil {
+	if err := w.SetUp(ctx, userID, lang, "JPY"); err != nil { // the sample is in yen
 		return err
 	}
 	s := sample.New(now, months, lang)

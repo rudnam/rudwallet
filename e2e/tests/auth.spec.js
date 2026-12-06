@@ -1,4 +1,4 @@
-const { test, expect, signUp, uniqueEmail, PASSWORD, confirmationLink, resetLink } = require('./fixtures');
+const { test, expect, signUp, chooseCurrency, uniqueEmail, PASSWORD, confirmationLink, resetLink } = require('./fixtures');
 
 test('sign up, sign out and sign in again', async ({ page }) => {
   const email = uniqueEmail();
@@ -8,6 +8,13 @@ test('sign up, sign out and sign in again', async ({ page }) => {
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByText('Total balance')).toBeVisible();
+
+  // A new wallet is asked its currency, starting on the one for the browser's
+  // language and region (en-US here); after that it isn't asked again.
+  const welcome = page.getByRole('dialog', { name: 'Welcome to RudWallet' });
+  await expect(welcome.getByLabel('Which currency do you use?')).toHaveValue('USD');
+  await chooseCurrency(page, 'EUR');
+  await expect(page.locator('.hero-figure')).toHaveText('€0.00');
 
   // Signing out lives at the bottom of Settings, next to who you are.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
@@ -22,6 +29,7 @@ test('sign up, sign out and sign in again', async ({ page }) => {
 
   await page.reload(); // the session survives a reload
   await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Welcome to RudWallet' })).toHaveCount(0);
 });
 
 test('a wrong password shows an error', async ({ page }) => {
@@ -39,6 +47,7 @@ test('a new account is asked to confirm its email, and the emailed link does it'
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
+  await chooseCurrency(page, 'JPY');
   const reminder = page.getByText('Confirm your email: open the link we sent to');
   await expect(reminder).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('confirm-email-reminder.png'), fullPage: true });

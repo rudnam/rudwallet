@@ -83,6 +83,24 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { report(settings.setCurrency(currency)) }
     }
 
+    private val _confirming = MutableStateFlow(false)
+
+    /** The welcome step's currency is being saved. */
+    val confirming: StateFlow<Boolean> = _confirming.asStateFlow()
+
+    /**
+     * The welcome step: saves [currency] even if it's the server's guess, which
+     * marks it chosen; the wallet then comes back with it, and the app moves on.
+     */
+    fun confirmCurrency(currency: String) {
+        if (_confirming.value) return
+        _confirming.value = true
+        viewModelScope.launch {
+            report(settings.setCurrency(currency))
+            _confirming.value = false
+        }
+    }
+
     override fun signOut() {
         viewModelScope.launch { users.signOut() }
     }

@@ -1,11 +1,12 @@
 // The overview: balances, this month's spending, budgets, latest records.
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
 import { withSubcategories } from '../../categories';
-import { api, type Account, type Budget, type Category, type Transaction } from '../../api';
+import { api, errorMessage, type Account, type Budget, type Category, type Transaction } from '../../api';
 import type { BarItem } from '../../components/charts';
 import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionList } from '../../components/TransactionList';
-import { addMonths, daysInMonth, monthStart } from '../../money';
+import { addMonths, currencyOptions, daysInMonth, monthStart } from '../../money';
+import { Dialog } from '../../components/Dialog';
 import { href, openingCard } from '../../router';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { Figure } from '../../components/Figure';
@@ -36,6 +37,7 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
       {records !== null && budgets !== null && !w.me.demo && (
         <SetUp hasRecords={(records ?? []).length > 0} hasBudget={budgets.length > 0} />
       )}
+      {w.settings.currency_chosen === false && !w.me.demo && <WelcomeCurrency />}
 
       <section className="balance" aria-label={t('Total balance')}>
         <span className="balance-head">
@@ -138,6 +140,60 @@ function headline(
   return greeting();
 }
 
+/**
+ * A new wallet's first question: its currency, starting on the server's
+ * guess from the browser's language and region, so most people only press
+ * Continue. Closed without choosing, it asks again next time.
+ */
+function WelcomeCurrency() {
+  const w = useWallet();
+  const [currency, setCurrency] = useState(w.settings.currency);
+  const [closed, setClosed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (closed) return null;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api.updateSettings({ ...w.settings, currency });
+      await w.refresh();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={t('Welcome to RudWallet')} onClose={() => setClosed(true)}>
+      <form className="stack" onSubmit={submit}>
+        <label className="field">
+          {t('Which currency do you use?')}
+          <select value={currency} onChange={(e) => setCurrency(e.target.value)} data-autofocus>
+            {currencyOptions(w.settings.currency).map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted small">{t('Your records are kept in it. You can change it in Settings until you add your first record.')}</p>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <div className="row">
+          <span className="grow" />
+          <button type="submit" disabled={busy}>
+            {t('Continue')}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 const setupDoneKey = 'wallet:setup-dismissed';
 
 /**
@@ -169,7 +225,11 @@ function SetUp({ hasRecords, hasBudget }: { hasRecords: boolean; hasBudget: bool
     {
       done: !!notified,
       title: t('Turn on payment notifications'),
-      detail: t('PayPay and Google Wallet payments become records by themselves.'),
+      // PayPay is Japan's; Google Wallet is everywhere.
+      detail:
+        w.settings.currency === 'JPY'
+          ? t('PayPay and Google Wallet payments become records by themselves.')
+          : t('Google Wallet payments become records by themselves.'),
       action: <a href={href('settings', { section: 'notifications' })}>{t('Set up')}</a>,
     },
     {

@@ -264,4 +264,14 @@
         <item quantity="one">%d suggestion</item>
         <item quantity="other">%d suggestions</item>
     </plurals>
+    <string name="feature_settings_welcome_title">Welcome to RudWallet</string>
+    <string name="feature_settings_welcome_question">Which currency do you use?</string>
+    <string name="feature_settings_welcome_detail">Your records are kept in it. You can change it in Settings until you add your first record.</string>
+    <string name="feature_settings_welcome_continue">Continue</string>
+    <string name="feature_settings_welcome_continue_with">Continue with %s</string>
+    <string name="feature_settings_find_currency">Search currencies</string>
+    <string name="feature_settings_currency_suggested">Suggested</string>
+    <string name="feature_settings_currency_all">All currencies</string>
+    <string name="feature_settings_currency_none">No currency matches “%s”.</string>
+    <string name="feature_settings_notifications_intro_google">Pay with Google Wallet, and the payment appears in Activity moments later.</string>
 </resources>
