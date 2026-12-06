@@ -5,6 +5,7 @@ import com.rudnam.wallet.core.common.WalletDispatchers
 import com.rudnam.wallet.core.data.sync.OutboxScheduler
 import com.rudnam.wallet.core.database.dao.OutboxDao
 import com.rudnam.wallet.core.database.dao.TransactionDao
+import com.rudnam.wallet.core.database.dao.WalletDao
 import com.rudnam.wallet.core.database.model.asEntity
 import com.rudnam.wallet.core.database.model.asModel
 import com.rudnam.wallet.core.database.model.asOutbox
@@ -39,6 +40,8 @@ internal class OfflineFirstRecordRepository @Inject constructor(
     private val scheduler: OutboxScheduler,
     private val clock: Clock,
     private val knownHabits: HabitsCache,
+    private val changes: PendingChanges,
+    private val walletDao: WalletDao,
     @Dispatcher(WalletDispatchers.IO) private val io: CoroutineDispatcher,
 ) : RecordRepository {
     override suspend fun add(input: RecordInput): SaveResult = withContext(io) {
@@ -71,33 +74,53 @@ internal class OfflineFirstRecordRepository @Inject constructor(
             scheduler.schedule()
             return@withContext SaveResult.Queued
         }
+        // Changes waiting go first: this one waits behind them.
+        if (changes.waiting()) return@withContext updateLater(id, input)
         when (val result = attempt { network.updateRecord(id, input.asNetwork()).asModel() }) {
             is Attempt.Done -> {
                 transactionDao.upsert(listOf(result.value.asEntity()))
+                changes.settled(id)
                 SaveResult.Saved(result.value)
             }
-            Attempt.Offline -> SaveResult.Offline
+            Attempt.Offline -> updateLater(id, input)
             is Attempt.Refused -> SaveResult.Refused(result.message)
             Attempt.SignedOut -> SaveResult.SignedOut
         }
+    }
+
+    /** Kept on the phone and sent once there's a connection; a record the phone doesn't have (from a search) needs one now. */
+    private suspend fun updateLater(id: Long, input: RecordInput): SaveResult {
+        val record = changes.current(id) ?: return SaveResult.Offline
+        changes.update(record, input)
+        return SaveResult.Queued
     }
 
     override suspend fun delete(id: Long): SaveResult = withContext(io) {
         if (id < 0) {
             return@withContext if (outboxDao.delete(-id) > 0) SaveResult.Done else SaveResult.SentMeanwhile
         }
+        if (changes.waiting()) return@withContext deleteLater(id)
         when (val result = attempt { network.deleteRecord(id) }) {
             is Attempt.Done -> {
                 transactionDao.delete(id)
+                changes.settled(id)
                 SaveResult.Done
             }
-            Attempt.Offline -> SaveResult.Offline
+            Attempt.Offline -> deleteLater(id)
             is Attempt.Refused -> SaveResult.Refused(result.message)
             Attempt.SignedOut -> SaveResult.SignedOut
         }
     }
 
+    private suspend fun deleteLater(id: Long): SaveResult {
+        val record = changes.current(id) ?: return SaveResult.Offline
+        changes.delete(record)
+        return SaveResult.Done
+    }
+
     override suspend fun restore(id: Long): SaveResult = withContext(io) {
+        // Deleted on the phone and not sent yet: it's simply kept.
+        if (id in changes.cancelDeletes(listOf(id))) return@withContext SaveResult.Done
         when (val result = attempt { network.restoreRecords(listOf(id)) }) {
             // Its place in the lists comes back with the next refresh.
             is Attempt.Done -> SaveResult.Done
@@ -108,7 +131,7 @@ internal class OfflineFirstRecordRepository @Inject constructor(
     }
 
     override suspend fun get(id: Long): Transaction? = withContext(io) {
-        if (id < 0) outboxDao.get(-id)?.asTransaction() else transactionDao.get(id)?.asModel()
+        if (id < 0) outboxDao.get(-id)?.asTransaction() else changes.current(id)
     }
 
     private fun habitsSince() = clock.instant().minus(Duration.ofDays(120))
@@ -165,7 +188,53 @@ internal class OfflineFirstRecordRepository @Inject constructor(
                 Attempt.SignedOut -> return@withContext SyncResult.SignedOut
             }
         }
-        SyncResult.Done
+        sendChanges()
+    }
+
+    /** Changes made offline, in the order they were made; then the balances, which the server works out. */
+    private suspend fun sendChanges(): SyncResult {
+        var sent = false
+        for (change in changes.all().filter { it.error == null }) {
+            val id = change.recordId
+            val result: Attempt<Unit> = when (change.action) {
+                PendingChanges.UPDATE -> attempt { transactionDao.upsert(listOf(network.updateRecord(id!!, changes.recordInput(change)).asModel().asEntity())) }
+                PendingChanges.DELETE -> attempt { network.deleteRecord(id!!) }
+                else -> attempt { network.bulk(changes.bulkChange(change)) }
+            }
+            when (result) {
+                is Attempt.Done -> {
+                    if (change.action != PendingChanges.UPDATE) keep(changes.records(change))
+                    changes.sent(change)
+                    sent = true
+                }
+                is Attempt.Refused -> {
+                    when {
+                        // Deleted elsewhere meanwhile: nothing left to change, or to delete.
+                        result.status == 404 && id != null -> {
+                            transactionDao.delete(id)
+                            changes.sent(change)
+                        }
+                        // The record waits for the user, who can change it again or delete it.
+                        change.action == PendingChanges.UPDATE -> changes.refuse(change, result.message)
+                        // Many at once, refused (a category deleted elsewhere, say): the server's
+                        // records come back with the next refresh.
+                        else -> changes.sent(change)
+                    }
+                    sent = true
+                }
+                Attempt.Offline -> return SyncResult.Offline
+                Attempt.SignedOut -> return SyncResult.SignedOut
+            }
+        }
+        if (sent) runCatching { walletDao.save(network.wallet().asModel()) }.onFailure { if (it is CancellationException) throw it }
+        return SyncResult.Done
+    }
+
+    /** What a change the server took made of these records, kept on the phone until the next refresh. */
+    private suspend fun keep(touched: List<Touched>) {
+        val (gone, changed) = touched.partition { it.after == null }
+        if (gone.isNotEmpty()) transactionDao.deleteAll(gone.map { it.before.id })
+        if (changed.isNotEmpty()) transactionDao.upsert(changed.map { it.after!!.asModel().asEntity() })
     }
 
 
@@ -173,7 +242,7 @@ internal class OfflineFirstRecordRepository @Inject constructor(
         data class Done<T>(val value: T) : Attempt<T>
         data object Offline : Attempt<Nothing>
         data object SignedOut : Attempt<Nothing>
-        data class Refused(val message: String) : Attempt<Nothing>
+        data class Refused(val message: String, val status: Int = 400) : Attempt<Nothing>
     }
 
     /** One request: a refusal (4xx) has a message for the user; anything else is tried again later. */
@@ -186,7 +255,7 @@ internal class OfflineFirstRecordRepository @Inject constructor(
     } catch (e: IOException) {
         Attempt.Offline
     } catch (e: ApiException) {
-        if (e.status in 400..499) Attempt.Refused(e.message) else Attempt.Offline
+        if (e.status in 400..499) Attempt.Refused(e.message, e.status) else Attempt.Offline
     } catch (e: SerializationException) {
         Attempt.Offline
     }

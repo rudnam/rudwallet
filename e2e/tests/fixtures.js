@@ -49,7 +49,10 @@ async function signUp(page, { currency = 'JPY' } = {}) {
 /** Answers a new wallet's welcome dialog with currency. */
 async function chooseCurrency(page, currency) {
   const welcome = page.getByRole('dialog', { name: 'Welcome to RudWallet' });
-  await welcome.getByLabel('Which currency do you use?').selectOption(currency);
+  await welcome.getByRole('button', { name: 'Change' }).click();
+  await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill(currency);
+  await welcome.getByRole('radio', { name: new RegExp(`\\b${currency}\\b`) }).check();
+  await base.expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText(currency);
   await welcome.getByRole('button', { name: 'Continue' }).click();
   await base.expect(welcome).toBeHidden();
 }

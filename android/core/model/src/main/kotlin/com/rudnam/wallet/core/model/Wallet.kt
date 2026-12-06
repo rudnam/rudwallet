@@ -50,17 +50,13 @@ data class Wallet(
     fun withPending(records: List<Transaction>): Wallet {
         if (records.isEmpty()) return this
         val change = HashMap<Long, Long>()
-        for (t in records) {
-            if (!t.confirmed) continue
-            when (t.kind) {
-                TransactionKind.Expense -> change.merge(t.accountId, -t.amount, Long::plus)
-                TransactionKind.Income -> change.merge(t.accountId, t.amount, Long::plus)
-                TransactionKind.Transfer -> {
-                    change.merge(t.accountId, -t.amount, Long::plus)
-                    t.toAccountId?.let { change.merge(it, t.amount, Long::plus) }
-                }
-            }
-        }
+        for (t in records) t.addBalanceEffect(change, 1)
+        return withBalanceChanges(change)
+    }
+
+    /** The wallet with [change] (an amount per account id) added to its accounts' balances. */
+    fun withBalanceChanges(change: Map<Long, Long>): Wallet {
+        if (change.values.all { it == 0L }) return this
         return copy(accounts = accounts.map { a -> change[a.id]?.let { a.copy(balance = a.balance + it) } ?: a })
     }
 

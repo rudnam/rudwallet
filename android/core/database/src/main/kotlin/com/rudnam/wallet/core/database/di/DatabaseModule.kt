@@ -16,7 +16,7 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): WalletDatabase =
-        Room.databaseBuilder(context, WalletDatabase::class.java, "wallet.db").addMigrations(WalletDatabase.MIGRATION_2_3, WalletDatabase.MIGRATION_4_5).build()
+        Room.databaseBuilder(context, WalletDatabase::class.java, "wallet.db").addMigrations(WalletDatabase.MIGRATION_2_3, WalletDatabase.MIGRATION_5_6).build()
 
     @Provides
     fun walletDao(db: WalletDatabase) = db.walletDao()
@@ -32,4 +32,7 @@ object DatabaseModule {
 
     @Provides
     fun answerDao(db: WalletDatabase) = db.answerDao()
+
+    @Provides
+    fun changeDao(db: WalletDatabase) = db.changeDao()
 }

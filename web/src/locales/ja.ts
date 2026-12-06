@@ -631,8 +631,16 @@ export const ja = {
     'PayPay・MUFG・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。',
   'Welcome to RudWallet': 'RudWalletへようこそ',
   'Which currency do you use?': 'どの通貨を使いますか？',
-  'Your records are kept in it. You can change it in Settings until you add your first record.':
-    '記録はこの通貨で残ります。最初の記録を追加するまでは、設定から変更できます。',
+  'One quick question, and your wallet is ready.': 'ひとつだけ質問です。すぐにウォレットの準備ができます。',
+  "From your browser's language": 'ブラウザの言語から',
+  'Your choice': 'あなたの選択',
+  Change: '変更',
+  'You can change it in Settings until your first record.': '最初の記録を追加するまで、設定で変更できます。',
+  'Find a currency': '通貨を検索',
+  'Currencies found': '見つかった通貨',
+  'No currency matches “{q}”.': '「{q}」に一致する通貨はありません。',
+  Suggested: 'おすすめ',
+  'All currencies': 'すべての通貨',
   Continue: '続ける',
   "Pick it before adding records; it can't change afterwards.": '記録を追加する前に選んでください。あとから変更できません。',
 

@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "55bd916891dde5de3add1e6bd6f9318f",
+    "identityHash": "06da9e634d396b6d0b557f2b871d7a4e",
     "entities": [
       {
         "tableName": "wallet",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `currency` TEXT NOT NULL, `currencyExponent` INTEGER NOT NULL, `autoConfirm` INTEGER NOT NULL, `defaultAccountId` INTEGER, `reviewCount` INTEGER NOT NULL, `currencyChosen` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `currency` TEXT NOT NULL, `currencyExponent` INTEGER NOT NULL, `autoConfirm` INTEGER NOT NULL, `defaultAccountId` INTEGER, `reviewCount` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -42,13 +42,6 @@
             "columnName": "reviewCount",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "currencyChosen",
-            "columnName": "currencyChosen",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "1"
           }
         ],
         "primaryKey": {
@@ -450,11 +443,63 @@
             "key"
           ]
         }
+      },
+      {
+        "tableName": "changes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`seq` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `action` TEXT NOT NULL, `recordId` INTEGER, `body` TEXT NOT NULL, `records` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `error` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "seq",
+            "columnName": "seq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "action",
+            "columnName": "action",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordId",
+            "columnName": "recordId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "body",
+            "columnName": "body",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "records",
+            "columnName": "records",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "error",
+            "columnName": "error",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "seq"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '55bd916891dde5de3add1e6bd6f9318f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '06da9e634d396b6d0b557f2b871d7a4e')"
     ]
   }
 }

@@ -12,7 +12,8 @@ test('sign up, sign out and sign in again', async ({ page }) => {
   // A new wallet is asked its currency, starting on the one for the browser's
   // language and region (en-US here); after that it isn't asked again.
   const welcome = page.getByRole('dialog', { name: 'Welcome to RudWallet' });
-  await expect(welcome.getByLabel('Which currency do you use?')).toHaveValue('USD');
+  await expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText('US Dollar');
+  await expect(welcome.locator('.welcome-cards')).toContainText('$182,400.00');
   await chooseCurrency(page, 'EUR');
   await expect(page.locator('.hero-figure')).toHaveText('€0.00');
 

@@ -13,7 +13,18 @@ const CLOSE_VELOCITY = 0.5; // px/ms
 const FLICK_WINDOW = 100; // ms
 
 /** A modal dialog (the native <dialog>, so focus and Escape just work). */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+  className,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Added to the dialog's own class, for a dialog laid out its own way. */
+  className?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ id: number; y: number; dy: number; moves: { t: number; dy: number }[] } | null>(null);
 
@@ -67,7 +78,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={className ? `dialog ${className}` : 'dialog'}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();

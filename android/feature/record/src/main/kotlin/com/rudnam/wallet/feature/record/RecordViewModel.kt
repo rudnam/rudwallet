@@ -251,7 +251,8 @@ class RecordViewModel @Inject constructor(
                             record == null && result == SaveResult.Queued -> RecordEvent.Queued
                             record == null -> RecordEvent.Added(input.amount)
                             record.status == TransactionStatus.Review -> RecordEvent.Confirmed
-                            record.pending != null -> RecordEvent.Queued
+                            // Not on the server yet (the outbox): nothing to put back.
+                            record.id < 0 -> RecordEvent.Queued
                             // Putting the old one back mustn't teach its category to the shop again.
                             else -> RecordEvent.Changed(record.id, record.toInputForUndo())
                         },
@@ -273,7 +274,7 @@ class RecordViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = records.delete(record.id)) {
                 SaveResult.Done -> {
-                    events.send(RecordEvent.Deleted(record.id, restorable = record.pending == null))
+                    events.send(RecordEvent.Deleted(record.id, restorable = record.id > 0))
                     _finished.value = true
                 }
                 else -> fail(result)
