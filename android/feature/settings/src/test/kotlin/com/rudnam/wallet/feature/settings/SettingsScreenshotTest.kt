@@ -118,14 +118,22 @@ class SettingsScreenshotTest {
     fun welcomeJapanese() = shot("welcome-ja") { WelcomeScreen(guessed = "JPY", phone = listOf("JPY"), confirming = false, onContinue = {}) }
 
     @Test
+    fun welcomeChoosing() = shot("welcome-choosing") {
+        WelcomeScreen(guessed = "PHP", phone = listOf("PHP"), confirming = false, onContinue = {}, choosing = true)
+    }
+
+    @Test
     fun welcomeContinuesWithTheChosenCurrency() {
         var continued: String? = null
         compose.setContent { WalletTheme { WelcomeScreen(guessed = "USD", phone = listOf("CAD"), confirming = false, onContinue = { continued = it }) } }
         // The phone's region comes first, over the server's guess.
-        compose.onNodeWithText("Continue with Canadian Dollar").assertExists()
+        compose.onNodeWithText("Canadian Dollar").assertExists()
+        compose.onNodeWithText("Change").performClick()
         compose.onNodeWithText("Search currencies").performTextInput("peso")
         compose.onNodeWithText("Philippine Peso").performClick()
-        compose.onNodeWithText("Continue with Philippine Peso").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Philippine Peso").assertExists()
+        compose.onNodeWithText("Continue").performClick()
         assertEquals("PHP", continued)
     }
 

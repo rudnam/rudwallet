@@ -261,12 +261,16 @@
     </plurals>
     <string name="feature_settings_welcome_title">RudWalletへようこそ</string>
     <string name="feature_settings_welcome_question">どの通貨を使いますか？</string>
-    <string name="feature_settings_welcome_detail">記録はこの通貨で残ります。最初の記録を追加するまでは、設定から変更できます。</string>
     <string name="feature_settings_welcome_continue">続ける</string>
-    <string name="feature_settings_welcome_continue_with">%sで続ける</string>
     <string name="feature_settings_find_currency">通貨を検索</string>
     <string name="feature_settings_currency_suggested">おすすめ</string>
     <string name="feature_settings_currency_all">すべての通貨</string>
     <string name="feature_settings_currency_none">「%s」に一致する通貨はありません。</string>
     <string name="feature_settings_notifications_intro_google">Googleウォレットで支払うと、すぐに明細に届きます。</string>
+    <string name="feature_settings_welcome_subtitle">ひとつだけ答えれば、ウォレットの準備は完了です。</string>
+    <string name="feature_settings_welcome_later">最初の記録を追加するまでは、設定から変更できます。</string>
+    <string name="feature_settings_welcome_from_region">スマホの地域から</string>
+    <string name="feature_settings_welcome_your_choice">選んだ通貨</string>
+    <string name="feature_settings_welcome_change">変更</string>
+    <string name="feature_settings_welcome_choose">通貨を選ぶ</string>
 </resources>
