@@ -115,7 +115,7 @@ for (const [name, viewport] of [
     await expect(welcome.getByRole('radio', { name: /PHP/ })).toBeVisible();
     await shot('2-currency-search');
     await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill('USD');
-    await welcome.getByRole('radio', { name: /USD/ }).check(); // closes the list
+    await welcome.getByRole('radio', { name: /USD/ }).click(); // choosing closes the list
     await chooseCurrency(page, 'JPY');
     await expect(page.getByLabel('Get set up')).toBeVisible();
     await shot('2-welcome');
