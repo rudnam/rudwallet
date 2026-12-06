@@ -98,17 +98,35 @@ class InsightsScreenshotTest {
         days = listOf(DayTotal(LocalDate.of(2026, 10, 1), 60_000, 0)),
     )
 
-    private fun thisMonth(): InsightsUiState.Ready {
+    /** November with nearly everything filed, as a store listing shows it. */
+    private val filed = november.copy(
+        categories = listOf(
+            CategoryTotal(11, CategoryKind.Expense, 31_630, 6),
+            CategoryTotal(10, CategoryKind.Expense, 22_880, 5),
+            CategoryTotal(12, CategoryKind.Expense, 12_100, 4),
+            CategoryTotal(13, CategoryKind.Expense, 7_460, 7),
+            CategoryTotal(null, CategoryKind.Expense, 5_500, 1),
+            CategoryTotal(14, CategoryKind.Income, 280_000, 1),
+        ),
+    )
+
+    /** Budgets the month stays within, so the listing doesn't open on a warning. */
+    private fun storeBudgets(wallet: com.rudnam.wallet.core.model.Wallet) =
+        (if (wallet == SampleWallet.InJapanese.wallet) SampleWallet.InJapanese.budgets else SampleWallet.budgets)
+            .map { it.copy(amount = if (it.categoryId == null) 200_000 else 60_000) }
+
+    private fun thisMonth(store: Boolean = false, wallet: com.rudnam.wallet.core.model.Wallet = SampleWallet.wallet): InsightsUiState.Ready {
         val period = Period.at(Span.Month, today)
+        val stats = if (store) filed else november
         return InsightsUiState.Ready(
-            wallet = SampleWallet.wallet,
+            wallet = wallet,
             period = period,
             accountId = null,
             today = today,
-            stats = november,
-            trend = trend(november, listOf(before, before, before)),
-            ahead = monthAhead(november, SampleWallet.budgets, period, today, SampleWallet.wallet),
-            series = series(period, november),
+            stats = stats,
+            trend = trend(stats, listOf(before, before, before)),
+            ahead = monthAhead(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, period, today, wallet),
+            series = series(period, stats),
             refreshing = false,
             problem = null,
         )
@@ -121,6 +139,16 @@ class InsightsScreenshotTest {
 
     @Test
     fun month() = shot("month")
+
+    // The store listing's screenshots (android/store): 9:16, the English one in
+    // dollars (SampleWallet.World), the Japanese one in yen.
+    @Test
+    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
+    fun store() = shot("store", thisMonth(store = true, wallet = SampleWallet.World.wallet))
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
+    fun storeJapanese() = shot("store-ja", thisMonth(store = true, wallet = SampleWallet.InJapanese.wallet))
 
     /** The whole page at once: the trends and the chart below the fold. */
     @Test

@@ -117,6 +117,15 @@ class SettingsScreenshotTest {
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun welcomeJapanese() = shot("welcome-ja") { WelcomeScreen(guessed = "JPY", phone = listOf("JPY"), confirming = false, onContinue = {}) }
 
+    // The store listing's (android/store), 9:16: any currency, here the euro.
+    @Test
+    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
+    fun storeWelcome() = shot("store-welcome") { WelcomeScreen(guessed = "EUR", phone = listOf("EUR"), confirming = false, onContinue = {}) }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
+    fun storeWelcomeJapanese() = shot("store-welcome-ja") { WelcomeScreen(guessed = "JPY", phone = listOf("JPY"), confirming = false, onContinue = {}) }
+
     @Test
     fun welcomeChoosing() = shot("welcome-choosing") {
         WelcomeScreen(guessed = "PHP", phone = listOf("PHP"), confirming = false, onContinue = {}, choosing = true)

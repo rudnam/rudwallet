@@ -51,11 +51,11 @@ class RecordSheetScreenshotTest {
         override fun delete() {}
     }
 
-    private fun state(form: RecordForm, record: com.rudnam.wallet.core.model.Transaction? = null) = RecordUiState.Ready(
-        wallet = SampleWallet.wallet,
+    private fun state(form: RecordForm, record: com.rudnam.wallet.core.model.Transaction? = null, world: Boolean = false, japanese: Boolean = false) = RecordUiState.Ready(
+        wallet = if (world) SampleWallet.World.wallet else if (japanese) SampleWallet.InJapanese.wallet else SampleWallet.wallet,
         form = form,
         record = record,
-        recentPayees = if (record == null && form.payee.isEmpty()) listOf("Doutor", "Life Supermarket", "Ramen Taro") else emptyList(),
+        recentPayees = if (record == null && form.payee.isEmpty()) listOf("Doutor", "Life Supermarket", "Ramen Taro").map { if (world) SampleWallet.World.payee(it) else it } else emptyList(),
         payeeSuggestions = emptyList(),
         tagSuggestions = listOf("dinner", "trip"),
         busy = false,
@@ -78,6 +78,16 @@ class RecordSheetScreenshotTest {
 
     @Test
     fun new() = shot("new", state(newRecord))
+
+    // The store listing's screenshots (android/store): 9:16, the English one in
+    // dollars (SampleWallet.World), the Japanese one in yen.
+    @Test
+    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
+    fun store() = shot("store", state(newRecord.copy(amount = "12.80"), world = true))
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
+    fun storeJapanese() = shot("store-ja", state(newRecord, japanese = true))
 
     @Test
     fun dark() = shot("new-dark", state(newRecord), dark = true)
