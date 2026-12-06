@@ -2,6 +2,8 @@
 plugins {
     alias(libs.plugins.rudwallet.android.library)
     alias(libs.plugins.rudwallet.hilt)
+    // The changes kept for sending (PendingChanges) are kept as JSON.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android { namespace = "com.rudnam.wallet.core.data" }

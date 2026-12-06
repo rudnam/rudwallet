@@ -32,4 +32,7 @@ object DatabaseModule {
 
     @Provides
     fun answerDao(db: WalletDatabase) = db.answerDao()
+
+    @Provides
+    fun changeDao(db: WalletDatabase) = db.changeDao()
 }
