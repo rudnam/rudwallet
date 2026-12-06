@@ -27,7 +27,10 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The payment apps whose notifications are sent. The server knows the same list (internal/notify). */
+/**
+ * The payment apps whose notifications are sent, with any the user picked
+ * ([PaymentApps]). The server knows the same list (internal/notify).
+ */
 val PAYMENT_APPS = setOf(
     "com.google.android.apps.walletnfcrel", // Google Wallet
     "jp.ne.paypay.android.app", // PayPay
@@ -61,10 +64,10 @@ class PaymentNotificationOutbox @Inject constructor(
 
     /** Keeps a notification; an update of one still waiting replaces it. Old ones go: they're no longer worth recording. */
     @Synchronized
-    fun add(packageName: String, whenMillis: Long, title: String, text: String) {
+    fun add(packageName: String, whenMillis: Long, title: String, text: String, app: String? = null) {
         val cutoff = clock.millis() - MAX_AGE_MS
         val kept = load().filter { it.whenMillis >= cutoff && !(it.packageName == packageName && it.whenMillis == whenMillis) }
-        save((kept + NetworkIncomingNotification(packageName, whenMillis, title, text)).takeLast(MAX_KEPT))
+        save((kept + NetworkIncomingNotification(packageName, whenMillis, title, text, app)).takeLast(MAX_KEPT))
     }
 
     /** How sending went. */

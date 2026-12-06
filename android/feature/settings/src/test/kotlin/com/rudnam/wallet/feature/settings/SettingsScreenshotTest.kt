@@ -16,9 +16,11 @@ import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.PayeeRule
+import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.testing.SampleWallet
+import com.rudnam.wallet.core.testing.TestPaymentApps
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import androidx.compose.ui.test.performTextInput
@@ -209,6 +211,12 @@ class SettingsScreenshotTest {
     private val notificationsActions = object : NotificationsActions {
         override fun setAutoConfirm(on: Boolean) {}
         override fun setDefaultAccount(accountId: Long?) {}
+        override fun findApps() {}
+        override fun pickApp(app: com.rudnam.wallet.core.data.notify.PhoneApp) {}
+        override fun unpickApp(packageName: String) {}
+        override fun forgetLearned(packageName: String) {}
+        override fun startTeaching(notification: PaymentNotification?) {}
+        override fun teach(amount: IntRange, shop: IntRange?, moneyIn: Boolean) {}
     }
     private val claudeActions = object : ClaudeActions {
         override fun create(name: String) {}
@@ -244,6 +252,68 @@ class SettingsScreenshotTest {
     @Config(qualifiers = "ja-w411dp-h1300dp-xxhdpi")
     fun paymentNotificationsJapanese() = shot("notifications-ja") {
         NotificationsScreen(SampleWallet.wallet, access = true, autoConfirm = null, recent = Loadable.Ready(notifications), actions = notificationsActions, onOpenAccess = {}, navigation = navigation)
+    }
+
+    /** A wallet outside Japan, in pesos: its e-wallet's app and the messaging app its bank texts in added. */
+    private val pesos = SampleWallet.wallet.copy(settings = SampleWallet.wallet.settings.copy(currency = "PHP", currencyExponent = 2))
+    private val gcash = PaymentNotification(
+        7, "GCash", "GCash", "You have paid PHP 250.00 to JOLLIBEE FOODS CORP on 12-01-2026 10:22 AM. Ref. No. 1234567890.",
+        SampleWallet.at(14, 10, 22), NotificationStatus.Payment, "", teachable = true, packageName = "com.globe.gcash.android",
+    )
+    private val worldNotifications = listOf(
+        gcash,
+        PaymentNotification(
+            6, "Messages", "BDO", "Your BDO card ending 1234 was used for PHP 1,099.50 at MERCURY DRUG.", SampleWallet.at(13, 18, 5),
+            NotificationStatus.Payment, "", packageName = "com.google.android.apps.messaging",
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "w411dp-h1300dp-xxhdpi")
+    fun paymentNotificationsOtherApps() = shot("notifications-other-apps") {
+        NotificationsScreen(
+            pesos, access = true, autoConfirm = null, recent = Loadable.Ready(worldNotifications), actions = notificationsActions,
+            onOpenAccess = {}, navigation = navigation, picked = TestPaymentApps().installed().take(2),
+            layouts = listOf(NotificationLayout(1, "com.google.android.apps.messaging", "Messages", false, true)),
+        )
+    }
+
+    @Test
+    fun paymentNotificationsAddApp() = shot("notifications-add-app") {
+        NotificationsScreen(
+            pesos, access = true, autoConfirm = null, recent = Loadable.Ready(emptyList()), actions = notificationsActions,
+            onOpenAccess = {}, navigation = navigation, installed = TestPaymentApps().installed(), adding = true,
+        )
+    }
+
+    /** Teach RudWallet this, at each of its three steps: the amount offered, the shop tapped, paid or received. */
+    @Test
+    fun teachAmount() = teachShot("teach-1", 0)
+
+    @Test
+    fun teachShop() = teachShot("teach-2", 1)
+
+    @Test
+    fun teachWay() = teachShot("teach-3", 2)
+
+    @Test
+    @Config(qualifiers = "ja")
+    fun teachJapanese() = shot("teach-ja") {
+        val n = PaymentNotification(
+            8, "楽天銀行", "楽天銀行", "デビットカードのご利用がありました。利用金額：1,280円 利用先：ローソン 利用日時：2026/12/01 10:22",
+            SampleWallet.at(14, 10, 22), NotificationStatus.Ignored, "Doesn't say money was paid or received.", teachable = true,
+        )
+        NotificationsScreen(
+            SampleWallet.wallet, access = true, autoConfirm = null, recent = Loadable.Ready(emptyList()), actions = notificationsActions,
+            onOpenAccess = {}, navigation = navigation, teaching = Teaching(n),
+        )
+    }
+
+    private fun teachShot(name: String, step: Int) = shot(name) {
+        NotificationsScreen(
+            pesos, access = true, autoConfirm = null, recent = Loadable.Ready(emptyList()), actions = notificationsActions,
+            onOpenAccess = {}, navigation = navigation, teaching = Teaching(gcash), teachStep = step,
+        )
     }
 
     /** Reading works, and notifications aren't allowed yet: the way to an alert if it stops. */

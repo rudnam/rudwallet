@@ -59,6 +59,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -71,9 +73,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.data.notify.PhoneApp
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
@@ -86,6 +90,7 @@ import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.NotificationStatus
+import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.Wallet
@@ -328,6 +333,10 @@ internal fun NotificationsDestination(navigation: SettingsNavigation, snackbar: 
     val wallet by viewModel.wallet.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val autoConfirm by viewModel.autoConfirm.collectAsStateWithLifecycle()
+    val picked by viewModel.picked.collectAsStateWithLifecycle()
+    val installed by viewModel.installed.collectAsStateWithLifecycle()
+    val layouts by viewModel.layouts.collectAsStateWithLifecycle()
+    val teaching by viewModel.teaching.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val context = LocalContext.current
     PageMessages(messages, viewModel::messageShown, snackbar)
@@ -339,6 +348,11 @@ internal fun NotificationsDestination(navigation: SettingsNavigation, snackbar: 
         navigation = navigation,
         // Only once reading works: then the alert is for losing it.
         onAllowAlerts = alerts.takeIf { access == true },
+        picked = picked,
+        installed = installed,
+        icon = { pkg -> viewModel.icon(pkg)?.toBitmap(96, 96)?.asImageBitmap() },
+        layouts = layouts,
+        teaching = teaching,
     )
 }
 
@@ -358,7 +372,44 @@ internal fun NotificationsScreen(
     navigation: SettingsNavigation,
     /** Asks to post notifications, so losing access is said with one; null when allowed already. */
     onAllowAlerts: (() -> Unit)? = null,
+    /** The apps added besides the built-in ones. */
+    picked: List<PhoneApp> = emptyList(),
+    /** The phone's apps to pick from, once listed. */
+    installed: List<PhoneApp>? = null,
+    icon: (String) -> ImageBitmap? = { null },
+    /** What the user taught RudWallet of the apps they added. */
+    layouts: List<NotificationLayout> = emptyList(),
+    /** Teach RudWallet this, while open. */
+    teaching: Teaching? = null,
+    /** The Add an app sheet open at first (for screenshots). */
+    adding: Boolean = false,
+    /** Teach RudWallet this opened at this step (for screenshots). */
+    teachStep: Int = 0,
 ) {
+    var addingApp by rememberSaveable { mutableStateOf(adding) }
+    if (addingApp) {
+        AddAppSheet(installed, icon, onPick = {
+            actions.pickApp(it)
+            addingApp = false
+        }, onDismiss = { addingApp = false })
+    }
+    val learned = remember(layouts) { layouts.mapTo(HashSet()) { it.packageName } }
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    picked.firstOrNull { it.packageName == opened }?.let { app ->
+        AppSheet(
+            app, app.packageName in learned, icon,
+            onForget = {
+                actions.forgetLearned(app.packageName)
+                opened = null
+            },
+            onRemove = {
+                actions.unpickApp(app.packageName)
+                opened = null
+            },
+            onDismiss = { opened = null },
+        )
+    }
+    teaching?.let { TeachSheet(it, actions::teach, onDismiss = { actions.startTeaching(null) }, step0 = teachStep) }
     SettingsPage(stringResource(R.string.feature_settings_notifications), navigation) {
         // PayPay and Vpass are Japan's: a wallet in another currency is told of Google Wallet.
         val japan = wallet == null || wallet.settings.currency == "JPY"
@@ -391,6 +442,21 @@ internal fun NotificationsScreen(
             }
         }
         item { Muted(stringResource(R.string.feature_settings_only_payments)) }
+        item { SectionHeader(stringResource(R.string.feature_settings_apps), Modifier.padding(top = 8.dp)) }
+        item {
+            Apps(
+                builtIn = if (japan) builtInApps else builtInApps.take(1),
+                picked = picked,
+                learned = learned,
+                icon = icon,
+                onOpen = { opened = it.packageName },
+                onAdd = {
+                    actions.findApps()
+                    addingApp = true
+                },
+            )
+        }
+        item { Muted(stringResource(R.string.feature_settings_apps_help)) }
         if (wallet != null) {
             item {
                 WalletPanel(Modifier.fillMaxWidth()) {
@@ -421,7 +487,7 @@ internal fun NotificationsScreen(
                 WalletPanel(Modifier.fillMaxWidth()) {
                     val shown = list.take(10)
                     shown.forEachIndexed { i, n ->
-                        NotificationRow(n)
+                        NotificationRow(n, onTeach = { actions.startTeaching(n) }.takeIf { n.teachable })
                         if (i < shown.lastIndex) HorizontalDivider(color = WalletTheme.colors.border)
                     }
                 }
@@ -472,7 +538,7 @@ private fun shortDateTime(at: Instant, skeleton: String = "MMMdjmm"): String {
 }
 
 @Composable
-private fun NotificationRow(n: PaymentNotification) {
+private fun NotificationRow(n: PaymentNotification, onTeach: (() -> Unit)?) {
     val (label, tint) = when (n.status) {
         NotificationStatus.Payment -> R.string.feature_settings_status_payment to WalletTheme.colors.positive
         NotificationStatus.Matched -> R.string.feature_settings_status_matched to WalletTheme.colors.muted
@@ -481,9 +547,15 @@ private fun NotificationRow(n: PaymentNotification) {
     }
     val detail = if (n.detail.isNotEmpty() && n.status != NotificationStatus.Matched) " · " + serverText(n.detail) else ""
     WalletListItem(
-        modifier = Modifier.semantics(mergeDescendants = true) {},
+        modifier = Modifier.semantics(mergeDescendants = true) {}.let { m -> onTeach?.let { m.clickable(onClick = it) } ?: m },
         headline = { Text(n.title.ifEmpty { n.app } + if (n.text.isNotEmpty()) " · ${n.text}" else "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supporting = { Text(shortDateTime(n.postedAt) + " · " + n.app + detail, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supporting = {
+            Column {
+                Text(shortDateTime(n.postedAt) + " · " + n.app + detail, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // An app the user added, read by guesswork or not at all: one tap to teach it.
+                if (onTeach != null) Text(stringResource(R.string.feature_settings_teach), color = WalletTheme.colors.action, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+            }
+        },
         trailing = {
             Text(
                 stringResource(label),

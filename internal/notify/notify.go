@@ -21,6 +21,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/lib/pq"
+
 	"github.com/rudnam/wallet-app/internal/account"
 	"github.com/rudnam/wallet-app/internal/httpx"
 	"github.com/rudnam/wallet-app/internal/wallet"
@@ -34,6 +36,10 @@ type Incoming struct {
 	When  int64  `json:"when"`
 	Title string `json:"title"`
 	Text  string `json:"text"`
+	// App is the app's name on the phone. Only apps the user picked
+	// (Settings › Payment notifications › Other apps) need it; older phones
+	// don't send it.
+	App string `json:"app,omitempty"`
 }
 
 type Notification struct {
@@ -46,8 +52,14 @@ type Notification struct {
 	Status        string    `json:"status"`
 	Detail        string    `json:"detail"`
 	TransactionID *int64    `json:"transaction_id"`
+	// Teachable is set when the user may teach RudWallet how this app words
+	// its payments from this notification (templates.go): it is from an app
+	// they picked, wasn't read by something they taught, and its text is kept.
+	Teachable bool `json:"teachable"`
 	// Duplicate is set when this notification had already been received.
 	Duplicate bool `json:"duplicate,omitempty"`
+
+	templateID *int64
 }
 
 // ---------- Store ----------
@@ -56,16 +68,26 @@ type Store struct{ db *sql.DB }
 
 func NewStore(conn *sql.DB) *Store { return &Store{db: conn} }
 
-const columns = `id, package, title, body, posted_at, status, detail, transaction_id`
+const columns = `id, package, title, body, posted_at, status, detail, transaction_id, app_name, template_id`
 
 func scan(row interface{ Scan(...any) error }) (Notification, error) {
 	var n Notification
-	var tx sql.NullInt64
-	err := row.Scan(&n.ID, &n.Package, &n.Title, &n.Text, &n.PostedAt, &n.Status, &n.Detail, &tx)
+	var tx, tp sql.NullInt64
+	err := row.Scan(&n.ID, &n.Package, &n.Title, &n.Text, &n.PostedAt, &n.Status, &n.Detail, &tx, &n.App, &tp)
 	if tx.Valid {
 		n.TransactionID = &tx.Int64
 	}
-	n.App = apps[n.Package]
+	if tp.Valid {
+		n.templateID = &tp.Int64
+	}
+	if app, ok := apps[n.Package]; ok {
+		n.App = app
+	} else {
+		if n.App == "" {
+			n.App = n.Package
+		}
+		n.Teachable = n.templateID == nil && n.Status != "matched" && (n.Title != "" || n.Text != "")
+	}
 	return n, err
 }
 
@@ -99,14 +121,14 @@ const unfinished = "Could not be processed."
 // more.
 func (s *Store) claim(ctx context.Context, userID int64, key string, in Incoming, at time.Time) (n Notification, ok bool, err error) {
 	n, err = scan(s.db.QueryRowContext(ctx,
-		`INSERT INTO payment_notifications (user_id, dedup_key, package, title, body, posted_at, status, detail)
-		 VALUES ($1, $2, $3, $4, $5, $6, 'unparsed', $7)
+		`INSERT INTO payment_notifications (user_id, dedup_key, package, title, body, posted_at, status, detail, app_name)
+		 VALUES ($1, $2, $3, $4, $5, $6, 'unparsed', $7, $8)
 		 ON CONFLICT (user_id, dedup_key) DO UPDATE SET title = EXCLUDED.title, body = EXCLUDED.body
 		   WHERE payment_notifications.status IN ('ignored', 'unparsed')
 		     AND ((payment_notifications.title, payment_notifications.body) <> (EXCLUDED.title, EXCLUDED.body)
 		       OR (payment_notifications.status = 'unparsed' AND payment_notifications.detail = $7))
 		 RETURNING `+columns,
-		userID, key, clip(in.Package, 200), clip(in.Title, 300), clip(in.Text, 1000), at, unfinished))
+		userID, key, clip(in.Package, 200), clip(in.Title, 300), clip(in.Text, 1000), at, unfinished, clip(in.App, 100)))
 	if errors.Is(err, sql.ErrNoRows) {
 		n, err = scan(s.db.QueryRowContext(ctx,
 			`SELECT `+columns+` FROM payment_notifications WHERE user_id = $1 AND dedup_key = $2`, userID, key))
@@ -140,9 +162,29 @@ func (s *Store) stuck(ctx context.Context, userID int64, now time.Time, limit in
 
 func (s *Store) finish(ctx context.Context, userID int64, n Notification) (Notification, error) {
 	return scan(s.db.QueryRowContext(ctx,
-		`UPDATE payment_notifications SET status = $3, detail = $4, transaction_id = $5
+		`UPDATE payment_notifications SET status = $3, detail = $4, transaction_id = $5, template_id = $6
 		 WHERE user_id = $1 AND id = $2 RETURNING `+columns,
-		userID, n.ID, n.Status, clip(n.Detail, 500), n.TransactionID))
+		userID, n.ID, n.Status, clip(n.Detail, 500), n.TransactionID, n.templateID))
+}
+
+// keepUnread is how long the text of a notification from an app the user
+// picked is kept when it wasn't read as a payment: long enough to teach
+// RudWallet from it (templates.go), and no longer, since such an app (a
+// messaging app) may send things that aren't payments at all.
+const keepUnread = 3 * 24 * time.Hour
+
+// forgetUnread blanks the text of the user's notifications from apps they
+// picked that weren't read as payments, once kept keepUnread.
+func (s *Store) forgetUnread(ctx context.Context, userID int64, now time.Time) error {
+	builtIn := make([]string, 0, len(apps))
+	for pkg := range apps {
+		builtIn = append(builtIn, pkg)
+	}
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE payment_notifications SET title = '', body = ''
+		 WHERE user_id = $1 AND status = 'ignored' AND package <> ALL($2) AND created_at < $3 AND (title <> '' OR body <> '')`,
+		userID, pq.Array(builtIn), now.Add(-keepUnread))
+	return err
 }
 
 func clip(s string, n int) string {
@@ -220,7 +262,10 @@ func (s *Service) process(ctx context.Context, userID int64, n Notification, at 
 	if err != nil {
 		return n, err
 	}
-	r := Parse(n.Package, n.Title, n.Text, st.Currency)
+	r, err := s.read(ctx, userID, &n, st.Currency)
+	if err != nil {
+		return n, err
+	}
 	n.Status, n.Detail = r.Status, r.Detail
 	if r.Status == "payment" {
 		p := r.Payment
@@ -257,6 +302,27 @@ func (s *Service) process(ctx context.Context, userID int64, n Notification, at 
 	return s.store.finish(ctx, userID, n)
 }
 
+// read reads a notification: a built-in app's by its own code (Parse), an
+// app the user picked by what they taught RudWallet of it, newest first,
+// else by general rules (ParseAny). It notes the template that read it.
+func (s *Service) read(ctx context.Context, userID int64, n *Notification, mine string) (Read, error) {
+	if _, known := apps[n.Package]; known {
+		return Parse(n.Package, n.Title, n.Text, mine), nil
+	}
+	n.templateID = nil
+	ts, err := s.store.Templates(ctx, userID, n.Package)
+	if err != nil {
+		return Read{}, err
+	}
+	for _, t := range ts {
+		if r, ok := t.read(n.App, n.Title, n.Text, mine); ok {
+			n.templateID = &t.ID
+			return r, nil
+		}
+	}
+	return ParseAny(n.App, n.Title, n.Text, mine), nil
+}
+
 // ---------- HTTP ----------
 
 // maxBatch is the most notifications one request may carry. The phone sends
@@ -273,6 +339,9 @@ func NewHandler(st *Store, svc *Service) *Handler { return &Handler{store: st, s
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
 	mux.Handle("GET /api/notifications", requireUser(httpx.HandlerFunc(h.recent)))
 	mux.Handle("POST /api/notifications", requireUser(httpx.HandlerFunc(h.receive)))
+	mux.Handle("GET /api/notification-templates", requireUser(httpx.HandlerFunc(h.templates)))
+	mux.Handle("POST /api/notification-templates", requireUser(httpx.HandlerFunc(h.teach)))
+	mux.Handle("DELETE /api/notification-templates/{id}", requireUser(httpx.HandlerFunc(h.forgetTemplate)))
 }
 
 type list struct {
@@ -314,6 +383,9 @@ func (h *Handler) receive(w http.ResponseWriter, r *http.Request) error {
 	}
 	// The phone is online and sending: a good moment to try again any that an error left unfinished.
 	h.service.RetryStuck(r.Context(), userID, time.Now())
+	if err := h.store.forgetUnread(r.Context(), userID, time.Now()); err != nil {
+		slog.Error("payment notifications: forgetting unread ones", "user_id", userID, "err", err)
+	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil
 }

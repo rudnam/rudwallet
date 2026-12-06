@@ -3,6 +3,8 @@ package com.rudnam.wallet.feature.settings
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rudnam.wallet.core.data.notify.PaymentApps
+import com.rudnam.wallet.core.data.notify.PhoneApp
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.SettingsRepository
@@ -10,17 +12,21 @@ import com.rudnam.wallet.core.data.repository.UserRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
 import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
+import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.Wallet
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Something the server sends, as a page shows it: loading, there, or why not. */
@@ -127,14 +133,103 @@ class RulesViewModel @Inject constructor(
 interface NotificationsActions {
     fun setAutoConfirm(on: Boolean)
     fun setDefaultAccount(accountId: Long?)
+
+    /** Lists the phone's apps, to pick one from. */
+    fun findApps()
+    fun pickApp(app: PhoneApp)
+
+    /** Stops reading the app, and forgets what RudWallet learned of it. */
+    fun unpickApp(packageName: String)
+
+    /** Forgets what RudWallet learned of the app: its notifications are read by guesswork again. */
+    fun forgetLearned(packageName: String)
+
+    /** Opens Teach RudWallet this for a notification (null closes it). */
+    fun startTeaching(notification: PaymentNotification?)
+
+    /** [amount] and [shop] are character ranges in the notification's title and text joined by a line break. */
+    fun teach(amount: IntRange, shop: IntRange?, moneyIn: Boolean)
 }
+
+/** Teach RudWallet this, open for [notification]; [problem] is why the last try didn't save. */
+data class Teaching(val notification: PaymentNotification, val busy: Boolean = false, val problem: PageMessage? = null)
 
 @HiltViewModel
 class NotificationsViewModel @Inject constructor(
     wallet: WalletRepository,
     private val settings: SettingsRepository,
+    private val apps: PaymentApps,
 ) : MessagesViewModel(), NotificationsActions {
     val wallet: StateFlow<Wallet?> = wallet.wallet.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The apps picked besides the built-in ones (Other apps). */
+    val picked: StateFlow<List<PhoneApp>> = apps.picked
+
+    /** The phone's apps to pick from, once asked for; those picked already left out. */
+    private val _installed = MutableStateFlow<List<PhoneApp>?>(null)
+    val installed: StateFlow<List<PhoneApp>?> = combine(_installed, apps.picked) { all, picked ->
+        all?.filter { a -> picked.none { it.packageName == a.packageName } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    override fun findApps() {
+        if (_installed.value != null) return
+        viewModelScope.launch { _installed.value = withContext(Dispatchers.IO) { apps.installed() } }
+    }
+
+    override fun pickApp(app: PhoneApp) = apps.pick(app)
+
+    override fun unpickApp(packageName: String) {
+        apps.unpick(packageName)
+        forgetLearned(packageName)
+    }
+
+    override fun forgetLearned(packageName: String) {
+        val forget = _layouts.value.filter { it.packageName == packageName }
+        if (forget.isEmpty()) return
+        viewModelScope.launch {
+            for (l in forget) if (!report(settings.forgetLayout(l.id), null)) return@launch
+            loadLayouts()
+        }
+    }
+
+    /** What the user taught RudWallet of the apps they picked. */
+    private val _layouts = MutableStateFlow<List<NotificationLayout>>(emptyList())
+    val layouts: StateFlow<List<NotificationLayout>> = _layouts.asStateFlow()
+
+    private suspend fun loadLayouts() {
+        (settings.layouts() as? Fetched.Done)?.let { _layouts.value = it.value }
+    }
+
+    private val _teaching = MutableStateFlow<Teaching?>(null)
+    val teaching: StateFlow<Teaching?> = _teaching.asStateFlow()
+
+    override fun startTeaching(notification: PaymentNotification?) {
+        _teaching.value = notification?.let { Teaching(it) }
+    }
+
+    override fun teach(amount: IntRange, shop: IntRange?, moneyIn: Boolean) {
+        val t = _teaching.value?.takeIf { !it.busy } ?: return
+        _teaching.value = t.copy(busy = true, problem = null)
+        viewModelScope.launch {
+            // The server counts characters as Unicode code points; the phone's strings count UTF-16 units.
+            val full = t.notification.title + "\n" + t.notification.text
+            fun points(r: IntRange) = full.codePointCount(0, r.first)..<full.codePointCount(0, r.last + 1)
+            when (val result = settings.teach(t.notification, points(amount), shop?.let(::points), moneyIn)) {
+                ChangeResult.Saved -> {
+                    _teaching.value = null
+                    post(PageMessage.Said(R.string.feature_settings_learned, t.notification.app))
+                    _recent.value = settings.notifications().loadable()
+                    loadLayouts()
+                }
+                ChangeResult.Offline -> _teaching.value = t.copy(problem = PageMessage.Offline)
+                is ChangeResult.Refused -> _teaching.value = t.copy(problem = PageMessage.Refused(result.message))
+                ChangeResult.SignedOut -> _teaching.value = null
+            }
+        }
+    }
+
+    /** The app's icon, if the phone has it. */
+    fun icon(packageName: String) = apps.icon(packageName)
 
     private val _recent = MutableStateFlow<Loadable<List<PaymentNotification>>>(Loadable.Loading)
     val recent: StateFlow<Loadable<List<PaymentNotification>>> = _recent.asStateFlow()
@@ -145,6 +240,7 @@ class NotificationsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { _recent.value = settings.notifications().loadable() }
+        viewModelScope.launch { loadLayouts() }
     }
 
     override fun setAutoConfirm(on: Boolean) {
