@@ -130,7 +130,7 @@ class TestInsightsRepository(private val wallet: TestWalletRepository? = null) :
     val updated = mutableListOf<Pair<Long, com.rudnam.wallet.core.model.BudgetInput>>()
     val deleted = mutableListOf<Long>()
 
-    override fun seen(query: com.rudnam.wallet.core.data.repository.StatsQuery) = seen[query]
+    override suspend fun seen(query: com.rudnam.wallet.core.data.repository.StatsQuery) = seen[query]
 
     override suspend fun stats(query: com.rudnam.wallet.core.data.repository.StatsQuery): com.rudnam.wallet.core.data.repository.StatsResult {
         asked += query

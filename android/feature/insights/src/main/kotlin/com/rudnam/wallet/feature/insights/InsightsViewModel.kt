@@ -175,7 +175,7 @@ class InsightsViewModel @Inject constructor(
         val queries = queries(sel)
         // The month going on: its subscriptions and bills, for where it's heading.
         if (sel.period.span == Span.Month && sel.period.ongoing(today)) viewModelScope.launch { recurring.refresh(clock.zone) }
-        val seen = queries.map(insights::seen)
+        val seen = queries.map { insights.seen(it) }
         val shown = if (seen.all { it != null }) seen.filterNotNull() else null
         emit(Loaded(sel, shown?.first(), shown?.drop(1), problem = null, refreshing = userAsked))
         if (userAsked) refreshWallet()

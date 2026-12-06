@@ -25,7 +25,7 @@ data class WalletEntity(
     val autoConfirm: Boolean,
     val defaultAccountId: Long?,
     val reviewCount: Int,
-    /** Version 4. */
+    /** Version 5. */
     @ColumnInfo(defaultValue = "1") val currencyChosen: Boolean = true,
 )
 

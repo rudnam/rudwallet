@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "17ac6174bd0d773e2f33e8bfba251857",
+    "identityHash": "e36db4b63543d104a58d7a4b8d687d0b",
     "entities": [
       {
         "tableName": "wallet",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `currency` TEXT NOT NULL, `currencyExponent` INTEGER NOT NULL, `autoConfirm` INTEGER NOT NULL, `defaultAccountId` INTEGER, `reviewCount` INTEGER NOT NULL, `currencyChosen` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `currency` TEXT NOT NULL, `currencyExponent` INTEGER NOT NULL, `autoConfirm` INTEGER NOT NULL, `defaultAccountId` INTEGER, `reviewCount` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -42,13 +42,6 @@
             "columnName": "reviewCount",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "currencyChosen",
-            "columnName": "currencyChosen",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "1"
           }
         ],
         "primaryKey": {
@@ -420,11 +413,41 @@
             "localId"
           ]
         }
+      },
+      {
+        "tableName": "answers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `body` TEXT NOT NULL, `savedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "body",
+            "columnName": "body",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "savedAt",
+            "columnName": "savedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '17ac6174bd0d773e2f33e8bfba251857')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e36db4b63543d104a58d7a4b8d687d0b')"
     ]
   }
 }
