@@ -6,11 +6,13 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.rudnam.wallet.core.database.dao.AnswerDao
 import com.rudnam.wallet.core.database.dao.BudgetDao
 import com.rudnam.wallet.core.database.dao.OutboxDao
 import com.rudnam.wallet.core.database.dao.TransactionDao
 import com.rudnam.wallet.core.database.dao.WalletDao
 import com.rudnam.wallet.core.database.model.AccountEntity
+import com.rudnam.wallet.core.database.model.AnswerEntity
 import com.rudnam.wallet.core.database.model.BudgetEntity
 import com.rudnam.wallet.core.database.model.CategoryEntity
 import com.rudnam.wallet.core.database.model.OutboxEntity
@@ -27,11 +29,14 @@ import com.rudnam.wallet.core.database.model.WalletEntity
 @Database(
     entities = [
         WalletEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class, BudgetEntity::class,
-        OutboxEntity::class,
+        OutboxEntity::class, AnswerEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)], // 2: the outbox
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // 2: the outbox
+        AutoMigration(from = 3, to = 4), // 4: the server's answers (Insights, recurring)
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class WalletDatabase : RoomDatabase() {
@@ -51,4 +56,6 @@ abstract class WalletDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
 
     abstract fun outboxDao(): OutboxDao
+
+    abstract fun answerDao(): AnswerDao
 }

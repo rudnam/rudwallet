@@ -2,13 +2,20 @@ package com.rudnam.wallet.core.data.repository
 
 import com.rudnam.wallet.core.common.Dispatcher
 import com.rudnam.wallet.core.common.WalletDispatchers
+import com.rudnam.wallet.core.database.dao.AnswerDao
+import com.rudnam.wallet.core.database.model.AnswerEntity
 import com.rudnam.wallet.core.model.RecurringInput
 import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
+import com.rudnam.wallet.core.network.model.NetworkRecurringOverview
 import com.rudnam.wallet.core.network.model.asModel
 import com.rudnam.wallet.core.network.model.asNetwork
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import java.time.Clock
 import java.time.ZoneId
 import javax.inject.Inject
 
@@ -16,12 +23,12 @@ import javax.inject.Inject
  * Recurring payments: subscriptions, bills and income the server finds in
  * the records and works out (their payments, next due date, what's still to
  * come this month). Like stats, the answer is worked out from every record
- * each time, so it isn't kept in the database: the last one is kept in
- * memory ([StatsCache.recurring]), to show at once while it's asked again.
+ * each time; the server's last answer is kept in the database, to show at
+ * once, offline too, while it's asked again.
  */
 interface RecurringRepository {
-    /** The last answer since the app started, or null; it changes as the server answers. */
-    val overview: StateFlow<RecurringOverview?>
+    /** The server's last answer, or null if it never answered (since signing in); it changes as the server answers. */
+    val overview: Flow<RecurringOverview?>
 
     /** Asks the server again, with dates in [zone]. */
     suspend fun refresh(zone: ZoneId): Fetched<RecurringOverview>
@@ -38,13 +45,24 @@ interface RecurringRepository {
 
 internal class ServerRecurringRepository @Inject constructor(
     private val network: WalletNetworkDataSource,
-    private val cache: StatsCache,
+    private val answers: AnswerDao,
+    private val json: Json,
+    private val clock: Clock,
     @Dispatcher(WalletDispatchers.IO) private val io: CoroutineDispatcher,
 ) : RecurringRepository {
-    override val overview: StateFlow<RecurringOverview?> get() = cache.recurring
+    override val overview: Flow<RecurringOverview?> = answers.observe(KEY).distinctUntilChanged().map { body ->
+        body?.let { runCatching { json.decodeFromString<NetworkRecurringOverview>(it).asModel() }.getOrNull() }
+    }
 
-    override suspend fun refresh(zone: ZoneId): Fetched<RecurringOverview> =
-        fetch(io) { network.recurring(zone.id).asModel() }.also { if (it is Fetched.Done) cache.recurring.value = it.value }
+    override suspend fun refresh(zone: ZoneId): Fetched<RecurringOverview> = fetch(io) {
+        val answer = network.recurring(zone.id)
+        answers.save(AnswerEntity(KEY, json.encodeToString(answer), clock.millis()))
+        answer.asModel()
+    }
+
+    private companion object {
+        const val KEY = "recurring"
+    }
 
     override suspend fun create(input: RecurringInput) = change(io) { network.createRecurring(input.asNetwork()) }
 

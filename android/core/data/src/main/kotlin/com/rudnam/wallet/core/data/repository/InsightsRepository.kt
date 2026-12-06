@@ -2,23 +2,26 @@ package com.rudnam.wallet.core.data.repository
 
 import com.rudnam.wallet.core.common.Dispatcher
 import com.rudnam.wallet.core.common.WalletDispatchers
+import com.rudnam.wallet.core.database.dao.AnswerDao
 import com.rudnam.wallet.core.database.dao.BudgetDao
+import com.rudnam.wallet.core.database.model.AnswerEntity
 import com.rudnam.wallet.core.database.model.asEntity
 
 import com.rudnam.wallet.core.model.BudgetInput
-import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.SignedOutException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
+import com.rudnam.wallet.core.network.model.NetworkStats
 import com.rudnam.wallet.core.network.model.asModel
 import com.rudnam.wallet.core.network.model.asNetwork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import java.io.IOException
+import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
@@ -41,13 +44,14 @@ sealed interface StatsResult {
 
 /**
  * Insights' figures and the budgets. Stats are totals the server works out
- * over any period, so they aren't kept in the database: the answers seen
- * since the app started are kept in memory, to show at once while they're
+ * over any period, so the phone can't work them out from the records it
+ * has: the server's last answer for each period is kept in the database
+ * (the most recent [KEPT_STATS]), to show at once, offline too, while it's
  * asked for again. Budgets are kept in the database (WalletRepository.budgets).
  */
 interface InsightsRepository {
-    /** The last answer for [query] since the app started, or null. */
-    fun seen(query: StatsQuery): Stats?
+    /** The last answer for [query], or null if it was never asked (or not since signing in). */
+    suspend fun seen(query: StatsQuery): Stats?
 
     suspend fun stats(query: StatsQuery): StatsResult
 
@@ -58,17 +62,14 @@ interface InsightsRepository {
     suspend fun deleteBudget(id: Long): ChangeResult
 }
 
-/**
- * Stats seen since the app started, the most recent few, and the last
- * answer about recurring payments; emptied when someone signs out.
- */
+/** How many periods' stats the database keeps. */
+private const val KEPT_STATS = 96
+
+/** Stats asked for since the app started, the most recent few, so stepping back and forth needs no database read; emptied when someone signs out. */
 @Singleton
 class StatsCache @Inject constructor() {
-    /** The last GET /api/recurring answer (RecurringRepository). */
-    val recurring = MutableStateFlow<RecurringOverview?>(null)
-
     private val entries = object : LinkedHashMap<StatsQuery, Stats>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<StatsQuery, Stats>) = size > 96
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<StatsQuery, Stats>) = size > KEPT_STATS
     }
 
     @Synchronized
@@ -82,22 +83,33 @@ class StatsCache @Inject constructor() {
     @Synchronized
     fun clear() {
         entries.clear()
-        recurring.value = null
     }
 }
+
+private fun StatsQuery.key() = "stats:${from.toEpochMilli()}:${to.toEpochMilli()}:${zone.id}:${accountId ?: ""}"
 
 internal class ServerInsightsRepository @Inject constructor(
     private val network: WalletNetworkDataSource,
     private val budgetDao: BudgetDao,
     private val cache: StatsCache,
+    private val answers: AnswerDao,
+    private val json: Json,
+    private val clock: Clock,
     @Dispatcher(WalletDispatchers.IO) private val io: CoroutineDispatcher,
 ) : InsightsRepository {
-    override fun seen(query: StatsQuery): Stats? = cache[query]
+    override suspend fun seen(query: StatsQuery): Stats? = cache[query] ?: withContext(io) {
+        answers.get(query.key())
+            ?.let { body -> runCatching { json.decodeFromString<NetworkStats>(body).asModel() }.getOrNull() }
+            ?.also { cache[query] = it }
+    }
 
     override suspend fun stats(query: StatsQuery): StatsResult = withContext(io) {
         try {
-            val stats = network.stats(query.from, query.to, query.zone.id, query.accountId).asModel()
+            val answer = network.stats(query.from, query.to, query.zone.id, query.accountId)
+            val stats = answer.asModel()
             cache[query] = stats
+            answers.save(AnswerEntity(query.key(), json.encodeToString(answer), clock.millis()))
+            answers.trim("stats:", KEPT_STATS)
             StatsResult.Done(stats)
         } catch (e: CancellationException) {
             throw e
