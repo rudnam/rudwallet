@@ -73,6 +73,26 @@ func TestTemplates(t *testing.T) {
 			nexts: []next{{"Monoprix", "−32,10 € · Karte ••1234", "payment", 3210, "EUR", "Monoprix"}},
 		},
 		{
+			// A messaging app: the title is who texted. A friend's message worded alike isn't the bank's.
+			name: "a bank's text message", mine: "PHP",
+			title: "BDO", text: "Your BDO card ending 1234 was used for PHP 1,099.50 at MERCURY DRUG.",
+			amount: "PHP 1,099.50", shop: "MERCURY DRUG",
+			nexts: []next{
+				{"BDO", "Your BDO card ending 1234 was used for PHP 85.00 at 7-ELEVEN.", "payment", 8500, "PHP", "7-ELEVEN"},
+				{"Sam", "Your BDO card ending 1234 was used for PHP 85.00 at 7-ELEVEN.", "", 0, "", ""},
+			},
+		},
+		{
+			// The amount first: it must come first in the next ones too.
+			name: "amount first", mine: "USD",
+			title: "$4.50 at Corner Café", text: "Visa ••1234",
+			amount: "$4.50", shop: "Corner Café",
+			nexts: []next{
+				{"$12.00 at Noodle Bar", "Visa ••1234", "payment", 1200, "USD", "Noodle Bar"},
+				{"Balance $1,000.00 at Noodle Bar", "Visa ••1234", "", 0, "", ""},
+			},
+		},
+		{
 			name: "declined, worded the same", mine: "USD",
 			title: "Chase", text: "A $12.00 transaction at Corner Store was approved.",
 			amount: "$12.00", shop: "Corner Store",

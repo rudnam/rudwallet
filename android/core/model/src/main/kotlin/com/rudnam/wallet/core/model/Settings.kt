@@ -50,6 +50,8 @@ data class PaymentNotification(
     val detail: String,
     /** From an app the user picked, and not read by what they taught RudWallet: they may teach it from this one. */
     val teachable: Boolean = false,
+    /** Read by what the user taught RudWallet of its app. */
+    val learned: Boolean = false,
     /** The app's package, as the phone knows it. */
     val packageName: String = "",
 )

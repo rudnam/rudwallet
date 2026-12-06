@@ -724,7 +724,7 @@ func TestTeachingAnApp(t *testing.T) {
 	}
 	next := post(t, c, notify.Incoming{Package: app, App: "楽天銀行", When: when.Add(time.Hour).UnixMilli(), Title: "楽天銀行",
 		Text: "デビットカードのご利用がありました。利用金額：3,450円 利用先：ユニクロ 利用日時：2026/12/01 11:22"})
-	if next[0].Status != "payment" || next[0].Teachable {
+	if next[0].Status != "payment" {
 		t.Fatalf("next %+v", next[0])
 	}
 	for _, r := range records(t, c) {
@@ -733,19 +733,43 @@ func TestTeachingAnApp(t *testing.T) {
 		}
 	}
 
+	// Read wrong, it is taught again from that notification: the new one takes the old one's place.
+	if !next[0].Teachable {
+		t.Errorf("one a template read can't be taught again: %+v", next[0])
+	}
+	again := []rune(next[0].Title + "\n" + next[0].Text)
+	idx := func(s string) []int {
+		r := []rune(s)
+		for i := range again {
+			if i+len(r) <= len(again) && string(again[i:i+len(r)]) == s {
+				return []int{i, i + len(r)}
+			}
+		}
+		t.Fatalf("%q not in it", s)
+		return nil
+	}
+	if code := c.do("POST", "/api/notification-templates", map[string]any{"notification_id": next[0].ID, "amount": idx("3,450円")}, nil); code != 200 {
+		t.Fatalf("teach again: %d", code)
+	}
+
 	var list struct{ Templates []notify.Template }
 	c.do("GET", "/api/notification-templates", nil, &list)
 	if len(list.Templates) != 1 {
 		t.Fatalf("templates %+v", list)
 	}
+	current := list.Templates[0].ID
 	other.do("GET", "/api/notification-templates", nil, &list)
 	if len(list.Templates) != 0 {
 		t.Errorf("another user's templates %+v", list)
 	}
-	if code := other.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", taught.Template.ID), nil, nil); code != 404 {
+	if code := other.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", current), nil, nil); code != 404 {
 		t.Errorf("another user deletes: %d", code)
 	}
-	if code := c.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", taught.Template.ID), nil, nil); code != 204 {
+	// The first one was replaced when taught again; the one now is deleted.
+	if code := c.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", taught.Template.ID), nil, nil); code != 404 {
+		t.Errorf("the replaced one: %d", code)
+	}
+	if code := c.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", current), nil, nil); code != 204 {
 		t.Errorf("delete: %d", code)
 	}
 }

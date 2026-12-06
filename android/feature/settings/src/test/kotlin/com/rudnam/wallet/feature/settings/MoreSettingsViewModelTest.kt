@@ -110,6 +110,14 @@ class MoreSettingsViewModelTest {
     }
 
     @Test
+    fun `on a phone with no apps added, the apps taught before come back`() = runTest {
+        val apps = TestPaymentApps()
+        settings.layouts += com.rudnam.wallet.core.model.NotificationLayout(1, "com.globe.gcash.android", "GCash", false, true)
+        val vm = NotificationsViewModel(wallet, settings, apps)
+        assertEquals(listOf("GCash"), vm.picked.first { it.isNotEmpty() }.map { it.label })
+    }
+
+    @Test
     fun `a notification is cut into pieces to tap, a word, a number, a mark`() {
         val full = "GCash\n利用金額：1,280円 利用先：ローソン. Paid PHP 250.00 to JOLLIBEE"
         assertEquals(

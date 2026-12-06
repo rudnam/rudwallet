@@ -487,7 +487,7 @@ internal fun NotificationsScreen(
                 WalletPanel(Modifier.fillMaxWidth()) {
                     val shown = list.take(10)
                     shown.forEachIndexed { i, n ->
-                        NotificationRow(n, onTeach = { actions.startTeaching(n) }.takeIf { n.teachable })
+                        NotificationRow(n, onTeach = { actions.startTeaching(n) }.takeIf { n.teachable }, offerTeach = n.teachable && !n.learned)
                         if (i < shown.lastIndex) HorizontalDivider(color = WalletTheme.colors.border)
                     }
                 }
@@ -538,7 +538,7 @@ private fun shortDateTime(at: Instant, skeleton: String = "MMMdjmm"): String {
 }
 
 @Composable
-private fun NotificationRow(n: PaymentNotification, onTeach: (() -> Unit)?) {
+private fun NotificationRow(n: PaymentNotification, onTeach: (() -> Unit)?, offerTeach: Boolean) {
     val (label, tint) = when (n.status) {
         NotificationStatus.Payment -> R.string.feature_settings_status_payment to WalletTheme.colors.positive
         NotificationStatus.Matched -> R.string.feature_settings_status_matched to WalletTheme.colors.muted
@@ -553,7 +553,8 @@ private fun NotificationRow(n: PaymentNotification, onTeach: (() -> Unit)?) {
             Column {
                 Text(shortDateTime(n.postedAt) + " · " + n.app + detail, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 // An app the user added, read by guesswork or not at all: one tap to teach it.
-                if (onTeach != null) Text(stringResource(R.string.feature_settings_teach), color = WalletTheme.colors.action, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                // One read by what was taught can be tapped to teach again, without saying so on every row.
+                if (offerTeach) Text(stringResource(R.string.feature_settings_teach), color = WalletTheme.colors.action, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
             }
         },
         trailing = {

@@ -294,6 +294,7 @@ data class NetworkNotification(
     val status: String = "unparsed",
     val detail: String = "",
     val teachable: Boolean = false,
+    val learned: Boolean = false,
 )
 
 @Serializable
@@ -451,6 +452,7 @@ fun NetworkNotification.asModel() = PaymentNotification(
     status = NotificationStatus.fromApi(status),
     detail = detail,
     teachable = teachable,
+    learned = learned,
     packageName = packageName,
 )
 

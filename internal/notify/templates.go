@@ -38,7 +38,14 @@ type Template struct {
 	CreatedAt time.Time `json:"created_at"`
 
 	amountBefore, amountAfter string
-	shopBefore, shopAfter     *string
+	// amountFirst: everything before the amount was kept, so it must come
+	// first in the app's next notifications too ("¥550 at Lawson").
+	amountFirst           bool
+	shopBefore, shopAfter *string
+	// title, when neither the amount nor the shop is in it: the app's next
+	// notifications must have that title, numbers aside. In a messaging app
+	// it is who texted, so a friend's message isn't read as the bank's.
+	title *string
 }
 
 // Taught is what the user tapped in a notification: rune offsets into its
@@ -90,7 +97,7 @@ func learn(n Notification, t Taught, mine string) (Template, error) {
 	}
 	tp := Template{Package: n.Package, App: n.App, MoneyIn: t.MoneyIn}
 	// What is kept on each side of the amount stops at the shop, and the other way round.
-	aFrom, aTo := 0, len(full)
+	aFrom, aTo, shopStart := 0, len(full), 0
 	if t.Shop != nil {
 		s, e, ok := span(t.Shop)
 		if !ok || (s < found.end && found.start < e) {
@@ -110,8 +117,13 @@ func learn(n Notification, t Taught, mine string) (Template, error) {
 		}
 		b, a := before(full[sFrom:s]), after(full[e:sTo])
 		tp.shopBefore, tp.shopAfter, tp.Shop = &b, &a, true
+		shopStart = s
 	}
 	tp.amountBefore, tp.amountAfter = before(full[aFrom:found.start]), after(full[found.end:aTo])
+	tp.amountFirst = aFrom == 0 && tp.amountBefore == full[:found.start]
+	if title := halfWidth(n.Title); found.start > len(title) && (tp.shopBefore == nil || shopStart > len(title)) {
+		tp.title = &title
+	}
 	return tp, nil
 }
 
@@ -178,12 +190,16 @@ func pattern(s string) string {
 
 // field finds what stands between before and after in s: (?s) so the text
 // kept may run over a line break; the field itself stays on one line.
-func field(s, before, after, what string, lineEnd bool) (string, bool) {
+func field(s, before, after, what string, first, lineEnd bool) (string, bool) {
 	end := pattern(after)
 	if after == "" && lineEnd {
 		end = `[^\S\n]*(?:\n|$)`
 	}
-	re, err := regexp.Compile(`(?s)` + pattern(before) + `(` + what + `)` + end)
+	start := ""
+	if first {
+		start = `^`
+	}
+	re, err := regexp.Compile(`(?s)` + start + pattern(before) + `(` + what + `)` + end)
 	if err != nil {
 		return "", false
 	}
@@ -196,9 +212,12 @@ func field(s, before, after, what string, lineEnd bool) (string, bool) {
 
 // read reads a notification by the template, if it is worded the same way.
 func (tp Template) read(app, title, text, mine string) (Read, bool) {
+	if tp.title != nil && !regexp.MustCompile(`^`+pattern(*tp.title)+`$`).MatchString(halfWidth(title)) {
+		return Read{}, false
+	}
 	full := halfWidth(title + "\n" + text)
 	// The amount is found by its own pattern, so needs nothing after it.
-	found, ok := field(full, tp.amountBefore, tp.amountAfter, amountRe.String(), false)
+	found, ok := field(full, tp.amountBefore, tp.amountAfter, amountRe.String(), tp.amountFirst, false)
 	if !ok {
 		return Read{}, false
 	}
@@ -215,7 +234,7 @@ func (tp Template) read(app, title, text, mine string) (Read, bool) {
 	}
 	p := wallet.Payment{Amount: amount, Currency: cur, Refund: tp.MoneyIn, Source: app}
 	if tp.shopBefore != nil {
-		if shop, ok := field(full, *tp.shopBefore, *tp.shopAfter, `[^\n]{1,80}?`, true); ok && !hasAmount(shop, mine) {
+		if shop, ok := field(full, *tp.shopBefore, *tp.shopAfter, `[^\n]{1,80}?`, false, true); ok && !hasAmount(shop, mine) {
 			p.Merchant = shop
 		}
 	}
@@ -224,14 +243,17 @@ func (tp Template) read(app, title, text, mine string) (Read, bool) {
 
 // ---------- Store ----------
 
-const templateColumns = `id, package, app_name, money_in, created_at, amount_before, amount_after, shop_before, shop_after`
+const templateColumns = `id, package, app_name, money_in, created_at, amount_before, amount_after, amount_first, shop_before, shop_after, title`
 
 func scanTemplate(row interface{ Scan(...any) error }) (Template, error) {
 	var t Template
-	var sb, sa sql.NullString
-	err := row.Scan(&t.ID, &t.Package, &t.App, &t.MoneyIn, &t.CreatedAt, &t.amountBefore, &t.amountAfter, &sb, &sa)
+	var sb, sa, title sql.NullString
+	err := row.Scan(&t.ID, &t.Package, &t.App, &t.MoneyIn, &t.CreatedAt, &t.amountBefore, &t.amountAfter, &t.amountFirst, &sb, &sa, &title)
 	if sb.Valid {
 		t.shopBefore, t.shopAfter, t.Shop = &sb.String, &sa.String, true
+	}
+	if title.Valid {
+		t.title = &title.String
 	}
 	if t.App == "" {
 		t.App = t.Package
@@ -262,9 +284,9 @@ func (s *Store) Templates(ctx context.Context, userID int64, pkg string) ([]Temp
 
 func (s *Store) addTemplate(ctx context.Context, userID int64, t Template) (Template, error) {
 	return scanTemplate(s.db.QueryRowContext(ctx,
-		`INSERT INTO notification_templates (user_id, package, app_name, amount_before, amount_after, shop_before, shop_after, money_in)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+templateColumns,
-		userID, t.Package, clip(t.App, 100), t.amountBefore, t.amountAfter, t.shopBefore, t.shopAfter, t.MoneyIn))
+		`INSERT INTO notification_templates (user_id, package, app_name, amount_before, amount_after, amount_first, shop_before, shop_after, title, money_in)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+templateColumns,
+		userID, t.Package, clip(t.App, 100), t.amountBefore, t.amountAfter, t.amountFirst, t.shopBefore, t.shopAfter, t.title, t.MoneyIn))
 }
 
 func (s *Store) deleteTemplate(ctx context.Context, userID, id int64) (bool, error) {
@@ -318,6 +340,12 @@ func (h *Handler) teach(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "%s", string(bad))
 	} else if err != nil {
 		return err
+	}
+	// Taught again from a notification a template read (wrongly): the new one takes its place.
+	if n.templateID != nil {
+		if _, err := h.store.deleteTemplate(r.Context(), userID, *n.templateID); err != nil {
+			return err
+		}
 	}
 	if tp, err = h.store.addTemplate(r.Context(), userID, tp); err != nil {
 		return err

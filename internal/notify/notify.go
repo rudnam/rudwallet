@@ -53,9 +53,11 @@ type Notification struct {
 	Detail        string    `json:"detail"`
 	TransactionID *int64    `json:"transaction_id"`
 	// Teachable is set when the user may teach RudWallet how this app words
-	// its payments from this notification (templates.go): it is from an app
-	// they picked, wasn't read by something they taught, and its text is kept.
+	// its payments from this notification (templates.go), or teach it again:
+	// it is from an app they picked, and its text is kept.
 	Teachable bool `json:"teachable"`
+	// Learned is set when what the user taught RudWallet of the app read it.
+	Learned bool `json:"learned"`
 	// Duplicate is set when this notification had already been received.
 	Duplicate bool `json:"duplicate,omitempty"`
 
@@ -79,6 +81,7 @@ func scan(row interface{ Scan(...any) error }) (Notification, error) {
 	}
 	if tp.Valid {
 		n.templateID = &tp.Int64
+		n.Learned = true
 	}
 	if app, ok := apps[n.Package]; ok {
 		n.App = app
@@ -86,7 +89,8 @@ func scan(row interface{ Scan(...any) error }) (Notification, error) {
 		if n.App == "" {
 			n.App = n.Package
 		}
-		n.Teachable = n.templateID == nil && n.Status != "matched" && (n.Title != "" || n.Text != "")
+		// One a template read may be taught again, if it read it wrong.
+		n.Teachable = n.Status != "matched" && (n.Title != "" || n.Text != "")
 	}
 	return n, err
 }

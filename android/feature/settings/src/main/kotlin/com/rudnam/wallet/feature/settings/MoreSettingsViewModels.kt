@@ -197,7 +197,12 @@ class NotificationsViewModel @Inject constructor(
     val layouts: StateFlow<List<NotificationLayout>> = _layouts.asStateFlow()
 
     private suspend fun loadLayouts() {
-        (settings.layouts() as? Fetched.Done)?.let { _layouts.value = it.value }
+        val layouts = (settings.layouts() as? Fetched.Done)?.value ?: return
+        _layouts.value = layouts
+        // A phone with no apps added, though some were taught (Wallet reinstalled, or a new phone): they come back.
+        if (apps.picked.value.isEmpty()) {
+            layouts.distinctBy { it.packageName }.forEach { apps.pick(PhoneApp(it.packageName, it.app)) }
+        }
     }
 
     private val _teaching = MutableStateFlow<Teaching?>(null)

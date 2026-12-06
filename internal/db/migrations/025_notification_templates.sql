@@ -17,9 +17,14 @@ CREATE TABLE notification_templates (
     app_name      TEXT NOT NULL DEFAULT '',
     amount_before TEXT NOT NULL,
     amount_after  TEXT NOT NULL,
+    -- The amount came first, nothing before it: it must in the next ones too.
+    amount_first  BOOLEAN NOT NULL DEFAULT FALSE,
     -- No shop when the user skipped it.
     shop_before   TEXT,
     shop_after    TEXT,
+    -- The title, when the amount and the shop aren't in it (in a messaging
+    -- app, who texted): the next ones must have it too.
+    title         TEXT,
     money_in      BOOLEAN NOT NULL DEFAULT FALSE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
