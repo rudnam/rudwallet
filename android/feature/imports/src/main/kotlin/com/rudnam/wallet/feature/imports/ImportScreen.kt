@@ -140,7 +140,7 @@ internal fun ImportDestination(navigation: ImportsNavigation, snackbar: Snackbar
     ImportScreen(
         onPick = { source ->
             picking = source.key
-            pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel", "application/octet-stream"))
+            pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "text/tab-separated-values", "application/vnd.ms-excel", "application/octet-stream"))
         },
         navigation = navigation,
         wallet = wallet,
@@ -174,11 +174,12 @@ internal fun ImportScreen(
         Triple(ImportSource.Mufg, R.string.feature_imports_mufg_hint, R.string.feature_imports_mufg_how),
         Triple(ImportSource.Vpass, R.string.feature_imports_vpass_hint, R.string.feature_imports_vpass_how),
         Triple(ImportSource.IcCard, R.string.feature_imports_ic_hint, R.string.feature_imports_ic_how),
+        Triple(ImportSource.Bank, R.string.feature_imports_bank_hint, R.string.feature_imports_bank_how),
         Triple(ImportSource.BudgetBakers, R.string.feature_imports_budgetbakers_hint, R.string.feature_imports_budgetbakers_how),
     )
     // PayPay, MUFG, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
     val japanOnly = wallet != null && wallet.settings.currency != "JPY"
-    val sources = if (japanOnly) allSources.filter { it.first == ImportSource.BudgetBakers } else allSources
+    val sources = if (japanOnly) allSources.filter { it.first == ImportSource.BudgetBakers || it.first == ImportSource.Bank } else allSources
     val q = query.trim()
     val filteredSources = sources.filter { (source, hint, _) ->
         q.isEmpty() || sourceLabel(source).contains(q, ignoreCase = true) || stringResource(hint).contains(q, ignoreCase = true)
@@ -260,6 +261,7 @@ private fun sourceLabel(source: ImportSource) = when (source) {
     ImportSource.BudgetBakers -> "BudgetBakers"
     ImportSource.IcCard -> stringResource(R.string.feature_imports_ic_card)
     ImportSource.Vpass -> "Vpass"
+    ImportSource.Bank -> stringResource(R.string.feature_imports_bank)
 }
 
 /** A source: its name and what to bring, tapped to pick the file (or read the card); how to get it opens below. */

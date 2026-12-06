@@ -322,7 +322,7 @@ export interface ImportOutlook {
 /** An import that changed something, for the import page's history. */
 export interface ImportBatch {
   id: number;
-  source: 'paypay' | 'mufg' | 'iccard' | 'budgetbakers' | 'vpass';
+  source: 'paypay' | 'mufg' | 'iccard' | 'budgetbakers' | 'vpass' | 'bank';
   /** An IC card's last digits. */
   label: string;
   from: string | null;
@@ -378,6 +378,45 @@ export interface PayPayPreview {
   matched: number;
   skipped: number;
   file_rows: ImportFileRow[];
+}
+
+/**
+ * How a bank's file is read: column indexes from 0, -1 for none. Either
+ * amount (signed) or out and in (two columns) is set.
+ */
+export interface BankFormat {
+  /** The row naming the columns, -1 for none. */
+  header_row: number;
+  date: number;
+  /** For dates such as 03/04/2026: "dmy" or "mdy". */
+  date_order: 'dmy' | 'mdy' | '';
+  amount: number;
+  out: number;
+  in: number;
+  /** With amount: the file lists payments as positive amounts. */
+  out_positive: boolean;
+  description: number;
+}
+
+/** What the set-up of a bank's file shows: its columns and first rows. */
+export interface BankFile {
+  /** Each column's name, or "" where the file names none. */
+  columns: string[];
+  sample: string[][];
+  /** The format was saved for files like this one. */
+  saved: boolean;
+  /** The dates could be day first or month first. */
+  dates_ambiguous: boolean;
+  /** Every amount has the same sign: are they payments or money received? */
+  one_sign: boolean;
+}
+
+/** A bank's file, previewed as a PayPay file is, with one way of paying ("file"). */
+export interface BankPreview extends PayPayPreview {
+  format: BankFormat;
+  file: BankFile;
+  /** The file is one RudWallet has its own import for. */
+  source?: 'paypay' | 'mufg' | 'vpass' | 'budgetbakers';
 }
 
 /** A role in an MUFG statement: the bank itself, or what money moves to and from. */
@@ -901,6 +940,12 @@ export const api = {
   /** accounts says which account each card goes to. */
   importVpass: (csv: string, accounts: AccountChoice[], categories: CategoryChoice[]) =>
     request<ImportResult>('POST', '/api/import/vpass', { csv, accounts, categories }),
+  /** Any bank's or card's file, read by format (null: the one saved for files like it, else a guess). */
+  previewBank: (csv: string, format: BankFormat | null, accounts: AccountChoice[], categories: CategoryChoice[]) =>
+    request<BankPreview>('POST', `/api/import/bank?preview=1&tz_offset=${new Date().getTimezoneOffset()}`, { csv, format, accounts, categories }),
+  /** Imports a bank's file; the format is remembered for files like it. */
+  importBank: (csv: string, format: BankFormat, accounts: AccountChoice[], categories: CategoryChoice[]) =>
+    request<ImportResult>('POST', `/api/import/bank?tz_offset=${new Date().getTimezoneOffset()}`, { csv, format, accounts, categories }),
   previewPayPay: (csv: string) => request<PayPayPreview>('POST', '/api/import/paypay?preview=1', csv, 'text/csv'),
   /** The preview again for these choices: what importing with them does. */
   previewPayPayWith: (csv: string, accounts: AccountChoice[], categories: CategoryChoice[]) =>

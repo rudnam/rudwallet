@@ -11,10 +11,13 @@ enum class ImportSource(val key: String) {
 
     /** A Vpass (三井住友カード) statement, which the server answers as it does a PayPay file: each card is a way of paying. */
     Vpass("vpass"),
+
+    /** Any bank's or card's file, read by a [BankFormat] the user checks (or shows) once. */
+    Bank("bank"),
     ;
 
     /** Its preview takes the choices, and is the import run and rolled back (PayPay's shape). */
-    val previewsChoices get() = this == PayPay || this == BudgetBakers || this == Vpass
+    val previewsChoices get() = this == PayPay || this == BudgetBakers || this == Vpass || this == Bank
 
     companion object {
         fun fromKey(key: String?) = entries.firstOrNull { it.key == key }
@@ -143,6 +146,45 @@ data class ImportPreview(
     val duplicates: Int = 0,
     val matched: Int = 0,
     val skipped: Int = 0,
+    /** A bank's file: the format it was read by, and what its set-up shows. */
+    val format: BankFormat? = null,
+    val file: BankFile? = null,
+    /** A bank's file that one of RudWallet's own imports reads: import it there. */
+    val builtIn: ImportSource? = null,
+)
+
+/**
+ * How a bank's file is read: column indexes from 0, -1 for none. Either
+ * [amount] (one signed column) or [out] and [moneyIn] (two) is set.
+ */
+data class BankFormat(
+    val headerRow: Int,
+    val date: Int,
+    /** For dates such as 03/04/2026: "dmy" or "mdy". */
+    val dateOrder: String,
+    val amount: Int,
+    val out: Int,
+    val moneyIn: Int,
+    /** With [amount]: payments are listed as positive amounts. */
+    val outPositive: Boolean,
+    val description: Int,
+) {
+    companion object {
+        const val DAY_FIRST = "dmy"
+        const val MONTH_FIRST = "mdy"
+    }
+}
+
+/** A bank's file as its set-up shows it: its columns' names and first rows. */
+data class BankFile(
+    val columns: List<String>,
+    val sample: List<List<String>>,
+    /** The format is the one saved for files like this. */
+    val saved: Boolean,
+    /** The dates could be day first or month first. */
+    val datesAmbiguous: Boolean,
+    /** No amount is below zero: whether they are money out or in is the user's to say. */
+    val oneSign: Boolean,
 )
 
 /** What an import did. */
@@ -190,4 +232,10 @@ data class AccountPick(val key: String, val accountId: Long, val newName: String
 data class CategoryPick(val name: String, val kind: CategoryKind, val categoryId: Long?, val newName: String?)
 
 /** What to import with: the file's text or the card read, and the choices. */
-data class ImportChoices(val accounts: List<AccountPick>, val categories: List<CategoryPick>, val matchBalance: Boolean)
+data class ImportChoices(
+    val accounts: List<AccountPick>,
+    val categories: List<CategoryPick>,
+    val matchBalance: Boolean,
+    /** How a bank's file is read. */
+    val format: BankFormat? = null,
+)

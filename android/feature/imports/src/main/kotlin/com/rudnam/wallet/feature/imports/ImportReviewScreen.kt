@@ -99,6 +99,7 @@ private fun sourceName(source: ImportSource) = when (source) {
     ImportSource.BudgetBakers -> "BudgetBakers"
     ImportSource.IcCard -> stringResource(R.string.feature_imports_ic_card)
     ImportSource.Vpass -> "Vpass"
+    ImportSource.Bank -> stringResource(R.string.feature_imports_bank)
 }
 
 /**
@@ -133,6 +134,9 @@ internal fun ImportReviewScreen(source: ImportSource, wallet: Wallet?, stage: Re
             }
             is ReviewStage.Ready -> review(stage, wallet, actions, navigation, open.mapNotNull { n -> ImportRowStatus.entries.firstOrNull { it.name == n } }.toSet(), toggle)
             is ReviewStage.Done -> done(stage, wallet, actions, navigation)
+            is ReviewStage.BuiltIn -> item { BuiltInNotice(stage, navigation) }
+            is ReviewStage.Check -> bankCheck(stage, wallet, actions)
+            is ReviewStage.Setup -> bankSetup(stage, actions, navigation)
         }
     }
 }
@@ -183,6 +187,7 @@ private fun LazyListScope.review(
                         ImportSource.PayPay, ImportSource.Vpass -> R.string.feature_imports_paypay_categories
                         ImportSource.Mufg -> R.string.feature_imports_mufg_categories
                         ImportSource.BudgetBakers -> R.string.feature_imports_budgetbakers_categories
+                        ImportSource.Bank -> R.string.feature_imports_bank_categories
                         ImportSource.IcCard -> R.string.feature_imports_ic_categories
                     },
                 ),
@@ -319,7 +324,7 @@ private fun Intro(p: ImportPreview, wallet: Wallet) {
     val text = when (p.source) {
         ImportSource.PayPay, ImportSource.Vpass -> pluralStringResource(R.plurals.feature_imports_payments_range, p.records, p.records, from, to)
         ImportSource.Mufg -> pluralStringResource(R.plurals.feature_imports_rows_range, p.records, p.records, from, to)
-        ImportSource.BudgetBakers -> pluralStringResource(R.plurals.feature_imports_records_range, p.records, p.records, from, to)
+        ImportSource.BudgetBakers, ImportSource.Bank -> pluralStringResource(R.plurals.feature_imports_records_range, p.records, p.records, from, to)
         ImportSource.IcCard -> pluralStringResource(R.plurals.feature_imports_entries_range, p.records, p.records, from, to, p.card.orEmpty())
     }
     Text(text, modifier = Modifier.padding(horizontal = 4.dp))
@@ -337,6 +342,7 @@ private fun groupLabel(source: ImportSource, key: String): String = when (source
         else -> key
     }
     ImportSource.IcCard -> if (key == "top-up") stringResource(R.string.feature_imports_role_top_up) else stringResource(R.string.feature_imports_role_card)
+    ImportSource.Bank -> stringResource(R.string.feature_imports_bank_account)
     else -> key
 }
 
@@ -674,7 +680,7 @@ private fun ImportBar(stage: ReviewStage.Ready, actions: ReviewActions, navigati
         p.new == 0 -> stringResource(R.string.feature_imports_import_nothing)
         p.source == ImportSource.PayPay || p.source == ImportSource.Vpass -> pluralStringResource(R.plurals.feature_imports_import_payments, p.new, p.new)
         p.source == ImportSource.Mufg -> pluralStringResource(R.plurals.feature_imports_import_rows, p.new, p.new)
-        p.source == ImportSource.BudgetBakers -> pluralStringResource(R.plurals.feature_imports_import_records, p.new, p.new)
+        p.source == ImportSource.BudgetBakers || p.source == ImportSource.Bank -> pluralStringResource(R.plurals.feature_imports_import_records, p.new, p.new)
         else -> pluralStringResource(R.plurals.feature_imports_import_entries, p.new, p.new)
     }
     // A balance to match is something to do even with nothing new.

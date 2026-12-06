@@ -147,6 +147,15 @@ object ServerText {
         "amount not understood" to "金額を読み取れません",
         "no amount, or both paid and received" to "金額がないか、出金と入金の両方があります",
         "the amounts paid by each method don't add up to {n}" to "支払い方法ごとの金額の合計が{n}になりません",
+        "the file isn't text" to "ファイルがテキストではありません",
+        "line {line} can't be read" to "{line}行目を読み取れません",
+        "the file is empty" to "ファイルが空です",
+        "Which row names the columns?" to "列の名前はどの行にありますか？",
+        "Choose the date's column." to "日付の列を選んでください。",
+        "Choose the amount's column." to "金額の列を選んでください。",
+        "Choose what it was, or skip it." to "内容の列を選ぶか、スキップしてください。",
+        "Which comes first in the dates, the day or the month?" to "日付は日と月のどちらが先ですか？",
+        "No records were found in the file. Check the date's and the amount's columns." to "ファイルに記録が見つかりませんでした。日付と金額の列を確認してください。",
     )
 }
 

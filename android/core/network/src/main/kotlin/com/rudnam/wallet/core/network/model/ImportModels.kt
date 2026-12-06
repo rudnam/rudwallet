@@ -1,6 +1,8 @@
 package com.rudnam.wallet.core.network.model
 
 import com.rudnam.wallet.core.model.AccountPick
+import com.rudnam.wallet.core.model.BankFile
+import com.rudnam.wallet.core.model.BankFormat
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.CategoryPick
 import com.rudnam.wallet.core.model.IcCardRead
@@ -127,6 +129,32 @@ data class NetworkImportPreview(
     val matched: Int = 0,
     val skipped: Int = 0,
     @SerialName("file_rows") val fileRows: List<NetworkImportFileRow> = emptyList(),
+    // A bank's file: the format it was read by, what the set-up shows, or the import of RudWallet's own that reads it.
+    val format: NetworkBankFormat? = null,
+    val file: NetworkBankFile? = null,
+    val source: String? = null,
+)
+
+/** How a bank's file is read (BankFormat in internal/wallet/importbank.go). */
+@Serializable
+data class NetworkBankFormat(
+    @SerialName("header_row") val headerRow: Int,
+    val date: Int,
+    @SerialName("date_order") val dateOrder: String,
+    val amount: Int,
+    val out: Int,
+    @SerialName("in") val moneyIn: Int,
+    @SerialName("out_positive") val outPositive: Boolean,
+    val description: Int,
+)
+
+@Serializable
+data class NetworkBankFile(
+    val columns: List<String> = emptyList(),
+    val sample: List<List<String>> = emptyList(),
+    val saved: Boolean = false,
+    @SerialName("dates_ambiguous") val datesAmbiguous: Boolean = false,
+    @SerialName("one_sign") val oneSign: Boolean = false,
 )
 
 @Serializable
@@ -179,6 +207,7 @@ data class NetworkFileImport(
     val accounts: List<NetworkAccountChoice>,
     val categories: List<NetworkCategoryChoice>,
     @SerialName("match_balance") val matchBalance: Boolean = false,
+    val format: NetworkBankFormat? = null,
 )
 
 /** What an IC card import sends: the card read and the choices (none for a preview). */
@@ -285,8 +314,15 @@ fun NetworkImportPreview.asModel(source: ImportSource): ImportPreview {
         duplicates = if (counted) duplicates else rows.count { it.status == ImportRowStatus.Imported },
         matched = if (counted) matched else rows.count { it.status == ImportRowStatus.Matched },
         skipped = if (counted) skipped else rows.count { it.status == ImportRowStatus.Skipped },
+        format = format?.asModel(),
+        file = file?.let { BankFile(it.columns, it.sample, it.saved, it.datesAmbiguous, it.oneSign) },
+        builtIn = this.source?.let { ImportSource.fromServer(it) },
     )
 }
+
+fun NetworkBankFormat.asModel() = BankFormat(headerRow, date, dateOrder, amount, out, moneyIn, outPositive, description)
+
+fun BankFormat.asNetwork() = NetworkBankFormat(headerRow, date, dateOrder, amount, out, moneyIn, outPositive, description)
 
 private fun moment(text: String?) = text?.let { OffsetDateTime.parse(it).toInstant() }
 
@@ -313,7 +349,7 @@ private fun AccountPick.asNetwork() = NetworkAccountChoice(key, accountId, newNa
 
 private fun CategoryPick.asNetwork() = NetworkCategoryChoice(name, kind.apiName, categoryId ?: 0, newName.orEmpty())
 
-fun ImportChoices.asFileImport(csv: String) = NetworkFileImport(csv, accounts.map { it.asNetwork() }, categories.map { it.asNetwork() }, matchBalance)
+fun ImportChoices.asFileImport(csv: String) = NetworkFileImport(csv, accounts.map { it.asNetwork() }, categories.map { it.asNetwork() }, matchBalance, format?.asNetwork())
 
 fun IcCardRead.asNetwork(choices: ImportChoices? = null) = NetworkICCardImport(
     idm, history,
