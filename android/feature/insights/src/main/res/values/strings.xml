@@ -29,12 +29,11 @@
     <string name="feature_insights_share">%1$s, %2$d%% of the total</string>
     <string name="feature_insights_no_category">No category</string>
     <string name="feature_insights_over_time">Spending over time</string>
-    <string name="feature_insights_per_day_chart">Spending per day</string>
-    <string name="feature_insights_per_month_chart">Spending per month</string>
-    <string name="feature_insights_per_year_chart">Spending per year</string>
-    <string name="feature_insights_day_hint">Tap a day to see its spending.</string>
-    <string name="feature_insights_month_hint">Tap a month to see its spending.</string>
-    <string name="feature_insights_year_hint">Tap a year to see its spending.</string>
+    <string name="feature_insights_pace_chart">Spending added up day by day, against the usual pace</string>
+    <string name="feature_insights_pace_hint">Tap a day to see what was spent by then.</string>
+    <string name="feature_insights_pace_spent">Spent</string>
+    <string name="feature_insights_pace_usual">Usual: the average of %s</string>
+    <string name="feature_insights_usually_by_then">Usually %s by then</string>
     <string name="feature_insights_trends">Trends</string>
     <string name="feature_insights_not_enough_week">Not enough history yet. Once you have records from the weeks before this one, you’ll see how this week compares.</string>
     <string name="feature_insights_not_enough_month">Not enough history yet. Once you have records from the months before this one, you’ll see how this month compares.</string>

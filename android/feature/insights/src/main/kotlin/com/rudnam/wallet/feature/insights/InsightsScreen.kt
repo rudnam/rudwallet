@@ -72,6 +72,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** Where Insights' and the budgets' taps lead. */
@@ -141,7 +142,7 @@ internal fun InsightsScreen(state: InsightsUiState.Ready, actions: InsightsActio
                 state.ahead?.let { ahead -> item(key = "ahead") { RestOfMonth(ahead, state, format, navigation) } }
                 item(key = "went") { WhereItWent(stats, state, format, navigation) }
                 state.trend?.let { trend -> item(key = "trends") { Trends(trend, state, format) } }
-                state.series?.let { series -> item(key = "time") { OverTime(series, state, format) } }
+                state.pace?.let { pace -> item(key = "time") { OverTime(pace, state.period, format) } }
                 val incomes = bars(stats, CategoryKind.Income, state.wallet, noCategory)
                 if (incomes.isNotEmpty()) {
                     item(key = "came") {
@@ -530,42 +531,36 @@ private fun Movers(title: String, items: List<Mover>, wallet: Wallet, format: Mo
 }
 
 @Composable
-private fun OverTime(series: Series, state: InsightsUiState.Ready, format: MoneyFormat) {
-    val (label, hint) = when (series.step) {
-        Step.Day -> R.string.feature_insights_per_day_chart to R.string.feature_insights_day_hint
-        Step.Month -> R.string.feature_insights_per_month_chart to R.string.feature_insights_month_hint
-        Step.Year -> R.string.feature_insights_per_year_chart to R.string.feature_insights_year_hint
-    }
-    val starts = series.starts
-    val months = series.starts.size
+private fun OverTime(pace: Pace, period: Period, format: MoneyFormat) {
+    val days = pace.days
+    val months = ChronoUnit.MONTHS.between(days.first().withDayOfMonth(1), days.last().withDayOfMonth(1)).toInt() + 1
+    val usually = stringResource(R.string.feature_insights_usually)
+    val usuallyByThen = stringResource(R.string.feature_insights_usually_by_then)
     Section(stringResource(R.string.feature_insights_over_time)) {
-        ColumnChart(
-            values = series.values,
-            labelFor = { i ->
-                when (series.step) {
-                    Step.Day -> format.date(starts[i], "EEEMMMd")
-                    Step.Month -> format.date(starts[i], "yMMMM")
-                    Step.Year -> format.date(starts[i], "y")
-                }
-            },
-            tick = { i, slot ->
-                val d = starts[i]
-                when (series.step) {
-                    Step.Day -> if (state.period.span == Span.Week) {
-                        format.date(d, "EEE")
-                    } else {
-                        // Day numbers every 5 or 10 days, and where a range starts.
-                        if (i == 0 || d.dayOfMonth % (if (slot < 14) 10 else 5) == 0) d.dayOfMonth.toString() else null
-                    }
-                    // A year's months by name; over longer ranges, where each year starts.
-                    Step.Month -> if (months <= 12) format.date(d, if (slot >= 26) "MMM" else "MMMMM") else if (d.monthValue == 1 || i == 0) d.year.toString() else null
-                    Step.Year -> if (slot >= 30 || i % 2 == 0) d.year.toString() else null
+        PaceChart(
+            pace = pace,
+            labelFor = { i -> format.date(days[i], if (days.size <= 62) "EEEMMMd" else "yMMMd") },
+            tick = { i, dayDp ->
+                val d = days[i]
+                when {
+                    period.span == Span.Week -> format.date(d, "EEE")
+                    // Day numbers every 5 or 10 days, and where a range starts.
+                    days.size <= 62 -> if (i == 0 || d.dayOfMonth % (if (dayDp < 14) 10 else 5) == 0) d.dayOfMonth.toString() else null
+                    // A year's months by name, where each starts.
+                    months <= 12 -> if (d.dayOfMonth == 1) format.date(d, if (dayDp * 30 >= 26) "MMM" else "MMMMM") else null
+                    // Over longer ranges, where each year starts (every other one if they're close).
+                    d.dayOfYear == 1 -> if (dayDp * 365 >= 30 || d.year % 2 == 0) d.year.toString() else null
+                    else -> null
                 }
             },
             money = format::money,
             compact = format::compact,
-            description = stringResource(label),
-            hint = stringResource(hint),
+            spentKey = stringResource(R.string.feature_insights_pace_spent),
+            usualKey = stringResource(R.string.feature_insights_pace_usual, lastPeriods(period, pace.periods)),
+            byThen = { spent, usual -> usually.format(spent, usual) },
+            usuallyByThen = { usual -> usuallyByThen.format(usual) },
+            description = stringResource(R.string.feature_insights_pace_chart),
+            hint = stringResource(R.string.feature_insights_pace_hint),
         )
     }
 }

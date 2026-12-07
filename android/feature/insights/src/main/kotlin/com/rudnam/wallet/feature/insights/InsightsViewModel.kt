@@ -57,7 +57,8 @@ sealed interface InsightsUiState {
         val trend: Trend?,
         /** The month still going, across all accounts: where it's heading. */
         val ahead: MonthAhead?,
-        val series: Series?,
+        /** The chart: spending added up day by day, against the usual pace. */
+        val pace: Pace?,
         val refreshing: Boolean,
         val problem: InsightsProblem?,
     ) : InsightsUiState {
@@ -102,6 +103,8 @@ class InsightsViewModel @Inject constructor(
         val selection: Selection,
         val stats: Stats?,
         val past: List<Stats>?,
+        /** The periods before, as long as this one: the usual pace to its end. */
+        val earlier: List<Stats>?,
         val problem: InsightsProblem?,
         val refreshing: Boolean,
     )
@@ -161,14 +164,25 @@ class InsightsViewModel @Inject constructor(
             } else {
                 null
             },
-            series = stats?.let { series(period, it) },
+            pace = if (stats != null && l.earlier != null && days > 0) pace(period, now, stats, l.earlier) else null,
             refreshing = l.refreshing,
             problem = l.problem,
         )
     }
 
-    private fun queries(sel: Selection): List<StatsQuery> =
-        (listOf(sel.period) + sel.period.comparedWith(today)).map { it.query(clock.zone, sel.accountId) }
+    /**
+     * The period, the three before up to the same point (the trend), and, while
+     * it's going on, the three before whole (the chart's usual pace to its end;
+     * once it's over, the trend's are those).
+     */
+    private fun queries(sel: Selection): List<StatsQuery> {
+        val p = sel.period
+        val whole = if (p.ongoing(today)) (1..3).map { p.shift(-it) } else emptyList()
+        return (listOf(p) + p.comparedWith(today) + whole).map { it.query(clock.zone, sel.accountId) }
+    }
+
+    private fun loaded(sel: Selection, stats: List<Stats>?, problem: InsightsProblem?, refreshing: Boolean) =
+        Loaded(sel, stats?.first(), stats?.subList(1, 4), stats?.let { if (it.size > 4) it.subList(4, 7) else it.subList(1, 4) }, problem, refreshing)
 
     /** What was seen before at once, then the server's answer; then the periods either side, so stepping is instant. */
     private fun load(sel: Selection, userAsked: Boolean): Flow<Loaded> = flow {
@@ -177,20 +191,20 @@ class InsightsViewModel @Inject constructor(
         if (sel.period.span == Span.Month && sel.period.ongoing(today)) viewModelScope.launch { recurring.refresh(clock.zone) }
         val seen = queries.map { insights.seen(it) }
         val shown = if (seen.all { it != null }) seen.filterNotNull() else null
-        emit(Loaded(sel, shown?.first(), shown?.drop(1), problem = null, refreshing = userAsked))
+        emit(loaded(sel, shown, problem = null, refreshing = userAsked))
         if (userAsked) refreshWallet()
 
         val results = coroutineScope { queries.map { async { insights.stats(it) } }.awaitAll() }
         val done = results.filterIsInstance<StatsResult.Done>().map { it.stats }
         if (done.size == results.size) {
-            emit(Loaded(sel, done.first(), done.drop(1), problem = null, refreshing = false))
+            emit(loaded(sel, done, problem = null, refreshing = false))
         } else {
             val problem = when (val failure = results.first { it !is StatsResult.Done }) {
                 is StatsResult.Failed -> InsightsProblem.Failed(failure.message)
                 StatsResult.SignedOut -> null // the app shows sign-in
                 else -> InsightsProblem.Offline
             }
-            emit(Loaded(sel, shown?.first(), shown?.drop(1), problem, refreshing = false))
+            emit(loaded(sel, shown, problem, refreshing = false))
             return@flow
         }
 

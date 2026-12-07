@@ -13,8 +13,8 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 // What Insights works out from the stats: the trend against the periods
-// before, where the month is heading, and the columns of the chart. Plain
-// functions, as the website works them out (web/src/features/stats).
+// before, where the month is heading, and the chart's running totals. Plain
+// functions; the first two as the website works them out (web/src/features/stats).
 
 /** How this period's spending compares with usual. */
 enum class Verdict { Usual, More, Less }
@@ -141,32 +141,42 @@ fun monthAhead(
     )
 }
 
-/** What each column of the chart is: a day, a month or a year. */
-enum class Step { Day, Month, Year }
+/**
+ * The chart: spending added up day by day, against the usual pace.
+ * [usual] is the average of the periods before, each added up the same way,
+ * of those with records by this point (as [trend] counts them), so on the
+ * last day so far it's the trend's usual; null when none has.
+ */
+data class Pace(val days: List<LocalDate>, val spent: List<Long>, val usual: List<Long>?, val periods: Int) {
+    /** One point per day so far: all of them once the period is over. */
+    val sofar: Int get() = spent.size
+}
 
-/** The chart's columns: spending in each step from [starts]' day on. */
-data class Series(val step: Step, val starts: List<LocalDate>, val values: List<Long>)
-
-/** Spending per column: days for up to two months, then months for up to three years, then years. */
-fun series(period: Period, stats: Stats): Series {
+/**
+ * The running totals of [now], the period up to [today], and of [earlier],
+ * the periods just before it, newest first, each up to as many days as this
+ * one has (a shorter one stays at its total).
+ */
+fun pace(period: Period, today: LocalDate, now: Stats, earlier: List<Stats>): Pace {
     val len = period.lengthInDays
-    if (len <= 62) {
-        val spentOn = stats.days.associate { it.day to it.spent }
-        val dates = (0 until len).map { period.from.plusDays(it.toLong()) }
-        return Series(Step.Day, dates, dates.map { spentOn[it] ?: 0 })
+    val elapsed = period.elapsedDays(today)
+    fun totals(from: LocalDate, stats: Stats): LongArray {
+        val t = LongArray(len)
+        for (d in stats.days) {
+            val i = ChronoUnit.DAYS.between(from, d.day).toInt()
+            if (i in 0 until len) t[i] += d.spent
+        }
+        for (i in 1 until len) t[i] += t[i - 1]
+        return t
     }
-    val first = period.from.withDayOfMonth(1)
-    val months = ChronoUnit.MONTHS.between(first, period.last.withDayOfMonth(1)).toInt() + 1
-    val byYear = months > 36
-    val starts = if (byYear) {
-        (period.from.year..period.last.year).map { LocalDate.of(it, 1, 1) }
-    } else {
-        (0 until months).map { first.plusMonths(it.toLong()) }
+    val before = earlier.mapIndexedNotNull { n, s ->
+        val from = period.shift(-(n + 1)).from
+        if (s.days.any { ChronoUnit.DAYS.between(from, it.day) in 0 until elapsed }) totals(from, s) else null
     }
-    val values = LongArray(starts.size)
-    for (d in stats.days) {
-        val i = if (byYear) d.day.year - starts[0].year else ChronoUnit.MONTHS.between(first, d.day.withDayOfMonth(1)).toInt()
-        if (i in values.indices) values[i] += d.spent
-    }
-    return Series(if (byYear) Step.Year else Step.Month, starts, values.toList())
+    return Pace(
+        days = (0 until len).map { period.from.plusDays(it.toLong()) },
+        spent = totals(period.from, now).take(elapsed),
+        usual = if (before.isEmpty()) null else (0 until len).map { i -> (before.sumOf { it[i] }.toDouble() / before.size).roundToLong() },
+        periods = before.size,
+    )
 }

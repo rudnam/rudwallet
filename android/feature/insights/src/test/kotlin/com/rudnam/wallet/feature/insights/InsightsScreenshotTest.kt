@@ -110,6 +110,13 @@ class InsightsScreenshotTest {
         ),
     )
 
+    /** The three months before November, whole: rent on the 1st and a little most days. */
+    private val earlier = (1..3).map { n ->
+        val from = LocalDate.of(2026, 11, 1).minusMonths(n.toLong())
+        val days = (0 until from.lengthOfMonth()).filter { it % 3 != 2 }.map { DayTotal(from.plusDays(it.toLong()), if (it == 0) 60_000 else 1_100L + 200 * n, 0) }
+        Stats(days.sumOf { it.spent }, 280_000, listOf(CategoryTotal(null, CategoryKind.Expense, days.sumOf { it.spent }, days.size)), days)
+    }
+
     /** Budgets the month stays within, so the listing doesn't open on a warning. */
     private fun storeBudgets(wallet: com.rudnam.wallet.core.model.Wallet) =
         (if (wallet == SampleWallet.InJapanese.wallet) SampleWallet.InJapanese.budgets else SampleWallet.budgets)
@@ -126,7 +133,7 @@ class InsightsScreenshotTest {
             stats = stats,
             trend = trend(stats, listOf(before, before, before)),
             ahead = monthAhead(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, period, today, wallet),
-            series = series(period, stats),
+            pace = pace(period, today, stats, earlier),
             refreshing = false,
             problem = null,
         )
@@ -165,7 +172,10 @@ class InsightsScreenshotTest {
     @Test
     fun year() {
         val period = Period.at(Span.Year, today)
-        shot("year", thisMonth().copy(period = period, ahead = null, series = series(period, november), trend = trend(november, listOf(before))))
+        // 2026 so far is only November's records; 2025 had rent and a little more every month.
+        val days = (1..12).flatMap { m -> listOf(DayTotal(LocalDate.of(2025, m, 1), 60_000, 0), DayTotal(LocalDate.of(2025, m, 15), 9_000, 0)) }
+        val lastYear = Stats(days.sumOf { it.spent }, 0, listOf(CategoryTotal(null, CategoryKind.Expense, days.sumOf { it.spent }, days.size)), days)
+        shot("year", thisMonth().copy(period = period, ahead = null, pace = pace(period, today, november, listOf(lastYear)), trend = trend(november, listOf(before))))
     }
 
     private fun budgets(editor: BudgetEditor? = null, dark: Boolean = false, name: String) {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { byMainCategory, withSubcategories } from '../../categories';
 import { api, errorMessage, type Budget, type RecurringMonth, type Stats } from '../../api';
-import { CategoryBars, DailyColumns, type BarItem } from '../../components/charts';
+import { CategoryBars, PaceChart, type BarItem } from '../../components/charts';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { addMonths, dayKey, formatCompact, formatMonth } from '../../money';
 import { Figure } from '../../components/Figure';
@@ -37,12 +37,9 @@ export function StatsPage({ route }: { route: Route }) {
   const account = Number(p.get('account')) || undefined;
   const days = elapsedDays(period);
   const ongoing = days > 0 && days < lengthInDays(period);
-  // The three periods before, each only up to the same point as this one,
-  // so half a month is compared with the first halves of earlier months.
-  const past = comparedWith(period);
   // The month in progress, across all accounts, also shows where it's heading.
   const ahead = period.span === 'month' && ongoing && !account;
-  const [stats, setStats] = useState<{ now: Stats; past: Stats[] } | null>(() => seenStats(period, account));
+  const [stats, setStats] = useState<Loaded | null>(() => seenStats(period, account));
   const [budgets, setBudgets] = useState<Budget[]>(() => api.seen.budgets() ?? []);
   const [recurring, setRecurring] = useState<{ month: RecurringMonth; count: number } | null>(() => recurringMonth(api.seen.recurring()));
   const [error, setError] = useState('');
@@ -60,10 +57,10 @@ export function StatsPage({ route }: { route: Route }) {
     // A period seen before shows at once, while it reloads.
     setStats(seenStats(period, account));
     const ask = (q: Period) => api.stats(q.from, q.to, account);
-    Promise.all([ask(period), ...past.map(ask)]).then(
-      ([now, ...before]) => {
+    Promise.all(statsPeriods(period).map(ask)).then(
+      (answers) => {
         if (!current) return;
-        setStats({ now, past: before });
+        setStats(loaded(answers));
         setError('');
         // Load the periods either side, so stepping to them is instant.
         const neighbours = [shift(period, -1), shift(period, 1)].filter((q) => q.from <= new Date());
@@ -95,7 +92,7 @@ export function StatsPage({ route }: { route: Route }) {
   const s = stats?.now;
   const expenses = s ? categoryBars(s, 'expense', w) : [];
   const incomes = s ? categoryBars(s, 'income', w) : [];
-  const series = s ? buckets(period, s) : null;
+  const chart = stats ? pace(period, stats.now, stats.earlier) : null;
 
   return (
     <section className="stack loose">
@@ -228,15 +225,18 @@ export function StatsPage({ route }: { route: Route }) {
 
       <div className="card stack">
         <h2>{t('Spending over time')}</h2>
-        {series === null ? (
+        {chart === null ? (
           <p className="muted">{t('Loading…')}</p>
         ) : (
-          <DailyColumns
-            values={series.values}
-            labelFor={series.labelFor}
-            tick={series.tick}
-            label={t(stepLabels[series.step].label)}
-            hint={t(stepLabels[series.step].hint)}
+          <PaceChart
+            spent={chart.spent}
+            usual={chart.usual}
+            labelFor={(i) => dayLabel(chart.days, i)}
+            tick={(i, step) => dayTick(period, chart.days, i, step)}
+            spentKey={t('Spent')}
+            usualKey={t('Usual: the average of {last}', { last: lastPeriods(period.span, chart.periods, lengthInDays(period)) })}
+            label={t('Spending added up day by day, against the usual pace')}
+            hint={t('Point at a day to see what was spent by then.')}
             format={(n) => w.money(n)}
             compact={(n) => formatCompact(n, w.settings)}
           />
@@ -340,15 +340,39 @@ function comparedWith(p: Period): Period[] {
   return [1, 2, 3].map((n) => samePoint(shift(p, -n), days));
 }
 
+/**
+ * The stats a period needs: its own, the three before up to the same point
+ * (the trend), and, while it's going on, the three before whole (the chart's
+ * usual pace to its end; once it's over, the trend's are those).
+ */
+function statsPeriods(p: Period): Period[] {
+  const days = elapsedDays(p);
+  const whole = days > 0 && days < lengthInDays(p) ? [1, 2, 3].map((n) => shift(p, -n)) : [];
+  return [p, ...comparedWith(p), ...whole];
+}
+
+/** A period's stats ([now]), those of the trend ([past]) and of the chart's usual pace ([earlier]). */
+interface Loaded {
+  now: Stats;
+  past: Stats[];
+  earlier: Stats[];
+}
+
+/** The answers for statsPeriods, in its order. */
+function loaded([now, ...rest]: Stats[]): Loaded {
+  const past = rest.slice(0, 3);
+  return { now, past, earlier: rest.length > 3 ? rest.slice(3) : past };
+}
+
 /** A period's stats and those it's compared with, if all were seen since the last change. */
-function seenStats(p: Period, account?: number): { now: Stats; past: Stats[] } | null {
-  const [now, ...past] = [p, ...comparedWith(p)].map((q) => api.seen.stats(q.from, q.to, account));
-  return now && past.every((s) => s !== undefined) ? { now, past: past as Stats[] } : null;
+function seenStats(p: Period, account?: number): Loaded | null {
+  const seen = statsPeriods(p).map((q) => api.seen.stats(q.from, q.to, account));
+  return seen.every((s) => s !== undefined) ? loaded(seen as Stats[]) : null;
 }
 
 /** Asks ahead for what a period's stats need; with no period, what Stats opens on (this month). */
 export function prefetchStats(p: Period = periodAt('month', new Date()), account?: number) {
-  for (const q of [p, ...comparedWith(p)]) api.prefetch.stats(q.from, q.to, account);
+  for (const q of statsPeriods(p)) api.prefetch.stats(q.from, q.to, account);
 }
 
 /** The period cut off after its first n days. */
@@ -588,73 +612,62 @@ function Movers({ title, items }: { title: string; items: { key: string; amount:
   );
 }
 
-// ---------- Series ----------
-
-const stepLabels: Record<Series['step'], { label: Key; hint: Key }> = {
-  day: { label: 'Spending per day', hint: 'Point at a day to see its spending.' },
-  month: { label: 'Spending per month', hint: 'Point at a month to see its spending.' },
-  year: { label: 'Spending per year', hint: 'Point at a year to see its spending.' },
-};
-
-interface Series {
-  step: 'day' | 'month' | 'year';
-  values: number[];
-  labelFor: (i: number) => string;
-  tick: (i: number, slot: number) => string | null;
-}
+// ---------- The chart ----------
 
 /**
- * Spending per column: days for up to two months, then months for up to
- * three years, then years.
+ * Spending added up day by day, against the usual pace: the average of the
+ * periods before (newest first in earlier), each added up the same way, of
+ * those with records by this point, as Trends counts them. So on the last day
+ * so far it's the trend's usual. A shorter period stays at its total.
  */
-function buckets(p: Period, s: Stats): Series {
+function pace(p: Period, now: Stats, earlier: Stats[]) {
   const len = lengthInDays(p);
-  const spentOn = new Map(s.days.map((d) => [d.day, d.spent]));
-
-  if (len <= 62) {
-    const dates = Array.from({ length: len }, (_, i) => addDays(p.from, i));
-    return {
-      step: 'day',
-      values: dates.map((d) => spentOn.get(dayKey(d)) ?? 0),
-      labelFor: (i) => dates[i].toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' }),
-      tick:
-        p.span === 'week'
-          ? (i) => dates[i].toLocaleDateString(locale(), { weekday: 'short' })
-          : (i, slot) => {
-              const d = dates[i].getDate();
-              // Day numbers every 5 or 10 days, plus where a range starts.
-              return i === 0 || d % (slot < 14 ? 10 : 5) === 0 ? String(d) : null;
-            },
-    };
-  }
-
-  const last = addDays(p.to, -1);
-  const months = (last.getFullYear() - p.from.getFullYear()) * 12 + last.getMonth() - p.from.getMonth() + 1;
-  const byYear = months > 36;
-  const starts: Date[] = [];
-  if (byYear) for (let y = p.from.getFullYear(); y <= last.getFullYear(); y++) starts.push(new Date(y, 0, 1));
-  else for (let i = 0; i < months; i++) starts.push(addMonths(p.from, i));
-  const index = (day: string) => {
-    const [y, m] = day.split('-').map(Number);
-    return byYear ? y - starts[0].getFullYear() : (y - starts[0].getFullYear()) * 12 + m - 1 - starts[0].getMonth();
+  const elapsed = elapsedDays(p);
+  const days = Array.from({ length: len }, (_, i) => addDays(p.from, i));
+  const totals = (from: Date, s: Stats) => {
+    const index = new Map(Array.from({ length: len }, (_, i) => [dayKey(addDays(from, i)), i]));
+    const out = new Array<number>(len).fill(0);
+    for (const d of s.days) {
+      const i = index.get(d.day);
+      if (i !== undefined) out[i] += d.spent;
+    }
+    for (let i = 1; i < len; i++) out[i] += out[i - 1];
+    return out;
   };
-  const values = new Array<number>(starts.length).fill(0);
-  for (const d of s.days) {
-    const i = index(d.day);
-    if (i >= 0 && i < values.length) values[i] += d.spent;
-  }
+  const before = earlier.flatMap((s, n) => {
+    const from = shift(p, -(n + 1)).from;
+    const by = dayKey(addDays(from, elapsed));
+    return s.days.some((d) => d.day >= dayKey(from) && d.day < by) ? [totals(from, s)] : [];
+  });
   return {
-    step: byYear ? 'year' : 'month',
-    values,
-    labelFor: (i) => (byYear ? yearName(starts[i]) : formatMonth(starts[i])),
-    tick: (i, slot) => {
-      const d = starts[i];
-      if (byYear) return slot >= 30 || i % 2 === 0 ? String(d.getFullYear()) : null;
-      // A year's months by name; over longer ranges, where each year starts.
-      if (months <= 12) return d.toLocaleDateString(locale(), { month: slot >= 26 ? 'short' : 'narrow' });
-      return d.getMonth() === 0 || i === 0 ? String(d.getFullYear()) : null;
-    },
+    days,
+    spent: totals(p.from, now).slice(0, elapsed),
+    usual: before.length > 0 ? days.map((_, i) => Math.round(before.reduce((sum, b) => sum + b[i], 0) / before.length)) : null,
+    periods: before.length,
   };
+}
+
+/** "Sat, Nov 14", with the year over longer periods. */
+function dayLabel(days: Date[], i: number): string {
+  return days[i].toLocaleDateString(
+    locale(),
+    days.length <= 62 ? { weekday: 'short', month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' },
+  );
+}
+
+/** The axis label under day i: weekdays, day numbers, months or years, as the period's length allows. */
+function dayTick(p: Period, days: Date[], i: number, step: number): string | null {
+  const d = days[i];
+  if (p.span === 'week') return d.toLocaleDateString(locale(), { weekday: 'short' });
+  // Day numbers every 5 or 10 days, and where a range starts.
+  if (days.length <= 62) return i === 0 || d.getDate() % (step < 14 ? 10 : 5) === 0 ? String(d.getDate()) : null;
+  const last = days[days.length - 1];
+  const months = (last.getFullYear() - days[0].getFullYear()) * 12 + last.getMonth() - days[0].getMonth() + 1;
+  // A year's months by name, where each starts.
+  if (months <= 12) return d.getDate() === 1 ? d.toLocaleDateString(locale(), { month: step * 30 >= 26 ? 'short' : 'narrow' }) : null;
+  // Over longer ranges, where each year starts (every other one if they're close).
+  if (d.getMonth() === 0 && d.getDate() === 1) return step * 365 >= 30 || d.getFullYear() % 2 === 0 ? String(d.getFullYear()) : null;
+  return null;
 }
 
 /** One bar per main category, its subcategories counted in. */

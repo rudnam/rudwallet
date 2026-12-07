@@ -30,6 +30,15 @@ test('stats over other periods, and how spending compares with usual', async ({ 
   await expect(trends).toContainText('You spent 50% of what came in');
   await expect(trends.getByRole('list', { name: 'Higher than usual' })).toContainText('Food & Drinks');
 
+  // The chart adds spending up day by day, against the months before added up the same way:
+  // focused, it tells today's, which is the trend's usual.
+  const chart = page.getByRole('img', { name: /Spending added up day by day, against the usual pace/ });
+  await expect(page.getByText('Usual: the average of the last 3 months')).toBeVisible();
+  await chart.focus();
+  await expect(page.locator('.pace .tooltip')).toContainText('¥5,000, usually ¥2,000');
+  await chart.press('Home');
+  await expect(page.locator('.pace .tooltip')).toContainText('¥5,000, usually ¥2,000');
+
   // The month before: about usual, compared with the months before it.
   // It was loaded ahead, so it shows at once even when the server is slow.
   await page.waitForLoadState('networkidle');
@@ -47,14 +56,14 @@ test('stats over other periods, and how spending compares with usual', async ({ 
   // A year, by month.
   await page.getByText('Year', { exact: true }).click();
   await expect(page.locator('.month-picker strong').filter({ hasText: String(new Date(now.getFullYear(), now.getMonth() - 1, 1).getFullYear()) })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Spending per month' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
   // The seeded months reach back three months before the one shown.
   if (new Date(now.getFullYear(), now.getMonth() - 4, 1).getFullYear() === new Date(now.getFullYear(), now.getMonth() - 1, 1).getFullYear())
     await expect(page.getByText(/Not enough history yet\. Once you have records from the years before/)).toBeVisible();
 
   // A week, by day.
   await page.getByText('Week', { exact: true }).click();
-  await expect(page.getByRole('img', { name: 'Spending per day' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
 
   // Any range.
   await page.getByText('Range', { exact: true }).click();

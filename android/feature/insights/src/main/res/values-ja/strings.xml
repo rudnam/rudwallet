@@ -28,12 +28,11 @@
     <string name="feature_insights_share">%1$s、全体の%2$d%%</string>
     <string name="feature_insights_no_category">カテゴリなし</string>
     <string name="feature_insights_over_time">支出の推移</string>
-    <string name="feature_insights_per_day_chart">日別の支出</string>
-    <string name="feature_insights_per_month_chart">月別の支出</string>
-    <string name="feature_insights_per_year_chart">年別の支出</string>
-    <string name="feature_insights_day_hint">日付をタップすると、その日の支出が表示されます。</string>
-    <string name="feature_insights_month_hint">月をタップすると、その月の支出が表示されます。</string>
-    <string name="feature_insights_year_hint">年をタップすると、その年の支出が表示されます。</string>
+    <string name="feature_insights_pace_chart">日ごとの累計支出と、いつものペース</string>
+    <string name="feature_insights_pace_hint">日付をタップすると、その日までの支出が表示されます。</string>
+    <string name="feature_insights_pace_spent">支出</string>
+    <string name="feature_insights_pace_usual">いつも：%sの平均</string>
+    <string name="feature_insights_usually_by_then">いつもはこの日までに%s</string>
     <string name="feature_insights_trends">傾向</string>
     <string name="feature_insights_not_enough_week">まだ比べられる記録がありません。前の週の記録がたまると、今週との比較が表示されます。</string>
     <string name="feature_insights_not_enough_month">まだ比べられる記録がありません。前の月の記録がたまると、今月との比較が表示されます。</string>
