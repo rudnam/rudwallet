@@ -27,7 +27,7 @@ import java.time.YearMonth
 import javax.inject.Inject
 
 /**
- * Importing records from elsewhere: a PayPay, MUFG, Vpass or BudgetBakers file, or
+ * Importing records from elsewhere: a PayPay, MUFG, Vpass or BudgetBakers file, any bank's or card's, or
  * a transit IC card. Each is previewed first (how it would be recorded, and
  * where each part is suggested to go), then imported with the user's choices.
  * The server does the reading and the recording.
@@ -122,8 +122,10 @@ internal class ServerImportRepository @Inject constructor(
 /** U+FEFF, which some programs put at the start of a UTF-8 file. */
 private val BYTE_ORDER_MARK = Char(0xFEFF)
 
-/** UTF-8 if it is (with or without its mark), else Shift_JIS as Japanese banks send it (Windows-31J). */
-internal fun decode(bytes: ByteArray): String = try {
+/** UTF-16 with its mark, UTF-8 if it is (with or without its mark), else Shift_JIS as Japanese banks send it (Windows-31J). */
+internal fun decode(bytes: ByteArray): String = if (bytes.size >= 2 && (bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() || bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte())) {
+    String(bytes, Charsets.UTF_16).removePrefix(BYTE_ORDER_MARK.toString())
+} else try {
     Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT)

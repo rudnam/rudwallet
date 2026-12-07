@@ -55,6 +55,35 @@ object SampleImports {
         },
     )
 
+    /** A bank's statement read by a guess: day or month first can't be told, and money out and in are apart. */
+    val bank = ImportPreview(
+        source = ImportSource.Bank,
+        records = 3,
+        new = 3,
+        from = day(3),
+        to = day(7),
+        accounts = listOf(ImportAccountGroup("file", 3, null, "Bank")),
+        categories = listOf(ImportCategoryGroup("CORNER BAKERY", CategoryKind.Expense, 1, 450, null, "", learned = false)),
+        newCategories = emptyList(),
+        rows = listOf(
+            ImportRow(day(3), text = "CORNER BAKERY", amount = 450, kind = TransactionKind.Expense, status = ImportRowStatus.New, account = "Bank"),
+            ImportRow(day(5), text = "SALARY ACME", amount = 200_000, kind = TransactionKind.Income, status = ImportRowStatus.New, account = "Bank"),
+            ImportRow(day(7), text = "CITY TRANSIT", amount = 280, kind = TransactionKind.Expense, status = ImportRowStatus.New, account = "Bank"),
+        ),
+        format = com.rudnam.wallet.core.model.BankFormat(0, 0, "dmy", -1, 2, 3, false, 1),
+        file = com.rudnam.wallet.core.model.BankFile(
+            columns = listOf("Booking date", "Text", "Debit", "Credit", "Balance"),
+            sample = listOf(
+                listOf("03/11/2026", "CORNER BAKERY", "450", "", "99,550"),
+                listOf("05/11/2026", "SALARY ACME", "", "200,000", "299,550"),
+                listOf("07/11/2026", "CITY TRANSIT", "280", "", "299,270"),
+            ),
+            saved = false,
+            datesAmbiguous = true,
+            oneSign = false,
+        ),
+    )
+
     /** An import that added three records, and the one before it, undone. */
     val batches = listOf(
         com.rudnam.wallet.core.model.ImportBatch(

@@ -399,7 +399,8 @@ const rowGroups: { status: ImportFileRow['status']; label: (n: number) => string
 ];
 
 /** A file's rows by what becomes of them: those to add open, those already there folded away. */
-export function FileRows({ rows }: { rows: ImportFileRow[] }) {
+/** localDays: a row's day is the user's own (a bank's file), not Japan's (Vpass). */
+export function FileRows({ rows, localDays = false }: { rows: ImportFileRow[]; localDays?: boolean }) {
   const w = useWallet();
   return (
     <div className="stack import-rows">
@@ -417,7 +418,7 @@ export function FileRows({ rows }: { rows: ImportFileRow[] }) {
                     {r.payee || r.note || t(r.kind === 'transfer' ? 'Transfer' : r.kind === 'expense' ? 'Expense' : 'Income')}
                     <span className="small muted">
                       {' '}
-                      · {new Date(r.occurred_at).toLocaleString(locale(), r.all_day ? { month: 'short', day: 'numeric', timeZone: 'Asia/Tokyo' } : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {r.to_account ? `${r.account} → ${r.to_account}` : r.account}
+                      · {new Date(r.occurred_at).toLocaleString(locale(), r.all_day ? { month: 'short', day: 'numeric', timeZone: localDays ? undefined : 'Asia/Tokyo' } : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {r.to_account ? `${r.account} → ${r.to_account}` : r.account}
                     </span>
                   </span>
                   <span className="amount">{w.money(r.kind === 'expense' ? -r.amount : r.amount, r.kind !== 'transfer')}</span>
@@ -437,6 +438,7 @@ const sourceNames: Record<ImportBatch['source'], () => string> = {
   iccard: () => t('IC card'),
   budgetbakers: () => 'BudgetBakers',
   vpass: () => 'Vpass',
+  bank: () => t('Bank or card file'),
 };
 
 const recentPreview = 3;

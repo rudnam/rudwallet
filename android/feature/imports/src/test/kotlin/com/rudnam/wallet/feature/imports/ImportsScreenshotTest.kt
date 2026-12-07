@@ -111,6 +111,24 @@ class ImportsScreenshotTest {
     }
 
     @Test
+    fun bankCheck() = shot("bank-check") {
+        ImportReviewScreen(ImportSource.Bank, SampleWallet.wallet, ReviewStage.Check(SampleImports.bank), review, navigation)
+    }
+
+    @Test
+    fun bankSetup() = shot("bank-setup") {
+        val p = SampleImports.bank
+        ImportReviewScreen(ImportSource.Bank, SampleWallet.wallet, ReviewStage.Setup(p, p.format!!, SetupStep.Description), review, navigation)
+    }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun bankSetupJapanese() = shot("bank-setup-ja", dark = true) {
+        val p = SampleImports.bank
+        ImportReviewScreen(ImportSource.Bank, SampleWallet.wallet, ReviewStage.Setup(p, p.format!!, SetupStep.Amount), review, navigation)
+    }
+
+    @Test
     fun done() = shot("done") {
         val p = SampleImports.payPay
         ImportReviewScreen(ImportSource.PayPay, SampleWallet.wallet, ReviewStage.Done(p, ImportResult(13, 0, 1, 1, 1, 1, emptyList(), batchId = 7), false), review, navigation)

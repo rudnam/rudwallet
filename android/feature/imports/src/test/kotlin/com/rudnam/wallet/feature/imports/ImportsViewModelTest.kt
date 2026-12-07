@@ -7,6 +7,7 @@ import com.rudnam.wallet.core.data.ic.IcCardTap
 import com.rudnam.wallet.core.data.ic.IcCards
 import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.model.AccountPick
+import com.rudnam.wallet.core.model.BankFormat
 import com.rudnam.wallet.core.model.CategoryPick
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.ImportRowStatus
@@ -149,6 +150,48 @@ class ImportsViewModelTest {
         assertEquals(3L, ready.choices.accounts["PayPayポイント"])
         assertEquals(CategoryValue.Existing(10), ready.choices.categories["expense:ラーメン太郎"])
         assertEquals(AccountPick("PayPayポイント", 3), imports.rechecks.single().accounts[2])
+    }
+
+    @Test
+    fun `a bank's file is checked, shown where things are, and imported as read`() = runTest {
+        imports.files = mapOf("content://bank.csv" to "Booking date;Text;Debit;Credit\n")
+        imports.preview = Fetched.Done(SampleImports.bank)
+        val vm = review("bank", "content://bank.csv")
+        vm.stage.first { it is ReviewStage.Check }
+
+        // Answering which comes first reads the file again that way.
+        vm.setDateOrder(BankFormat.MONTH_FIRST)
+        assertEquals(BankFormat.MONTH_FIRST, imports.rechecks.last().format?.dateOrder)
+
+        // Showing it: the date, money out and in apart, then nothing that says what it was.
+        vm.showWhere()
+        assertEquals(SetupStep.Date, (vm.stage.value as ReviewStage.Setup).step)
+        vm.pickColumn(0)
+        vm.separateColumns()
+        vm.pickColumn(3)
+        vm.pickColumn(2)
+        assertEquals(SetupStep.Description, (vm.stage.value as ReviewStage.Setup).step)
+        vm.pickColumn(-1)
+        vm.stage.first { it is ReviewStage.Check }
+        val shown = imports.rechecks.last().format!!
+        assertEquals(listOf(0, -1, 3, 2, -1), listOf(shown.date, shown.amount, shown.out, shown.moneyIn, shown.description))
+
+        vm.readRight()
+        vm.stage.first { it is ReviewStage.Ready }
+        vm.submit()
+        vm.stage.first { it is ReviewStage.Done }
+        assertEquals(ImportSource.Bank to SampleImports.bank.format, imports.imported.single().let { it.first to it.second.format })
+    }
+
+    @Test
+    fun `a bank's file set up before goes straight to where its records go, and a built-in one is sent there`() = runTest {
+        imports.files = mapOf("content://bank.csv" to "x\n")
+        imports.preview = Fetched.Done(SampleImports.bank.copy(file = SampleImports.bank.file!!.copy(saved = true)))
+        assertTrue(review("bank", "content://bank.csv").stage.first { it !is ReviewStage.Loading } is ReviewStage.Ready)
+
+        imports.preview = Fetched.Done(SampleImports.bank.copy(builtIn = ImportSource.PayPay))
+        val sent = review("bank", "content://bank.csv").stage.first { it !is ReviewStage.Loading }
+        assertEquals(ReviewStage.BuiltIn(ImportSource.PayPay, "content://bank.csv"), sent)
     }
 
     @Test

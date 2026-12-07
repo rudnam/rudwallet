@@ -18,6 +18,7 @@ const (
 	SourceICCard       = "iccard"
 	SourceBudgetBakers = "budgetbakers"
 	SourceVpass        = "vpass"
+	SourceBank         = "bank"
 )
 
 // ImportRow is one row of a PayPay or BudgetBakers file as an import
