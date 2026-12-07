@@ -1,7 +1,7 @@
 // Settings: a short menu; each entry opens its own page (?section=…), with
 // a way back. Payment notifications, what they learned, AI assistants, accounts,
 // categories, currency, and import.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../categories';
 import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type MUFGBalance, skipAccount } from '../../api';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
@@ -21,6 +21,8 @@ import { language, languages } from '../../language';
 import { FileRows, ImportCategories, ImportOutlookCard, ImportSummary, RecentImports, categoryChoices, importsChanged, shortDate, suggestedChoices, type Choices } from './ImportCategories';
 import { ImportAccount, accountChoices, type NewNames } from './ImportAccount';
 import { ICCardImport } from './ICCardImport';
+import { BankImport } from './BankImport';
+import { useRecheck } from './useRecheck';
 
 /** Each kind of account: what to call it, its icon and colour, and names people often use (pass both through t). */
 export const accountKinds: Record<AccountKind, { label: Key; glyph: string; color: string; names: Key[] }> = {
@@ -897,7 +899,8 @@ interface ImportSourceEntry {
   id: string;
   name: string | (() => string);
   hint: Key;
-  render: () => ReactNode;
+  /** open: shows another source's import. */
+  render: (open: (id: string) => void) => ReactNode;
 }
 
 const importSources: ImportSourceEntry[] = [
@@ -926,6 +929,12 @@ const importSources: ImportSourceEntry[] = [
     render: () => <ICCardImport />,
   },
   {
+    id: 'bank',
+    name: () => t('Another bank or card'),
+    hint: 'A CSV file from any bank or card',
+    render: (open) => <BankImport onSource={open} />,
+  },
+  {
     id: 'budgetbakers',
     name: 'BudgetBakers',
     hint: "CSV export from BudgetBakers' Wallet",
@@ -939,7 +948,7 @@ function Import() {
   const [query, setQuery] = useState('');
   // PayPay, MUFG, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
   const japanOnly = w.settings.currency !== 'JPY';
-  const sources = japanOnly ? importSources.filter((s) => s.id === 'budgetbakers') : importSources;
+  const sources = japanOnly ? importSources.filter((s) => s.id === 'budgetbakers' || s.id === 'bank') : importSources;
   const selected = sources.find((s) => s.id === active);
   const q = query.trim().toLowerCase();
   const filtered = sources.filter((s) => {
@@ -955,7 +964,7 @@ function Import() {
           <Icon d={icons.back} className="glyph" />
           <span>{t('All services')}</span>
         </button>
-        {selected.render()}
+        {selected.render(setActive)}
         <RecentImports />
       </>
     );
@@ -1003,37 +1012,6 @@ function Import() {
       <RecentImports />
     </>
   );
-}
-
-/**
- * Asks for a preview again shortly after the choices in deps change (where
- * a way of paying or an account goes changes what's already recorded
- * there). ask returns how to apply its answer, which is dropped if newer
- * choices were made meanwhile. skipNext leaves out the change that loads a
- * preview's own suggestions.
- */
-function useRecheck(active: boolean, deps: unknown[], ask: () => Promise<() => void>) {
-  const skip = useRef(false);
-  const latest = useRef(0);
-  const askRef = useRef(ask);
-  askRef.current = ask;
-  useEffect(() => {
-    if (!active) return;
-    if (skip.current) {
-      skip.current = false;
-      return;
-    }
-    const n = ++latest.current;
-    const id = setTimeout(() => {
-      askRef.current().then(
-        (apply) => n === latest.current && apply(),
-        () => {},
-      );
-    }, 400);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return { skipNext: () => (skip.current = true) };
 }
 
 /** English names for the ways of paying PayPay lists most often. */

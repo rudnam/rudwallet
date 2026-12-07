@@ -216,6 +216,15 @@ class TestSettingsRepository : com.rudnam.wallet.core.data.repository.SettingsRe
 
     override suspend fun setNotificationSettings(autoConfirm: Boolean, defaultAccountId: Long?) = result.also { notificationSettings += autoConfirm to defaultAccountId }
     override suspend fun notifications() = notificationList
+    var layouts = mutableListOf<com.rudnam.wallet.core.model.NotificationLayout>()
+    val taught = mutableListOf<Triple<Long, IntRange, IntRange?>>()
+    override suspend fun layouts() = com.rudnam.wallet.core.data.repository.Fetched.Done(layouts.toList())
+    override suspend fun teach(notification: com.rudnam.wallet.core.model.PaymentNotification, amount: IntRange, shop: IntRange?, moneyIn: Boolean) =
+        result.also {
+            taught += Triple(notification.id, amount, shop)
+            if (it == com.rudnam.wallet.core.data.repository.ChangeResult.Saved) layouts.add(0, com.rudnam.wallet.core.model.NotificationLayout(layouts.size + 1L, notification.packageName, notification.app, moneyIn, shop != null))
+        }
+    override suspend fun forgetLayout(id: Long) = result.also { layouts.removeAll { it.id == id } }
     override suspend fun rules() = rules
     override suspend fun setShop(payee: String, categoryId: Long) = result.also { shops += payee to categoryId }
     override suspend fun forgetShop(key: String) = result.also { shops += key to null }
@@ -313,4 +322,25 @@ class TestAuthRepository : com.rudnam.wallet.core.data.repository.AuthRepository
     override suspend fun finishGoogle(back: com.rudnam.wallet.core.data.repository.GoogleReturn) =
         (if (back.code == null) com.rudnam.wallet.core.data.repository.SignInResult.GoogleFailed(back.error ?: "failed") else result).also { googleReturns += back }
     override suspend fun resendConfirmation() = change.also { resent++ }
+}
+
+/** Payment apps on a pretend phone: [installed] to pick from, none picked yet. */
+class TestPaymentApps(
+    private val phone: List<com.rudnam.wallet.core.data.notify.PhoneApp> = listOf(
+        com.rudnam.wallet.core.data.notify.PhoneApp("com.globe.gcash.android", "GCash"),
+        com.rudnam.wallet.core.data.notify.PhoneApp("com.google.android.apps.messaging", "Messages"),
+        com.rudnam.wallet.core.data.notify.PhoneApp("com.paymaya", "Maya"),
+    ),
+    picked: List<com.rudnam.wallet.core.data.notify.PhoneApp> = emptyList(),
+) : com.rudnam.wallet.core.data.notify.PaymentApps {
+    private val state = kotlinx.coroutines.flow.MutableStateFlow(picked)
+    override val picked: kotlinx.coroutines.flow.StateFlow<List<com.rudnam.wallet.core.data.notify.PhoneApp>> = state
+    override fun installed() = phone
+    override fun pick(app: com.rudnam.wallet.core.data.notify.PhoneApp) {
+        state.value = (state.value.filterNot { it.packageName == app.packageName } + app).sortedBy { it.label }
+    }
+    override fun unpick(packageName: String) {
+        state.value = state.value.filterNot { it.packageName == packageName }
+    }
+    override fun icon(packageName: String): android.graphics.drawable.Drawable? = null
 }

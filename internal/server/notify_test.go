@@ -584,3 +584,192 @@ func TestNotificationFromUnknownCard(t *testing.T) {
 		}
 	}
 }
+
+// An app the user picked (their e-wallet, or the messaging app their bank
+// texts them in): its payments wait in "to check" even with auto-confirm on
+// and the shop known, the account is learned for the app, and what isn't a
+// payment is dropped, keeping only why.
+func TestNotificationFromPickedApp(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	o := overview(t, c)
+	gcash := newAccount(t, c, "GCash", "e_money")
+	if code := c.do("PUT", "/api/settings", map[string]any{"currency": "PHP", "auto_confirm": true}, nil); code != 200 {
+		t.Fatalf("settings: %d", code)
+	}
+	food := categoryID(t, o, "Food & Drinks")
+	c.do("PUT", "/api/rules/payees", map[string]any{"payee": "JOLLIBEE FOODS CORP", "category_id": food}, nil)
+
+	when := time.Date(2026, 12, 1, 2, 22, 0, 0, time.UTC)
+	const app = "com.globe.gcash.android"
+	got := post(t, c,
+		notify.Incoming{Package: app, App: "GCash", When: when.UnixMilli(), Title: "GCash",
+			Text: "You have paid PHP 250.00 to JOLLIBEE FOODS CORP on 12-01-2026 10:22 AM. Ref. No. 1234567890."},
+		notify.Incoming{Package: "com.google.android.apps.messaging", App: "Messages", When: when.Add(time.Hour).UnixMilli(),
+			Title: "Sam", Text: "Lunch was PHP 300, see you at 7"},
+	)
+	if got[0].Status != "payment" || got[0].TransactionID == nil || got[0].App != "GCash" {
+		t.Fatalf("payment %+v", got[0])
+	}
+	if got[1].Status != "ignored" || got[1].App != "Messages" || got[1].Detail == "" || !got[1].Teachable || got[0].Teachable == false {
+		t.Errorf("a message that isn't a payment %+v", got[1])
+	}
+	all := records(t, c)
+	if len(all) != 1 {
+		t.Fatalf("records %+v", all)
+	}
+	r := all[0]
+	if r.Amount != 25000 || r.Payee != "JOLLIBEE FOODS CORP" || r.Status != "review" || r.SourceLabel != "GCash" ||
+		r.CategoryID == nil || *r.CategoryID != food {
+		t.Errorf("record %+v", r)
+	}
+
+	// Confirmed in the GCash account, the app's next payment goes there, still to check.
+	if code := c.do("PUT", fmt.Sprintf("/api/transactions/%d", r.ID), map[string]any{
+		"kind": "expense", "amount": r.Amount, "account_id": gcash, "category_id": food,
+		"occurred_at": r.OccurredAt, "payee": r.Payee, "status": "confirmed",
+	}, nil); code != 200 {
+		t.Fatalf("confirm: %d", code)
+	}
+	next := post(t, c, notify.Incoming{Package: app, App: "GCash", When: when.Add(48 * time.Hour).UnixMilli(), Title: "GCash",
+		Text: "You have paid PHP 99.00 to JOLLIBEE FOODS CORP on 12-03-2026 10:22 AM."})
+	for _, r := range records(t, c) {
+		if r.ID == *next[0].TransactionID && (r.AccountID != gcash || r.Status != "review") {
+			t.Errorf("the app's next payment %+v", r)
+		}
+	}
+
+	// The list shows the app by the name the phone gave.
+	var list notifications
+	c.do("GET", "/api/notifications", nil, &list)
+	if len(list.Notifications) != 3 || list.Notifications[0].App != "GCash" {
+		t.Errorf("recent %+v", list.Notifications)
+	}
+}
+
+// The user teaches RudWallet how an app words its payments, from one of its
+// notifications it didn't read: that one is recorded at once, and the app's
+// next ones worded the same way are read surely, so they may confirm
+// themselves.
+func TestTeachingAnApp(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	if code := c.do("PUT", "/api/settings", map[string]any{"currency": "JPY", "auto_confirm": true}, nil); code != 200 {
+		t.Fatalf("settings: %d", code)
+	}
+	const app = "jp.co.rakuten_bank.rakutenbank"
+	when := time.Date(2026, 12, 1, 1, 22, 0, 0, time.UTC)
+	text := "デビットカードのご利用がありました。利用金額：1,280円 利用先：ローソン 利用日時：2026/12/01 10:22"
+	got := post(t, c, notify.Incoming{Package: app, App: "楽天銀行", When: when.UnixMilli(), Title: "楽天銀行", Text: text})
+	n := got[0]
+	if n.Status == "payment" && n.TransactionID != nil || !n.Teachable {
+		// General rules may read it or not; either way it can be taught.
+		if !n.Teachable {
+			t.Fatalf("not teachable: %+v", n)
+		}
+	}
+	full := []rune(n.Title + "\n" + n.Text)
+	at := func(s string) []int {
+		r := []rune(s)
+		for i := range full {
+			if i+len(r) <= len(full) && string(full[i:i+len(r)]) == s {
+				return []int{i, i + len(r)}
+			}
+		}
+		t.Fatalf("%q not in it", s)
+		return nil
+	}
+
+	// Mistakes are said plainly; another user's notification isn't there.
+	var bad struct{ Error string }
+	if code := c.do("POST", "/api/notification-templates", map[string]any{"notification_id": n.ID, "amount": at("ローソン")}, &bad); code != 400 || bad.Error != "That isn't an amount." {
+		t.Errorf("not an amount: %d %+v", code, bad)
+	}
+	other := newClient(t, ts)
+	other.signup("b@example.com")
+	if code := other.do("POST", "/api/notification-templates", map[string]any{"notification_id": n.ID, "amount": at("1,280")}, nil); code != 404 {
+		t.Errorf("another user's notification: %d", code)
+	}
+
+	var taught struct {
+		Template     notify.Template     `json:"template"`
+		Notification notify.Notification `json:"notification"`
+	}
+	if code := c.do("POST", "/api/notification-templates", map[string]any{
+		"notification_id": n.ID, "amount": at("1,280"), "shop": at("ローソン"), "money_in": false,
+	}, &taught); code != 200 {
+		t.Fatalf("teach: %d", code)
+	}
+	if taught.Template.Package != app || taught.Template.App != "楽天銀行" || !taught.Template.Shop || taught.Notification.Teachable {
+		t.Errorf("taught %+v", taught)
+	}
+	if n.Status != "payment" && (taught.Notification.Status != "payment" || taught.Notification.TransactionID == nil) {
+		t.Errorf("the notification taught from isn't recorded: %+v", taught.Notification)
+	}
+
+	// Confirmed in the bank's account, with shops filed, the app's next
+	// payment is read by what was taught, and sure: confirmed by itself.
+	bank := newAccount(t, c, "楽天銀行", "bank")
+	food := categoryID(t, overview(t, c), "Food & Drinks")
+	c.do("PUT", "/api/rules/payees", map[string]any{"payee": "ユニクロ", "category_id": food}, nil)
+	for _, r := range records(t, c) {
+		if code := c.do("PUT", fmt.Sprintf("/api/transactions/%d", r.ID), map[string]any{
+			"kind": "expense", "amount": r.Amount, "account_id": bank, "category_id": food,
+			"occurred_at": r.OccurredAt, "payee": r.Payee, "status": "confirmed",
+		}, nil); code != 200 {
+			t.Fatalf("confirm: %d", code)
+		}
+	}
+	next := post(t, c, notify.Incoming{Package: app, App: "楽天銀行", When: when.Add(time.Hour).UnixMilli(), Title: "楽天銀行",
+		Text: "デビットカードのご利用がありました。利用金額：3,450円 利用先：ユニクロ 利用日時：2026/12/01 11:22"})
+	if next[0].Status != "payment" {
+		t.Fatalf("next %+v", next[0])
+	}
+	for _, r := range records(t, c) {
+		if r.ID == *next[0].TransactionID && (r.Amount != 3450 || r.Payee != "ユニクロ" || r.Status != "confirmed" || r.SourceLabel != "楽天銀行") {
+			t.Errorf("record %+v", r)
+		}
+	}
+
+	// Read wrong, it is taught again from that notification: the new one takes the old one's place.
+	if !next[0].Teachable {
+		t.Errorf("one a template read can't be taught again: %+v", next[0])
+	}
+	again := []rune(next[0].Title + "\n" + next[0].Text)
+	idx := func(s string) []int {
+		r := []rune(s)
+		for i := range again {
+			if i+len(r) <= len(again) && string(again[i:i+len(r)]) == s {
+				return []int{i, i + len(r)}
+			}
+		}
+		t.Fatalf("%q not in it", s)
+		return nil
+	}
+	if code := c.do("POST", "/api/notification-templates", map[string]any{"notification_id": next[0].ID, "amount": idx("3,450円")}, nil); code != 200 {
+		t.Fatalf("teach again: %d", code)
+	}
+
+	var list struct{ Templates []notify.Template }
+	c.do("GET", "/api/notification-templates", nil, &list)
+	if len(list.Templates) != 1 {
+		t.Fatalf("templates %+v", list)
+	}
+	current := list.Templates[0].ID
+	other.do("GET", "/api/notification-templates", nil, &list)
+	if len(list.Templates) != 0 {
+		t.Errorf("another user's templates %+v", list)
+	}
+	if code := other.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", current), nil, nil); code != 404 {
+		t.Errorf("another user deletes: %d", code)
+	}
+	// The first one was replaced when taught again; the one now is deleted.
+	if code := c.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", taught.Template.ID), nil, nil); code != 404 {
+		t.Errorf("the replaced one: %d", code)
+	}
+	if code := c.do("DELETE", fmt.Sprintf("/api/notification-templates/%d", current), nil, nil); code != 204 {
+		t.Errorf("delete: %d", code)
+	}
+}

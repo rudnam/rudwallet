@@ -79,6 +79,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("POST /api/import/mufg", h.importMUFG)
 	route("POST /api/import/ic-card", h.importICCard)
 	route("POST /api/import/vpass", h.importVpass)
+	route("POST /api/import/bank", h.importBank)
 	route("GET /api/imports", h.listImports)
 	route("POST /api/imports/{id}/undo", h.undoImport)
 }
@@ -839,6 +840,62 @@ func (h *Handler) importVpass(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	res, err := h.store.ImportVpass(r.Context(), userID(r), data, accounts, categories)
+	if err := storeErr(err, "account"); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, res)
+	return nil
+}
+
+// importBank takes any bank's or card's statement file: text/csv as a
+// first look, or JSON {csv, format, accounts, categories}. format (a
+// BankFormat) is which column holds what; without it, the one saved for
+// files like this is used, else a guess. With ?preview=1 it answers a
+// BankPreview: what importing would do, the format used, and the file's
+// columns and first rows, so the user can say which is which; a file
+// RudWallet has an import of its own for is named (source) instead.
+// tz_offset is as for BudgetBakers.
+func (h *Handler) importBank(w http.ResponseWriter, r *http.Request) error {
+	offset, _ := strconv.Atoi(r.URL.Query().Get("tz_offset"))
+	if offset < -14*60 || offset > 14*60 {
+		offset = 0
+	}
+	zone := time.FixedZone("", -offset*60)
+	var data []byte
+	var format *BankFormat
+	var choices ImportChoices
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt == "application/json" {
+		var in struct {
+			CSV    string      `json:"csv"`
+			Format *BankFormat `json:"format"`
+			ImportChoices
+		}
+		if err := httpx.ReadJSON(w, r, 2*maxImport, &in); err != nil {
+			return err
+		}
+		if len(in.CSV) > maxImport {
+			return httpx.Errorf(http.StatusRequestEntityTooLarge, "the file is over %d MB", maxImport>>20)
+		}
+		data, format, choices = []byte(in.CSV), in.Format, in.ImportChoices
+	} else {
+		var err error
+		if data, err = readCSV(w, r); err != nil {
+			return err
+		}
+	}
+	accounts := map[string]AccountPick{}
+	if err := accountPicks(choices.Accounts, 0, accounts); err != nil {
+		return storeErr(err, "account")
+	}
+	if r.URL.Query().Get("preview") == "1" {
+		p, err := h.store.PreviewBank(r.Context(), userID(r), data, format, zone, accounts, choices.Categories)
+		if err := storeErr(err, "account"); err != nil {
+			return err
+		}
+		httpx.WriteJSON(w, http.StatusOK, p)
+		return nil
+	}
+	res, err := h.store.ImportBank(r.Context(), userID(r), data, format, zone, accounts, choices.Categories)
 	if err := storeErr(err, "account"); err != nil {
 		return err
 	}

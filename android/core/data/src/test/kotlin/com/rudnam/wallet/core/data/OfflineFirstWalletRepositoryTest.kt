@@ -80,6 +80,9 @@ class OfflineFirstWalletRepositoryTest {
         }
 
         override suspend fun notifications() = NetworkNotifications()
+        override suspend fun templates() = com.rudnam.wallet.core.network.model.NetworkTemplates()
+        override suspend fun teach(input: com.rudnam.wallet.core.network.model.NetworkTeach) = Unit
+        override suspend fun deleteTemplate(id: Long) = Unit
         var recurring = com.rudnam.wallet.core.network.model.NetworkRecurringOverview(month = com.rudnam.wallet.core.network.model.NetworkRecurringMonth("2026-11-01", paid = 1200))
 
         override suspend fun recurring(zone: String) = failure?.let { throw it } ?: recurring

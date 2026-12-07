@@ -75,6 +75,9 @@ class OfflineFirstRecordRepositoryTest {
         override suspend fun transactions(from: Instant, to: Instant) = check().let { records }
         override suspend fun budgets() = emptyList<com.rudnam.wallet.core.network.model.NetworkBudget>()
         override suspend fun notifications() = NetworkNotifications()
+        override suspend fun templates() = com.rudnam.wallet.core.network.model.NetworkTemplates()
+        override suspend fun teach(input: com.rudnam.wallet.core.network.model.NetworkTeach) = Unit
+        override suspend fun deleteTemplate(id: Long) = Unit
         override suspend fun recurring(zone: String) = error("not used")
         override suspend fun createRecurring(input: com.rudnam.wallet.core.network.model.NetworkRecurringInput) = Unit
         override suspend fun updateRecurring(id: Long, input: com.rudnam.wallet.core.network.model.NetworkRecurringInput) = Unit

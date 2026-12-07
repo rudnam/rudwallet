@@ -9,6 +9,7 @@ import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.ImportRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
 import com.rudnam.wallet.core.model.AccountPick
+import com.rudnam.wallet.core.model.BankFormat
 import com.rudnam.wallet.core.model.CategoryPick
 import com.rudnam.wallet.core.model.IcCardRead
 import com.rudnam.wallet.core.model.ImportCategoryGroup
@@ -64,6 +65,8 @@ data class Choices(
             }
         },
         matchBalance = matchBalance,
+        // A bank's file is imported as it was read for the preview.
+        format = preview.format,
     )
 
     companion object {
@@ -105,6 +108,21 @@ sealed interface ReviewStage {
         val checking: Boolean = false,
     ) : ReviewStage
 
+    /** A bank's file that one of RudWallet's own imports reads ([source]), which reads more from it. */
+    data class BuiltIn(val source: ImportSource, val uri: String?) : ReviewStage
+
+    /**
+     * Does RudWallet read a bank's file right: its first records as read,
+     * and what the file can't say by itself (which comes first in its dates,
+     * whether its amounts are payments).
+     */
+    data class Check(val preview: ImportPreview, val busy: Boolean = false, val error: String? = null) : ReviewStage {
+        val format get() = preview.format!!
+    }
+
+    /** Showing RudWallet where things are in a bank's file, one column at a time. */
+    data class Setup(val preview: ImportPreview, val format: BankFormat, val step: SetupStep, val busy: Boolean = false, val error: String? = null) : ReviewStage
+
     data class Done(
         val preview: ImportPreview,
         val result: ImportResult,
@@ -112,6 +130,9 @@ sealed interface ReviewStage {
         val undo: UndoState = UndoState.Idle,
     ) : ReviewStage
 }
+
+/** A question of a bank file's set-up: which column holds what. */
+enum class SetupStep { Date, Amount, Out, In, Description }
 
 /** Undoing an import just made, from its summary. */
 sealed interface UndoState {
@@ -140,6 +161,24 @@ interface ReviewActions {
     fun retry()
     /** After the import: moves what it added to the trash, or ([UndoState.Undone]) brings it back. */
     fun undo()
+
+    // A bank's file: checking how it was read, and showing where things are.
+
+    /** The file is read right: on to where its records go. */
+    fun readRight() {}
+
+    /** It isn't: show RudWallet where things are, from the date's column. */
+    fun showWhere() {}
+
+    /** The set-up's answer: column [index], or -1 for none. */
+    fun pickColumn(index: Int) {}
+
+    /** Money out and money in are in two columns. */
+    fun separateColumns() {}
+
+    fun setDateOrder(order: String) {}
+
+    fun setOutPositive(outPositive: Boolean) {}
 }
 
 @HiltViewModel
@@ -177,9 +216,71 @@ class ImportReviewViewModel @Inject constructor(
             }
             _stage.value = when (fetched) {
                 null -> ReviewStage.Unreadable
-                is Fetched.Done -> ReviewStage.Ready(fetched.value, Choices.suggested(fetched.value))
+                is Fetched.Done -> first(fetched.value)
                 Fetched.Offline, Fetched.SignedOut -> ReviewStage.Failed("", offline = true)
                 is Fetched.Failed -> ReviewStage.Failed(fetched.message, offline = false)
+            }
+        }
+    }
+
+    /** Where a preview leads: for a bank's file, its check or set-up unless it was set up before. */
+    private fun first(p: ImportPreview): ReviewStage = when {
+        p.builtIn != null -> ReviewStage.BuiltIn(p.builtIn!!, route.uri)
+        source != ImportSource.Bank || p.format == null -> ReviewStage.Ready(p, Choices.suggested(p))
+        p.records == 0 -> ReviewStage.Setup(p, p.format!!, SetupStep.Date)
+        p.file?.saved == true -> ReviewStage.Ready(p, Choices.suggested(p))
+        else -> ReviewStage.Check(p)
+    }
+
+    override fun readRight() {
+        val c = _stage.value as? ReviewStage.Check ?: return
+        if (c.busy || c.preview.records == 0) return
+        _stage.value = ReviewStage.Ready(c.preview, Choices.suggested(c.preview))
+    }
+
+    override fun showWhere() {
+        val c = _stage.value as? ReviewStage.Check ?: return
+        _stage.value = ReviewStage.Setup(c.preview, c.format, SetupStep.Date)
+    }
+
+    override fun separateColumns() = _stage.update { s -> if (s is ReviewStage.Setup && s.step == SetupStep.Amount) s.copy(step = SetupStep.Out) else s }
+
+    override fun pickColumn(index: Int) {
+        val s = _stage.value as? ReviewStage.Setup ?: return
+        if (s.busy) return
+        val f = s.format
+        _stage.value = when (s.step) {
+            SetupStep.Date -> s.copy(format = f.copy(date = index), step = SetupStep.Amount)
+            SetupStep.Amount -> s.copy(format = f.copy(amount = index, out = -1, moneyIn = -1), step = SetupStep.Description)
+            SetupStep.Out -> s.copy(format = f.copy(out = index, amount = -1), step = SetupStep.In)
+            SetupStep.In -> s.copy(format = f.copy(moneyIn = index), step = SetupStep.Description)
+            SetupStep.Description -> return readAs(f.copy(description = index))
+        }
+    }
+
+    override fun setDateOrder(order: String) = (_stage.value as? ReviewStage.Check)?.let { readAs(it.format.copy(dateOrder = order)) } ?: Unit
+
+    override fun setOutPositive(outPositive: Boolean) = (_stage.value as? ReviewStage.Check)?.let { readAs(it.format.copy(outPositive = outPositive)) } ?: Unit
+
+    /** Reads the file again by [format], then shows what it read to check. */
+    private fun readAs(format: BankFormat) {
+        val text = csv ?: return
+        val before = _stage.value
+        _stage.value = when (before) {
+            // The answer shows at once; the rows follow.
+            is ReviewStage.Check -> before.copy(preview = before.preview.copy(format = format), busy = true, error = null)
+            is ReviewStage.Setup -> before.copy(format = format, busy = true, error = null)
+            else -> return
+        }
+        viewModelScope.launch {
+            val fetched = imports.previewWith(source, text, ImportChoices(emptyList(), emptyList(), matchBalance = false, format = format))
+            _stage.update { s ->
+                when {
+                    fetched is Fetched.Done -> ReviewStage.Check(fetched.value)
+                    s is ReviewStage.Check -> s.copy(busy = false, error = (fetched as? Fetched.Failed)?.message.orEmpty())
+                    s is ReviewStage.Setup -> s.copy(busy = false, error = (fetched as? Fetched.Failed)?.message.orEmpty())
+                    else -> s
+                }
             }
         }
     }

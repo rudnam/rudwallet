@@ -148,6 +148,15 @@ internal interface WalletApi {
     @GET("api/notifications")
     suspend fun notifications(): NetworkNotifications
 
+    @GET("api/notification-templates")
+    suspend fun templates(): com.rudnam.wallet.core.network.model.NetworkTemplates
+
+    @POST("api/notification-templates")
+    suspend fun teach(@Body input: com.rudnam.wallet.core.network.model.NetworkTeach): Response<Unit>
+
+    @DELETE("api/notification-templates/{id}")
+    suspend fun deleteTemplate(@Path("id") id: Long): Response<Unit>
+
     @GET("api/widget")
     suspend fun widgetSummary(@Query("from") from: String, @Query("to") to: String): NetworkWidgetSummary
 
@@ -327,6 +336,12 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
         call { api.dismissRecurring(com.rudnam.wallet.core.network.model.NetworkRecurringDismiss(key)).orThrow() }
 
     override suspend fun notifications() = call { api.notifications() }
+
+    override suspend fun templates() = call { api.templates() }
+
+    override suspend fun teach(input: com.rudnam.wallet.core.network.model.NetworkTeach) = call { api.teach(input).orThrow() }
+
+    override suspend fun deleteTemplate(id: Long) = call { api.deleteTemplate(id).orThrow() }
 
     override suspend fun widgetSummary(from: Instant, to: Instant) = call { api.widgetSummary(rfc3339(from), rfc3339(to)) }
 

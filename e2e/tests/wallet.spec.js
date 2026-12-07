@@ -569,6 +569,62 @@ test('import a Vpass statement', async ({ page }) => {
   await expect(page.getByRole('button', { name: /AMAZON\.CO\.JP/ })).toHaveCount(1);
 });
 
+/**
+ * A bank's statement RudWallet has no import of its own for: semicolons,
+ * dates that could be day or month first, money out and in apart.
+ */
+const bankStatement = [
+  'Booking date;Text;Debit;Credit;Balance',
+  '03/11/2026;CORNER BAKERY;4,50;;995,50',
+  '05/11/2026;SALARY ACME;;2.000,00;2.995,50',
+  '07/11/2026;CITY TRANSIT;2,80;;2.992,70',
+].join('\r\n');
+
+test('import a file from any bank, set up once', async ({ page }) => {
+  await signUp(page, { currency: 'EUR' });
+  await page.goto('/app/#/settings?section=import');
+  await page.getByRole('button', { name: /^Another bank or card/ }).click();
+  await page.getByLabel('CSV file').setInputFiles({ name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(bankStatement) });
+
+  // It reads the file by itself, and asks only what the file can't say.
+  await expect(page.getByText('Does RudWallet read your file right?')).toBeVisible();
+  await expect(page.locator('.bank-read')).toContainText('CORNER BAKERY');
+  // 03/11/2026: the day first is the guess; the other way round reads it again.
+  await page.getByRole('radio', { name: 'March 11, 2026' }).check();
+  await expect(page.locator('.bank-read li').first()).toContainText('March 11, 2026');
+  await page.getByRole('radio', { name: 'November 3, 2026' }).check();
+  await expect(page.locator('.bank-read li').first()).toContainText('November 3, 2026');
+  await page.screenshot({ path: test.info().outputPath('bank-check.png'), fullPage: true });
+
+  // Showing it where things are: one column at a time.
+  await page.getByRole('button', { name: 'No, show RudWallet' }).click();
+  await expect(page.getByText('Tap the column with the dates.')).toBeVisible();
+  await page.getByRole('button', { name: 'Booking date', exact: true }).click();
+  await page.getByRole('button', { name: 'Money out and money in are in separate columns' }).click();
+  await page.getByRole('button', { name: 'Debit', exact: true }).click();
+  await page.getByRole('button', { name: 'Credit', exact: true }).click();
+  await expect(page.getByText('Tap the column that says what each one was.')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('bank-setup.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  await expect(page.locator('.bank-read li').first()).toContainText('November 3, 2026');
+  await page.getByRole('button', { name: 'Yes, that’s right' }).click();
+
+  await expect(page.getByText('3 new records to add')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('bank-review.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Import 3 records' }).click();
+  await expect(page.getByRole('status')).toContainText('Imported 3 records');
+  await expect(page.getByRole('list').filter({ hasText: '3 added' })).toContainText('Bank or card file');
+
+  // The next file like it goes straight to the review, and adds nothing twice.
+  await page.getByLabel('CSV file').setInputFiles({ name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(bankStatement) });
+  await expect(page.getByText('Nothing new to add')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.goto('/app/#/records?month=2026-11');
+  await expect(page.getByRole('button', { name: /SALARY ACME, \+?€2,000\.00/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /CORNER BAKERY, −€4\.50/i })).toBeVisible();
+});
+
 test('choose records to recategorise, move and delete them together', async ({ page }) => {
   await signUp(page);
   const api = page.request;

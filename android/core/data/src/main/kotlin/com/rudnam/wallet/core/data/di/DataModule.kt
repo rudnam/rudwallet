@@ -1,5 +1,7 @@
 package com.rudnam.wallet.core.data.di
 
+import com.rudnam.wallet.core.data.notify.PaymentApps
+import com.rudnam.wallet.core.data.notify.PhonePaymentApps
 import com.rudnam.wallet.core.data.repository.AccountRepository
 import com.rudnam.wallet.core.data.repository.ActivityRepository
 import com.rudnam.wallet.core.data.repository.AuthRepository
@@ -32,6 +34,9 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface DataModule {
+    @Binds
+    fun paymentApps(impl: PhonePaymentApps): PaymentApps
+
     @Binds
     fun walletRepository(impl: OfflineFirstWalletRepository): WalletRepository
 
