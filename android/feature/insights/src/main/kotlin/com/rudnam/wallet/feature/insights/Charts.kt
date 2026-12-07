@@ -28,12 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
@@ -105,60 +106,58 @@ internal fun CategoryBars(items: List<BarItem>, money: (Long) -> String, share: 
 }
 
 /**
- * Spending per day, month or year: columns, with the amount of the one
- * tapped (or dragged across) written under them. One column far above the
- * rest (rent, a commuter pass) would flatten every other one, so then the
- * scale fits the rest and that column runs off the top, broken, with its
- * amount above it.
+ * Spending added up day by day, a solid line to today, against the usual
+ * pace, a dashed one to the period's end. A big day is a step up, never a
+ * column off the scale. What was spent by the day tapped (or dragged across),
+ * and usually by then, is written under it.
  */
 @Composable
-internal fun ColumnChart(
-    values: List<Long>,
+internal fun PaceChart(
+    pace: Pace,
     labelFor: (Int) -> String,
-    tick: (index: Int, slotDp: Float) -> String?,
+    tick: (index: Int, dayDp: Float) -> String?,
     money: (Long) -> String,
     compact: (Long) -> String,
+    spentKey: String,
+    usualKey: String,
+    byThen: (spent: String, usual: String) -> String,
+    usuallyByThen: (String) -> String,
     description: String,
     hint: String,
     modifier: Modifier = Modifier,
 ) {
-    var selected by rememberSaveable(values.size) { mutableStateOf<Int?>(null) }
+    val days = pace.days.size
+    var selected by rememberSaveable(days) { mutableStateOf<Int?>(null) }
     val haptics = rememberHaptics()
     val measurer = rememberTextMeasurer()
     val colors = WalletTheme.colors
     val tickStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = colors.muted).figures()
-    val overStyle = tickStyle.copy(color = colors.text, fontWeight = FontWeight.SemiBold)
-
-    val sorted = values.sortedDescending()
-    val first = sorted.getOrElse(0) { 0 }
-    val second = sorted.getOrElse(1) { 0 }
-    val capped = second > 0 && first > 3 * second
-    val max = niceMax(if (capped) (second * 1.1).toLong() else maxOf(values.maxOrNull() ?: 0, 0))
+    val max = niceMax(maxOf(pace.spent.maxOrNull() ?: 0, pace.usual?.maxOrNull() ?: 0))
     val axis = remember(max, compact) { listOf(0L, max / 2, max).map { it to compact(it) } }
 
     Column(modifier) {
+        if (pace.usual != null) {
+            Row(Modifier.padding(bottom = 8.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Key(spentKey, colors.chart, dashed = false)
+                Key(usualKey, colors.muted, dashed = true)
+            }
+        }
         Canvas(
             Modifier.fillMaxWidth().height(180.dp)
                 .semantics { contentDescription = "$description. $hint" }
-                .pointerInput(values) {
-                    val left = 44.dp.toPx()
-                    fun at(x: Float): Int? {
-                        if (values.isEmpty() || x < left) return null
-                        return ((x - left) / ((size.width - left) / values.size)).toInt().coerceIn(values.indices)
-                    }
+                .pointerInput(days) {
+                    val plot = Plot(size.width.toFloat(), days, this)
                     detectTapGestures { offset ->
-                        val i = at(offset.x)
+                        val i = plot.at(offset.x)
                         selected = if (i == selected) null else i
                         if (i != null) haptics.select()
                     }
                 }
-                .pointerInput(values) {
-                    val left = 44.dp.toPx()
-                    fun at(x: Float): Int = ((x - left) / ((size.width - left) / values.size)).toInt().coerceIn(values.indices)
+                .pointerInput(days) {
+                    val plot = Plot(size.width.toFloat(), days, this)
                     detectHorizontalDragGestures { change, _ ->
-                        if (values.isEmpty()) return@detectHorizontalDragGestures
+                        val i = plot.at(change.position.x) ?: return@detectHorizontalDragGestures
                         change.consume()
-                        val i = at(change.position.x)
                         if (i != selected) {
                             selected = i
                             haptics.select()
@@ -166,16 +165,23 @@ internal fun ColumnChart(
                     }
                 },
         ) {
-            drawColumns(values, max, capped, axis, selected, tick, compact, measurer, tickStyle, overStyle, ChartColors(colors.chart, colors.text, colors.surface, colors.border))
+            drawPace(pace, max, axis, selected, tick, measurer, tickStyle, ChartColors(colors.chart, colors.muted, colors.surface, colors.border))
         }
         val s = selected
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (s != null && s in values.indices) {
+            if (s != null && s in 0 until days) {
+                val usual = pace.usual?.get(s)
+                val text = when {
+                    s < pace.sofar && usual != null -> byThen(money(pace.spent[s]), money(usual))
+                    s < pace.sofar -> money(pace.spent[s])
+                    usual != null -> usuallyByThen(money(usual))
+                    else -> ""
+                }
                 Text(labelFor(s), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                Text(money(values[s]), style = MaterialTheme.typography.bodySmall.figures())
+                Text(text, style = MaterialTheme.typography.bodySmall.figures())
             } else {
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.muted)
             }
@@ -183,22 +189,50 @@ internal fun ColumnChart(
     }
 }
 
-private fun DrawScope.drawColumns(
-    values: List<Long>,
+/** A line of the legend: a short stroke, solid or dashed, and what it is. */
+@Composable
+private fun Key(label: String, color: Color, dashed: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.size(width = 16.dp, height = 8.dp)) {
+            val dash = if (dashed) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null
+            drawLine(color, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = 2.dp.toPx(), pathEffect = dash)
+        }
+        Text(label, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+    }
+}
+
+/** Where the days sit across the chart: the first at its left, past the scale, the last at its right. */
+private class Plot(width: Float, private val days: Int, density: Density) {
+    val left = with(density) { 44.dp.toPx() }
+    private val pad = with(density) { 6.dp.toPx() }
+    private val step = if (days > 1) (width - left - 2 * pad) / (days - 1) else 0f
+    private val mid = (left + width) / 2
+    val dayDp = step / density.density
+
+    fun x(i: Int): Float = if (days > 1) left + pad + i * step else mid
+
+    /** The day nearest [x], if it's right of the scale. */
+    fun at(x: Float): Int? {
+        if (days == 0 || x < left) return null
+        if (days == 1) return 0
+        return ((x - left - pad) / step).roundToInt().coerceIn(0, days - 1)
+    }
+}
+
+private fun DrawScope.drawPace(
+    pace: Pace,
     max: Long,
-    capped: Boolean,
     axis: List<Pair<Long, String>>,
     selected: Int?,
     tick: (Int, Float) -> String?,
-    compact: (Long) -> String,
     measurer: TextMeasurer,
     tickStyle: TextStyle,
-    overStyle: TextStyle,
     colors: ChartColors,
 ) {
-    val left = 44.dp.toPx()
+    val plot = Plot(size.width, pace.days.size, this)
+    val left = plot.left
     val bottom = 20.dp.toPx()
-    val top = (if (capped) 26 else 12).dp.toPx()
+    val top = 12.dp.toPx()
     val h = size.height
     val w = size.width
     fun y(v: Long) = top + (h - top - bottom) * (1 - v.toFloat() / max)
@@ -207,44 +241,52 @@ private fun DrawScope.drawColumns(
         val text = measurer.measure(label, tickStyle)
         drawText(text, topLeft = Offset(left - 6.dp.toPx() - text.size.width, y(v) - text.size.height / 2))
     }
-    if (values.isEmpty()) return
-    val slot = (w - left) / values.size
-    val slotDp = slot / density
-    // A 2dp gap between columns, and none wider than 24dp.
-    val barW = min(slot - 2.dp.toPx(), 24.dp.toPx()).coerceAtLeast(1f)
-    val radius = min(4.dp.toPx(), barW / 2)
-    values.forEachIndexed { i, v ->
-        val x = left + i * slot + (slot - barW) / 2
-        val over = v > max
-        val vy = if (over) top - 6.dp.toPx() else y(v)
-        if (v > 0) drawColumn(x, vy, barW, y(0) - vy, radius, if (i == selected) colors.selected else colors.column)
-        if (over) {
-            val gap = Path().apply {
-                moveTo(x - 2.dp.toPx(), top + 8.dp.toPx()); lineTo(x + barW + 2.dp.toPx(), top + 3.dp.toPx())
-                moveTo(x - 2.dp.toPx(), top + 13.dp.toPx()); lineTo(x + barW + 2.dp.toPx(), top + 8.dp.toPx())
-            }
-            drawPath(gap, colors.surface, style = Stroke(3.dp.toPx(), cap = StrokeCap.Butt))
-            val text = measurer.measure(compact(v), overStyle)
-            val cx = maxOf(x + barW / 2, left + 18.dp.toPx())
-            drawText(text, topLeft = Offset(cx - text.size.width / 2, top - 10.dp.toPx() - text.size.height))
+    if (pace.days.isEmpty()) return
+
+    fun line(values: List<Long>) = Path().apply {
+        values.forEachIndexed { i, v -> if (i == 0) moveTo(plot.x(i), y(v)) else lineTo(plot.x(i), y(v)) }
+    }
+    pace.usual?.let { usual ->
+        val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
+        drawPath(line(usual), colors.usual, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash))
+    }
+    if (pace.spent.isNotEmpty()) {
+        val spent = line(pace.spent)
+        val last = pace.spent.lastIndex
+        val area = Path().apply {
+            addPath(spent)
+            lineTo(plot.x(last), y(0))
+            lineTo(plot.x(0), y(0))
+            close()
         }
-        tick(i, slotDp)?.let { label ->
-            val text = measurer.measure(label, tickStyle)
-            drawText(text, topLeft = Offset(left + i * slot + slot / 2 - text.size.width / 2, h - text.size.height))
+        drawPath(area, colors.spent.copy(alpha = 0.12f))
+        drawPath(spent, colors.spent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        if (last < pace.days.lastIndex) drawCircle(colors.spent, 3.5.dp.toPx(), Offset(plot.x(last), y(pace.spent[last])))
+    }
+
+    selected?.takeIf { it in pace.days.indices }?.let { i ->
+        val x = plot.x(i)
+        drawLine(colors.grid, Offset(x, top), Offset(x, y(0)), strokeWidth = 1.dp.toPx())
+        pace.usual?.let { u ->
+            drawCircle(colors.surface, 4.dp.toPx(), Offset(x, y(u[i])))
+            drawCircle(colors.usual, 4.dp.toPx(), Offset(x, y(u[i])), style = Stroke(1.5.dp.toPx()))
         }
+        if (i < pace.sofar) {
+            drawCircle(colors.surface, 5.5.dp.toPx(), Offset(x, y(pace.spent[i])))
+            drawCircle(colors.spent, 4.dp.toPx(), Offset(x, y(pace.spent[i])))
+        }
+    }
+
+    for (i in pace.days.indices) {
+        val label = tick(i, plot.dayDp) ?: continue
+        val text = measurer.measure(label, tickStyle)
+        val tx = (plot.x(i) - text.size.width / 2).coerceIn(left, w - text.size.width)
+        drawText(text, topLeft = Offset(tx, h - text.size.height))
     }
 }
 
-/** The column chart's colours: [column]s, the [selected] one, the [surface] it's drawn on, and the [grid]. */
-private data class ChartColors(val column: Color, val selected: Color, val surface: Color, val grid: Color)
-
-private fun DrawScope.drawColumn(x: Float, y: Float, width: Float, height: Float, radius: Float, color: Color) {
-    val r = min(radius, height)
-    val path = Path().apply {
-        addRoundRect(RoundRect(x, y, x + width, y + height, topLeftCornerRadius = CornerRadius(r), topRightCornerRadius = CornerRadius(r)))
-    }
-    drawPath(path, color)
-}
+/** The chart's colours: the [spent] line, the [usual] one, the [surface] it's drawn on, and the [grid]. */
+private data class ChartColors(val spent: Color, val usual: Color, val surface: Color, val grid: Color)
 
 /** A round top for the scale: 1, 2, 2.5 or 5 of a power of ten at or above [v]. */
 internal fun niceMax(v: Long): Long {

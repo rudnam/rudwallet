@@ -14,11 +14,12 @@ import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.testing.SampleWallet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/** The periods, trends, month ahead and chart columns, as the website works them out. */
+/** The periods, trends, month ahead and the chart's running totals. */
 class InsightsTest {
     private val today = LocalDate.of(2026, 11, 14) // a Saturday
 
@@ -118,22 +119,49 @@ class InsightsTest {
     }
 
     @Test
-    fun `columns are days for two months, then months, then years`() {
+    fun `the chart adds spending up day by day, to today, against the months before to the end`() {
+        val month = Period.at(Span.Month, today) // November, 30 days
+        val now = stats(1_000, days = listOf(DayTotal(LocalDate.of(2026, 11, 1), 600, 0), DayTotal(LocalDate.of(2026, 11, 14), 400, 0)))
+        val october = stats(3_000, days = listOf(DayTotal(LocalDate.of(2026, 10, 2), 1_000, 0), DayTotal(LocalDate.of(2026, 10, 31), 2_000, 0)))
+        val september = stats(2_000, days = listOf(DayTotal(LocalDate.of(2026, 9, 10), 500, 0), DayTotal(LocalDate.of(2026, 9, 20), 1_500, 0)))
+        val pace = pace(month, today, now, listOf(october, september))
+
+        assertEquals(30, pace.days.size)
+        assertEquals(14, pace.sofar)
+        assertEquals(600L, pace.spent[0])
+        assertEquals(600L, pace.spent[12])
+        assertEquals(1_000L, pace.spent[13])
+        assertEquals(2, pace.periods)
+        assertEquals(500L, pace.usual!![1]) // October's 1,000 by the 2nd, September's nothing
+        assertEquals(750L, pace.usual!![9]) // and September's 500 by the 10th
+        // October's 31st is past November's end, so it's left out: (1,000 + 2,000) / 2.
+        assertEquals(1_500L, pace.usual!![29])
+    }
+
+    @Test
+    fun `the usual pace counts only months with records by this point, as the trend does`() {
         val month = Period.at(Span.Month, today)
-        val days = series(month, stats(480, days = listOf(DayTotal(LocalDate.of(2026, 11, 3), 480, 0))))
-        assertEquals(Step.Day, days.step)
-        assertEquals(30, days.values.size)
-        assertEquals(480L, days.values[2])
+        val now = stats(1_000)
+        val october = stats(800, 10L to 800L, days = listOf(DayTotal(LocalDate.of(2026, 10, 5), 800, 0)))
+        // Only after the 14th: not "by this point".
+        val september = stats(5_000, days = listOf(DayTotal(LocalDate.of(2026, 9, 20), 5_000, 0)))
+        val pace = pace(month, today, now, listOf(october, september))
+        assertEquals(1, pace.periods)
+        assertEquals(800L, pace.usual!![29])
+        // On the last day so far it's the trend's usual.
+        val trend = trend(now, listOf(october, stats(0, days = emptyList()))) as Trend.Compared
+        assertEquals(trend.usual, pace.usual!![pace.sofar - 1])
 
-        val year = series(Period.at(Span.Year, today), stats(900, days = listOf(DayTotal(LocalDate.of(2026, 2, 3), 400, 0), DayTotal(LocalDate.of(2026, 2, 20), 500, 0))))
-        assertEquals(Step.Month, year.step)
-        assertEquals(12, year.values.size)
-        assertEquals(900L, year.values[1])
+        assertNull(pace(month, today, now, listOf(september)).usual)
+    }
 
-        val long = series(Period.range(LocalDate.of(2020, 6, 1), LocalDate.of(2026, 11, 14)), stats(100, days = listOf(DayTotal(LocalDate.of(2021, 3, 1), 100, 0))))
-        assertEquals(Step.Year, long.step)
-        assertEquals(7, long.values.size)
-        assertEquals(100L, long.values[1])
+    @Test
+    fun `a month that's over is added up to its last day`() {
+        val october = Period.at(Span.Month, LocalDate.of(2026, 10, 1))
+        val pace = pace(october, today, stats(900, days = listOf(DayTotal(LocalDate.of(2026, 10, 31), 900, 0))), emptyList())
+        assertEquals(31, pace.sofar)
+        assertEquals(900L, pace.spent.last())
+        assertNull(pace.usual)
     }
 
     @Test
