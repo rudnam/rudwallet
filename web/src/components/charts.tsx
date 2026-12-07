@@ -1,7 +1,8 @@
-// Small, dependency-free charts. One series each, so one validated chart
-// colour (--chart); status colours appear only in meters, always with an
-// icon and words. Values are written out in text, so nothing is colour-only.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+// Small, dependency-free charts in one validated chart colour (--chart): the
+// pace chart's second line, the usual, is dashed and muted, and named in its
+// legend. Status colours appear only in meters, always with an icon and
+// words. Values are written out in text, so nothing is colour-only.
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, icons } from './Icon';
 import { t } from '../i18n';
 
@@ -60,27 +61,38 @@ export function CategoryBars({
 }
 
 /**
- * Spending per day of a month (or per any step: tick and the labels say
- * which), with a tooltip on hover or focus.
+ * Spending added up day by day, a solid line to today, against the usual
+ * pace, a dashed one to the period's end. A big day is a step up, never a
+ * column off the scale. Pointing at a day (or the arrow keys once focused)
+ * writes what was spent by then, and usually by then, under it.
  */
-export function DailyColumns({
-  values,
+export function PaceChart({
+  spent,
+  usual,
   labelFor,
+  tick,
   format,
   compact,
-  tick,
-  label = t('Spending per day this month'),
-  hint = t('Point at a day to see its spending.'),
+  spentKey,
+  usualKey,
+  label,
+  hint,
 }: {
-  values: number[];
+  /** Spent by the end of each day so far. */
+  spent: number[];
+  /** Usually spent by the end of each day of the period; null without history. */
+  usual: number[] | null;
   labelFor: (index: number) => string;
+  /** The axis label under day i, or null for none; step is the width of a day. */
+  tick: (index: number, step: number) => string | null;
   format: (n: number) => string;
   compact: (n: number) => string;
-  /** The axis label under column i, or null for none. Default: day numbers. */
-  tick?: (index: number, slotWidth: number) => string | null;
-  label?: string;
-  hint?: string;
+  spentKey: string;
+  usualKey: string;
+  label: string;
+  hint: string;
 }) {
+  const days = Math.max(usual?.length ?? 0, spent.length);
   const [hover, setHover] = useState<number | null>(null);
   // Drawn at its real width, so text stays readable on a phone.
   const box = useRef<HTMLDivElement>(null);
@@ -92,80 +104,111 @@ export function DailyColumns({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const H = 160;
+  const H = 180;
   const left = 44;
+  const pad = 6;
   const bottom = 20;
-  // One day far above the rest (rent, a commuter pass) would flatten every
-  // other column. Then the scale fits the rest, and that column runs off
-  // the top with a break and its amount written above it.
-  const [first = 0, second = 0] = [...values].sort((a, b) => b - a);
-  const capped = second > 0 && first > 3 * second;
-  const top = capped ? 26 : 12;
-  const max = niceMax(capped ? second * 1.1 : Math.max(...values, 0));
-  const slot = (W - left) / values.length;
-  const barW = Math.min(slot - 2, 24); // 2px surface gap, never over 24px
+  const top = 12;
+  const max = niceMax(Math.max(0, ...spent, ...(usual ?? [])));
+  const step = days > 1 ? (W - left - 2 * pad) / (days - 1) : 0;
+  const x = (i: number) => (days > 1 ? left + pad + i * step : (left + W) / 2);
   const y = (v: number) => top + (H - top - bottom) * (1 - v / max);
-  const ticks = [0, max / 2, max];
+  const line = (values: number[]) => values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const last = spent.length - 1;
+
+  function at(clientX: number, svg: SVGSVGElement): number | null {
+    const r = svg.getBoundingClientRect();
+    const px = ((clientX - r.left) / r.width) * W;
+    if (days === 0 || px < left) return null;
+    if (days === 1) return 0;
+    return Math.min(days - 1, Math.max(0, Math.round((px - left - pad) / step)));
+  }
+
+  function keys(e: KeyboardEvent) {
+    const from = hover ?? Math.max(last, 0);
+    const next = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: days - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setHover(Math.min(days - 1, Math.max(0, next)));
+  }
+
+  const u = hover !== null && usual ? usual[hover] : null;
+  const told =
+    hover === null
+      ? null
+      : hover <= last
+        ? u !== null
+          ? t('{amount}, usually {before}', { amount: format(spent[hover]), before: format(u) })
+          : format(spent[hover])
+        : u !== null
+          ? t('Usually {amount} by then', { amount: format(u) })
+          : '';
 
   return (
-    <div className="columns" ref={box}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line className="grid" x1={left} x2={W} y1={y(t)} y2={y(t)} />
-            <text className="tick" x={left - 6} y={y(t) + 4} textAnchor="end">
-              {compact(t)}
+    <div className="pace" ref={box}>
+      {usual && (
+        <p className="pace-keys small muted" aria-hidden="true">
+          <span>
+            <svg width="16" height="8"><line className="spent" x1="0" x2="16" y1="4" y2="4" /></svg>
+            {spentKey}
+          </span>
+          <span>
+            <svg width="16" height="8"><line className="usual" x1="0" x2="16" y1="4" y2="4" /></svg>
+            {usualKey}
+          </span>
+        </p>
+      )}
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={`${label}. ${hint}`}
+        tabIndex={0}
+        onPointerMove={(e) => setHover(at(e.clientX, e.currentTarget))}
+        onPointerDown={(e) => setHover(at(e.clientX, e.currentTarget))}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)}
+        onKeyDown={keys}
+        onFocus={() => setHover((h) => h ?? Math.max(last, 0))}
+        onBlur={() => setHover(null)}
+      >
+        {[0, max / 2, max].map((v) => (
+          <g key={v}>
+            <line className="grid" x1={left} x2={W} y1={y(v)} y2={y(v)} />
+            <text className="tick" x={left - 6} y={y(v) + 4} textAnchor="end">
+              {compact(v)}
             </text>
           </g>
         ))}
-        {values.map((v, i) => {
-          const x = left + i * slot + (slot - barW) / 2;
-          const over = v > max;
-          const vy = over ? top - 6 : y(v);
-          const h = y(0) - vy;
+        {usual && <path className="usual" d={line(usual)} />}
+        {last >= 0 && (
+          <>
+            <path className="area" d={`${line(spent)} L${x(last)},${y(0)} L${x(0)},${y(0)} Z`} />
+            <path className="spent" d={line(spent)} />
+            {last < days - 1 && <circle className="end" cx={x(last)} cy={y(spent[last])} r={3.5} />}
+          </>
+        )}
+        {hover !== null && (
+          <g className="pointed">
+            <line className="grid" x1={x(hover)} x2={x(hover)} y1={top} y2={y(0)} />
+            {u !== null && <circle className="usual-dot" cx={x(hover)} cy={y(u)} r={4} />}
+            {hover <= last && <circle className="spent-dot" cx={x(hover)} cy={y(spent[hover])} r={4} />}
+          </g>
+        )}
+        {Array.from({ length: days }, (_, i) => {
+          const label = tick(i, step);
+          if (label === null) return null;
+          // Kept inside the chart at both ends.
+          const tx = Math.min(Math.max(x(i), left + label.length * 3.5), W - label.length * 3.5);
           return (
-            <g key={i}>
-              {v > 0 && <path className={hover === i ? 'col on' : 'col'} d={roundedTop(x, vy, barW, h, Math.min(4, barW / 2))} />}
-              {over && (
-                <>
-                  <path className="col-break" d={`M${x - 2},${top + 8} L${x + barW + 2},${top + 3} M${x - 2},${top + 13} L${x + barW + 2},${top + 8}`} />
-                  <text className="tick col-over" x={Math.max(x + barW / 2, left + 18)} y={top - 10} textAnchor="middle">
-                    {compact(v)}
-                  </text>
-                </>
-              )}
-              {(() => {
-                const t = tick ? tick(i, slot) : i === 0 || (i + 1) % (slot < 14 ? 10 : 5) === 0 ? String(i + 1) : null;
-                return (
-                  t !== null && (
-                    <text className="tick" x={left + i * slot + slot / 2} y={H - 4} textAnchor="middle">
-                      {t}
-                    </text>
-                  )
-                );
-              })()}
-              {/* Hit target: the whole slot, taller than the mark. */}
-              <rect
-                className="hit"
-                x={left + i * slot}
-                y={top}
-                width={slot}
-                height={H - top - bottom}
-                tabIndex={v > 0 ? 0 : -1}
-                aria-label={`${labelFor(i)}: ${format(v)}`}
-                onMouseEnter={() => setHover(i)}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover(i)}
-                onBlur={() => setHover(null)}
-              />
-            </g>
+            <text key={i} className="tick" x={tx} y={H - 4} textAnchor="middle">
+              {label}
+            </text>
           );
         })}
       </svg>
       <p className="tooltip" aria-live="polite">
         {hover !== null ? (
           <>
-            <strong>{labelFor(hover)}</strong> {format(values[hover])}
+            <strong>{labelFor(hover)}</strong> {told}
           </>
         ) : (
           <span className="muted">{hint}</span>
@@ -173,11 +216,6 @@ export function DailyColumns({
       </p>
     </div>
   );
-}
-
-function roundedTop(x: number, y: number, w: number, h: number, r: number): string {
-  r = Math.min(r, h);
-  return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
 }
 
 function niceMax(v: number): number {

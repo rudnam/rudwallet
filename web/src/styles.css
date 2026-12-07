@@ -436,15 +436,21 @@ button.bar-row:active:not(:disabled) { transform: none; }
   .bar-track { grid-column: 1 / -1; grid-row: 2; }
 }
 
-.columns svg { width: 100%; height: auto; display: block; }
-.columns .grid { stroke: var(--border); stroke-width: 1; }
-.columns .tick { fill: var(--muted); font-size: 11px; }
-.columns .col { fill: var(--chart); }
-.columns .col.on { fill: var(--accent); }
-.columns .col-break { stroke: var(--surface); stroke-width: 3; fill: none; }
-.columns .col-over { fill: var(--text); font-weight: 600; }
-.columns .hit { fill: transparent; cursor: default; }
-.columns .hit:focus-visible { outline: none; stroke: var(--accent); stroke-width: 2; }
+.pace svg { width: 100%; height: auto; display: block; }
+.pace > svg { touch-action: pan-y; }
+.pace > svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.pace .grid { stroke: var(--border); stroke-width: 1; }
+.pace .tick { fill: var(--muted); font-size: 11px; }
+.pace .spent { fill: none; stroke: var(--chart); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.pace .area { fill: var(--chart); opacity: 0.12; }
+.pace .usual { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; stroke-linecap: round; }
+.pace .end, .pace .spent-dot { fill: var(--chart); }
+.pace .spent-dot { stroke: var(--surface); stroke-width: 1.5; }
+.pace .usual-dot { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
+.pace-keys { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.pace-keys span { display: inline-flex; align-items: center; gap: 6px; }
+.pace-keys svg { width: 16px; height: 8px; display: inline; }
+.pace-keys .usual { stroke-dasharray: 3 2; stroke-width: 2; }
 .tooltip { margin: 4px 0 0; min-height: 1.5em; font-size: var(--text-sm); }
 
 .meter-track { height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; }

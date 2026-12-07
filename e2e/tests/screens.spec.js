@@ -135,7 +135,7 @@ for (const [name, viewport] of [
     await expect(page.getByLabel('Trends')).toBeVisible();
     await shot('2-stats');
     await page.getByText('Year', { exact: true }).click();
-    await expect(page.getByRole('img', { name: 'Spending per month' })).toBeVisible();
+    await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
     await shot('2-stats-year');
 
     await page.goto('/app/#/review');
