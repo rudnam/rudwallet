@@ -122,6 +122,15 @@ func (h *Handler) deleteToken(w http.ResponseWriter, r *http.Request) error {
 
 // ---------- The MCP endpoint ----------
 
+// serverIcons are the icons an MCP client may show for this connector
+// (serverInfo.icons, MCP 2025-11-25); clients that predate it ignore the field.
+func serverIcons(origin string) []map[string]any {
+	return []map[string]any{
+		{"src": origin + "/icon.svg", "mimeType": "image/svg+xml", "sizes": []string{"any"}},
+		{"src": origin + "/icon-192.png", "mimeType": "image/png", "sizes": []string{"192x192"}},
+	}
+}
+
 // protocolVersions are the MCP revisions this server speaks, newest first.
 var protocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 
@@ -232,7 +241,7 @@ func (h *Handler) dispatch(r *http.Request, userID int64, readOnly bool, req rpc
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "wallet", "title": "RudWallet", "version": h.cfg.Version},
+			"serverInfo":      map[string]any{"name": "wallet", "title": "RudWallet", "version": h.cfg.Version, "icons": serverIcons(h.origin(r))},
 			"instructions":    instructions,
 		}, nil
 	case "ping":
