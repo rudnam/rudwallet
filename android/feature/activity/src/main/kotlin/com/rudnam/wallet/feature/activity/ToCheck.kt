@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -69,10 +70,15 @@ import java.time.Instant
  * change it. A possible duplicate shows what it matches and can be deleted here.
  */
 internal fun LazyListScope.toCheck(state: ActivityUiState.Ready, format: MoneyFormat, actions: ActivityActions, navigation: ActivityNavigation, now: Instant) {
-    item(key = "to-check", contentType = "to-check-head") {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(WalletTheme.colors.attention))
+    item(key = "to-check", contentType = "to-check-panel") {
+        val colors = WalletTheme.colors
+        WalletPanel(Modifier.fillMaxWidth().animateItem()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(colors.attention))
                 Text(stringResource(R.string.feature_activity_to_check, state.toReview.size), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 // What the payments waiting add up to: spending less refunds.
                 val waiting = state.toReview.sumOf {
@@ -83,30 +89,35 @@ internal fun LazyListScope.toCheck(state: ActivityUiState.Ready, format: MoneyFo
                     }
                 }
                 if (waiting != 0L) {
-                    Text(format.money(waiting, signed = true), style = MaterialTheme.typography.bodyMedium.figures(), color = WalletTheme.colors.muted, maxLines = 1)
+                    Text(format.money(waiting, signed = true), style = MaterialTheme.typography.bodyMedium.figures(), color = colors.muted, maxLines = 1)
                 }
             }
             val ready = state.ready
             if (ready.size > 1) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         if (ready.size == state.toReview.size) stringResource(R.string.feature_activity_all_ready)
                         else pluralStringResource(R.plurals.feature_activity_some_ready, state.toReview.size, ready.size, state.toReview.size),
                         Modifier.weight(1f).padding(end = 8.dp),
                         style = MaterialTheme.typography.bodySmall,
-                        color = WalletTheme.colors.muted,
+                        color = colors.muted,
                     )
                     Button(
                         onClick = { actions.confirmAll() },
                         enabled = !state.busy,
-                        colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.action, contentColor = colors.onAction),
                     ) { Text(pluralStringResource(R.plurals.feature_activity_confirm_ready, ready.size, ready.size)) }
                 }
             }
+            state.toReview.forEach { item ->
+                HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+                ReviewRow(item, state, format, actions, navigation, now)
+            }
         }
-    }
-    items(state.toReview, key = { "review-${it.record.id}" }, contentType = { "review" }) { item ->
-        ReviewRow(item, state, format, actions, navigation, now, Modifier.animateItem())
     }
 }
 
@@ -143,7 +154,7 @@ private fun ReviewRow(
     // button under the amount picks it, so the step to take is the one shown.
     val needsCategory = t.kind != TransactionKind.Transfer && item.categoryId == null
     var picking by rememberSaveable { mutableStateOf(false) }
-    WalletPanel(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         SwipeToDismissBox(
             state = swipe,
             enableDismissFromStartToEnd = canSwipe,

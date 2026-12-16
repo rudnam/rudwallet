@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api, ApiError, errorMessage, savedMe, type Me } from './api';
 import { AuthForm } from './components/AuthForm';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
@@ -344,21 +344,27 @@ function Shell({
         <button type="button" className="nav-add" aria-label={t('Add record')} onClick={() => setAdding(true)}>
           <Plus /> {t('New record')}
         </button>
-        {pages.map((p) => (
-          <a
-            key={p.page}
-            href={href(p.page)}
-            className={navPage === p.page ? 'nav-link on' : 'nav-link'}
-            aria-current={navPage === p.page ? 'page' : undefined}
-          >
-            <Icon d={p.icon} />
-            <span>{t(p.label)}</span>
-            {p.page === 'records' && w.review_count > 0 && (
-              <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>
-                {w.review_count}
-              </span>
+        {pages.map((p, i) => (
+          <Fragment key={p.page}>
+            {i === 2 && (
+              <button type="button" className="nav-add-center" aria-label={t('Add record')} onClick={() => setAdding(true)}>
+                <Plus />
+              </button>
             )}
-          </a>
+            <a
+              href={href(p.page)}
+              className={navPage === p.page ? 'nav-link on' : 'nav-link'}
+              aria-current={navPage === p.page ? 'page' : undefined}
+            >
+              <Icon d={p.icon} />
+              <span>{t(p.label)}</span>
+              {p.page === 'records' && w.review_count > 0 && (
+                <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>
+                  {w.review_count}
+                </span>
+              )}
+            </a>
+          </Fragment>
         ))}
         <span className="nav-foot">
           <span className="ellipsis grow" title={me.demo ? undefined : me.email}>
@@ -380,9 +386,6 @@ function Shell({
         {me.confirm_email && <ConfirmEmail email={me.email} />}
         {page}
       </main>
-      <button type="button" className="fab" aria-label={t('Add record')} onClick={() => setAdding(true)}>
-        <Plus />
-      </button>
       {adding && <TransactionForm onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />}
     </div>
   );

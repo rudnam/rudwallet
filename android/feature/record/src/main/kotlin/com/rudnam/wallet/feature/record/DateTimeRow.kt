@@ -38,17 +38,27 @@ import com.rudnam.wallet.core.designsystem.R as DesignSystemR
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DateTimeRow(at: Instant, format: MoneyFormat, onChange: (Instant) -> Unit) {
+internal fun DateTimeRow(
+    at: Instant,
+    format: MoneyFormat,
+    onChange: (Instant) -> Unit,
+    trigger: (@Composable (formatted: String, onClick: () -> Unit) -> Unit)? = null,
+) {
     val zone = ZoneId.systemDefault()
     var step by rememberSaveable { mutableIntStateOf(0) } // 0 closed, 1 date, 2 time
     var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FieldLabel(stringResource(R.string.feature_record_date))
-        AssistChip(
-            onClick = { step = 1 },
-            label = { Text(format.dateTime(at, stringResource(com.rudnam.wallet.core.ui.R.string.core_ui_today), stringResource(com.rudnam.wallet.core.ui.R.string.core_ui_yesterday))) },
-            leadingIcon = { LineIcon(WalletIcons.calendar, contentDescription = null, tint = WalletTheme.colors.muted) },
-        )
+    val formatted = format.dateTime(at, stringResource(com.rudnam.wallet.core.ui.R.string.core_ui_today), stringResource(com.rudnam.wallet.core.ui.R.string.core_ui_yesterday))
+    if (trigger != null) {
+        trigger(formatted) { step = 1 }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FieldLabel(stringResource(R.string.feature_record_date))
+            AssistChip(
+                onClick = { step = 1 },
+                label = { Text(formatted) },
+                leadingIcon = { LineIcon(WalletIcons.calendar, contentDescription = null, tint = WalletTheme.colors.muted) },
+            )
+        }
     }
     val local = at.atZone(zone)
     if (step == 1) {

@@ -126,7 +126,7 @@ class RecordSheetTest {
         val initialTop = compose.onNodeWithText("New record").fetchSemanticsNode().boundsInWindow.top
 
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithText("Category").performTouchInput {
+        compose.onNodeWithText("Payee").performTouchInput {
             swipeDown(startY = centerY, endY = centerY + 120f, durationMillis = 120L)
         }
         // Advance 500ms: well under the 1-2s decay stall if SideEffect deltas were consumed.
