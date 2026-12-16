@@ -7,21 +7,31 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,8 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.ui.LocalPageIsOnTop
 import com.rudnam.wallet.core.ui.LocalPageIsOpen
@@ -127,7 +140,7 @@ fun RudWalletApp(
         containerColor = WalletTheme.colors.ground,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { AnimatedTabBar(tab, reviewCount, appState::navigateToTab) },
+        bottomBar = { AnimatedTabBar(tab, reviewCount, appState::navigateToTab, onAddRecord = { appState.navController.navigate(RecordRoute()) }) },
     ) { padding ->
         // Pages can share elements as they change (an account's card grows into its page).
         SharedTransitionLayout(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -230,7 +243,12 @@ fun RudWalletApp(
  * the page closes, in step with the pages (rather than vanishing in one frame).
  */
 @Composable
-private fun AnimatedTabBar(tab: TopLevelDestination?, reviewCount: Int, onSelect: (TopLevelDestination) -> Unit) {
+private fun AnimatedTabBar(
+    tab: TopLevelDestination?,
+    reviewCount: Int,
+    onSelect: (TopLevelDestination) -> Unit,
+    onAddRecord: () -> Unit,
+) {
     // While it slides away there's no tab any more: it keeps showing the last one.
     val last = remember { object { var tab = TopLevelDestination.Wallet } }
     if (tab != null) last.tab = tab
@@ -241,34 +259,92 @@ private fun AnimatedTabBar(tab: TopLevelDestination?, reviewCount: Int, onSelect
         enter = expandVertically(spec, expandFrom = Alignment.Top) + slideInVertically(slide) { it },
         exit = shrinkVertically(spec, shrinkTowards = Alignment.Top) + slideOutVertically(slide) { it },
     ) {
-        TabBar(last.tab, reviewCount, onSelect)
+        TabBar(last.tab, reviewCount, onSelect, onAddRecord)
     }
 }
 
 
 @Composable
-private fun TabBar(current: TopLevelDestination, reviewCount: Int, onSelect: (TopLevelDestination) -> Unit) {
-    NavigationBar(containerColor = WalletTheme.colors.ground) {
-        for (tab in TopLevelDestination.entries) {
-            val selected = tab == current
-            val label = stringResource(tab.label)
-            NavigationBarItem(
-                selected = selected,
-                onClick = { if (!selected) onSelect(tab) },
-                icon = {
-                    if (tab == TopLevelDestination.Activity && reviewCount > 0) {
-                        val badge = pluralStringResource(R.plurals.to_review, reviewCount, reviewCount)
-                        BadgedBox(badge = {
-                            Badge(Modifier.semantics { contentDescription = badge }, containerColor = WalletTheme.colors.attention, contentColor = WalletTheme.colors.ground) {
-                                Text(reviewCount.toString())
+private fun TabBar(
+    current: TopLevelDestination,
+    reviewCount: Int,
+    onSelect: (TopLevelDestination) -> Unit,
+    onAddRecord: () -> Unit,
+) {
+    val colors = WalletTheme.colors
+    val tabs = TopLevelDestination.entries
+    Surface(color = colors.surface) {
+        Column {
+            HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(64.dp)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    if (index == 2) {
+                        Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                            Surface(
+                                onClick = onAddRecord,
+                                modifier = Modifier.size(width = 50.dp, height = 36.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.action,
+                                contentColor = colors.onAction,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    LineIcon(
+                                        WalletIcons.plus,
+                                        contentDescription = stringResource(R.string.tab_add),
+                                        tint = colors.onAction,
+                                        size = 20.dp,
+                                        stroke = 2.2f,
+                                    )
+                                }
                             }
-                        }) { LineIcon(tab.icon, contentDescription = null) }
-                    } else {
-                        LineIcon(tab.icon, contentDescription = null)
+                        }
                     }
-                },
-                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-            )
+                    val selected = tab == current
+                    val tint = if (selected) colors.text else colors.muted
+                    val label = stringResource(tab.label)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { if (!selected) onSelect(tab) },
+                            )
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        if (tab == TopLevelDestination.Activity && reviewCount > 0) {
+                            val badge = pluralStringResource(R.plurals.to_review, reviewCount, reviewCount)
+                            BadgedBox(badge = {
+                                Badge(
+                                    Modifier.semantics { contentDescription = badge },
+                                    containerColor = colors.attention,
+                                    contentColor = colors.ground,
+                                ) {
+                                    Text(reviewCount.toString())
+                                }
+                            }) { LineIcon(tab.icon, contentDescription = null, tint = tint, size = 22.dp) }
+                        } else {
+                            LineIcon(tab.icon, contentDescription = null, tint = tint, size = 22.dp)
+                        }
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
     }
 }

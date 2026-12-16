@@ -20,10 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -54,6 +50,7 @@ import com.rudnam.wallet.core.designsystem.component.countedAmount
 import com.rudnam.wallet.core.designsystem.component.EmptyState
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
+import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
@@ -156,30 +153,20 @@ internal fun WalletScreen(
                 title = { Text(stringResource(R.string.feature_wallet_title)) },
                 actions = {
                     if (toggleHide != null) {
-                        IconButton(onClick = toggleHide) {
-                            LineIcon(
-                                if (hideAmounts) WalletIcons.eyeOff else WalletIcons.eye,
-                                contentDescription = stringResource(if (hideAmounts) R.string.feature_wallet_show_amounts else R.string.feature_wallet_hide_amounts),
-                            )
-                        }
+                        TopBarIconButton(
+                            glyph = if (hideAmounts) WalletIcons.eyeOff else WalletIcons.eye,
+                            contentDescription = stringResource(if (hideAmounts) R.string.feature_wallet_show_amounts else R.string.feature_wallet_hide_amounts),
+                            onClick = toggleHide,
+                        )
                     }
-                    IconButton(onClick = { navigation.openPage("records") }) {
-                        LineIcon(WalletIcons.search, contentDescription = stringResource(R.string.feature_wallet_search))
-                    }
+                    TopBarIconButton(
+                        glyph = WalletIcons.search,
+                        contentDescription = stringResource(R.string.feature_wallet_search),
+                        onClick = { navigation.openPage("records?search=1") },
+                    )
                 },
                 scrollBehavior = scroll,
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = navigation::addRecord,
-                containerColor = WalletTheme.colors.action,
-                contentColor = WalletTheme.colors.onAction,
-                shape = RoundedCornerShape(18.dp),
-                elevation = FloatingActionButtonDefaults.loweredElevation(),
-            ) {
-                LineIcon(WalletIcons.plus, contentDescription = stringResource(R.string.feature_wallet_add_record), stroke = 2.2f)
-            }
         },
     ) { padding ->
         val ready = state as? WalletUiState.Ready
@@ -227,8 +214,7 @@ private fun Wallet(
     val colors = WalletTheme.colors
     LazyColumn(
         Modifier.fillMaxSize(),
-        // Room at the bottom for the plus, so it never covers the last record.
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         state.me?.takeIf { it.demo }?.let {

@@ -65,6 +65,7 @@ test('add, edit and delete a record', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Changes' })).toBeHidden();
 
   // Search, then delete.
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByLabel('Search records').fill('nothing like this');
   await page.getByLabel('Search records').press('Enter');
   await expect(page.getByText('No records match.')).toBeVisible();
@@ -863,6 +864,7 @@ test('searching records looks through every month', async ({ page }) => {
 
   await page.goto('/app/#/records');
   await expect(page.getByRole('button', { name: /Blue Bottle/ })).toHaveCount(1); // this month only
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByLabel('Search records').fill('blue bottle');
   await page.getByLabel('Search records').press('Enter');
   await expect(page.getByText('Results from every month')).toBeVisible();

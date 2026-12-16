@@ -15,6 +15,7 @@ export function Icon({ d, className = 'nav-icon' }: { d: string; className?: str
 export const icons = {
   home: 'M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5',
   search: 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M20 20l-4.4-4.4',
+  filter: 'M4 8h16M8 5v6M4 16h16M16 13v6',
   chevron: 'M9 6l6 6-6 6',
   expand: 'M6 9l6 6 6-6',
   back: 'M15 6l-6 6 6 6',
@@ -160,18 +161,20 @@ export function CategoryIcon({
   color,
   size,
   payee,
+  selected,
 }: {
   icon?: string;
   name?: string;
   color?: string;
   size?: 'small';
   payee?: string;
+  selected?: boolean;
 }) {
   const key = glyphKey(icon);
   const hex = color && /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
   // The tint and the ink come from the category's colour (styles.css .cat-icon).
   const style = hex ? ({ '--cc': hex } as CSSProperties) : undefined;
-  const cls = size === 'small' ? 'cat-icon small' : 'cat-icon';
+  const cls = [size === 'small' ? 'cat-icon small' : 'cat-icon', selected ? 'selected' : ''].filter(Boolean).join(' ');
   if (!key && !name && payee !== undefined) {
     return (
       <span className={`${cls} uncategorized`} aria-hidden="true">

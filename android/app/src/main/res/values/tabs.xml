@@ -3,6 +3,7 @@
 <resources>
     <string name="tab_wallet">Wallet</string>
     <string name="tab_activity">Activity</string>
+    <string name="tab_add">Add record</string>
     <string name="tab_insights">Insights</string>
     <string name="tab_settings">Settings</string>
     <plurals name="to_review">

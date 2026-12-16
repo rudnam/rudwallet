@@ -11,6 +11,7 @@
     <string name="feature_record_amount">Amount (%s)</string>
     <string name="feature_record_amount_label">Amount</string>
     <string name="feature_record_category">Category</string>
+    <string name="feature_record_all">All</string>
     <string name="feature_record_choose_category">Choose a category</string>
     <string name="feature_record_payee">Payee</string>
     <string name="feature_record_from_whom">From whom</string>

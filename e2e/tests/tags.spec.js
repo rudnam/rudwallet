@@ -34,6 +34,7 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await expect(row.getByLabel('Tags')).toHaveText('#Osaka trip#Street food');
 
   // Filtering by a tag looks through every month.
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const filter = page.getByRole('list', { name: 'Filter by tag' });
   await expect(filter).toContainText('#Osaka trip 2');
   await filter.getByRole('button', { name: /Osaka trip/ }).click();
@@ -56,6 +57,7 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await expect(row.getByLabel('Tags')).toHaveText('#Osaka trip#Street food');
 
   // Search finds tags.
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByLabel('Search records').fill('street');
   await page.getByLabel('Search records').press('Enter');
   await expect(page.getByRole('button', { name: /Takoyaki/ })).toBeVisible();
