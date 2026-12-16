@@ -77,7 +77,6 @@ export const ja = {
   Dark: 'ダーク',
   'Light or dark, as your phone is set': 'スマホの設定に合わせてライトかダーク',
   'Choose a category': 'カテゴリを選んでください',
-  All: 'すべて',
   Search: '検索',
   Filters: '絞り込み',
   'Find a category': 'カテゴリを検索',

@@ -301,7 +301,7 @@ private fun headline(h: MonthHeadline, format: MoneyFormat, state: WalletUiState
 private fun UpdateCard(versionName: String, onInstall: () -> Unit, onLater: () -> Unit) {
     WalletPanel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(WalletIcons.line(WalletIcons.download), contentDescription = null, Modifier.size(20.dp), tint = WalletTheme.colors.muted)
+            LineIcon(WalletIcons.download, contentDescription = null, size = 20.dp, tint = WalletTheme.colors.muted)
             Text(
                 if (versionName.isNotEmpty()) stringResource(R.string.feature_wallet_update, versionName) else stringResource(R.string.feature_wallet_update_unnamed),
                 Modifier.weight(1f).padding(horizontal = 12.dp),
