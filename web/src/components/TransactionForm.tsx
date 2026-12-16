@@ -397,7 +397,7 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
           />
         </label>
         {kind !== 'transfer' && (
-          <div className="cat-rail" role="group" aria-label={t('Category')}>
+          <div className="cat-rail" role="group" aria-label={t('Quick categories')}>
             {quickCategories.map((c) => {
               const on = c.id === categoryId;
               return (
