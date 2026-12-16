@@ -19,9 +19,22 @@ import { t, t as tr, tn, tx } from '../../i18n';
  * in Activity (compact) it's the "N to check" section above the records,
  * and nothing at all when nothing is waiting.
  */
-export function ReviewPage({ compact = false }: { compact?: boolean }) {
+export function ReviewPage({
+  compact = false,
+  onChanged,
+}: {
+  compact?: boolean;
+  /** After a payment here is confirmed, changed or deleted: Activity reloads its records. */
+  onChanged?: () => void;
+}) {
   const w = useWallet();
-  const { records, reload } = useRecords({ status: 'review' });
+  const { records, reload: reloadReview } = useRecords({ status: 'review' });
+  // A payment confirmed, deleted or edited here leaves "to check" and, in
+  // Activity, joins (or leaves) the records below.
+  const reload = async () => {
+    await reloadReview();
+    onChanged?.();
+  };
   const [open, setOpen] = useState<Transaction | null>(null);
   const [error, setError] = useState('');
   // Categories picked here but not confirmed yet, by record.

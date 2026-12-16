@@ -27,8 +27,12 @@ export function RecordsPage({
 }: {
   route: Route;
   title?: string;
-  /** Shown under the filters, above the summary: Activity's "to check". */
-  above?: ReactNode;
+  /**
+   * Shown under the filters, above the summary: Activity's "to check". It gets
+   * reload, to call when it changes records, so a payment confirmed there joins
+   * the list at once.
+   */
+  above?: (reload: () => void) => ReactNode;
   /** Leave out records waiting for review (Activity shows them in "to check"). */
   hideReview?: boolean;
 }) {
@@ -212,7 +216,7 @@ export function RecordsPage({
           })}
         </ul>
       )}
-      {above}
+      {above?.(reload)}
       {error && (
         <p role="alert" className="error">
           {error}
