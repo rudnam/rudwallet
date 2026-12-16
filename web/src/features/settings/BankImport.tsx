@@ -2,7 +2,7 @@
 // it can, the user checks a few rows, and only if they look wrong is asked,
 // one column at a time, where the date, the amount and the description are.
 // The answer is remembered for the next file like it.
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, type BankFormat, type BankPreview, type ImportResult } from '../../api';
 import { serverText, t, tn, type Key } from '../../i18n';
 import { locale } from '../../language';
@@ -13,13 +13,6 @@ import { useRecheck } from './useRecheck';
 
 /** A built-in import a bank's file can turn out to be for. */
 export type BuiltInSource = NonNullable<BankPreview['source']>;
-
-const builtInNames: Record<BuiltInSource, string> = {
-  paypay: 'PayPay',
-  mufg: 'MUFG',
-  vpass: 'Vpass',
-  budgetbakers: 'BudgetBakers',
-};
 
 /** The way of paying a bank's file is, in its preview. */
 const fileMethod = 'file';
@@ -47,7 +40,7 @@ function columnRole(f: BankFormat, step: Step, i: number): Key | null {
 }
 
 /** Reads a file as text: UTF-8 or UTF-16 if it is, else Shift_JIS for a wallet in yen, else Windows-1252. */
-async function readText(file: File, currency: string): Promise<string> {
+export async function readText(file: File, currency: string): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
@@ -71,15 +64,18 @@ function bothWays(s: string): { dmy: string; mdy: string } | null {
   return { dmy: show(a, b), mdy: show(b, a) };
 }
 
-export function BankImport({ onSource }: { onSource: (source: BuiltInSource) => void }) {
+/**
+ * Any bank's or card's file. One that RudWallet has an import of its own
+ * for, which reads more from it, goes there (onSource, with its text).
+ * initial: a file's text already read (chosen or pasted on the import page).
+ */
+export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSource, text: string) => void; initial?: string }) {
   const w = useWallet();
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<BankPreview | null>(null);
   const [format, setFormat] = useState<BankFormat | null>(null);
   // file: choosing one; setup: saying where things are; check: do these rows look right; review: account and categories.
   const [stage, setStage] = useState<'file' | 'setup' | 'check' | 'review'>('file');
-  // The file is one RudWallet has its own import for.
-  const [builtIn, setBuiltIn] = useState<BuiltInSource | null>(null);
   const [step, setStep] = useState<Step>('date');
   const [choice, setChoice] = useState(0);
   const [newName, setNewName] = useState('');
@@ -119,17 +115,23 @@ export function BankImport({ onSource }: { onSource: (source: BuiltInSource) => 
     setCats(suggestedChoices(p.categories));
   }
 
-  async function read(file: File) {
+  useEffect(() => {
+    if (initial) void load(Promise.resolve(initial));
+    // Only the text the page opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const read = (file: File) => load(readText(file, w.settings.currency));
+
+  async function load(reading: Promise<string>) {
     setBusy(true);
     setError('');
     setResult(null);
-    setBuiltIn(null);
     try {
-      const text = await readText(file, w.settings.currency);
+      const text = await reading;
       const p = await api.previewBank(text, null, [], []);
-      setBuiltIn(p.source ?? null);
       if (p.source) {
-        setFileKey((k) => k + 1);
+        onSource(p.source, text);
         return;
       }
       setCsv(text);
@@ -390,16 +392,6 @@ export function BankImport({ onSource }: { onSource: (source: BuiltInSource) => 
         </form>
       )}
 
-      {builtIn && (
-        <div className="notice small stack tight">
-          <p>{t('This is a {name} file. RudWallet has its own import for it, which reads more from it.', { name: builtInNames[builtIn] })}</p>
-          <div className="row end">
-            <button type="button" onClick={() => onSource(builtIn)}>
-              {t('Import it there')}
-            </button>
-          </div>
-        </div>
-      )}
       {busy && stage === 'file' && <p className="muted">{t('Reading the file…')}</p>}
       {error && (
         <p role="alert" className="error">

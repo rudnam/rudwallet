@@ -38,7 +38,6 @@ import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.BankFormat
-import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
@@ -51,26 +50,6 @@ private const val CHECK_ROWS = 4
 
 /** How many of a file's first rows the set-up shows under each column. */
 private const val SETUP_ROWS = 3
-
-/** A bank's file that one of RudWallet's own imports reads: offered there. */
-@Composable
-internal fun BuiltInNotice(stage: ReviewStage.BuiltIn, navigation: ImportsNavigation) {
-    val name = when (stage.source) {
-        ImportSource.PayPay -> "PayPay"
-        ImportSource.Mufg -> "MUFG"
-        ImportSource.Vpass -> "Vpass"
-        ImportSource.BudgetBakers -> "BudgetBakers"
-        else -> ""
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Notice(stringResource(R.string.feature_imports_bank_built_in, name))
-        Button(
-            onClick = { navigation.review(stage.source, stage.uri) },
-            modifier = Modifier.align(Alignment.End),
-            colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
-        ) { Text(stringResource(R.string.feature_imports_bank_import_there)) }
-    }
-}
 
 /** A date such as 03/04/2026 read day first and month first; null if it isn't one that could be either. */
 internal fun bothWays(text: String): Pair<LocalDate, LocalDate>? {
