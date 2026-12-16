@@ -69,10 +69,12 @@ fun LazyListScope.recordDays(
     onToggle: (Transaction) -> Unit = {},
     /** Under each amount: the account it was paid from, or (on an account's own page) the time. */
     detail: RecordDetail = RecordDetail.Account,
+    /** On each day, after its own animation: e.g. how the records move as the month changes. */
+    modifier: Modifier = Modifier,
 ) {
     for (day in records.byDay()) {
         item(key = "day-${day.first().id}", contentType = "day") {
-            Column(Modifier.animateItem()) {
+            Column(Modifier.animateItem().then(modifier)) {
                 DayHeading(day, format, now)
                 WalletPanel(Modifier.fillMaxWidth()) {
                     day.forEachIndexed { i, t ->

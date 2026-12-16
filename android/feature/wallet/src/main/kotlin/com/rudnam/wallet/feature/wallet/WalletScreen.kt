@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.component.countedAmount
 import com.rudnam.wallet.core.designsystem.component.EmptyState
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
@@ -231,45 +232,47 @@ private fun Wallet(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         state.me?.takeIf { it.demo }?.let {
-            item(key = "demo", contentType = "notice") { DemoCard(onLeaveDemo) }
+            item(key = "demo", contentType = "notice") { Box(Modifier.animateItem()) { DemoCard(onLeaveDemo) } }
         }
         state.me?.takeIf { it.confirmEmail && !it.demo }?.let { me ->
-            item(key = "confirm", contentType = "notice") { ConfirmEmailCard(me.email, state.confirmation, onResend) }
+            item(key = "confirm", contentType = "notice") { Box(Modifier.animateItem()) { ConfirmEmailCard(me.email, state.confirmation, onResend) } }
         }
         if (state.notificationAccessLost) {
-            item(key = "notifications", contentType = "notice") { NotificationAccessCard(onTurnOnNotifications) }
+            item(key = "notifications", contentType = "notice") { Box(Modifier.animateItem()) { NotificationAccessCard(onTurnOnNotifications) } }
         }
         state.update?.let { update ->
             item(key = "update", contentType = "update") {
                 val uri = LocalUriHandler.current
-                UpdateCard(
-                    update.versionName,
-                    onInstall = { if (update.fromPlay) navigation.updateFromPlay() else uri.openUri(update.url) },
-                    onLater = onUpdateLater,
-                )
+                Box(Modifier.animateItem()) {
+                    UpdateCard(
+                        update.versionName,
+                        onInstall = { if (update.fromPlay) navigation.updateFromPlay() else uri.openUri(update.url) },
+                        onLater = onUpdateLater,
+                    )
+                }
             }
         }
         state.setup?.let { setup ->
             item(key = "setup", contentType = "setup") {
-                SetupCard(setup, state.wallet.settings.currency, navigation::openPage, onDismissSetup)
+                Box(Modifier.animateItem()) { SetupCard(setup, state.wallet.settings.currency, navigation::openPage, onDismissSetup) }
             }
         }
         item(key = "balance", contentType = "balance") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.feature_wallet_total_balance), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                Text(format.money(state.wallet.totalBalance), style = MaterialTheme.typography.displayMedium.figures())
+                Text(format.money(countedAmount(state.wallet.totalBalance)), style = MaterialTheme.typography.displayMedium.figures())
                 Spacer(Modifier.height(12.dp))
                 CardStack(state.accounts, format, onOpen = { navigation.openPage("account?id=${it.id}") }, onReorder = onReorder)
             }
         }
         item(key = "month", contentType = "month") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeader(format.monthName(state.month))
                 WalletPanel(Modifier.fillMaxWidth(), onClick = { navigation.openPage("stats") }) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.feature_wallet_spent_this_month), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                            Text(format.money(state.spent), style = MaterialTheme.typography.titleLarge.figures())
+                            Text(format.money(countedAmount(state.spent)), style = MaterialTheme.typography.titleLarge.figures())
                         }
                         Text(headline(state.headline, format, state), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     }
@@ -277,7 +280,7 @@ private fun Wallet(
             }
         }
         item(key = "latest", contentType = "heading") {
-            SectionHeader(stringResource(R.string.feature_wallet_latest_records)) {
+            SectionHeader(stringResource(R.string.feature_wallet_latest_records), Modifier.animateItem()) {
                 TextButton(onClick = { navigation.openPage("records") }) {
                     Text(stringResource(R.string.feature_wallet_all_records), color = colors.muted)
                 }
@@ -285,7 +288,7 @@ private fun Wallet(
         }
         if (state.latest.isEmpty()) {
             item(key = "empty", contentType = "empty") {
-                WalletPanel(Modifier.fillMaxWidth()) {
+                WalletPanel(Modifier.animateItem().fillMaxWidth()) {
                     EmptyState(
                         stringResource(R.string.feature_wallet_nothing_recorded),
                         action = { OutlinedButton(onClick = navigation::addRecord) { Text(stringResource(R.string.feature_wallet_add_a_record)) } },
