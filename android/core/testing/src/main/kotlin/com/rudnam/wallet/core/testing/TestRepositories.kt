@@ -271,6 +271,12 @@ class TestImportRepository : com.rudnam.wallet.core.data.repository.ImportReposi
     val imported = mutableListOf<Pair<com.rudnam.wallet.core.model.ImportSource, com.rudnam.wallet.core.model.ImportChoices>>()
 
     override suspend fun readFile(uri: String) = files[uri]
+    override suspend fun keepFile(uri: String) = files[uri]?.let { keepText(it) }
+    override suspend fun keepText(text: String): String {
+        val uri = "file://kept-${files.size}.csv"
+        files = files + (uri to text)
+        return uri
+    }
     override suspend fun preview(source: com.rudnam.wallet.core.model.ImportSource, csv: String) = preview!!
     override suspend fun import(source: com.rudnam.wallet.core.model.ImportSource, csv: String, choices: com.rudnam.wallet.core.model.ImportChoices) =
         result.also { imported += source to choices }

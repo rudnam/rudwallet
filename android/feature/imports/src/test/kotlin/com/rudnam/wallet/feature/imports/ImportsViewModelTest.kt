@@ -184,14 +184,15 @@ class ImportsViewModelTest {
     }
 
     @Test
-    fun `a bank's file set up before goes straight to where its records go, and a built-in one is sent there`() = runTest {
+    fun `a bank's file set up before goes straight to where its records go, and a built-in one is read by its own import`() = runTest {
         imports.files = mapOf("content://bank.csv" to "x\n")
         imports.preview = Fetched.Done(SampleImports.bank.copy(file = SampleImports.bank.file!!.copy(saved = true)))
         assertTrue(review("bank", "content://bank.csv").stage.first { it !is ReviewStage.Loading } is ReviewStage.Ready)
 
         imports.preview = Fetched.Done(SampleImports.bank.copy(builtIn = ImportSource.PayPay))
-        val sent = review("bank", "content://bank.csv").stage.first { it !is ReviewStage.Loading }
-        assertEquals(ReviewStage.BuiltIn(ImportSource.PayPay, "content://bank.csv"), sent)
+        val vm = review("bank", "content://bank.csv")
+        assertTrue(vm.stage.first { it !is ReviewStage.Loading } is ReviewStage.Ready)
+        assertEquals(ImportSource.PayPay, vm.source.value)
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
 import com.rudnam.wallet.feature.activity.navigation.DuplicatesRoute
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
+import com.rudnam.wallet.feature.imports.navigation.ImportReviewRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportRoute
 import com.rudnam.wallet.feature.insights.navigation.BudgetsRoute
 import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
@@ -23,6 +24,8 @@ import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 import com.rudnam.wallet.navigation.TopLevelDestination
+import com.rudnam.wallet.core.model.ImportSource
+import java.net.URLDecoder
 
 /** The app's navigation, in one place the app's UI reads. */
 @Stable
@@ -94,6 +97,11 @@ class RudWalletAppState(val navController: NavHostController) {
         // Importing records, and a transit IC card's page.
         if (page == "settings" && PathParams.get(path, "section") == "import") {
             navController.navigate(ImportRoute)
+            return
+        }
+        // A file shared to the app, or rows pasted: read by whichever import's file it is.
+        if (page == "import-file") {
+            PathParams.get(path, "uri")?.let { navController.navigate(ImportReviewRoute(ImportSource.Bank.key, URLDecoder.decode(it, "UTF-8"))) }
             return
         }
         if (page == "card") {

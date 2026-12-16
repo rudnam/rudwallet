@@ -88,7 +88,8 @@ import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 internal fun ImportReviewDestination(navigation: ImportsNavigation, @Suppress("UNUSED_PARAMETER") snackbar: SnackbarHostState, viewModel: ImportReviewViewModel = hiltViewModel()) {
     val wallet by viewModel.wallet.collectAsStateWithLifecycle()
     val stage by viewModel.stage.collectAsStateWithLifecycle()
-    ImportReviewScreen(viewModel.source, wallet, stage, viewModel, navigation)
+    val source by viewModel.source.collectAsStateWithLifecycle()
+    ImportReviewScreen(source, wallet, stage, viewModel, navigation)
 }
 
 /** The source's name, as the page's title. */
@@ -134,7 +135,6 @@ internal fun ImportReviewScreen(source: ImportSource, wallet: Wallet?, stage: Re
             }
             is ReviewStage.Ready -> review(stage, wallet, actions, navigation, open.mapNotNull { n -> ImportRowStatus.entries.firstOrNull { it.name == n } }.toSet(), toggle)
             is ReviewStage.Done -> done(stage, wallet, actions, navigation)
-            is ReviewStage.BuiltIn -> item { BuiltInNotice(stage, navigation) }
             is ReviewStage.Check -> bankCheck(stage, wallet, actions)
             is ReviewStage.Setup -> bankSetup(stage, actions, navigation)
         }

@@ -1,7 +1,7 @@
 // Settings: a short menu; each entry opens its own page (?section=…), with
 // a way back. Payment notifications, what they learned, AI assistants, accounts,
 // categories, currency, and import.
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../categories';
 import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type MUFGBalance, skipAccount } from '../../api';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
@@ -21,7 +21,7 @@ import { language, languages } from '../../language';
 import { FileRows, ImportCategories, ImportOutlookCard, ImportSummary, RecentImports, categoryChoices, importsChanged, shortDate, suggestedChoices, type Choices } from './ImportCategories';
 import { ImportAccount, accountChoices, type NewNames } from './ImportAccount';
 import { ICCardImport } from './ICCardImport';
-import { BankImport } from './BankImport';
+import { BankImport, readText } from './BankImport';
 import { useRecheck } from './useRecheck';
 
 /** Each kind of account: what to call it, its icon and colour, and names people often use (pass both through t). */
@@ -899,8 +899,11 @@ interface ImportSourceEntry {
   id: string;
   name: string | (() => string);
   hint: Key;
-  /** open: shows another source's import. */
-  render: (open: (id: string) => void) => ReactNode;
+  /**
+   * open: shows another source's import, with the text of a file already
+   * read for it. initial: the text this one was opened with.
+   */
+  render: (open: (id: string, text?: string) => void, initial?: string) => ReactNode;
 }
 
 const importSources: ImportSourceEntry[] = [
@@ -908,19 +911,19 @@ const importSources: ImportSourceEntry[] = [
     id: 'paypay',
     name: 'PayPay',
     hint: '取引履歴 (transaction history) CSV from the PayPay app',
-    render: () => <PaymentsImport source={payPaySource} />,
+    render: (_, initial) => <PaymentsImport source={payPaySource} initial={initial} />,
   },
   {
     id: 'mufg',
     name: 'MUFG',
     hint: '入出金明細 CSV from 三菱UFJダイレクト',
-    render: () => <MUFGImport />,
+    render: (_, initial) => <MUFGImport initial={initial} />,
   },
   {
     id: 'vpass',
     name: 'Vpass',
     hint: 'ご利用明細 (statement) CSV from Vpass (三井住友カード)',
-    render: () => <PaymentsImport source={vpassSource} />,
+    render: (_, initial) => <PaymentsImport source={vpassSource} initial={initial} />,
   },
   {
     id: 'ic',
@@ -932,19 +935,25 @@ const importSources: ImportSourceEntry[] = [
     id: 'bank',
     name: () => t('Another bank or card'),
     hint: 'A CSV file from any bank or card',
-    render: (open) => <BankImport onSource={open} />,
+    render: (open, initial) => <BankImport onSource={open} initial={initial} />,
   },
   {
     id: 'budgetbakers',
     name: 'BudgetBakers',
     hint: "CSV export from BudgetBakers' Wallet",
-    render: () => <BudgetBakersImport />,
+    render: (_, initial) => <BudgetBakersImport initial={initial} />,
   },
 ];
 
 function Import() {
   const w = useWallet();
   const [active, setActive] = useState<string | null>(null);
+  // The text of a file chosen or pasted before its import was known, for that import.
+  const [handed, setHanded] = useState<{ text: string; key: number } | null>(null);
+  const open = (id: string | null, text?: string) => {
+    setActive(id);
+    setHanded(text ? { text, key: Date.now() } : null);
+  };
   const [query, setQuery] = useState('');
   // PayPay, MUFG, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
   const japanOnly = w.settings.currency !== 'JPY';
@@ -960,11 +969,11 @@ function Import() {
   if (selected) {
     return (
       <>
-        <button type="button" className="picker-back" onClick={() => setActive(null)}>
+        <button type="button" className="picker-back" onClick={() => open(null)}>
           <Icon d={icons.back} className="glyph" />
           <span>{t('All services')}</span>
         </button>
-        {selected.render(setActive)}
+        <Fragment key={`${selected.id}:${handed?.key ?? 0}`}>{selected.render(open, handed?.text)}</Fragment>
         <RecentImports />
       </>
     );
@@ -973,6 +982,7 @@ function Import() {
   return (
     <>
       <p className="muted">{t('Import from a file or a card. What’s already in RudWallet is skipped, and you can undo any import.')}</p>
+      <AnyStatement onText={(text) => open('bank', text)} />
       <div className="card flush import-sources">
         <div className="import-search">
           <input
@@ -989,7 +999,7 @@ function Import() {
               const name = typeof s.name === 'function' ? s.name() : s.name;
               return (
                 <li key={s.id}>
-                  <button type="button" className="import-source-row" onClick={() => setActive(s.id)}>
+                  <button type="button" className="import-source-row" onClick={() => open(s.id)}>
                     <span className="stack tight grow">
                       <strong>{name}</strong>
                       <span className="muted small">{t(s.hint)}</span>
@@ -1068,7 +1078,68 @@ const vpassSource: PaymentsFile = {
  * of paying in it gets an account, with the app's best guess picked, before
  * anything is recorded.
  */
-function PaymentsImport({ source }: { source: PaymentsFile }) {
+/**
+ * Any statement, chosen or pasted, before saying whose it is: it is read
+ * as any bank's file, which goes on to RudWallet's own import for it if
+ * there is one (BankImport).
+ */
+function AnyStatement({ onText }: { onText: (text: string) => void }) {
+  const w = useWallet();
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [error, setError] = useState('');
+  return (
+    <div className="card stack">
+      <h2>{t('Any statement')}</h2>
+      <p className="small muted">{t('Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.')}</p>
+      <div className="row wrap">
+        <input
+          type="file"
+          aria-label={t('Choose a file')}
+          accept=".csv,.tsv,.txt,text/csv"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            setError('');
+            readText(file, w.settings.currency).then(onText, (err: unknown) => setError(errorMessage(err)));
+          }}
+        />
+        <button type="button" className="secondary" onClick={() => setPasting((p) => !p)} aria-expanded={pasting}>
+          {t('Paste')}
+        </button>
+      </div>
+      {pasting && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pasted.trim()) onText(pasted);
+          }}
+        >
+          <textarea
+            aria-label={t('The file’s rows')}
+            placeholder={t('Paste the file’s rows, with its header row')}
+            rows={6}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+          />
+          <div className="row end">
+            <button type="submit" disabled={!pasted.trim()}>
+              {t('Read')}
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PaymentsImport({ source, initial }: { source: PaymentsFile; initial?: string }) {
   const w = useWallet();
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<PayPayPreview | null>(null);
@@ -1096,12 +1167,20 @@ function PaymentsImport({ source }: { source: PaymentsFile }) {
     setFileKey((k) => k + 1);
   }
 
-  async function read(file: File) {
+  useEffect(() => {
+    if (initial) void load(Promise.resolve(initial));
+    // Only the text the import opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const read = (file: File) => load(source.read(file));
+
+  async function load(reading: Promise<string>) {
     setBusy(true);
     setError('');
     setResult(null);
     try {
-      const text = await source.read(file);
+      const text = await reading;
       const p = await source.preview(text, [], []);
       setCsv(text);
       recheck.skipNext();
@@ -1284,7 +1363,7 @@ function MUFGBalanceNote({ balance, match, done }: { balance: MUFGBalance; match
  * bank, cash, the cards it pays) and a category for each payee to choose,
  * before anything is recorded.
  */
-function MUFGImport() {
+function MUFGImport({ initial }: { initial?: string }) {
   const w = useWallet();
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<MUFGPreview | null>(null);
@@ -1303,12 +1382,20 @@ function MUFGImport() {
     setFileKey((k) => k + 1);
   }
 
-  async function read(file: File) {
+  useEffect(() => {
+    if (initial) void load(Promise.resolve(initial));
+    // Only the text the import opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const read = (file: File) => load(readJapaneseText(file));
+
+  async function load(reading: Promise<string>) {
     setBusy(true);
     setError('');
     setResult(null);
     try {
-      const text = await readJapaneseText(file);
+      const text = await reading;
       const p = await api.previewMUFG(text);
       setCsv(text);
       setPreview(p);
@@ -1468,7 +1555,7 @@ function MUFGImport() {
  * accounts and categories are matched to the user's (or new ones), with the
  * app's best guess picked, before anything is recorded.
  */
-function BudgetBakersImport() {
+function BudgetBakersImport({ initial }: { initial?: string }) {
   const w = useWallet();
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<BudgetBakersPreview | null>(null);
@@ -1496,12 +1583,20 @@ function BudgetBakersImport() {
     setFileKey((k) => k + 1);
   }
 
-  async function read(file: File) {
+  useEffect(() => {
+    if (initial) void load(Promise.resolve(initial));
+    // Only the text the import opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const read = (file: File) => load(file.text());
+
+  async function load(reading: Promise<string>) {
     setBusy(true);
     setError('');
     setResult(null);
     try {
-      const text = await file.text();
+      const text = await reading;
       const p = await api.previewBudgetBakers(text);
       setCsv(text);
       recheck.skipNext();

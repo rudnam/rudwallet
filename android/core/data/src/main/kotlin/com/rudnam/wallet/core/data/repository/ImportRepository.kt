@@ -1,6 +1,7 @@
 package com.rudnam.wallet.core.data.repository
 
 import android.content.Context
+import android.net.Uri
 import androidx.core.net.toUri
 import com.rudnam.wallet.core.common.Dispatcher
 import com.rudnam.wallet.core.common.WalletDispatchers
@@ -18,6 +19,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
@@ -35,6 +37,17 @@ import javax.inject.Inject
 interface ImportRepository {
     /** A picked file's text: UTF-8, or (a Japanese bank's file) Shift_JIS; null if it can't be read. */
     suspend fun readFile(uri: String): String?
+
+    /**
+     * Keeps a file shared to the app (or opened with it) in the app's own
+     * storage while Android still lets the app read it, so its import can
+     * read it later; gives the copy's uri for [readFile], or null if it
+     * can't be read.
+     */
+    suspend fun keepFile(uri: String): String?
+
+    /** Keeps text pasted or shared to the app (a file's rows) as a file; gives its uri for [readFile]. */
+    suspend fun keepText(text: String): String?
 
     suspend fun preview(source: ImportSource, csv: String): Fetched<ImportPreview>
 
@@ -83,6 +96,35 @@ internal class ServerImportRepository @Inject constructor(
         }
     }
 
+    override suspend fun keepFile(uri: String): String? = withContext(io) {
+        try {
+            val bytes = context.contentResolver.openInputStream(uri.toUri())?.use { it.readNBytesCompat(MAX_FILE) } ?: return@withContext null
+            keep(bytes)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    override suspend fun keepText(text: String): String? = withContext(io) {
+        try {
+            keep(text.toByteArray(Charsets.UTF_8))
+        } catch (e: java.io.IOException) {
+            null
+        }
+    }
+
+    /** Writes a file to import in the app's cache, where the ones kept before a day ago are cleared. */
+    private fun keep(bytes: ByteArray): String {
+        val dir = File(context.cacheDir, "imports").apply { mkdirs() }
+        val now = clock.millis()
+        dir.listFiles()?.filter { now - it.lastModified() > KEEP_MS }?.forEach { it.delete() }
+        val file = File(dir, "import-$now.csv")
+        file.writeBytes(bytes)
+        return Uri.fromFile(file).toString()
+    }
+
     override suspend fun preview(source: ImportSource, csv: String) = fetch(io) { network.previewImport(source.key, csv, tzOffset()).asModel(source) }
 
     override suspend fun import(source: ImportSource, csv: String, choices: ImportChoices) = fetch(io) {
@@ -116,6 +158,7 @@ internal class ServerImportRepository @Inject constructor(
 
     private companion object {
         const val MAX_FILE = 16 * 1024 * 1024
+        const val KEEP_MS = 24 * 60 * 60 * 1000L
     }
 }
 

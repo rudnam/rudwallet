@@ -34,6 +34,12 @@ sealed interface HistoryEvent {
 
     /** The server's reason, or empty for offline. */
     data class Failed(val message: String) : HistoryEvent
+
+    /** Rows pasted, kept as a file at [uri] for their import. */
+    data class Pasted(val uri: String) : HistoryEvent
+
+    /** The clipboard held no text. */
+    data object NothingToPaste : HistoryEvent
 }
 
 interface HistoryActions {
@@ -76,6 +82,14 @@ class ImportHistoryViewModel @Inject constructor(
                 },
             )
             refresh()
+        }
+    }
+
+    /** A statement's rows pasted from the clipboard ([text]; null if it held none). */
+    fun paste(text: String?) {
+        viewModelScope.launch {
+            val uri = text?.takeIf { it.isNotBlank() }?.let { imports.keepText(it) }
+            _events.tryEmit(if (uri == null) HistoryEvent.NothingToPaste else HistoryEvent.Pasted(uri))
         }
     }
 

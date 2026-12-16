@@ -152,6 +152,46 @@ func TestPayPayNotifications(t *testing.T) {
 	}
 }
 
+// A PayPay withdrawal is a transfer from the PayPay balance to a bank
+// account; once the user puts it in the right one, the next goes there too.
+func TestPayPayWithdrawalNotification(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	balance := newAccount(t, c, "PayPay", "e_money")
+	newAccount(t, c, "Rakuten", "bank")
+	mufg := newAccount(t, c, "MUFG", "bank")
+	withdraw := func(when time.Time) wallet.Transaction {
+		t.Helper()
+		n := post(t, c, notify.Incoming{Package: payPay, When: when.UnixMilli(), Title: "PayPay",
+			Text: "*****45の 2,000円の出金を受け付けました。\n2026-12-16に処理されます。\n取引番号：02428007234321375236"})[0]
+		if n.Status != "payment" || n.TransactionID == nil {
+			t.Fatalf("notification %+v", n)
+		}
+		for _, r := range records(t, c) {
+			if r.ID == *n.TransactionID {
+				return r
+			}
+		}
+		t.Fatalf("no record %d", *n.TransactionID)
+		return wallet.Transaction{}
+	}
+	first := withdraw(time.Date(2026, 12, 16, 0, 9, 0, 0, time.UTC))
+	if first.Kind != "transfer" || first.Amount != 2000 || first.AccountID != balance || first.ToAccountID == nil ||
+		first.Payee != "*****45" || first.Status != "review" || first.CategoryID != nil {
+		t.Fatalf("withdrawal %+v", first)
+	}
+	if code := c.do("PUT", fmt.Sprintf("/api/transactions/%d", first.ID), map[string]any{
+		"kind": "transfer", "amount": first.Amount, "account_id": balance, "to_account_id": mufg,
+		"occurred_at": first.OccurredAt, "payee": first.Payee, "status": "confirmed",
+	}, nil); code != 200 {
+		t.Fatalf("confirm: %d", code)
+	}
+	if next := withdraw(time.Date(2026, 12, 20, 0, 9, 0, 0, time.UTC)); next.ToAccountID == nil || *next.ToAccountID != mufg || next.AccountID != balance {
+		t.Errorf("next withdrawal %+v, want to %d", next, mufg)
+	}
+}
+
 // A billed PayPay Card payment gives only its date. Notified days later, it
 // is recorded at noon that day; notified the same day, at the notification's
 // time.

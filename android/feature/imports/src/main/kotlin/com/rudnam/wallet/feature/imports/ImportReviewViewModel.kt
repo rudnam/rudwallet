@@ -108,9 +108,6 @@ sealed interface ReviewStage {
         val checking: Boolean = false,
     ) : ReviewStage
 
-    /** A bank's file that one of RudWallet's own imports reads ([source]), which reads more from it. */
-    data class BuiltIn(val source: ImportSource, val uri: String?) : ReviewStage
-
     /**
      * Does RudWallet read a bank's file right: its first records as read,
      * and what the file can't say by itself (which comes first in its dates,
@@ -189,7 +186,14 @@ class ImportReviewViewModel @Inject constructor(
     private val cards: IcCards,
 ) : ViewModel(), ReviewActions {
     private val route = savedState.toRoute<ImportReviewRoute>()
-    val source: ImportSource = ImportSource.fromKey(route.source) ?: ImportSource.PayPay
+    private val current = MutableStateFlow(ImportSource.fromKey(route.source) ?: ImportSource.PayPay)
+
+    /**
+     * Whose file this is. A file opened as any bank's (a file shared to the
+     * app, or pasted) that one of RudWallet's own imports reads, which read
+     * more from it, becomes that import's.
+     */
+    val source: StateFlow<ImportSource> = current.asStateFlow()
 
     val wallet: StateFlow<Wallet?> = wallet.wallet.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -198,7 +202,7 @@ class ImportReviewViewModel @Inject constructor(
 
     /** The file's text, or the card read, once there is one. */
     private var csv: String? = null
-    private val card: IcCardRead? = if (source == ImportSource.IcCard) cards.review else null
+    private val card: IcCardRead? = if (current.value == ImportSource.IcCard) cards.review else null
 
     init {
         retry()
@@ -207,12 +211,12 @@ class ImportReviewViewModel @Inject constructor(
     override fun retry() {
         _stage.value = ReviewStage.Loading
         viewModelScope.launch {
-            val fetched = if (source == ImportSource.IcCard) {
+            val fetched = if (current.value == ImportSource.IcCard) {
                 card?.let { imports.previewCard(it) }
             } else {
                 val text = csv ?: route.uri?.let { imports.readFile(it) }
                 csv = text
-                text?.let { imports.preview(source, it) }
+                text?.let { previewFile(it) }
             }
             _stage.value = when (fetched) {
                 null -> ReviewStage.Unreadable
@@ -223,10 +227,18 @@ class ImportReviewViewModel @Inject constructor(
         }
     }
 
+    /** The file's preview, by the import of its own if it has one. */
+    private suspend fun previewFile(text: String): Fetched<ImportPreview> {
+        val fetched = imports.preview(current.value, text)
+        val own = (fetched as? Fetched.Done)?.value?.builtIn
+        if (current.value != ImportSource.Bank || own == null) return fetched
+        current.value = own
+        return imports.preview(own, text)
+    }
+
     /** Where a preview leads: for a bank's file, its check or set-up unless it was set up before. */
     private fun first(p: ImportPreview): ReviewStage = when {
-        p.builtIn != null -> ReviewStage.BuiltIn(p.builtIn!!, route.uri)
-        source != ImportSource.Bank || p.format == null -> ReviewStage.Ready(p, Choices.suggested(p))
+        current.value != ImportSource.Bank || p.format == null -> ReviewStage.Ready(p, Choices.suggested(p))
         p.records == 0 -> ReviewStage.Setup(p, p.format!!, SetupStep.Date)
         p.file?.saved == true -> ReviewStage.Ready(p, Choices.suggested(p))
         else -> ReviewStage.Check(p)
@@ -273,7 +285,7 @@ class ImportReviewViewModel @Inject constructor(
             else -> return
         }
         viewModelScope.launch {
-            val fetched = imports.previewWith(source, text, ImportChoices(emptyList(), emptyList(), matchBalance = false, format = format))
+            val fetched = imports.previewWith(current.value, text, ImportChoices(emptyList(), emptyList(), matchBalance = false, format = format))
             _stage.update { s ->
                 when {
                     fetched is Fetched.Done -> ReviewStage.Check(fetched.value)
@@ -308,14 +320,14 @@ class ImportReviewViewModel @Inject constructor(
      * the last change. The choices the user made stay.
      */
     private fun recheck() {
-        if (!source.previewsChoices) return
+        if (!current.value.previewsChoices) return
         val text = csv ?: return
         checking?.cancel()
         ready { it.copy(checking = true) }
         checking = viewModelScope.launch {
             delay(RECHECK_DELAY_MS)
             val asked = _stage.value as? ReviewStage.Ready ?: return@launch
-            val fetched = imports.previewWith(source, text, asked.choices.asImport(asked.preview))
+            val fetched = imports.previewWith(current.value, text, asked.choices.asImport(asked.preview))
             ready { r ->
                 if (fetched !is Fetched.Done) return@ready r.copy(checking = false)
                 val p = fetched.value
@@ -375,10 +387,10 @@ class ImportReviewViewModel @Inject constructor(
         _stage.value = r.copy(busy = true, error = null, checking = false)
         viewModelScope.launch {
             val choices = r.choices.asImport(r.preview)
-            val result = if (source == ImportSource.IcCard) {
+            val result = if (current.value == ImportSource.IcCard) {
                 card?.let { imports.importCard(it, choices) }
             } else {
-                csv?.let { imports.import(source, it, choices) }
+                csv?.let { imports.import(current.value, it, choices) }
             } ?: return@launch
             _stage.value = when (result) {
                 is Fetched.Done -> ReviewStage.Done(r.preview, result.value, r.choices.matchBalance)
