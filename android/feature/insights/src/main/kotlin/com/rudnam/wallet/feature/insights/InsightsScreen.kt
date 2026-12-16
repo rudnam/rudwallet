@@ -53,6 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.StepShift
+import com.rudnam.wallet.core.designsystem.component.countedAmount
+import com.rudnam.wallet.core.designsystem.component.rememberStepShift
+import com.rudnam.wallet.core.designsystem.component.stepped
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
@@ -123,30 +127,36 @@ internal fun InsightsScreen(state: InsightsUiState.Ready, actions: InsightsActio
             val stats = state.stats
             val noCategory = stringResource(R.string.feature_insights_no_category)
             val share = shareText()
+            // Stepping to the period before or after, its figures come in from that side;
+            // another span or account only fades them in.
+            val shift = rememberStepShift(state.period to state.accountId) { (a, accountA), (b, accountB) ->
+                if (a.span == b.span && accountA == accountB) b.from.compareTo(a.from) else 0
+            }
+            val moving = Modifier.stepped(shift)
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item(key = "period") { PeriodControls(state, format, actions) }
+                item(key = "period") { PeriodControls(state, format, actions, shift) }
                 state.problem?.let { problem ->
-                    item(key = "problem") { Problem(problem, hasFigures = stats != null) }
+                    item(key = "problem") { Box(Modifier.animateItem()) { Problem(problem, hasFigures = stats != null) } }
                 }
-                item(key = "spent") { Spent(state, format) }
+                item(key = "spent") { Spent(state, format, Modifier.animateItem().then(moving)) }
                 if (stats == null) {
                     if (state.problem == null) {
-                        item(key = "loading") { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                        item(key = "loading") { Box(Modifier.animateItem().fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                     }
                     return@LazyColumn
                 }
-                state.ahead?.let { ahead -> item(key = "ahead") { RestOfMonth(ahead, state, format, navigation) } }
-                item(key = "went") { WhereItWent(stats, state, format, navigation) }
-                state.trend?.let { trend -> item(key = "trends") { Trends(trend, state, format) } }
-                state.pace?.let { pace -> item(key = "time") { OverTime(pace, state.period, format) } }
+                state.ahead?.let { ahead -> item(key = "ahead") { Box(Modifier.animateItem().then(moving)) { RestOfMonth(ahead, state, format, navigation) } } }
+                item(key = "went") { Box(Modifier.animateItem().then(moving)) { WhereItWent(stats, state, format, navigation) } }
+                state.trend?.let { trend -> item(key = "trends") { Box(Modifier.animateItem().then(moving)) { Trends(trend, state, format) } } }
+                state.pace?.let { pace -> item(key = "time") { Box(Modifier.animateItem().then(moving)) { OverTime(pace, state.period, format) } } }
                 val incomes = bars(stats, CategoryKind.Income, state.wallet, noCategory)
                 if (incomes.isNotEmpty()) {
                     item(key = "came") {
-                        Section(stringResource(R.string.feature_insights_where_it_came_from)) {
+                        Section(stringResource(R.string.feature_insights_where_it_came_from), Modifier.animateItem().then(moving)) {
                             CategoryBars(incomes, format::money, share = share)
                         }
                     }
@@ -192,7 +202,7 @@ private fun AccountChoice(wallet: Wallet, accountId: Long?, onChoose: (Long?) ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeriodControls(state: InsightsUiState.Ready, format: MoneyFormat, actions: InsightsActions) {
+private fun PeriodControls(state: InsightsUiState.Ready, format: MoneyFormat, actions: InsightsActions, shift: StepShift) {
     val period = state.period
     val spans = listOf(
         Span.Week to R.string.feature_insights_week,
@@ -225,7 +235,7 @@ private fun PeriodControls(state: InsightsUiState.Ready, format: MoneyFormat, ac
             IconButton(onClick = { actions.step(-1) }) {
                 LineIcon(WalletIcons.back, contentDescription = stringResource(previousLabel(period.span)))
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).stepped(shift), contentAlignment = Alignment.Center) {
                 val title = periodTitle(period, format)
                 if (period.span == Span.Range) {
                     TextButton(onClick = { picking = true }) {
@@ -282,11 +292,11 @@ internal fun Problem(problem: InsightsProblem, hasFigures: Boolean) {
 /** What was spent, a day on average, and (when there was any) income and net. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Spent(state: InsightsUiState.Ready, format: MoneyFormat) {
+private fun Spent(state: InsightsUiState.Ready, format: MoneyFormat, modifier: Modifier = Modifier) {
     val s = state.stats
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.feature_insights_spent), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted)
-        Text(s?.let { format.money(it.spent) } ?: "…", style = MaterialTheme.typography.displaySmall.figures())
+        Text(s?.let { format.money(countedAmount(it.spent)) } ?: "…", style = MaterialTheme.typography.displaySmall.figures())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), modifier = Modifier.padding(top = 4.dp)) {
             Figure(stringResource(R.string.feature_insights_per_day), if (s != null && state.days > 0) format.money(Math.round(s.spent.toDouble() / state.days)) else "–")
             if (s != null && s.income > 0) {
@@ -307,8 +317,8 @@ private fun Figure(label: String, value: String) {
 
 /** A titled panel. */
 @Composable
-internal fun Section(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    WalletPanel(Modifier.fillMaxWidth()) {
+internal fun Section(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+    WalletPanel(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
