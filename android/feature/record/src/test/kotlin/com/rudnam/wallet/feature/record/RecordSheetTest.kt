@@ -140,11 +140,11 @@ class RecordSheetTest {
     }
 
     @Test
-    fun `downward swipe on header or scrollable body at top dismisses sheet`() {
-        var dismissedFromHeader = false
+    fun `downward swipe on header dismisses sheet`() {
+        var dismissed = false
         compose.setContent {
             WalletTheme {
-                RecordSheet(readyState(), actions(), onDismiss = { dismissedFromHeader = true })
+                RecordSheet(readyState(), actions(), onDismiss = { dismissed = true })
             }
         }
         compose.waitForIdle()
@@ -152,12 +152,15 @@ class RecordSheetTest {
             swipeDown(startY = centerY, endY = centerY + 240f, durationMillis = 200L)
         }
         compose.waitForIdle()
-        assertTrue(dismissedFromHeader)
+        assertTrue(dismissed)
+    }
 
-        var dismissedFromBody = false
+    @Test
+    fun `downward swipe on scrollable body at top dismisses sheet`() {
+        var dismissed = false
         compose.setContent {
             WalletTheme {
-                RecordSheet(readyState(), actions(), onDismiss = { dismissedFromBody = true })
+                RecordSheet(readyState(), actions(), onDismiss = { dismissed = true })
             }
         }
         compose.waitForIdle()
@@ -165,6 +168,6 @@ class RecordSheetTest {
             swipeDown(startY = centerY, endY = centerY + 240f, durationMillis = 200L)
         }
         compose.waitForIdle()
-        assertTrue(dismissedFromBody)
+        assertTrue(dismissed)
     }
 }
