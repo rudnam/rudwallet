@@ -1,76 +1,55 @@
 package com.rudnam.wallet.core.designsystem.component
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 import kotlin.math.sign
 
 // Moving through periods (a month, a week, a year) on a page that stays put, as Activity's and
-// Insights' arrows do. What the period shows comes in from the side the arrow pointed to, a short
-// way, as it fades in, so going back and forth has a direction without the page swinging round.
-// Changing what's shown another way (a filter, another span) only fades it in.
-// Amounts that change count to their new value, so a total going up or down reads as one.
+// Insights' arrows do. Uses the same calm directional nudge and fade as switching bottom-bar tabs:
+// the old period drifts slightly away as it fades out, and the new one slides in from the arrow's
+// side on a spring as it fades in. Changing what's shown another way (a filter, another span)
+// crossfades in place.
 
-/** How far the new period's content slides in from. */
-private val STEP_DISTANCE = 32.dp
-private const val STEP_SLIDE = 320
-private const val STEP_FADE = 220
+private const val STEP_OUT = 90
+private const val STEP_IN = 210
+private const val STEP_NUDGE = 10
+private const val STEP_DRIFT = 20
 private const val COUNT = 450
 
-/** The content of the period shown, arriving from one side when it changes. Apply with [Modifier.stepped]. */
-@Stable
-class StepShift internal constructor() {
-    internal val x = Animatable(0f)
-    internal val shown = Animatable(1f)
-
-    internal suspend fun play(fromX: Float) = coroutineScope {
-        x.snapTo(fromX)
-        shown.snapTo(0f)
-        launch { x.animateTo(0f, tween(STEP_SLIDE, easing = WalletMotion.EmphasizedDecelerate)) }
-        launch { shown.animateTo(1f, tween(STEP_FADE, easing = WalletMotion.EmphasizedDecelerate)) }
-    }
-}
-
 /**
- * A [StepShift] that plays whenever [key] changes. [side] says where the new content comes
- * from: 1 from the right (a later period), -1 from the left (an earlier one), 0 in place.
+ * Transition for stepping between periods, matching the bottom-bar tab transition.
+ * [side]: 1 when stepping forward (new content enters from the right), -1 when stepping
+ * back (new content enters from the left), 0 to crossfade in place.
  */
-@Composable
-fun <T> rememberStepShift(key: T, side: (from: T, to: T) -> Int): StepShift {
-    val shift = remember { StepShift() }
-    val last = remember { arrayOf<Any?>(key) }
-    val distance = with(LocalDensity.current) { STEP_DISTANCE.toPx() }
-    LaunchedEffect(key) {
-        @Suppress("UNCHECKED_CAST")
-        val from = last[0] as T
-        last[0] = key
-        if (from != key) shift.play(side(from, key).sign * distance)
+fun stepTransform(side: Int): ContentTransform {
+    val dir = side.sign
+    val enter = if (dir == 0) {
+        fadeIn(tween(STEP_IN, delayMillis = STEP_OUT, easing = WalletMotion.EmphasizedDecelerate))
+    } else {
+        slideInHorizontally(WalletMotion.pageSpring()) { dir * it / STEP_NUDGE } +
+            fadeIn(tween(STEP_IN, delayMillis = STEP_OUT, easing = WalletMotion.EmphasizedDecelerate))
     }
-    return shift
-}
-
-/** A [StepShift] for a key that has an order: a later key comes from the right. */
-@Composable
-fun <T : Comparable<T>> rememberStepShift(key: T): StepShift = rememberStepShift(key) { from, to -> to.compareTo(from) }
-
-/** Draws this as part of the period [shift] moves. */
-fun Modifier.stepped(shift: StepShift): Modifier = graphicsLayer {
-    translationX = shift.x.value
-    alpha = shift.shown.value
+    val exit = if (dir == 0) {
+        fadeOut(tween(STEP_OUT, easing = WalletMotion.EmphasizedAccelerate))
+    } else {
+        slideOutHorizontally(WalletMotion.pageSpring()) { -dir * it / STEP_DRIFT } +
+            fadeOut(tween(STEP_OUT, easing = WalletMotion.EmphasizedAccelerate))
+    }
+    return enter togetherWith exit
 }
 
 /**
