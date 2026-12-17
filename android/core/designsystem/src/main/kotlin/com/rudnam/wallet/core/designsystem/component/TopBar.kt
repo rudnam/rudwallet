@@ -1,5 +1,11 @@
 package com.rudnam.wallet.core.designsystem.component
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
@@ -60,26 +66,27 @@ fun TopBarIconButton(
     badgeDot: Boolean = false,
 ) {
     val colors = WalletTheme.colors
+    val containerColor by animateColorAsState(if (active) colors.action else colors.sunken, label = "topbar-bg")
+    val contentColor by animateColorAsState(if (active) colors.onAction else colors.text, label = "topbar-fg")
     Box(modifier.padding(end = 6.dp)) {
         Surface(
             onClick = onClick,
             modifier = Modifier.size(36.dp),
             shape = CircleShape,
-            color = if (active) colors.action else colors.sunken,
-            contentColor = if (active) colors.onAction else colors.text,
+            color = containerColor,
+            contentColor = contentColor,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                LineIcon(glyph, contentDescription = contentDescription, tint = if (active) colors.onAction else colors.text, size = 18.dp)
+                LineIcon(glyph, contentDescription = contentDescription, tint = contentColor, size = 18.dp)
             }
         }
-        if (badgeDot) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-1).dp, y = 1.dp)
-                    .size(8.dp)
-                    .background(colors.attention, CircleShape),
-            )
+        AnimatedVisibility(
+            visible = badgeDot,
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = 1.dp),
+        ) {
+            Box(Modifier.size(8.dp).background(colors.attention, CircleShape))
         }
     }
 }

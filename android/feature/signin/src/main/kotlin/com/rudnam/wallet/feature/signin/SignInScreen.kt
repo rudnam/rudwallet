@@ -5,6 +5,10 @@ import android.content.Intent
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +77,7 @@ import com.rudnam.wallet.core.designsystem.component.NoticeTone
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.ui.serverText
 
@@ -132,7 +137,13 @@ internal fun SignInScreen(
     ) {
         Brand()
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (state.mode == SignInMode.Forgot) Forgot(state, actions) else Form(state, actions, onGoogle)
+            AnimatedContent(
+                targetState = state.mode == SignInMode.Forgot,
+                transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+                label = "signin-mode",
+            ) { forgot ->
+                if (forgot) Forgot(state, actions) else Form(state, actions, onGoogle)
+            }
         }
         Languages(language, onLanguage)
     }

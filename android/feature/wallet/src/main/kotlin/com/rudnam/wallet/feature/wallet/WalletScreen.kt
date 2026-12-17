@@ -1,6 +1,10 @@
 package com.rudnam.wallet.feature.wallet
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +59,7 @@ import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Transaction
@@ -175,10 +180,17 @@ internal fun WalletScreen(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            when (state) {
-                WalletUiState.Loading -> PageLoading(Modifier.fillMaxSize())
-                WalletUiState.Unavailable -> Unavailable(onRefresh)
-                is WalletUiState.Ready -> Wallet(state, navigation, onDismissSetup, onUpdateLater, onReorder, onResend, onLeaveDemo, onTurnOnNotifications, now)
+            AnimatedContent(
+                targetState = state,
+                contentKey = { it::class },
+                transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+                label = "wallet-state",
+            ) { s ->
+                when (s) {
+                    WalletUiState.Loading -> PageLoading(Modifier.fillMaxSize())
+                    WalletUiState.Unavailable -> Unavailable(onRefresh)
+                    is WalletUiState.Ready -> Wallet(s, navigation, onDismissSetup, onUpdateLater, onReorder, onResend, onLeaveDemo, onTurnOnNotifications, now)
+                }
             }
         }
     }
@@ -380,7 +392,7 @@ private fun SetupCard(setup: SetupChecklist, currency: String, openPage: (String
         Column(Modifier.padding(vertical = 8.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.feature_wallet_setup_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.feature_wallet_setup_progress, setup.done, setup.total), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                Text(stringResource(R.string.feature_wallet_setup_progress, setup.done, setup.total), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted)
                 TextButton(onClick = onHide) { Text(stringResource(R.string.feature_wallet_setup_hide)) }
             }
             SetupStep(setup.accountsAdded, R.string.feature_wallet_setup_accounts, R.string.feature_wallet_setup_accounts_detail, R.string.feature_wallet_setup_accounts_action) {

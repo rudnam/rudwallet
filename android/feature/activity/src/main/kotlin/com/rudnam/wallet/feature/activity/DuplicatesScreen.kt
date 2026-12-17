@@ -1,5 +1,9 @@
 package com.rudnam.wallet.feature.activity
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +39,7 @@ import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.SetAsideRecord
@@ -61,9 +66,16 @@ internal fun DuplicatesDestination(onBack: () -> Unit, snackbar: SnackbarHostSta
         }
         snackbar.showSnackbar(text, duration = SnackbarDuration.Short)
     }
-    when (val s = state) {
-        DuplicatesUiState.Loading -> PageLoading(Modifier.fillMaxSize())
-        is DuplicatesUiState.Ready -> DuplicatesScreen(s, viewModel, onBack)
+    AnimatedContent(
+        targetState = state,
+        contentKey = { it is DuplicatesUiState.Ready },
+        transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+        label = "duplicates-state",
+    ) { s ->
+        when (s) {
+            DuplicatesUiState.Loading -> PageLoading(Modifier.fillMaxSize())
+            is DuplicatesUiState.Ready -> DuplicatesScreen(s, viewModel, onBack)
+        }
     }
 }
 

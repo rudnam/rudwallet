@@ -1,6 +1,13 @@
 package com.rudnam.wallet.feature.insights
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,7 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +46,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Category
@@ -76,28 +88,37 @@ data class BarItem(val key: Long?, val category: Category?, val label: String, v
 internal fun CategoryBars(items: List<BarItem>, money: (Long) -> String, share: (String, Int) -> String, onSelect: ((BarItem) -> Unit)? = null) {
     val max = maxOf(items.maxOfOrNull { it.amount } ?: 1, 1)
     val total = items.sumOf { it.amount }
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
     Column {
         for (item in items) {
-            val percent = if (total > 0) (item.amount * 100.0 / total).roundToInt() else 0
-            val fraction by animateFloatAsState(maxOf(item.amount.toFloat() / max, 0.01f), label = "bar")
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .then(if (onSelect != null) Modifier.clickable { onSelect(item) } else Modifier)
-                    .padding(vertical = 8.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = share("${item.label}: ${money(item.amount)}", percent) },
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CategoryIcon(item.category, Modifier.size(36.dp), waiting = item.key == null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(money(item.amount), style = MaterialTheme.typography.bodyMedium.figures(), fontWeight = FontWeight.SemiBold)
-                        Text("$percent%", Modifier.width(44.dp), style = MaterialTheme.typography.bodySmall.figures(), color = WalletTheme.colors.muted, textAlign = TextAlign.End)
-                    }
-                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(WalletTheme.colors.sunken)) {
-                        Box(Modifier.fillMaxWidth(fraction).height(8.dp).clip(RoundedCornerShape(4.dp)).background(WalletTheme.colors.chart))
+            key(item.key) {
+                val percent = if (total > 0) (item.amount * 100.0 / total).roundToInt() else 0
+                val targetFraction = if (appeared) maxOf(item.amount.toFloat() / max, 0.01f) else 0f
+                val fraction by animateFloatAsState(
+                    targetFraction,
+                    animationSpec = tween(380, easing = WalletMotion.EmphasizedDecelerate),
+                    label = "bar",
+                )
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(MaterialTheme.shapes.small)
+                        .then(if (onSelect != null) Modifier.clickable { onSelect(item) } else Modifier)
+                        .padding(vertical = 8.dp)
+                        .semantics(mergeDescendants = true) { contentDescription = share("${item.label}: ${money(item.amount)}", percent) },
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CategoryIcon(item.category, Modifier.size(36.dp), waiting = item.key == null)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(money(item.amount), style = MaterialTheme.typography.bodyMedium.figures(), fontWeight = FontWeight.SemiBold)
+                            Text("$percent%", Modifier.width(44.dp), style = MaterialTheme.typography.bodySmall.figures(), color = WalletTheme.colors.muted, textAlign = TextAlign.End)
+                        }
+                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(WalletTheme.colors.sunken)) {
+                            Box(Modifier.fillMaxWidth(fraction).height(8.dp).clip(RoundedCornerShape(4.dp)).background(WalletTheme.colors.chart))
+                        }
                     }
                 }
             }
@@ -134,6 +155,11 @@ internal fun PaceChart(
     val tickStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = colors.muted).figures()
     val max = niceMax(maxOf(pace.spent.maxOrNull() ?: 0, pace.usual?.maxOrNull() ?: 0))
     val axis = remember(max, compact) { listOf(0L, max / 2, max).map { it to compact(it) } }
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(pace) {
+        reveal.snapTo(0f)
+        reveal.animateTo(1f, tween(420, easing = WalletMotion.EmphasizedDecelerate))
+    }
 
     Column(modifier) {
         if (pace.usual != null) {
@@ -165,25 +191,29 @@ internal fun PaceChart(
                     }
                 },
         ) {
-            drawPace(pace, max, axis, selected, tick, measurer, tickStyle, ChartColors(colors.chart, colors.muted, colors.surface, colors.border))
+            drawPace(pace, max, axis, selected, reveal.value, tick, measurer, tickStyle, ChartColors(colors.chart, colors.muted, colors.surface, colors.border))
         }
         val s = selected
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (s != null && s in 0 until days) {
-                val usual = pace.usual?.get(s)
-                val text = when {
-                    s < pace.sofar && usual != null -> byThen(money(pace.spent[s]), money(usual))
-                    s < pace.sofar -> money(pace.spent[s])
-                    usual != null -> usuallyByThen(money(usual))
-                    else -> ""
+        AnimatedContent(
+            targetState = s,
+            transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            label = "pace-readout",
+        ) { idx ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (idx != null && idx in 0 until days) {
+                    val usual = pace.usual?.get(idx)
+                    val text = when {
+                        idx < pace.sofar && usual != null -> byThen(money(pace.spent[idx]), money(usual))
+                        idx < pace.sofar -> money(pace.spent[idx])
+                        usual != null -> usuallyByThen(money(usual))
+                        else -> ""
+                    }
+                    Text(labelFor(idx), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(text, style = MaterialTheme.typography.bodySmall.figures(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(labelFor(s), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                Text(text, style = MaterialTheme.typography.bodySmall.figures())
-            } else {
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.muted)
             }
         }
     }
@@ -224,6 +254,7 @@ private fun DrawScope.drawPace(
     max: Long,
     axis: List<Pair<Long, String>>,
     selected: Int?,
+    reveal: Float,
     tick: (Int, Float) -> String?,
     measurer: TextMeasurer,
     tickStyle: TextStyle,
@@ -259,9 +290,12 @@ private fun DrawScope.drawPace(
             lineTo(plot.x(0), y(0))
             close()
         }
-        drawPath(area, colors.spent.copy(alpha = 0.12f))
-        drawPath(spent, colors.spent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        if (last < pace.days.lastIndex) drawCircle(colors.spent, 3.5.dp.toPx(), Offset(plot.x(last), y(pace.spent[last])))
+        val revealRight = left + (w - left) * reveal.coerceIn(0f, 1f)
+        clipRect(right = revealRight) {
+            drawPath(area, colors.spent.copy(alpha = 0.12f))
+            drawPath(spent, colors.spent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            if (last < pace.days.lastIndex) drawCircle(colors.spent, 3.5.dp.toPx(), Offset(plot.x(last), y(pace.spent[last])))
+        }
     }
 
     selected?.takeIf { it in pace.days.indices }?.let { i ->
@@ -303,11 +337,14 @@ internal fun Meter(spent: Long, limit: Long, money: (Long) -> String, of: (Strin
     val ratio = if (limit > 0) spent.toFloat() / limit else 0f
     val over = ratio > 1f
     val warn = !over && ratio >= 0.8f
-    val tint = when {
-        over -> colors.danger
-        warn -> colors.attention
-        else -> colors.chart
-    }
+    val tint by animateColorAsState(
+        when {
+            over -> colors.danger
+            warn -> colors.attention
+            else -> colors.chart
+        },
+        label = "meter-tint",
+    )
     val fill by animateFloatAsState(ratio.coerceIn(0f, 1f), label = "meter")
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(colors.sunken)) {

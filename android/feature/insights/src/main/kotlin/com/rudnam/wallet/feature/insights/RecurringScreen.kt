@@ -1,5 +1,12 @@
 package com.rudnam.wallet.feature.insights
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -81,6 +89,7 @@ import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Recurring
@@ -150,7 +159,11 @@ internal fun RecurringScreen(state: RecurringUiState, editor: RecurringEditor?, 
         },
         floatingActionButton = {
             // As the website's Add: whenever there's a list (the empty page has its own button).
-            if (overview != null && (overview.recurring.isNotEmpty() || overview.suggestions.isNotEmpty())) {
+            AnimatedVisibility(
+                visible = overview != null && (overview.recurring.isNotEmpty() || overview.suggestions.isNotEmpty()),
+                enter = scaleIn(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
+                exit = scaleOut(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
+            ) {
                 ExtendedFloatingActionButton(
                     onClick = actions::create,
                     icon = { LineIcon(WalletIcons.plus, contentDescription = null, stroke = 2.2f) },
@@ -163,28 +176,37 @@ internal fun RecurringScreen(state: RecurringUiState, editor: RecurringEditor?, 
             }
         },
     ) { padding ->
-        if (ready == null || (overview == null && ready.problem == null)) {
-            PageLoading(Modifier.fillMaxSize().padding(padding))
-            return@Scaffold
-        }
-        val format = rememberMoneyFormat(ready.wallet.settings)
-        PullToRefreshBox(isRefreshing = ready.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize().padding(padding)) {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                ready.problem?.let { problem -> item(key = "problem") { Problem(problem, hasFigures = overview != null) } }
-                if (overview == null) return@LazyColumn
-                if (overview.recurring.isNotEmpty()) item(key = "month") { ThisMonth(overview, format) }
-                if (overview.suggestions.isNotEmpty()) item(key = "found") { Suggestions(overview.suggestions, ready.wallet, format, actions) }
-                if (overview.recurring.isEmpty() && overview.suggestions.isEmpty()) item(key = "none") { NoRecurring(actions) }
-                for ((kind, heading) in kindHeadings) {
-                    val items = overview.recurring.filter { it.active && it.kind == kind }
-                    if (items.isNotEmpty()) item(key = "kind-${kind.apiName}") { Group(stringResource(heading), items, ready, format, actions) }
+        AnimatedContent(
+            targetState = ready,
+            contentKey = { r -> r != null && (r.overview != null || r.problem != null) },
+            transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+            modifier = Modifier.fillMaxSize().padding(padding),
+            label = "recurring-loading",
+        ) { r ->
+            val ov = r?.overview
+            if (r == null || (ov == null && r.problem == null)) {
+                PageLoading(Modifier.fillMaxSize())
+            } else {
+                val format = rememberMoneyFormat(r.wallet.settings)
+                PullToRefreshBox(isRefreshing = r.refreshing, onRefresh = actions::refresh, modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        r.problem?.let { problem -> item(key = "problem") { Box(Modifier.animateItem()) { Problem(problem, hasFigures = ov != null) } } }
+                        if (ov == null) return@LazyColumn
+                        if (ov.recurring.isNotEmpty()) item(key = "month") { Box(Modifier.animateItem()) { ThisMonth(ov, format) } }
+                        if (ov.suggestions.isNotEmpty()) item(key = "found") { Box(Modifier.animateItem()) { Suggestions(ov.suggestions, r.wallet, format, actions) } }
+                        if (ov.recurring.isEmpty() && ov.suggestions.isEmpty()) item(key = "none") { Box(Modifier.animateItem()) { NoRecurring(actions) } }
+                        for ((kind, heading) in kindHeadings) {
+                            val items = ov.recurring.filter { it.active && it.kind == kind }
+                            if (items.isNotEmpty()) item(key = "kind-${kind.apiName}") { Box(Modifier.animateItem()) { Group(stringResource(heading), items, r, format, actions) } }
+                        }
+                        val stopped = ov.recurring.filterNot { it.active }
+                        if (stopped.isNotEmpty()) item(key = "stopped") { Box(Modifier.animateItem()) { Group(stringResource(R.string.feature_insights_stopped), stopped, r, format, actions) } }
+                    }
                 }
-                val stopped = overview.recurring.filterNot { it.active }
-                if (stopped.isNotEmpty()) item(key = "stopped") { Group(stringResource(R.string.feature_insights_stopped), stopped, ready, format, actions) }
             }
         }
     }
@@ -303,7 +325,7 @@ private fun Group(title: String, items: List<Recurring>, state: RecurringUiState
     val perMonth = items.sumOf { it.estimate / it.input.months }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(title) {
-            if (active) Text(stringResource(R.string.feature_insights_per_month_about, format.money(perMonth)), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+            if (active) Text(stringResource(R.string.feature_insights_per_month_about, format.money(perMonth)), style = MaterialTheme.typography.bodySmall.figures(), color = WalletTheme.colors.muted)
         }
         WalletPanel(Modifier.fillMaxWidth()) {
             items.forEachIndexed { i, r ->
@@ -520,10 +542,12 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
                     enabled = !editor.busy,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.action, contentColor = colors.onAction),
                 ) {
-                    if (editor.busy) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onAction)
-                    } else {
-                        Text(stringResource(if (editor.id == null) DesignSystemR.string.designsystem_add else DesignSystemR.string.designsystem_save))
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(if (editor.id == null) DesignSystemR.string.designsystem_add else DesignSystemR.string.designsystem_save),
+                            Modifier.alpha(if (editor.busy) 0f else 1f),
+                        )
+                        if (editor.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onAction)
                     }
                 }
             }

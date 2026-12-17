@@ -408,7 +408,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
           </div>
         </fieldset>
         {meta && (
-          <>
+          <div className="stack panel-reveal">
             <label className="field">
               {t('Name')}
               <input
@@ -464,7 +464,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
                 {t('Archived (hidden from the overview and new records)')}
               </label>
             )}
-          </>
+          </div>
         )}
         {error && (
           <p role="alert" className="error">
@@ -541,8 +541,8 @@ function Categories() {
                             <span>{m.name}</span>
                             <span className="muted small">{subs.map((c) => c.name).join(' · ')}</span>
                           </span>
-                          <span className="picker-caret" aria-hidden="true">
-                            {isOpen ? '▴' : '▾'}
+                          <span className={isOpen ? 'picker-caret open' : 'picker-caret'} aria-hidden="true">
+                            ▾
                           </span>
                         </button>
                       ) : (
@@ -557,7 +557,7 @@ function Categories() {
                       )}
                     </div>
                     {isOpen && (
-                      <div className="chips category-subs">
+                      <div className="chips category-subs panel-reveal">
                         {subs.map((c) => (
                           <button
                             key={c.id}
@@ -968,19 +968,19 @@ function Import() {
 
   if (selected) {
     return (
-      <>
+      <div className="stack step-in-right" key={selected.id}>
         <button type="button" className="picker-back" onClick={() => open(null)}>
           <Icon d={icons.back} className="glyph" />
           <span>{t('All services')}</span>
         </button>
         <Fragment key={`${selected.id}:${handed?.key ?? 0}`}>{selected.render(open, handed?.text)}</Fragment>
         <RecentImports />
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="stack step-in-left">
       <p className="muted">{t('Import from a file or a card. What’s already in RudWallet is skipped, and you can undo any import.')}</p>
       <AnyStatement onText={(text) => open('bank', text)} />
       <div className="card flush import-sources">
@@ -1020,7 +1020,7 @@ function Import() {
         </p>
       )}
       <RecentImports />
-    </>
+    </div>
   );
 }
 

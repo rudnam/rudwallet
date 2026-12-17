@@ -1145,3 +1145,29 @@ test('amounts can be hidden and shown with the toggle', async ({ page }) => {
   await page.getByRole('button', { name: 'Show amounts' }).first().click();
   await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
 });
+
+test('Activity month stepper and header icons stay aligned across months', async ({ page }) => {
+  await signUp(page);
+  const { accounts } = await (await page.request.get('/api/wallet')).json();
+  expect((await page.request.post('/api/transactions', {
+    data: { kind: 'expense', amount: 800, account_id: accounts[0].id, occurred_at: new Date().toISOString(), payee: 'Coffee' },
+  })).status()).toBe(201);
+
+  await page.goto('/app/#/records');
+  const nextBtn = page.getByRole('button', { name: 'Next month' });
+  const searchBtn = page.getByRole('button', { name: 'Search' });
+  await expect(nextBtn).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Select' })).toBeVisible();
+
+  const x0 = (await nextBtn.boundingBox()).x;
+  const sx0 = (await searchBtn.boundingBox()).x;
+
+  // Step back across months of varying name lengths (including empty months where Select hides).
+  for (let i = 0; i < 5; i++) {
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    const x = (await nextBtn.boundingBox()).x;
+    const sx = (await searchBtn.boundingBox()).x;
+    expect(Math.abs(x - x0)).toBeLessThan(1);
+    expect(Math.abs(sx - sx0)).toBeLessThan(1);
+  }
+});

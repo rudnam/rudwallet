@@ -2,7 +2,7 @@
 // month or few. The server finds them in the records and suggests them; once
 // added, each shows its last payment and when the next is due, and Insights
 // counts what's still to come in the month's estimate.
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react';
 import { categoryPath } from '../../categories';
 import {
   api,
@@ -338,7 +338,12 @@ function RecurringForm({
     <>
       <Dialog title={saved ? t('Edit recurring payment') : t('New recurring payment')} onClose={onClose}>
         <form className="stack" onSubmit={save}>
-          <div className="segmented" role="radiogroup" aria-label={t('Type')}>
+          <div
+            className="segmented"
+            role="radiogroup"
+            aria-label={t('Type')}
+            style={{ '--seg-index': Math.max(0, kinds.findIndex((k) => k.kind === kind)), '--seg-count': kinds.length } as CSSProperties}
+          >
             {kinds.map((k) => (
               <label key={k.kind} className={kind === k.kind ? 'on' : ''}>
                 <input type="radio" name="kind" value={k.kind} checked={kind === k.kind} onChange={() => setKind(k.kind)} />

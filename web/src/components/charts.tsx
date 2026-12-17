@@ -2,7 +2,7 @@
 // pace chart's second line, the usual, is dashed and muted, and named in its
 // legend. Status colours appear only in meters, always with an icon and
 // words. Values are written out in text, so nothing is colour-only.
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, icons } from './Icon';
 import { t } from '../i18n';
 
@@ -97,9 +97,11 @@ export function PaceChart({
   // Drawn at its real width, so text stays readable on a phone.
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    const measure = () => setW(Math.max(240, Math.round(el.clientWidth || 640)));
+    measure();
     const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();

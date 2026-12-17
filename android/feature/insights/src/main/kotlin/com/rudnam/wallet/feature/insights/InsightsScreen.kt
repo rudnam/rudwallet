@@ -1,9 +1,15 @@
 package com.rudnam.wallet.feature.insights
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,8 +44,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,6 +74,7 @@ import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.CategoryKind
@@ -99,9 +109,16 @@ interface InsightsNavigation {
 @Composable
 internal fun InsightsDestination(navigation: InsightsNavigation, viewModel: InsightsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    when (val s = state) {
-        InsightsUiState.Loading -> PageLoading(Modifier.fillMaxSize())
-        is InsightsUiState.Ready -> InsightsScreen(s, viewModel, navigation)
+    AnimatedContent(
+        targetState = state,
+        contentKey = { it is InsightsUiState.Ready },
+        transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+        label = "insights-loading",
+    ) { s ->
+        when (s) {
+            InsightsUiState.Loading -> PageLoading(Modifier.fillMaxSize())
+            is InsightsUiState.Ready -> InsightsScreen(s, viewModel, navigation)
+        }
     }
 }
 
@@ -130,6 +147,10 @@ internal fun InsightsScreen(state: InsightsUiState.Ready, actions: InsightsActio
             val noCategory = stringResource(R.string.feature_insights_no_category)
             val share = shareText()
             var picking by rememberSaveable { mutableStateOf(false) }
+            var lastSpent by remember { mutableStateOf<Long?>(null) }
+            LaunchedEffect(state.stats?.spent) {
+                state.stats?.spent?.let { lastSpent = it }
+            }
             Column(Modifier.fillMaxSize()) {
                 SpanBar(
                     state = state,
@@ -165,7 +186,7 @@ internal fun InsightsScreen(state: InsightsUiState.Ready, actions: InsightsActio
                         pageState.problem?.let { problem ->
                             item(key = "problem") { Box(Modifier.animateItem()) { Problem(problem, hasFigures = stats != null) } }
                         }
-                        item(key = "spent") { Spent(pageState, format, Modifier.animateItem()) }
+                        item(key = "spent") { Spent(pageState, format, lastSpent, Modifier.animateItem()) }
                         if (stats == null) {
                             if (pageState.problem == null) {
                                 item(key = "loading") { Box(Modifier.animateItem().fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -237,36 +258,53 @@ private fun SpanBar(state: InsightsUiState.Ready, onSetSpan: (Span) -> Unit, mod
     )
     val colors = WalletTheme.colors
     val label = stringResource(R.string.feature_insights_period)
+    val selectedIndex = spans.indexOfFirst { it.first == period.span }.coerceAtLeast(0)
     Surface(
         modifier.fillMaxWidth().semantics { contentDescription = label },
         shape = CircleShape,
         color = colors.sunken,
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(3.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            for ((span, name) in spans) {
-                val selected = period.span == span
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(CircleShape)
-                        .selectable(
-                            selected = selected,
-                            role = Role.RadioButton,
-                            onClick = { onSetSpan(span) },
-                        ),
-                    shape = CircleShape,
-                    color = if (selected) colors.surface else Color.Transparent,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(3.dp).selectableGroup()) {
+            val count = spans.size
+            val gap = 2.dp
+            val segmentWidth = (maxWidth - gap * (count - 1)) / count
+            val pillOffset by animateDpAsState(
+                targetValue = (segmentWidth + gap) * selectedIndex,
+                animationSpec = WalletMotion.pageSpring(),
+                label = "span-pill",
+            )
+            Box(
+                Modifier
+                    .offset(x = pillOffset)
+                    .width(segmentWidth)
+                    .height(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.surface),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                for ((span, name) in spans) {
+                    val selected = period.span == span
+                    val textColor by animateColorAsState(if (selected) colors.text else colors.muted, label = "span-text")
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { onSetSpan(span) },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
                             stringResource(name),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selected) colors.text else colors.muted,
+                            color = textColor,
                             maxLines = 1,
                         )
                     }
@@ -285,14 +323,18 @@ private fun PeriodStepper(
     onPickRange: () -> Unit,
 ) {
     val period = state.period
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { actions.step(-1) }) {
             LineIcon(WalletIcons.back, contentDescription = stringResource(previousLabel(period.span)))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             AnimatedContent(
                 targetState = period,
-                transitionSpec = { stepTransform(0) },
+                transitionSpec = {
+                    val side = if (initialState.span == targetState.span) targetState.from.compareTo(initialState.from) else 0
+                    stepTransform(side)
+                },
+                contentAlignment = Alignment.Center,
                 label = "insights-period-title",
             ) { p ->
                 val title = periodTitle(p, format)
@@ -300,10 +342,10 @@ private fun PeriodStepper(
                     TextButton(onClick = onPickRange) {
                         LineIcon(WalletIcons.calendar, contentDescription = null, size = 18.dp)
                         Box(Modifier.width(8.dp))
-                        Text(title, style = MaterialTheme.typography.titleMedium, color = WalletTheme.colors.text)
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = WalletTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
-                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                 }
             }
         }
@@ -350,11 +392,11 @@ internal fun Problem(problem: InsightsProblem, hasFigures: Boolean) {
 /** What was spent, a day on average, and (when there was any) income and net. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Spent(state: InsightsUiState.Ready, format: MoneyFormat, modifier: Modifier = Modifier) {
+private fun Spent(state: InsightsUiState.Ready, format: MoneyFormat, previousSpent: Long?, modifier: Modifier = Modifier) {
     val s = state.stats
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.Start) {
         Text(stringResource(R.string.feature_insights_spent), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted)
-        Text(s?.let { format.money(countedAmount(it.spent)) } ?: "…", style = MaterialTheme.typography.displaySmall.figures())
+        Text(s?.let { format.money(countedAmount(it.spent, initial = previousSpent ?: it.spent)) } ?: "…", style = MaterialTheme.typography.displaySmall.figures())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.Start), modifier = Modifier.padding(top = 4.dp)) {
             Figure(stringResource(R.string.feature_insights_per_day), if (s != null && state.days > 0) format.money(Math.round(s.spent.toDouble() / state.days)) else "–")
             if (s != null && s.income > 0) {
@@ -431,7 +473,7 @@ private fun RestOfMonth(ahead: MonthAhead, state: InsightsUiState.Ready, format:
             }
         },
     ) {
-        Text(stringResource(R.string.feature_insights_heading, format.money(ahead.heading)), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.feature_insights_heading, format.money(ahead.heading)), style = MaterialTheme.typography.bodyMedium.figures(), fontWeight = FontWeight.SemiBold)
         // What subscriptions and bills still take, which the estimate counts once; or an invitation to add them.
         val upcoming = ahead.upcoming
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -442,7 +484,7 @@ private fun RestOfMonth(ahead: MonthAhead, state: InsightsUiState.Ready, format:
                     else -> stringResource(R.string.feature_insights_recurring_invite)
                 },
                 Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.figures(),
                 color = colors.muted,
             )
             TextButton(onClick = navigation::openRecurring) {
@@ -452,7 +494,7 @@ private fun RestOfMonth(ahead: MonthAhead, state: InsightsUiState.Ready, format:
         if (ahead.budgets.isNotEmpty()) {
             Text(
                 pluralStringResource(R.plurals.feature_insights_stay_within, ahead.daysLeft, ahead.daysLeft),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.figures(),
                 color = colors.muted,
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -535,10 +577,10 @@ private fun Trends(trend: Trend, state: InsightsUiState.Ready, format: MoneyForm
                             Verdict.More -> stringResource(R.string.feature_insights_more, trend.percent, whenText)
                             Verdict.Less -> stringResource(R.string.feature_insights_less, trend.percent, whenText)
                         }
-                        Text(verdict.trim(), fontWeight = FontWeight.SemiBold)
+                        Text(verdict.trim(), style = MaterialTheme.typography.bodyMedium.figures(), fontWeight = FontWeight.SemiBold)
                         Text(
                             stringResource(R.string.feature_insights_against, format.money(trend.spent), format.money(trend.usual), basis),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.figures(),
                             color = colors.muted,
                         )
                     }
@@ -550,7 +592,7 @@ private fun Trends(trend: Trend, state: InsightsUiState.Ready, format: MoneyForm
                         whenText.isNotEmpty() -> stringResource(R.string.feature_insights_over_income_so_far, format.money(trend.spent - trend.income), whenText)
                         else -> stringResource(R.string.feature_insights_over_income, format.money(trend.spent - trend.income))
                     }
-                    Text(text, style = MaterialTheme.typography.bodyMedium)
+                    Text(text, style = MaterialTheme.typography.bodyMedium.figures())
                 }
                 if (trend.higher.isNotEmpty()) Movers(stringResource(R.string.feature_insights_higher), trend.higher, state.wallet, format)
                 if (trend.lower.isNotEmpty()) Movers(stringResource(R.string.feature_insights_lower), trend.lower, state.wallet, format)

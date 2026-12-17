@@ -6,6 +6,7 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { api, errorMessage, type Transaction } from '../../api';
 import { Dialog } from '../../components/Dialog';
+import { Figure } from '../../components/Figure';
 import { Icon, icons } from '../../components/Icon';
 import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionList } from '../../components/TransactionList';
@@ -66,7 +67,7 @@ export function AccountPage({ route }: { route: Route }) {
             <span className="wallet-card-kind">{t(accountKinds[account.kind]?.label ?? 'Other')}</span>
           )}
         </span>
-        <span className="wallet-card-big">{w.money(account.balance)}</span>
+        <span className="wallet-card-big"><Figure amount={account.balance} animate /></span>
       </div>
 
       {account.kind === 'cash' && (

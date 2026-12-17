@@ -1,5 +1,6 @@
 package com.rudnam.wallet.core.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -54,19 +55,25 @@ fun CategoryIcon(category: Category?, modifier: Modifier = Modifier, waiting: Bo
         return
     }
     val hue = parseHexColor(category?.color)
-    val background = when {
-        selected && hue != null -> hue
-        selected -> colors.action
-        hue != null -> hue.mixedWith(colors.surface, 0.14f)
-        else -> colors.sunken
-    }
-    val ink = when {
-        selected && hue != null -> hue.ink()
-        selected -> colors.onAction
-        hue != null -> hue.mixedWith(colors.text, 0.72f)
-        else -> colors.muted
-    }
-    val edge = if (selected) Color.Transparent else (hue?.copy(alpha = 0.26f) ?: Color.Transparent)
+    val background by animateColorAsState(
+        when {
+            selected && hue != null -> hue
+            selected -> colors.action
+            hue != null -> hue.mixedWith(colors.surface, 0.14f)
+            else -> colors.sunken
+        },
+        label = "caticon-bg",
+    )
+    val ink by animateColorAsState(
+        when {
+            selected && hue != null -> hue.ink()
+            selected -> colors.onAction
+            hue != null -> hue.mixedWith(colors.text, 0.72f)
+            else -> colors.muted
+        },
+        label = "caticon-ink",
+    )
+    val edge by animateColorAsState(if (selected) Color.Transparent else (hue?.copy(alpha = 0.26f) ?: Color.Transparent), label = "caticon-edge")
     Box(
         modifier.size(ListLeadingSize).clip(shape).background(background).border(1.dp, edge, shape),
         contentAlignment = Alignment.Center,
