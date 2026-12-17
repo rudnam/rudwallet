@@ -48,12 +48,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -73,7 +72,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -181,28 +179,8 @@ internal interface RecordActions {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun RecordSheet(state: RecordUiState.Ready, actions: RecordActions, onDismiss: () -> Unit) {
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val positionalThreshold: () -> Float = { with(density) { 180.dp.toPx() } }
-    val velocityThreshold: () -> Float = { with(density) { 1000.dp.toPx() } }
-    val sheet = rememberSaveable(
-        saver = SheetState.Saver(
-            skipPartiallyExpanded = true,
-            positionalThreshold = positionalThreshold,
-            velocityThreshold = velocityThreshold,
-            confirmValueChange = { true },
-            skipHiddenState = false,
-        ),
-    ) {
-        SheetState(
-            skipPartiallyExpanded = true,
-            positionalThreshold = positionalThreshold,
-            velocityThreshold = velocityThreshold,
-            initialValue = SheetValue.Hidden,
-            confirmValueChange = { true },
-            skipHiddenState = false,
-        )
-    }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val closeSheet: () -> Unit = {
         scope.launch { sheet.hide() }.invokeOnCompletion {
             if (!sheet.isVisible) onDismiss()
