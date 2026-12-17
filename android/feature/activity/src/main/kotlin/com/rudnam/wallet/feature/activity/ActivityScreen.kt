@@ -1,5 +1,6 @@
 package com.rudnam.wallet.feature.activity
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,10 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rudnam.wallet.core.designsystem.component.StepShift
 import com.rudnam.wallet.core.designsystem.component.countedAmount
-import com.rudnam.wallet.core.designsystem.component.rememberStepShift
-import com.rudnam.wallet.core.designsystem.component.stepped
+import com.rudnam.wallet.core.designsystem.component.stepTransform
 import com.rudnam.wallet.core.designsystem.component.EmptyState
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
@@ -191,45 +190,62 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
             onRefresh = { actions.refresh(userAsked = true) },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            // Another month comes in from the side its arrow points to; a new filter or search only fades in.
-            val shift = rememberStepShift(state.month to state.filter) { (a, filterA), (b, filterB) -> if (filterA == filterB) b.compareTo(a) else 0 }
-            val moving = Modifier.stepped(shift)
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item(key = "period", contentType = "period") { PeriodAndSummary(state, format, actions, shift, moving) }
+            val currentMonth = YearMonth.from(now.atZone(java.time.ZoneId.systemDefault()))
+            Column(Modifier.fillMaxSize()) {
+                PeriodAndSummary(state, format, actions, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 if (showSearch || f.query.isNotEmpty()) {
-                    item(key = "search", contentType = "search") { SearchBar(state, actions) }
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { SearchBar(state, actions) }
                 }
                 if (showFilters || hasActiveFilter) {
-                    item(key = "filters", contentType = "filters") { FilterChips(state, actions) }
-                    if (state.tags.isNotEmpty() || f.tag.isNotEmpty()) {
-                        item(key = "tags", contentType = "tags") { TagFilter(state, actions) }
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChips(state, actions)
+                        if (state.tags.isNotEmpty() || f.tag.isNotEmpty()) {
+                            TagFilter(state, actions)
+                        }
                     }
                 }
-                if (state.toReview.isNotEmpty()) {
-                    toCheck(state, format, actions, navigation, now)
-                }
-                if (state.caught > 0 && !state.filter.everyMonth && !choosing) {
-                    item(key = "caught", contentType = "caught") { Box(Modifier.animateItem()) { Caught(state.caught, navigation) } }
-                }
-                if (choosing) {
-                    stickyHeader(key = "bulk", contentType = "bulk") { BulkBar(state, actions) }
-                }
-                val records = state.records
-                when {
-                    state.searchOffline -> item(key = "offline") { Box(Modifier.animateItem()) { Note(stringResource(R.string.feature_activity_search_offline)) } }
-                    records == null -> item(key = "loading") { Box(Modifier.animateItem().fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                    records.isEmpty() -> item(key = "empty") { Box(Modifier.animateItem().then(moving)) { EmptyState(stringResource(R.string.feature_activity_nothing)) } }
-                    else -> {
-                        if (state.capped) item(key = "capped") { Note(stringResource(R.string.feature_activity_capped, "2,000")) }
-                        recordDays(
-                            records, state.wallet, format, navigation::openRecord, now,
-                            selected = state.selected, onToggle = { actions.toggle(it.id) },
-                            modifier = moving,
-                        )
+                // Month bar stays stationary on top; everything below transitions together,
+                // with wallet-wide To check and possible duplicates shown only on the current month.
+                AnimatedContent(
+                    targetState = state,
+                    contentKey = { it.month to it.filter },
+                    transitionSpec = {
+                        val side = if (initialState.filter == targetState.filter) targetState.month.compareTo(initialState.month) else 0
+                        stepTransform(side)
+                    },
+                    modifier = Modifier.weight(1f),
+                    label = "activity-period",
+                ) { pageState ->
+                    val pf = pageState.filter
+                    val pChoosing = pageState.selected != null
+                    val showInbox = pageState.month == currentMonth && !pf.everyMonth
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (showInbox && pageState.toReview.isNotEmpty()) {
+                            toCheck(pageState, format, actions, navigation, now)
+                        }
+                        if (showInbox && pageState.caught > 0 && !pChoosing) {
+                            item(key = "caught", contentType = "caught") { Box(Modifier.animateItem()) { Caught(pageState.caught, navigation) } }
+                        }
+                        if (pChoosing) {
+                            stickyHeader(key = "bulk", contentType = "bulk") { BulkBar(pageState, actions) }
+                        }
+                        val records = pageState.records
+                        when {
+                            pageState.searchOffline -> item(key = "offline") { Box(Modifier.animateItem()) { Note(stringResource(R.string.feature_activity_search_offline)) } }
+                            records == null -> item(key = "loading") { Box(Modifier.animateItem().fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+                            records.isEmpty() -> item(key = "empty") { Box(Modifier.animateItem()) { EmptyState(stringResource(R.string.feature_activity_nothing)) } }
+                            else -> {
+                                if (pageState.capped) item(key = "capped") { Note(stringResource(R.string.feature_activity_capped, "2,000")) }
+                                recordDays(
+                                    records, pageState.wallet, format, navigation::openRecord, now,
+                                    selected = pageState.selected, onToggle = { actions.toggle(it.id) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -263,14 +279,13 @@ private fun PeriodAndSummary(
     state: ActivityUiState.Ready,
     format: MoneyFormat,
     actions: ActivityActions,
-    shift: StepShift,
-    moving: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val colors = WalletTheme.colors
     val f = state.filter
     val spent = countedAmount(state.spent)
     val income = countedAmount(state.income)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (f.everyMonth) {
                 Text(
@@ -284,23 +299,29 @@ private fun PeriodAndSummary(
                     IconButton(onClick = { actions.previousMonth() }) {
                         LineIcon(WalletIcons.back, contentDescription = stringResource(R.string.feature_activity_previous_month), size = 18.dp)
                     }
-                    Text(
-                        monthTitle(state.month, format),
-                        Modifier.stepped(shift).semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    AnimatedContent(
+                        targetState = state.month,
+                        transitionSpec = { stepTransform(0) },
+                        label = "activity-month-title",
+                    ) { m ->
+                        Text(
+                            monthTitle(m, format),
+                            Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                     IconButton(onClick = { actions.nextMonth() }, enabled = state.month < YearMonth.now()) {
                         LineIcon(WalletIcons.chevron, contentDescription = stringResource(R.string.feature_activity_next_month), size = 18.dp)
                     }
                 }
-                Row(moving, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.feature_activity_spent), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     Text(format.money(spent), style = MaterialTheme.typography.titleSmall.figures(), color = colors.text)
                 }
             }
         }
         if (state.income > 0) {
-            Row(moving.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.feature_activity_income), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     Text(format.money(income), style = MaterialTheme.typography.bodySmall.figures(), color = colors.positive)

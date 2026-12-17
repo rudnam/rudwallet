@@ -1,6 +1,6 @@
 // Spending and income over a week, a month, a year or any range, compared
 // with the period before.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { byMainCategory, withSubcategories } from '../../categories';
 import { api, errorMessage, type Budget, type RecurringMonth, type Stats } from '../../api';
 import { CategoryBars, PaceChart, type BarItem } from '../../components/charts';
@@ -89,6 +89,21 @@ export function StatsPage({ route }: { route: Route }) {
     else go(periodAt(span, anchor));
   }
 
+  const prevPeriodRef = useRef<{ span: Span; from: number; account?: number } | null>(null);
+  const stepClass = (() => {
+    const prev = prevPeriodRef.current;
+    const fromMs = period.from.getTime();
+    if (!prev) return '';
+    if (prev.span === period.span && prev.account === account) {
+      if (prev.from === fromMs) return '';
+      return fromMs > prev.from ? 'step-in-right' : 'step-in-left';
+    }
+    return 'step-in-fade';
+  })();
+  useEffect(() => {
+    prevPeriodRef.current = { span: period.span, from: period.from.getTime(), account };
+  }, [period.span, period.from, account]);
+
   const s = stats?.now;
   const expenses = s ? categoryBars(s, 'expense', w) : [];
   const incomes = s ? categoryBars(s, 'income', w) : [];
@@ -151,7 +166,7 @@ export function StatsPage({ route }: { route: Route }) {
             <button type="button" className="link" aria-label={t(previousLabel[period.span])} onClick={() => go(shift(period, -1))}>
               ‹
             </button>
-            <strong>{periodTitle(period)}</strong>
+            <strong key={period.from.getTime()} className="step-in-fade">{periodTitle(period)}</strong>
             <button
               type="button"
               className="link"
@@ -165,90 +180,92 @@ export function StatsPage({ route }: { route: Route }) {
         )}
       </div>
 
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <div key={key} className={stepClass ? `stack loose ${stepClass}` : 'stack loose'}>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
 
-      <div className="hero plain balance">
-        <span className="muted">{t('Spent')}</span>
-        <span className="hero-figure">{s ? <Figure amount={s.spent} /> : '…'}</span>
-        {/* Per day, and income and net (which say nothing new without income). */}
-        <span className="balance-month">
-          <span>
-            {t('Per day')} <strong>{s && days > 0 ? w.money(Math.round(s.spent / days)) : '–'}</strong>
+        <div className="hero plain balance">
+          <span className="muted">{t('Spent')}</span>
+          <span className="hero-figure">{s ? <Figure amount={s.spent} /> : '…'}</span>
+          {/* Per day, and income and net (which say nothing new without income). */}
+          <span className="balance-month">
+            <span>
+              {t('Per day')} <strong>{s && days > 0 ? w.money(Math.round(s.spent / days)) : '–'}</strong>
+            </span>
+            {s && s.income > 0 && (
+              <>
+                <span>
+                  {t('Income')} <strong>{w.money(s.income)}</strong>
+                </span>
+                <span>
+                  {t('Net')} <strong>{w.money(s.income - s.spent, true)}</strong>
+                </span>
+              </>
+            )}
           </span>
-          {s && s.income > 0 && (
-            <>
-              <span>
-                {t('Income')} <strong>{w.money(s.income)}</strong>
-              </span>
-              <span>
-                {t('Net')} <strong>{w.money(s.income - s.spent, true)}</strong>
-              </span>
-            </>
-          )}
-        </span>
-      </div>
-
-      {stats && ahead && (
-        <MonthAhead now={stats.now} budgets={budgets} recurring={recurring} days={days} period={period} />
-      )}
-
-      <div className="card stack">
-        <h2>{t('Where it went')}</h2>
-        {s === undefined ? (
-          <p className="muted">{t('Loading…')}</p>
-        ) : expenses.length === 0 ? (
-          <p className="muted">{t('No spending recorded in this period.')}</p>
-        ) : (
-          <CategoryBars
-            items={expenses}
-            format={(n) => w.money(n)}
-            // Records are listed a month at a time.
-            onSelect={
-              period.span === 'month'
-                ? (k) =>
-                    navigate('records', {
-                      category: k,
-                      month: dayKey(period.from).slice(0, 7),
-                      ...(account ? { account } : {}),
-                    })
-                : undefined
-            }
-          />
-        )}
-      </div>
-
-      {stats && days > 0 && <Trends now={stats.now} past={stats.past} period={period} days={days} ongoing={ongoing} />}
-
-      <div className="card stack">
-        <h2>{t('Spending over time')}</h2>
-        {chart === null ? (
-          <p className="muted">{t('Loading…')}</p>
-        ) : (
-          <PaceChart
-            spent={chart.spent}
-            usual={chart.usual}
-            labelFor={(i) => dayLabel(chart.days, i)}
-            tick={(i, step) => dayTick(period, chart.days, i, step)}
-            spentKey={t('Spent')}
-            usualKey={t('Usual: the average of {last}', { last: lastPeriods(period.span, chart.periods, lengthInDays(period)) })}
-            label={t('Spending added up day by day, against the usual pace')}
-            hint={t('Point at a day to see what was spent by then.')}
-            format={(n) => w.money(n)}
-            compact={(n) => formatCompact(n, w.settings)}
-          />
-        )}
-      </div>
-
-      {incomes.length > 0 && (
-        <div className="card stack">
-          <h2>{t('Where it came from')}</h2>
-          <CategoryBars items={incomes} format={(n) => w.money(n)} label={t('Income by category')} />
         </div>
-      )}
+
+        {stats && ahead && (
+          <MonthAhead now={stats.now} budgets={budgets} recurring={recurring} days={days} period={period} />
+        )}
+
+        <div className="card stack">
+          <h2>{t('Where it went')}</h2>
+          {s === undefined ? (
+            <p className="muted">{t('Loading…')}</p>
+          ) : expenses.length === 0 ? (
+            <p className="muted">{t('No spending recorded in this period.')}</p>
+          ) : (
+            <CategoryBars
+              items={expenses}
+              format={(n) => w.money(n)}
+              // Records are listed a month at a time.
+              onSelect={
+                period.span === 'month'
+                  ? (k) =>
+                      navigate('records', {
+                        category: k,
+                        month: dayKey(period.from).slice(0, 7),
+                        ...(account ? { account } : {}),
+                      })
+                  : undefined
+              }
+            />
+          )}
+        </div>
+
+        {stats && days > 0 && <Trends now={stats.now} past={stats.past} period={period} days={days} ongoing={ongoing} />}
+
+        <div className="card stack">
+          <h2>{t('Spending over time')}</h2>
+          {chart === null ? (
+            <p className="muted">{t('Loading…')}</p>
+          ) : (
+            <PaceChart
+              spent={chart.spent}
+              usual={chart.usual}
+              labelFor={(i) => dayLabel(chart.days, i)}
+              tick={(i, step) => dayTick(period, chart.days, i, step)}
+              spentKey={t('Spent')}
+              usualKey={t('Usual: the average of {last}', { last: lastPeriods(period.span, chart.periods, lengthInDays(period)) })}
+              label={t('Spending added up day by day, against the usual pace')}
+              hint={t('Point at a day to see what was spent by then.')}
+              format={(n) => w.money(n)}
+              compact={(n) => formatCompact(n, w.settings)}
+            />
+          )}
+        </div>
+
+        {incomes.length > 0 && (
+          <div className="card stack">
+            <h2>{t('Where it came from')}</h2>
+            <CategoryBars items={incomes} format={(n) => w.money(n)} label={t('Income by category')} />
+          </div>
+        )}
+      </div>
     </section>
   );
 }

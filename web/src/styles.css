@@ -1230,3 +1230,14 @@ button.unstyled:active:not(:disabled) { transform: none; }
 .welcome-choices label + label { border-top: 1px solid var(--border); }
 .welcome-choices label:hover { background: var(--sunken); }
 .welcome-choices input { accent-color: var(--accent); margin: 0; }
+
+/* ---------- Page & period transitions (matching Android WalletMotion) ---------- */
+.page-in-right, .step-in-right { animation: slide-in-right 0.24s cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+.page-in-left, .step-in-left { animation: slide-in-left 0.24s cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+.page-in-fade, .step-in-fade { animation: fade-in-place 0.2s cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+@keyframes slide-in-right { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-left { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in-place { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .page-in-right, .page-in-left, .page-in-fade, .step-in-right, .step-in-left, .step-in-fade { animation: none; }
+}
