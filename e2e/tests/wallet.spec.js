@@ -363,7 +363,7 @@ test('import PayPay transaction history', async ({ page }) => {
   expect((await page.request.post('/api/transactions', { data: emailed })).status()).toBe(201);
 
   await page.goto('/app/#/settings?section=import');
-  await page.getByRole('button', { name: /^PayPay/ }).click();
+  await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(payPayCsv(day)) });
   await expect(page.getByText(/^3 payments/)).toBeVisible();
   await expect(page.getByLabel(/^PayPayカード/)).toHaveValue(String(card.id));
@@ -437,7 +437,7 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
   const upload = () => page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 
   await page.goto('/app/#/settings?section=import');
-  await page.getByRole('button', { name: /^PayPay/ }).click();
+  await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await upload();
   await page.getByLabel(/^PayPayポイント ·/).selectOption({ label: "Don't import" });
   // Counted again for the choice: the points' rows are left out.

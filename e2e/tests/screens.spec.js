@@ -240,7 +240,7 @@ for (const [name, viewport] of [
       `${now.getFullYear()}/${p(now.getMonth() + 1)}/01 12:05,"1,280",-,-,-,-,-,支払い,お店,PayPayカード,一回払い,本人,s-002`,
       `${now.getFullYear()}/${p(now.getMonth() + 1)}/01 09:00,-,"5,000",-,-,-,-,チャージ,MUFG,三菱UFJ銀行,-,本人,s-003`,
     ].join('\n');
-    await page.getByRole('button', { name: /^PayPay/ }).click();
+    await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
     await page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await expect(page.getByRole('button', { name: 'Import 3 payments' })).toBeVisible();
     await shot('10-import-paypay');
