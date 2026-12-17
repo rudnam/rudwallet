@@ -22,17 +22,18 @@ import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.designsystem.theme.ink
 import com.rudnam.wallet.core.designsystem.theme.mixedWith
 import com.rudnam.wallet.core.designsystem.theme.parseHexColor
 import com.rudnam.wallet.core.model.Category
 
 /**
  * A category's mark: its line icon (or initial) in the category's colour on
- * a faint tint of it. [waiting]: a record still waiting for a category,
- * which gets a dashed tile with a question mark so it stands out.
+ * a faint tint of it (or solid fill when [selected]). [waiting]: a record still
+ * waiting for a category, which gets a dashed tile with a question mark so it stands out.
  */
 @Composable
-fun CategoryIcon(category: Category?, modifier: Modifier = Modifier, waiting: Boolean = false) {
+fun CategoryIcon(category: Category?, modifier: Modifier = Modifier, waiting: Boolean = false, selected: Boolean = false) {
     val colors = WalletTheme.colors
     val shape = MaterialTheme.shapes.small
     if (waiting) {
@@ -53,9 +54,19 @@ fun CategoryIcon(category: Category?, modifier: Modifier = Modifier, waiting: Bo
         return
     }
     val hue = parseHexColor(category?.color)
-    val background = hue?.mixedWith(colors.surface, 0.14f) ?: colors.sunken
-    val ink = hue?.mixedWith(colors.text, 0.72f) ?: colors.muted
-    val edge = hue?.copy(alpha = 0.26f) ?: Color.Transparent
+    val background = when {
+        selected && hue != null -> hue
+        selected -> colors.action
+        hue != null -> hue.mixedWith(colors.surface, 0.14f)
+        else -> colors.sunken
+    }
+    val ink = when {
+        selected && hue != null -> hue.ink()
+        selected -> colors.onAction
+        hue != null -> hue.mixedWith(colors.text, 0.72f)
+        else -> colors.muted
+    }
+    val edge = if (selected) Color.Transparent else (hue?.copy(alpha = 0.26f) ?: Color.Transparent)
     Box(
         modifier.size(ListLeadingSize).clip(shape).background(background).border(1.dp, edge, shape),
         contentAlignment = Alignment.Center,

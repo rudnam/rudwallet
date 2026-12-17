@@ -115,6 +115,9 @@ var (
 	payPayAmount = regexp.MustCompile(`^(\d[\d,]*)\s*円\s*(?:\((.+?)\))?$`)
 	// A payment that was cancelled is money back.
 	payPayCancel = regexp.MustCompile(`取り?消`)
+	// A withdrawal from the balance to the user's bank account:
+	// "*****45の 2,000円の出金を受け付けました。".
+	payPayWithdrawal = regexp.MustCompile(`^(.+?)の\s*(\d[\d,]*)\s*円の出金を受け付けました`)
 )
 
 // jst is Japan time, which PayPay's times are in. Japan has no daylight saving.
@@ -130,8 +133,19 @@ var jst = time.FixedZone("JST", 9*60*60)
 // told apart (Source), so each can go to its own account.
 // A card payment abroad gives the amount in yen and what was charged:
 // 金額:3,477円(22 USD). It is recorded in yen, noting the foreign amount.
+// A withdrawal to the bank is titled PayPay and reads
+// "*****45の 2,000円の出金を受け付けました。": a transfer from the balance
+// to the bank account it names (To).
 func payPay(title, text string) Read {
 	all := title + "\n" + text
+	if m := payPayWithdrawal.FindStringSubmatch(text); m != nil {
+		p := wallet.Payment{Currency: "JPY", Source: "PayPay", Transfer: true, To: strings.TrimSpace(m[1])}
+		var ok bool
+		if p.Amount, ok = minorUnits(m[2], 0); !ok || p.Amount <= 0 {
+			return Read{Status: "unparsed", Detail: "Couldn't read the amount " + m[2] + "円."}
+		}
+		return Read{Status: "payment", Payment: p}
+	}
 	fields := map[string]string{}
 	for _, m := range payPayField.FindAllStringSubmatch(all, -1) {
 		fields[m[1]] = m[2]

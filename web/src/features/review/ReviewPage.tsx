@@ -89,13 +89,7 @@ export function ReviewPage({
   if (compact && (records === null || empty)) return null;
   return (
     <section className={compact ? 'stack to-check' : 'stack loose'} aria-label={compact ? t('Payments to review') : undefined}>
-      {compact ? (
-        <h2 className="to-check-head">
-          <span className="attention-dot" aria-hidden="true" />
-          {t('{n} to check', { n: records?.length ?? 0 })}
-          {waiting !== 0 && <span className="to-check-total muted">{w.money(waiting, true)}</span>}
-        </h2>
-      ) : (
+      {!compact && (
         <header className="stack tight">
           <h1>{t('To review')}</h1>
           <p className="muted lede">
@@ -122,33 +116,41 @@ export function ReviewPage({
         </div>
       )}
 
-      {ready.length > 1 && (
-        <div className="row wrap confirm-all">
-          <span className="grow muted small">
-            {ready.length === records?.length
-              ? t('Every payment here has a category.')
-              : t('{ready} of {total} payments have a category. The rest stay for you.', { ready: ready.length, total: records?.length ?? 0 })}
-          </span>
-          <button type="button" disabled={confirmingAll} onClick={confirmAll}>
-            {t('Confirm {n} with a category', { n: ready.length })}
-          </button>
-        </div>
-      )}
-
       {records && records.length > 0 && (
-        <ul className="list card flush review-list" aria-label={compact ? undefined : t('Payments to review')}>
-          {records.map((t) => (
-            <ReviewItem
-              key={t.id}
-              t={t}
-              categoryId={categoryOf(t)}
-              match={t.duplicate_of_id ? matches.get(t.duplicate_of_id) : undefined}
-              onPick={(id) => setPicked((p) => ({ ...p, [t.id]: id }))}
-              onEdit={() => setOpen(t)}
-              onDone={reload}
-            />
-          ))}
-        </ul>
+        <div className={compact ? 'card flush to-check-panel' : 'stack'}>
+          {compact && (
+            <h2 className="to-check-head">
+              <span className="attention-dot" aria-hidden="true" />
+              {t('{n} to check', { n: records.length })}
+              {waiting !== 0 && <span className="to-check-total muted">{w.money(waiting, true)}</span>}
+            </h2>
+          )}
+          {ready.length > 1 && (
+            <div className="row wrap confirm-all">
+              <span className="grow muted small">
+                {ready.length === records.length
+                  ? t('Every payment here has a category.')
+                  : t('{ready} of {total} payments have a category. The rest stay for you.', { ready: ready.length, total: records.length })}
+              </span>
+              <button type="button" disabled={confirmingAll} onClick={confirmAll}>
+                {t('Confirm {n} with a category', { n: ready.length })}
+              </button>
+            </div>
+          )}
+          <ul className={compact ? 'list review-list' : 'list card flush review-list'} aria-label={compact ? undefined : t('Payments to review')}>
+            {records.map((t) => (
+              <ReviewItem
+                key={t.id}
+                t={t}
+                categoryId={categoryOf(t)}
+                match={t.duplicate_of_id ? matches.get(t.duplicate_of_id) : undefined}
+                onPick={(id) => setPicked((p) => ({ ...p, [t.id]: id }))}
+                onEdit={() => setOpen(t)}
+                onDone={reload}
+              />
+            ))}
+          </ul>
+        </div>
       )}
 
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}

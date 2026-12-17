@@ -231,7 +231,10 @@
     <string name="feature_imports_bank_role_amount">金額</string>
     <string name="feature_imports_bank_role_out">出金</string>
     <string name="feature_imports_bank_role_in">入金</string>
-    <string name="feature_imports_bank_built_in">これは%1$sのファイルです。専用の取り込みがあり、より多くを読み取れます。</string>
-    <string name="feature_imports_bank_import_there">そちらで取り込む</string>
     <string name="feature_imports_bank_account">このファイルの口座</string>
+    <string name="feature_imports_any_file">どの明細でも</string>
+    <string name="feature_imports_any_file_hint">PayPay、MUFG、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。ファイルをRudWalletに共有することもできます。</string>
+    <string name="feature_imports_choose_any_file">ファイルを選ぶ</string>
+    <string name="feature_imports_paste">貼り付け</string>
+    <string name="feature_imports_nothing_to_paste">貼り付けるものがありません。先にファイルの行をコピーしてください。</string>
 </resources>

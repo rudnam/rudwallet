@@ -65,6 +65,7 @@ test('add, edit and delete a record', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Changes' })).toBeHidden();
 
   // Search, then delete.
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByLabel('Search records').fill('nothing like this');
   await page.getByLabel('Search records').press('Enter');
   await expect(page.getByText('No records match.')).toBeVisible();
@@ -465,6 +466,28 @@ function payPayCsv(day) {
   ].join('\n');
 }
 
+test('paste or choose any statement, and RudWallet tells whose it is', async ({ page }) => {
+  await signUp(page);
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  const day = `${now.getFullYear()}/${p(now.getMonth() + 1)}/${p(now.getDate())}`;
+  await page.goto('/app/#/settings?section=import');
+
+  // Pasted rows of a PayPay history open PayPay's own import.
+  await page.getByRole('button', { name: 'Paste', exact: true }).click();
+  await page.getByLabel('The file’s rows').fill(payPayCsv(day));
+  await page.screenshot({ path: test.info().outputPath('import-paste.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'PayPay', exact: true })).toBeVisible();
+  await expect(page.getByText(/^3 payments/)).toBeVisible();
+
+  // So does a Vpass statement chosen as any file, in Shift_JIS as Vpass sends it.
+  await page.getByRole('button', { name: 'All services' }).click();
+  await page.getByLabel('Choose a file').setInputFiles({ name: '202612.csv', mimeType: 'text/csv', buffer: vpassStatement });
+  await expect(page.getByRole('heading', { name: 'Vpass', exact: true })).toBeVisible();
+  await expect(page.getByText(/^3 payments/)).toBeVisible();
+});
+
 /**
  * An MUFG 入出金明細 export, in Shift_JIS as the bank sends it: from ¥7 to
  * ¥134,409, with a PayPay charge, three ATM withdrawals, a fee, salary, the
@@ -841,6 +864,7 @@ test('searching records looks through every month', async ({ page }) => {
 
   await page.goto('/app/#/records');
   await expect(page.getByRole('button', { name: /Blue Bottle/ })).toHaveCount(1); // this month only
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByLabel('Search records').fill('blue bottle');
   await page.getByLabel('Search records').press('Enter');
   await expect(page.getByText('Results from every month')).toBeVisible();

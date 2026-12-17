@@ -77,6 +77,8 @@ export const ja = {
   Dark: 'ダーク',
   'Light or dark, as your phone is set': 'スマホの設定に合わせてライトかダーク',
   'Choose a category': 'カテゴリを選んでください',
+  'Quick categories': 'よく使うカテゴリ',
+  Filters: '絞り込み',
   'Find a category': 'カテゴリを検索',
   'All of {name}': '{name}(すべて)',
   Back: '戻る',
@@ -677,6 +679,13 @@ export const ja = {
   "Don't import": '取り込まない',
   'Import the rest': '残りを取り込む',
   // What an import does, undoing it, and the recent imports
+  'Any statement': 'どの明細でも',
+  'Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.': 'PayPay、MUFG、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。',
+  'Choose a file': 'ファイルを選ぶ',
+  'Paste': '貼り付け',
+  'The file’s rows': 'ファイルの行',
+  'Paste the file’s rows, with its header row': '見出しの行も含めて、ファイルの行を貼り付けてください',
+  'Read': '読み取る',
   'Import from a file or a card. What’s already in RudWallet is skipped, and you can undo any import.':
     'ファイルやカードから取り込みます。RudWalletにすでにある記録は飛ばし、どのインポートも取り消せます。',
   'Undone: {n} record moved to the trash.': '取り消しました。{n}件をゴミ箱に移しました。',
@@ -962,8 +971,6 @@ export const ja = {
   'Money received': '受け取った金額',
   'No, show RudWallet': 'いいえ、教える',
   'Yes, that’s right': 'はい、合っています',
-  'This is a {name} file. RudWallet has its own import for it, which reads more from it.': 'これは{name}のファイルです。専用の取り込みがあり、より多くを読み取れます。',
-  'Import it there': 'そちらで取り込む',
 } as const satisfies Record<string, string>;
 
 /**

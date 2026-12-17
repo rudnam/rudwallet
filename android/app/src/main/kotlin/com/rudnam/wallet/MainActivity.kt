@@ -13,10 +13,12 @@ import com.rudnam.wallet.core.data.ic.IcCardTap
 import com.rudnam.wallet.core.data.ic.IcCards
 import com.rudnam.wallet.core.data.repository.GoogleReturn
 import com.rudnam.wallet.core.data.repository.GoogleReturns
+import com.rudnam.wallet.core.data.repository.ImportRepository
 import com.rudnam.wallet.core.data.repository.PlayStoreUpdates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.URLEncoder
 import javax.inject.Inject
 import android.net.Uri
 import android.os.Bundle
@@ -45,8 +47,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 /**
  * The app's one activity. It draws edge to edge, keeps the splash screen
  * until the session is known, and routes what opens the app: pages from
- * the widgets and transit IC cards tapped to the phone to the app's
- * navigation, and Google sign-in coming back to the sign-in page.
+ * the widgets, transit IC cards tapped to the phone and files shared to
+ * the app to the app's navigation, and Google sign-in coming back to the
+ * sign-in page.
  */
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -59,6 +62,8 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var widgets: WidgetUpdater
 
     @Inject lateinit var playUpdates: PlayStoreUpdates
+
+    @Inject lateinit var imports: ImportRepository
 
     // Leaving the app: the home screen widgets show what changed in it.
     override fun onStop() {
@@ -137,7 +142,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * <package>://open/<page> (the widgets) opens that page; a transit IC
      * card tapped to the phone is read at once, while it's still there, and
-     * opens the card page; the web view handles <package>://auth (Google
+     * opens the card page; a file shared to the app opens its import; the web view handles <package>://auth (Google
      * sign-in) itself. At launch it reads them from the activity's own intent.
      */
     private fun route(intent: Intent) {
@@ -161,6 +166,18 @@ class MainActivity : AppCompatActivity() {
                     icCards.tap(tap)
                     links.trySend("card")
                 }
+            }
+            return
+        }
+        // A statement shared to the app or opened with it (a file, or its rows as text):
+        // kept while the app may still read it, then read by whichever import's it is.
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW && data?.scheme in setOf("content", "file")) {
+            val stream = if (intent.action == Intent.ACTION_SEND) IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) else data
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+            intent.action = Intent.ACTION_MAIN // handled: not again if the activity is remade
+            lifecycleScope.launch {
+                val kept = stream?.let { imports.keepFile(it.toString()) } ?: text?.takeIf { it.isNotBlank() }?.let { imports.keepText(it) }
+                if (kept != null) links.trySend("import-file?uri=" + URLEncoder.encode(kept, "UTF-8"))
             }
             return
         }

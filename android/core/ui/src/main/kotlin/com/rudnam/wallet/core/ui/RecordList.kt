@@ -74,14 +74,29 @@ fun LazyListScope.recordDays(
 ) {
     for (day in records.byDay()) {
         item(key = "day-${day.first().id}", contentType = "day") {
-            Column(Modifier.animateItem().then(modifier)) {
-                DayHeading(day, format, now)
-                WalletPanel(Modifier.fillMaxWidth()) {
-                    day.forEachIndexed { i, t ->
-                        if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
-                        RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { if (selected != null) onToggle(t) else onOpen(t) }
-                    }
-                }
+            DayGroup(day, wallet, format, onOpen, now, selected, onToggle, detail, Modifier.animateItem().then(modifier))
+        }
+    }
+}
+
+@Composable
+private fun DayGroup(
+    day: List<Transaction>,
+    wallet: Wallet,
+    format: MoneyFormat,
+    onOpen: (Transaction) -> Unit,
+    now: Instant,
+    selected: Set<Long>?,
+    onToggle: (Transaction) -> Unit,
+    detail: RecordDetail,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        DayHeading(day, format, now)
+        WalletPanel(Modifier.fillMaxWidth()) {
+            day.forEachIndexed { i, t ->
+                if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
+                RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { if (selected != null) onToggle(t) else onOpen(t) }
             }
         }
     }

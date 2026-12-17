@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { api, ApiError, errorMessage, savedMe, type Me } from './api';
 import { AuthForm } from './components/AuthForm';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
@@ -266,6 +266,22 @@ function Shell({
   const { refresh } = w;
   const current = pages.some((p) => p.page === route.page) || route.page in subpages ? route.page : 'home';
   const navPage = subpages[current] ?? current;
+  const prevNavRef = useRef<{ current: string; navPage: string } | null>(null);
+  const pageMotion = (() => {
+    const prev = prevNavRef.current;
+    if (!prev || prev.current === current) return '';
+    if (current in subpages && !(prev.current in subpages)) return 'page-in-right';
+    if (!(current in subpages) && prev.current in subpages) return 'page-in-left';
+    const curIdx = pages.findIndex((p) => p.page === navPage);
+    const prevIdx = pages.findIndex((p) => p.page === prev.navPage);
+    if (curIdx >= 0 && prevIdx >= 0 && curIdx !== prevIdx) {
+      return curIdx > prevIdx ? 'page-in-right' : 'page-in-left';
+    }
+    return 'page-in-fade';
+  })();
+  useEffect(() => {
+    prevNavRef.current = { current, navPage };
+  }, [current, navPage]);
 
   // #/add opens the record sheet, e.g. from a link or a bookmark.
   useEffect(() => {
@@ -344,21 +360,27 @@ function Shell({
         <button type="button" className="nav-add" aria-label={t('Add record')} onClick={() => setAdding(true)}>
           <Plus /> {t('New record')}
         </button>
-        {pages.map((p) => (
-          <a
-            key={p.page}
-            href={href(p.page)}
-            className={navPage === p.page ? 'nav-link on' : 'nav-link'}
-            aria-current={navPage === p.page ? 'page' : undefined}
-          >
-            <Icon d={p.icon} />
-            <span>{t(p.label)}</span>
-            {p.page === 'records' && w.review_count > 0 && (
-              <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>
-                {w.review_count}
-              </span>
+        {pages.map((p, i) => (
+          <Fragment key={p.page}>
+            {i === 2 && (
+              <button type="button" className="nav-add-center" aria-label={t('Add record')} onClick={() => setAdding(true)}>
+                <Plus />
+              </button>
             )}
-          </a>
+            <a
+              href={href(p.page)}
+              className={navPage === p.page ? 'nav-link on' : 'nav-link'}
+              aria-current={navPage === p.page ? 'page' : undefined}
+            >
+              <Icon d={p.icon} />
+              <span>{t(p.label)}</span>
+              {p.page === 'records' && w.review_count > 0 && (
+                <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>
+                  {w.review_count}
+                </span>
+              )}
+            </a>
+          </Fragment>
         ))}
         <span className="nav-foot">
           <span className="ellipsis grow" title={me.demo ? undefined : me.email}>
@@ -375,14 +397,11 @@ function Shell({
           </button>
         </span>
       </nav>
-      <main className="page" key={`${route.page}-${version}`}>
+      <main className={pageMotion ? `page ${pageMotion}` : 'page'} key={`${route.page}-${version}`}>
         {me.demo && <DemoBanner onCreateAccount={onCreateAccount} />}
         {me.confirm_email && <ConfirmEmail email={me.email} />}
         {page}
       </main>
-      <button type="button" className="fab" aria-label={t('Add record')} onClick={() => setAdding(true)}>
-        <Plus />
-      </button>
       {adding && <TransactionForm onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />}
     </div>
   );

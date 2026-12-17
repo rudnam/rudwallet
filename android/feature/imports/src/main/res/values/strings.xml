@@ -263,7 +263,10 @@
     <string name="feature_imports_bank_role_amount">Amount</string>
     <string name="feature_imports_bank_role_out">Money out</string>
     <string name="feature_imports_bank_role_in">Money in</string>
-    <string name="feature_imports_bank_built_in">This is a %1$s file. RudWallet has its own import for it, which reads more from it.</string>
-    <string name="feature_imports_bank_import_there">Import it there</string>
     <string name="feature_imports_bank_account">This file’s account</string>
+    <string name="feature_imports_any_file">Any statement</string>
+    <string name="feature_imports_any_file_hint">Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is. You can also share a file to RudWallet.</string>
+    <string name="feature_imports_choose_any_file">Choose a file</string>
+    <string name="feature_imports_paste">Paste</string>
+    <string name="feature_imports_nothing_to_paste">Nothing to paste. Copy the file’s rows first.</string>
 </resources>

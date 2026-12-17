@@ -65,6 +65,8 @@ func TestParse(t *testing.T) {
 			status: "ignored"},
 		{name: "paypay without the amount", pkg: pp, title: "PayPay", text: "取引が完了しました。",
 			status: "unparsed"},
+		{name: "paypay withdrawal", pkg: pp, title: "PayPay", text: "*****45の 2,000円の出金を受け付けました。\n2026-12-16に処理されます。\n取引番号：02428007234321375236",
+			status: "payment", amount: 2000, currency: "JPY", merchant: "", source: "PayPay"},
 
 		// Vpass (三井住友カード).
 		{name: "vpass", pkg: vp, title: "ご利用のお知らせ", text: vpassAlert,
@@ -96,6 +98,14 @@ func TestParse(t *testing.T) {
 				t.Errorf("payment %+v", p)
 			}
 		})
+	}
+}
+
+// A PayPay withdrawal is a transfer to the bank account it names.
+func TestParsePayPayWithdrawal(t *testing.T) {
+	r := Parse(pp, "PayPay", "＊＊＊＊＊45の　2,000円の出金を受け付けました。\n2026-12-16に処理されます。", "JPY")
+	if p := r.Payment; r.Status != "payment" || !p.Transfer || p.To != "*****45" || p.Amount != 2000 || p.Refund {
+		t.Errorf("withdrawal %+v", r)
 	}
 }
 

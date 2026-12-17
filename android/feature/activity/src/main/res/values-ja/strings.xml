@@ -17,6 +17,7 @@
     <string name="feature_activity_all_categories">すべてのカテゴリ</string>
     <string name="feature_activity_no_category">カテゴリなし</string>
     <string name="feature_activity_search">記録を検索</string>
+    <string name="feature_activity_filters">絞り込み</string>
     <string name="feature_activity_filter_by_tag">タグで絞り込む</string>
     <string name="feature_activity_nothing">該当する記録はありません。</string>
     <string name="feature_activity_capped">新しい順に%s件を表示しています。言葉を足すか、絞り込みで検索を狭めてください。</string>

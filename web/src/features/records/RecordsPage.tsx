@@ -1,7 +1,7 @@
 // All records, a month at a time, with filters; a search, or a tag, looks
 // through every month. Records can be chosen to delete, categorise, move or
 // tag many at once.
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { categoryPath } from '../../categories';
 import { api, errorMessage, type BulkChange, type CategoryKind, type Tag, type Transaction, type TransactionFilter } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
@@ -50,9 +50,12 @@ export function RecordsPage({
   const [q, setQ] = useState(search);
   const [open, setOpen] = useState<Transaction | null>(null);
   const [pickingFilter, setPickingFilter] = useState(false);
+  const [showSearch, setShowSearch] = useState(() => !!(search || p.has('search')));
+  const [showFilters, setShowFilters] = useState(() => !!(account || category !== undefined || tag));
   const filterValId = useId();
   // While choosing records: the chosen IDs.
   const [selected, setSelected] = useState<Set<number> | null>(null);
+  const hasActiveFilter = !!(account || category !== undefined || tag);
 
   const filterKey = p.toString();
   const filter: TransactionFilter = {
@@ -98,6 +101,19 @@ export function RecordsPage({
     navigate('records', next);
   }
   const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const currentYm = ym(month);
+  const isCurrentMonth = !everyMonth && currentYm === ym(monthStart(new Date()));
+  const nonMonthKey = `${account ?? ''}|${category ?? ''}|${search}|${tag}`;
+  const prevStepRef = useRef<{ ym: string; filter: string } | null>(null);
+  const stepClass = (() => {
+    const prev = prevStepRef.current;
+    if (!prev || (prev.ym === currentYm && prev.filter === nonMonthKey)) return '';
+    if (prev.filter === nonMonthKey) return currentYm > prev.ym ? 'step-in-right' : 'step-in-left';
+    return 'step-in-fade';
+  })();
+  useEffect(() => {
+    prevStepRef.current = { ym: currentYm, filter: nonMonthKey };
+  }, [currentYm, nonMonthKey]);
 
   const confirmed = (records ?? []).filter((t) => t.status === 'confirmed');
   const shown = records && hideReview ? records.filter((t) => t.status !== 'review') : records;
@@ -110,89 +126,95 @@ export function RecordsPage({
         <div>
           <h1>{title}</h1>
         </div>
-        {records && records.length > 0 && (
-          <button type="button" className="secondary" onClick={() => setSelected(selected ? null : new Set())}>
-            {selected ? t('Done') : t('Select')}
-          </button>
-        )}
-      </header>
-      {everyMonth ? (
-        <div className="search-scope">
-          <strong>{search ? t('Results from every month') : t('#{tag} in every month', { tag })}</strong>
+        <div className="row tight">
           <button
             type="button"
-            className="link"
-            onClick={() => {
-              setQ('');
-              set({ q: undefined, tag: undefined });
-            }}
+            className={showSearch ? 'icon-button on' : 'icon-button'}
+            aria-label={t('Search')}
+            aria-expanded={showSearch}
+            onClick={() => setShowSearch((s) => !s)}
           >
-            {t('Back to {month}', { month: formatMonth(month) })}
+            <Icon d={icons.search} />
           </button>
+          <button
+            type="button"
+            className={showFilters ? 'icon-button on' : 'icon-button'}
+            aria-label={t('Filters')}
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((s) => !s)}
+          >
+            <Icon d={icons.filter} />
+            {hasActiveFilter && !showFilters && <span className="icon-button-dot" aria-hidden="true" />}
+          </button>
+          {records && records.length > 0 && (
+            <button type="button" className="secondary" onClick={() => setSelected(selected ? null : new Set())}>
+              {selected ? t('Done') : t('Select')}
+            </button>
+          )}
+        </div>
+      </header>
+      {everyMonth ? (
+        <div className="month-bar">
+          <div className="search-scope">
+            <strong>{search ? t('Results from every month') : t('#{tag} in every month', { tag })}</strong>
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setQ('');
+                set({ q: undefined, tag: undefined });
+              }}
+            >
+              {t('Back to {month}', { month: formatMonth(month) })}
+            </button>
+          </div>
+          <p className="summary inline">
+            <span>
+              <span className="muted">{t('Spent')}</span> <strong>{w.money(out)}</strong>
+            </span>
+            {inc > 0 && (
+              <>
+                <span>
+                  <span className="muted">{t('Income')}</span> <strong className="income">{w.money(inc)}</strong>
+                </span>
+                <span>
+                  <span className="muted">{t('Net')}</span> <strong>{w.money(inc - out, true)}</strong>
+                </span>
+              </>
+            )}
+          </p>
         </div>
       ) : (
-        <div className="month-picker">
-          <button type="button" className="link" aria-label={t('Previous month')} onClick={() => set({ month: ym(addMonths(month, -1)) })}>
-            ‹
-          </button>
-          <strong>{formatMonth(month)}</strong>
-          <button type="button" className="link" aria-label={t('Next month')} onClick={() => set({ month: ym(addMonths(month, 1)) })}>
-            ›
-          </button>
+        <div className="month-bar">
+          <div className="month-picker compact">
+            <button type="button" className="link" aria-label={t('Previous month')} onClick={() => set({ month: ym(addMonths(month, -1)) })}>
+              ‹
+            </button>
+            <strong key={currentYm} className="step-in-fade">{formatMonth(month)}</strong>
+            <button type="button" className="link" aria-label={t('Next month')} onClick={() => set({ month: ym(addMonths(month, 1)) })}>
+              ›
+            </button>
+          </div>
+          <p className="summary inline">
+            <span>
+              <span className="muted">{t('Spent')}</span> <strong>{w.money(out)}</strong>
+            </span>
+            {inc > 0 && (
+              <>
+                <span>
+                  <span className="muted">{t('Income')}</span> <strong className="income">{w.money(inc)}</strong>
+                </span>
+                <span>
+                  <span className="muted">{t('Net')}</span> <strong>{w.money(inc - out, true)}</strong>
+                </span>
+              </>
+            )}
+          </p>
         </div>
       )}
-      <p className="summary">
-        <span>
-          <span className="muted">{t('Spent')}</span> <strong>{w.money(out)}</strong>
-        </span>
-        {inc > 0 && (
-          <>
-            <span>
-              <span className="muted">{t('Income')}</span> <strong className="income">{w.money(inc)}</strong>
-            </span>
-            <span>
-              <span className="muted">{t('Net')}</span> <strong>{w.money(inc - out, true)}</strong>
-            </span>
-          </>
-        )}
-      </p>
-      <div className="filters">
-        <select aria-label={t('Account')} className={account ? 'set' : undefined} value={account ?? ''} onChange={(e) => set({ account: e.target.value })}>
-          <option value="">{t('Account')}</option>
-          {w.accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          aria-label={t('Category')}
-          aria-haspopup="dialog"
-          aria-describedby={filterValId}
-          className={category ? 'filter-trigger set' : 'filter-trigger'}
-          onClick={() => setPickingFilter(true)}
-        >
-          <span id={filterValId} className="ellipsis">
-            {category === undefined ? t('Category') : category === 'none' ? t('No category') : (categoryPath(category, w.categories) ?? t('Category'))}
-          </span>
-        </button>
-        {pickingFilter && (
-          <CategoryPicker
-            categories={w.categories}
-            selected={typeof category === 'number' ? category : null}
-            title={t('Category')}
-            mainTakesInSubs
-            extras={[
-              { label: t('All categories'), selected: category === undefined, onPick: () => set({ category: undefined }) },
-              { label: t('No category'), selected: category === 'none', onPick: () => set({ category: 'none' }) },
-            ]}
-            onPick={(c) => set({ category: c.id })}
-            onClose={() => setPickingFilter(false)}
-          />
-        )}
+      {(showSearch || search) && (
         <form
-          className="search"
+          className="search-bar"
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
@@ -201,59 +223,101 @@ export function RecordsPage({
         >
           <input type="search" aria-label={t('Search records')} placeholder={t('Search')} value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
-      </div>
-      {(tags.length > 0 || tag) && (
-        <ul className="tag-filter" aria-label={t('Filter by tag')}>
-          {tags.map((x) => {
-            const on = x.name.toLowerCase() === tag.toLowerCase();
-            return (
-              <li key={x.name}>
-                <button type="button" className={on ? 'chip on' : 'chip'} aria-pressed={on} onClick={() => set({ tag: on ? undefined : x.name })}>
-                  #{x.name} <span className="muted">{x.count}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       )}
-      {above?.(reload)}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {shown === null ? (
-        <p className="muted">{t('Loading…')}</p>
-      ) : shown.length === 0 ? (
-        <div className="card stack empty">
-          <p className="muted">{t('No records match.')}</p>
-        </div>
-      ) : (
+      {(showFilters || hasActiveFilter) && (
         <>
-          {(records?.length ?? 0) >= maxRecords && (
-            <p className="muted small">{t('Showing the newest {n} matches. Add words or a filter to narrow the search.', { n: maxRecords.toLocaleString() })}</p>
+          <div className="filters two">
+            <select aria-label={t('Account')} className={account ? 'set' : undefined} value={account ?? ''} onChange={(e) => set({ account: e.target.value })}>
+              <option value="">{t('Account')}</option>
+              {w.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              aria-label={t('Category')}
+              aria-haspopup="dialog"
+              aria-describedby={filterValId}
+              className={category ? 'filter-trigger set' : 'filter-trigger'}
+              onClick={() => setPickingFilter(true)}
+            >
+              <span id={filterValId} className="ellipsis">
+                {category === undefined ? t('Category') : category === 'none' ? t('No category') : (categoryPath(category, w.categories) ?? t('Category'))}
+              </span>
+            </button>
+            {pickingFilter && (
+              <CategoryPicker
+                categories={w.categories}
+                selected={typeof category === 'number' ? category : null}
+                title={t('Category')}
+                mainTakesInSubs
+                extras={[
+                  { label: t('All categories'), selected: category === undefined, onPick: () => set({ category: undefined }) },
+                  { label: t('No category'), selected: category === 'none', onPick: () => set({ category: 'none' }) },
+                ]}
+                onPick={(c) => set({ category: c.id })}
+                onClose={() => setPickingFilter(false)}
+              />
+            )}
+          </div>
+          {(tags.length > 0 || tag) && (
+            <ul className="tag-filter" aria-label={t('Filter by tag')}>
+              {tags.map((x) => {
+                const on = x.name.toLowerCase() === tag.toLowerCase();
+                return (
+                  <li key={x.name}>
+                    <button type="button" className={on ? 'chip on' : 'chip'} aria-pressed={on} onClick={() => set({ tag: on ? undefined : x.name })}>
+                      #{x.name} <span className="muted">{x.count}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          {selected && (
-            <BulkBar
-              records={shown}
-              tags={tags}
-              selected={selected}
-              onSelect={setSelected}
-              onChanged={reload}
-            />
-          )}
-          <TransactionList
-            records={shown}
-            onOpen={setOpen}
-            selected={selected ?? undefined}
-            onToggle={(t) => {
-              const next = new Set(selected);
-              if (!next.delete(t.id)) next.add(t.id);
-              setSelected(next);
-            }}
-          />
         </>
       )}
+      <div key={`${currentYm}-${nonMonthKey}`} className={stepClass ? `stack ${stepClass}` : 'stack'}>
+        {isCurrentMonth && above?.(reload)}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {shown === null ? (
+          <p className="muted">{t('Loading…')}</p>
+        ) : shown.length === 0 ? (
+          <div className="card stack empty">
+            <p className="muted">{t('No records match.')}</p>
+          </div>
+        ) : (
+          <>
+            {(records?.length ?? 0) >= maxRecords && (
+              <p className="muted small">{t('Showing the newest {n} matches. Add words or a filter to narrow the search.', { n: maxRecords.toLocaleString() })}</p>
+            )}
+            {selected && (
+              <BulkBar
+                records={shown}
+                tags={tags}
+                selected={selected}
+                onSelect={setSelected}
+                onChanged={reload}
+              />
+            )}
+            <TransactionList
+              records={shown}
+              onOpen={setOpen}
+              selected={selected ?? undefined}
+              onToggle={(t) => {
+                const next = new Set(selected);
+                if (!next.delete(t.id)) next.add(t.id);
+                setSelected(next);
+              }}
+            />
+          </>
+        )}
+      </div>
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
     </section>
   );

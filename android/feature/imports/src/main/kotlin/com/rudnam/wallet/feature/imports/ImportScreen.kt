@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -31,11 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,6 +62,7 @@ import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 /** Where the import pages' taps lead. */
 interface ImportsNavigation {
@@ -105,13 +111,19 @@ internal fun ImportPage(
 
 @Composable
 internal fun ImportDestination(navigation: ImportsNavigation, snackbar: SnackbarHostState, viewModel: ImportHistoryViewModel = hiltViewModel()) {
-    // Android's own file picker: CSV files, and whatever else a file manager calls them.
     // Which import the picker is for, kept if Android remakes the activity meanwhile.
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val source = ImportSource.fromKey(picking)
         if (uri != null && source != null) navigation.review(source, uri.toString())
     }
+    // Any statement: the review tells whose it is and reads it by that import.
+    val pickAny = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) navigation.review(ImportSource.Bank, uri.toString())
+    }
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val wallet by viewModel.wallet.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Coming back from an import (or its undo) lists it.
@@ -134,13 +146,21 @@ internal fun ImportDestination(navigation: ImportsNavigation, snackbar: Snackbar
                 is HistoryEvent.Failed -> snackbar.showSnackbar(
                     if (e.message.isEmpty()) res.getString(R.string.feature_imports_offline) else res.getString(R.string.feature_imports_undo_failed, e.message),
                 )
+                is HistoryEvent.Pasted -> navigation.review(ImportSource.Bank, e.uri)
+                HistoryEvent.NothingToPaste -> snackbar.showSnackbar(res.getString(R.string.feature_imports_nothing_to_paste))
             }
         }
     }
     ImportScreen(
         onPick = { source ->
             picking = source.key
-            pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "text/tab-separated-values", "application/vnd.ms-excel", "application/octet-stream"))
+            pick.launch(FILE_TYPES)
+        },
+        onPickAny = { pickAny.launch(FILE_TYPES) },
+        onPaste = {
+            scope.launch {
+                viewModel.paste(clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString())
+            }
         },
         navigation = navigation,
         wallet = wallet,
@@ -151,15 +171,21 @@ internal fun ImportDestination(navigation: ImportsNavigation, snackbar: Snackbar
 
 private const val RECENT_PREVIEW = 3
 
+/** Android's own file picker: CSV files, and whatever else a file manager calls them. */
+private val FILE_TYPES = arrayOf("text/csv", "text/comma-separated-values", "text/plain", "text/tab-separated-values", "application/vnd.ms-excel", "application/octet-stream")
+
 /**
- * Settings › Import: where records can come from (a file from PayPay, MUFG
+ * Settings › Import: any statement, picked or pasted, which RudWallet
+ * tells whose it is; where records can come from (a file from PayPay, MUFG
  * or BudgetBakers, or a transit IC card), each one row with how to get it a
- * tap away, and the recent imports, each of which can be undone. A wallet
+ * tap away; and the recent imports, each of which can be undone. A wallet
  * not in yen sees BudgetBakers only, and a line saying the rest are Japan's.
  */
 @Composable
 internal fun ImportScreen(
     onPick: (ImportSource) -> Unit,
+    onPickAny: () -> Unit = {},
+    onPaste: () -> Unit = {},
     navigation: ImportsNavigation,
     wallet: Wallet? = null,
     history: ImportHistoryState = ImportHistoryState(),
@@ -187,6 +213,23 @@ internal fun ImportScreen(
     ImportPage(stringResource(R.string.feature_imports_title), navigation) {
         item {
             Text(stringResource(R.string.feature_imports_sources_intro), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        item {
+            WalletPanel(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.feature_imports_any_file), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(stringResource(R.string.feature_imports_any_file_hint), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onPickAny,
+                            colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
+                        ) { Text(stringResource(R.string.feature_imports_choose_any_file)) }
+                        OutlinedButton(onClick = onPaste, colors = ButtonDefaults.outlinedButtonColors(contentColor = WalletTheme.colors.text)) {
+                            Text(stringResource(R.string.feature_imports_paste))
+                        }
+                    }
+                }
+            }
         }
         item {
             OutlinedTextField(

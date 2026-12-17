@@ -108,6 +108,13 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
   }, []);
 
   const chosen = kind === 'transfer' ? undefined : w.category(categoryId);
+  const quickCategories = (() => {
+    if (kind === 'transfer') return [];
+    const mains = w.categories.filter((c) => c.kind === kind && c.parent_id === null);
+    if (!chosen) return mains.slice(0, 4);
+    const rest = mains.filter((c) => c.id !== chosen.id);
+    return [chosen, ...rest].slice(0, 4);
+  })();
   const duplicate = record?.duplicate_of_id ? record.duplicate_of_id : null;
 
   function changeKind(k: TransactionKind) {
@@ -389,6 +396,31 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
             onChange={(e) => setAmount(e.target.value)}
           />
         </label>
+        {kind !== 'transfer' && (
+          <div className="cat-rail" aria-label={t('Quick categories')}>
+            {quickCategories.map((c) => {
+              const on = c.id === categoryId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={on ? 'cat-rail-item on' : 'cat-rail-item'}
+                  aria-pressed={on}
+                  onClick={() => setCategoryId(on ? null : c.id)}
+                >
+                  <CategoryIcon icon={c.icon} name={c.name} color={c.color} selected={on} />
+                  <span className="cat-rail-label">{c.name}</span>
+                </button>
+              );
+            })}
+            <button type="button" className="cat-rail-item" onClick={() => setPicking(true)}>
+              <span className="cat-icon all" aria-hidden="true">
+                <Icon d={icons.more} className="glyph" />
+              </span>
+              <span className="cat-rail-label">{t('All')}</span>
+            </button>
+          </div>
+        )}
         <div className="details">
           {kind === 'transfer' ? (
             <>

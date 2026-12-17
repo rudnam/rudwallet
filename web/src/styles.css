@@ -14,7 +14,7 @@
   --sunken: #ededea;
   --text: #111214;
   --muted: #696d75;
-  --border: #e7e7e4;
+  --border: #ebebe8;
   /* The main action (the plus, Save): near-black on light, near-white on dark. */
   --accent: #111214;
   --accent-text: #ffffff;
@@ -29,7 +29,7 @@
   --status-good: #1c7f4c;
   --status-warning: #b4560b;
   --status-critical: #c0362c;
-  --shadow: 0 1px 2px rgb(17 18 20 / 0.04);
+  --shadow: 0 1px 2px rgb(17 18 20 / 0.03);
   --shadow-lift: 0 2px 6px rgb(17 18 20 / 0.06), 0 18px 36px -12px rgb(17 18 20 / 0.22);
   /* Corners, as on Android (core/designsystem Theme.kt): 12 for tiles, 16 for cards, 28 for sheets. */
   --radius-xs: 8px;
@@ -74,23 +74,23 @@
 /* Dark, twice: following the phone, and chosen in Settings. Keep them the same. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0c0d0f; --surface: #131416; --sunken: #1a1b1e; --text: #eeeff1; --muted: #8d919a; --border: #1e2025;
-    --accent: #eeeff1; --accent-text: #0a0b0d; --accent-soft: #24262b;
+    --bg: #0b0c0e; --surface: #141518; --sunken: #1c1e22; --text: #eeeff1; --muted: #8d919a; --border: #202227;
+    --accent: #eeeff1; --accent-text: #0b0c0e; --accent-soft: #24262b;
     --attention: #f0a35e; --attention-soft: #2e2117; --danger: #f2867c; --positive: #5fc08a; --chart: #c9cbd0;
     --status-good: #5fc08a; --status-warning: #f0a35e; --status-critical: #f2867c;
     --shadow: none; --shadow-lift: 0 18px 40px -16px rgb(0 0 0 / 0.8);
-    --tray: #0e0f11; --raised: #2a2c31; --key: #202226; --key-edge: #000000;
+    --tray: #0e0f11; --raised: #22242a; --key: #1c1e22; --key-edge: #000000;
     --card-mix: 84%; --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.16), 0 -1px 0 rgb(0 0 0 / 0.22), 0 -4px 12px -8px rgb(0 0 0 / 0.22); --card-front: 0 18px 36px -18px rgb(0 0 0 / 0.5);
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #0c0d0f; --surface: #131416; --sunken: #1a1b1e; --text: #eeeff1; --muted: #8d919a; --border: #1e2025;
-  --accent: #eeeff1; --accent-text: #0a0b0d; --accent-soft: #24262b;
+  --bg: #0b0c0e; --surface: #141518; --sunken: #1c1e22; --text: #eeeff1; --muted: #8d919a; --border: #202227;
+  --accent: #eeeff1; --accent-text: #0b0c0e; --accent-soft: #24262b;
   --attention: #f0a35e; --attention-soft: #2e2117; --danger: #f2867c; --positive: #5fc08a; --chart: #c9cbd0;
   --status-good: #5fc08a; --status-warning: #f0a35e; --status-critical: #f2867c;
   --shadow: none; --shadow-lift: 0 18px 40px -16px rgb(0 0 0 / 0.8);
-  --tray: #0e0f11; --raised: #2a2c31; --key: #202226; --key-edge: #000000;
+  --tray: #0e0f11; --raised: #22242a; --key: #1c1e22; --key-edge: #000000;
   --card-mix: 84%; --card-edge: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.16), 0 -1px 0 rgb(0 0 0 / 0.22), 0 -4px 12px -8px rgb(0 0 0 / 0.22); --card-front: 0 18px 36px -18px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
@@ -119,7 +119,7 @@ code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); border: 0; border-radius: var(--radius);
   padding: calc(var(--space) * 1.25); box-shadow: var(--shadow);
 }
 .card.flush { padding: 0; overflow: hidden; }
@@ -243,13 +243,13 @@ a.button.secondary:hover { background: var(--sunken); }
 .language-switch > span { padding: 6px 8px; font-weight: 600; color: var(--text); }
 
 /* ---------- Shell: bottom tabs on phones, a sidebar on wide screens ---------- */
-.shell .page { padding-bottom: 140px; }
+.shell .page { padding-bottom: 96px; }
 /* On phones the nav is a bar along the bottom: whatever is scrolled into
    view (a focused field, a button) stops above it, not under it. */
 @media (max-width: 799px) { html { scroll-padding-bottom: 96px; } }
 .nav {
-  position: fixed; inset: auto 0 0 0; z-index: 10; display: flex; justify-content: space-around;
-  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(16px);
+  position: fixed; inset: auto 0 0 0; z-index: 10; display: flex; align-items: center; justify-content: space-around;
+  background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--border); padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
 }
@@ -266,13 +266,14 @@ a.button.secondary:hover { background: var(--sunken); }
 .count {
   position: absolute; top: 1px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: var(--radius-xs);
   background: var(--attention); color: var(--bg); font-size: var(--text-2xs); font-weight: 700; line-height: 18px; text-align: center;
-  box-shadow: 0 0 0 2px var(--bg);
+  box-shadow: 0 0 0 2px var(--surface);
 }
-.fab {
-  position: fixed; right: 18px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 11;
-  width: 56px; height: 56px; padding: 0; border-radius: 18px; box-shadow: var(--shadow-lift);
+.nav-add-center {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 50px; height: 36px; padding: 0; margin: 0 4px; border-radius: 12px;
+  background: var(--accent); color: var(--accent-text);
 }
-.fab svg, .nav-add svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+.nav-add-center svg, .nav-add svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; fill: none; }
 @media (min-width: 800px) {
   .shell {
     display: grid; grid-template-columns: 240px 1fr; min-height: 100dvh;
@@ -282,7 +283,7 @@ a.button.secondary:hover { background: var(--sunken); }
     /* The page's height is rounded up to a whole pixel and the column's isn't:
        the negative margin lets the bar stay at the very top when scrolled to
        the bottom, instead of being pushed up by the fraction. */
-    position: sticky; inset: 0 auto auto; height: 100dvh; margin-bottom: -1px; flex-direction: column; justify-content: flex-start; gap: 2px;
+    position: sticky; inset: 0 auto auto; height: 100dvh; margin-bottom: -1px; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px;
     border-top: 0; border-right: 1px solid var(--border); padding: 24px 14px; background: var(--bg);
     backdrop-filter: none;
   }
@@ -293,6 +294,7 @@ a.button.secondary:hover { background: var(--sunken); }
   .nav-brand .logo { width: 30px; height: 30px; border-radius: 9px; }
   .nav-add { display: flex; margin: 0 4px 18px; padding: 11px 16px; border-radius: var(--radius-sm); }
   .nav-add svg { width: 18px; height: 18px; }
+  .nav-add-center { display: none; }
   .nav-link { flex: 0; flex-direction: row; gap: 12px; padding: 9px 12px; font-size: var(--text-base); color: var(--text); }
   .nav-link .nav-icon { color: var(--muted); }
   .nav-link:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
@@ -302,7 +304,6 @@ a.button.secondary:hover { background: var(--sunken); }
   .count { position: static; margin-left: auto; box-shadow: none; }
   .nav-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 0 4px 0 12px; font-size: var(--text-xs); color: var(--muted); }
   .shell .page { max-width: 780px; width: 100%; padding: 40px 32px 96px; }
-  .fab { display: none; }
 }
 
 /* Activity's "N to check": the payments waiting, above the records. */
@@ -310,6 +311,8 @@ a.button.secondary:hover { background: var(--sunken); }
 .to-check-head { display: flex; align-items: center; gap: 8px; font-size: var(--text-md); font-weight: 600; letter-spacing: -0.01em; }
 .attention-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--attention); flex: none; }
 .to-check-total { margin-left: auto; font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; }
+.to-check-panel .to-check-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--border); }
+.to-check-panel .confirm-all { padding: 10px 16px; border-bottom: 1px solid var(--border); }
 
 /* A short confirmation after saving. */
 .toast {
@@ -370,11 +373,17 @@ a.button.secondary:hover { background: var(--sunken); }
 /* ---------- Wallet: the total, then the accounts as a stack of cards ---------- */
 .wallet-head { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
 .icon-button {
-  width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center;
-  color: var(--text); background: none; padding: 0;
+  position: relative; width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  color: var(--text); background: var(--sunken); padding: 0; flex: none; text-decoration: none;
 }
-.icon-button:hover:not(:disabled) { background-color: var(--sunken); color: var(--text); }
+.icon-button:hover:not(:disabled) { background-color: color-mix(in srgb, var(--muted) 18%, var(--sunken)); color: var(--text); }
+.icon-button.on { background-color: var(--accent); color: var(--accent-text); }
+.icon-button.on:hover:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 88%, var(--text)); color: var(--accent-text); }
 .icon-button .nav-icon { width: 18px; height: 18px; }
+.icon-button-dot {
+  position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--attention); box-shadow: 0 0 0 2px var(--sunken);
+}
 .balance { display: flex; flex-direction: column; gap: 4px; }
 .balance-head { display: flex; justify-content: space-between; align-items: center; }
 .balance-label { color: var(--muted); font-size: var(--text-sm); }
@@ -462,18 +471,25 @@ button.bar-row:active:not(:disabled) { transform: none; }
 .meter.over .meter-status { color: var(--status-critical); }
 
 /* ---------- Records ---------- */
+.month-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
 .month-picker { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.month-picker.compact { justify-content: flex-start; gap: 6px; }
+.month-picker.compact button.link { width: 32px; height: 32px; font-size: var(--text-lg); background: transparent; }
+.month-picker.compact button.link:hover:not(:disabled) { background: var(--sunken); }
 .month-picker strong { font-family: var(--serif); font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.03em; }
 .month-picker button.link {
   display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%;
   font-size: var(--text-xl); color: var(--text); background: var(--sunken);
 }
 .summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: -8px 0 0; font-size: var(--text-xs); }
+.summary.inline { margin: 0; justify-content: flex-end; gap: 4px 14px; }
 .summary strong { font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 4px; }
 .summary strong.income { color: var(--positive); }
 .search-scope { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .search-scope strong { font-family: var(--serif); font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.03em; }
+.search-bar input[type='search'] { border: 0; background: var(--sunken); }
 .filters { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px; }
+.filters.two { grid-template-columns: 1fr 1fr; }
 .filters .search { grid-column: 1; grid-row: 1; }
 
 /* Choosing records: a bar of actions that stays in view. */
@@ -652,7 +668,17 @@ li.record:hover:not(:disabled) { background: none; } /* a row to read, not to ta
 .amount-field input::placeholder { color: color-mix(in srgb, var(--muted) 45%, transparent); }
 .amount-field { border-bottom: 0; padding-bottom: 4px; }
 
-/* Category row in the record form: opens the category picker. */
+/* Category quick-pick rail in the record sheet (4 + All). */
+.cat-rail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 2px 0; }
+.cat-rail-item {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px 2px;
+  background: none; border: 0; border-radius: var(--radius-sm); color: var(--muted); font-weight: 500;
+}
+.cat-rail-item:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
+.cat-rail-item.on { color: var(--text); font-weight: 600; }
+.cat-rail-label { font-size: var(--text-2xs); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-icon.selected { background: var(--cc, var(--accent)); color: #ffffff; border-color: transparent; }
+.cat-icon.all { background: var(--sunken); color: var(--muted); border-color: transparent; }
 .category-field {
   display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
   padding: 8px; border: 0; border-radius: var(--radius-xs); background: none;
@@ -708,8 +734,8 @@ li.record:hover:not(:disabled) { background: none; } /* a row to read, not to ta
 .picker-trigger .picker-caret { width: 16px; height: 16px; margin-left: auto; color: var(--muted); flex: none; }
 @media (max-width: 560px) { .picker-trigger { font-size: 16px; } }
 
-/* The rest of a record: one box, a row per detail, label beside the value. */
-.details { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+/* The rest of a record: one tonal box, a row per detail, label beside the value. */
+.details { border: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--sunken) 60%, var(--surface)); }
 .detail {
   display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 8px;
   min-height: 48px; padding: 3px 6px 3px 14px;
@@ -1204,3 +1230,14 @@ button.unstyled:active:not(:disabled) { transform: none; }
 .welcome-choices label + label { border-top: 1px solid var(--border); }
 .welcome-choices label:hover { background: var(--sunken); }
 .welcome-choices input { accent-color: var(--accent); margin: 0; }
+
+/* ---------- Page & period transitions (matching Android WalletMotion) ---------- */
+.page-in-right, .step-in-right { animation: slide-in-right 0.24s cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+.page-in-left, .step-in-left { animation: slide-in-left 0.24s cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+.page-in-fade, .step-in-fade { animation: fade-in-place 0.2s cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+@keyframes slide-in-right { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in-left { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in-place { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .page-in-right, .page-in-left, .page-in-fade, .step-in-right, .step-in-left, .step-in-fade { animation: none; }
+}

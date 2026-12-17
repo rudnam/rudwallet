@@ -18,6 +18,7 @@
     <string name="feature_activity_all_categories">Every category</string>
     <string name="feature_activity_no_category">No category</string>
     <string name="feature_activity_search">Search records</string>
+    <string name="feature_activity_filters">Filters</string>
     <string name="feature_activity_filter_by_tag">Filter by tag</string>
     <string name="feature_activity_nothing">No records match.</string>
     <string name="feature_activity_capped">Showing the newest %s matches. Add words or a filter to narrow the search.</string>

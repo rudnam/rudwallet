@@ -260,6 +260,14 @@ func (s *Store) learn(ctx context.Context, userID int64, t Transaction, category
 			return err
 		}
 	}
+	if rule := transferRule(t); rule != "" && t.ToAccountID != nil {
+		if _, err := s.db.ExecContext(ctx,
+			`INSERT INTO source_rules (user_id, source, account_id) VALUES ($1, $2, $3)
+			 ON CONFLICT (user_id, source) DO UPDATE SET account_id = EXCLUDED.account_id`,
+			userID, rule, *t.ToAccountID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -309,6 +317,11 @@ type Payment struct {
 	// Unsure is set when the payment was read by general rules (an app the
 	// user picked), which can be wrong: it always waits for review.
 	Unsure bool
+	// Transfer is set when the money went to another of the user's
+	// accounts (PayPay's withdrawal to the bank): To names it as the
+	// notification does ("*****45"), and is the record's payee.
+	Transfer bool
+	To       string
 }
 
 // SameMoment is how far apart two reports of one payment can be: a record
@@ -337,6 +350,9 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	}
 	if p.Refund {
 		t.Kind = "income"
+	}
+	if p.Transfer {
+		t.Kind, t.Payee = "transfer", p.To
 	}
 	if t.OccurredAt.IsZero() {
 		t.OccurredAt = time.Now()
@@ -373,6 +389,18 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		}
 		guessed = true
 	}
+	if t.Kind == "transfer" {
+		to, learnedTo, err := s.transferTarget(ctx, userID, t)
+		if err != nil {
+			return t, false, err
+		}
+		if to == 0 { // no other account to move it to: what left the account is all there is
+			t.Kind = "expense"
+		} else {
+			t.ToAccountID = &to
+			guessed = guessed || !learnedTo
+		}
+	}
 	if t.Kind == "expense" {
 		t.CategoryID, err = s.ruleCategory(ctx, userID, p.Merchant)
 		if err != nil {
@@ -401,7 +429,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	case !errors.Is(err, sql.ErrNoRows):
 		return t, false, err
 	}
-	if st.AutoConfirm && !p.Unsure && !guessed && t.CategoryID != nil && t.DuplicateOfID == nil && t.Amount > 0 {
+	if st.AutoConfirm && !p.Unsure && !guessed && (t.CategoryID != nil || t.Kind == "transfer") && t.DuplicateOfID == nil && t.Amount > 0 {
 		t.Status = "confirmed"
 	}
 	t, err = s.Create(ctx, userID, t)
@@ -457,6 +485,36 @@ func (s *Store) reportedBefore(ctx context.Context, userID int64, t Transaction,
 		return t, false, err
 	}
 	return same, true, nil
+}
+
+// transferRule is what source_rules remembers a notified transfer's
+// destination under: the app's label and the destination as it names it.
+func transferRule(t Transaction) string {
+	if t.Kind != "transfer" || t.Source != "notification" || t.SourceLabel == "" || PayeeKey(t.Payee) == "" {
+		return ""
+	}
+	return "to:" + t.SourceLabel + ":" + PayeeKey(t.Payee)
+}
+
+// transferTarget is where a notified transfer goes: the account the user
+// chose for this destination before (learned), else a bank account, else
+// any other account that isn't cash, else any other; 0 if t's account is
+// the only one.
+func (s *Store) transferTarget(ctx context.Context, userID int64, t Transaction) (id int64, learned bool, err error) {
+	rule, err := s.learnedAccount(ctx, userID, transferRule(t))
+	if err != nil {
+		return 0, false, err
+	}
+	if rule != nil && *rule != t.AccountID {
+		return *rule, true, nil
+	}
+	err = s.db.QueryRowContext(ctx,
+		`SELECT a.id FROM wallet_accounts a WHERE a.user_id = $1 AND a.id <> $2
+		 ORDER BY a.archived, a.kind = 'bank' DESC, a.kind = 'cash', `+accountOrder+` LIMIT 1`, userID, t.AccountID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return id, false, err
 }
 
 // learnedAccount is the account the user chose for a card before, or nil.
