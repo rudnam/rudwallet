@@ -486,8 +486,8 @@ button.bar-row:active:not(:disabled) { transform: none; }
 .month-picker.compact button.link { width: 32px; height: 32px; font-size: var(--text-lg); background: transparent; }
 .month-picker.compact button.link:hover:not(:disabled) { background: var(--sunken); }
 .month-picker strong { font-family: var(--serif); font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-.month-picker.compact strong { min-width: 10.5rem; }
-@media (max-width: 480px) { .month-picker.compact strong { min-width: 9.25rem; font-size: var(--text-md); } }
+.month-picker.compact strong { width: 11.5rem; }
+@media (max-width: 480px) { .month-picker.compact strong { width: 10rem; font-size: var(--text-md); } }
 .select-toggle { min-width: 4.75rem; }
 .invisible { visibility: hidden; pointer-events: none; }
 .month-picker button.link {
