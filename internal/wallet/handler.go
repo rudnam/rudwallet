@@ -76,7 +76,8 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 
 	route("POST /api/import/budgetbakers", h.importBudgetBakers)
 	route("POST /api/import/paypay", h.importPayPay)
-	route("POST /api/import/mufg", h.importMUFG)
+	route("POST /api/import/mufg", h.importStatement(statementMUFG))
+	route("POST /api/import/paypaybank", h.importStatement(statementPayPayBank))
 	route("POST /api/import/ic-card", h.importICCard)
 	route("POST /api/import/vpass", h.importVpass)
 	route("POST /api/import/bank", h.importBank)
@@ -770,22 +771,29 @@ func (h *Handler) importPayPay(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// importMUFG takes an MUFG statement CSV (入出金明細, as the bank sends it
-// in Shift_JIS) as the request body, or JSON: {"csv", "accounts":
+// importStatement imports a bank's statement (statementBank): MUFG's or
+// PayPay Bank's 入出金明細 CSV, as the bank sends it in Shift_JIS, as the
+// request body, or JSON: {"csv", "accounts":
 // [AccountChoice] by role, "categories": [CategoryChoice], "match_balance"}
 // (or ?match_balance=1 with the CSV alone); JSON carries
 // the file as text, so it must be UTF-8 there. With ?preview=1 it is a dry
 // run: how every row would be recorded, and the bank account's balance
 // against the statement's. Otherwise it imports, and reports the same; with
 // match_balance it also sets the bank account's starting balance to match
-// the statement (Store.ImportMUFG).
-func (h *Handler) importMUFG(w http.ResponseWriter, r *http.Request) error {
+// the statement (Store.importStatement).
+func (h *Handler) importStatement(b statementBank) httpx.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		return h.importStatementFile(b, w, r)
+	}
+}
+
+func (h *Handler) importStatementFile(b statementBank, w http.ResponseWriter, r *http.Request) error {
 	data, choices, err := readImport(w, r)
 	if err != nil {
 		return err
 	}
 	if r.URL.Query().Get("preview") == "1" {
-		p, err := h.store.PreviewMUFG(r.Context(), userID(r), data)
+		p, err := h.store.previewStatement(r.Context(), userID(r), b, data)
 		if err := storeErr(err, "record"); err != nil {
 			return err
 		}
@@ -802,7 +810,7 @@ func (h *Handler) importMUFG(w http.ResponseWriter, r *http.Request) error {
 		categories = choices.Categories
 		match = match || choices.MatchBalance
 	}
-	res, err := h.store.ImportMUFG(r.Context(), userID(r), data, accounts, categories, match)
+	res, err := h.store.importStatement(r.Context(), userID(r), b, data, accounts, categories, match)
 	if err := storeErr(err, "account"); err != nil {
 		return err
 	}

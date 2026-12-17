@@ -322,7 +322,7 @@ export interface ImportOutlook {
 /** An import that changed something, for the import page's history. */
 export interface ImportBatch {
   id: number;
-  source: 'paypay' | 'mufg' | 'iccard' | 'budgetbakers' | 'vpass' | 'bank';
+  source: 'paypay' | 'mufg' | 'paypaybank' | 'iccard' | 'budgetbakers' | 'vpass' | 'bank';
   /** An IC card's last digits. */
   label: string;
   from: string | null;
@@ -416,10 +416,13 @@ export interface BankPreview extends PayPayPreview {
   format: BankFormat;
   file: BankFile;
   /** The file is one RudWallet has its own import for. */
-  source?: 'paypay' | 'mufg' | 'vpass' | 'budgetbakers';
+  source?: 'paypay' | 'mufg' | 'paypaybank' | 'vpass' | 'budgetbakers';
 }
 
-/** A role in an MUFG statement: the bank itself, or what money moves to and from. */
+/** A bank whose statement RudWallet reads row by row, each with the balance after it; its preview and result are MUFG's shape. */
+export type StatementBank = 'mufg' | 'paypaybank';
+
+/** A role in an MUFG or PayPay Bank statement: the bank itself, or what money moves to and from. */
 export type MUFGRole = 'bank' | 'cash' | 'paypay-card' | 'smbc-card' | 'paypay';
 
 /** One role in an MUFG statement, and the account suggested for it (null: a new one). */
@@ -921,11 +924,11 @@ export const api = {
       accounts,
       categories,
     }),
-  previewMUFG: (csv: string) => request<MUFGPreview>('POST', '/api/import/mufg?preview=1', csv, 'text/csv'),
+  previewStatement: (bank: StatementBank, csv: string) => request<MUFGPreview>('POST', `/api/import/${bank}?preview=1`, csv, 'text/csv'),
   /** accounts says which account each role is. */
   /** match_balance: also set the bank account's starting balance so it matches the statement. */
-  importMUFG: (csv: string, accounts: AccountChoice[], categories: CategoryChoice[], match_balance: boolean) =>
-    request<MUFGResult>('POST', '/api/import/mufg', {
+  importStatement: (bank: StatementBank, csv: string, accounts: AccountChoice[], categories: CategoryChoice[], match_balance: boolean) =>
+    request<MUFGResult>('POST', `/api/import/${bank}`, {
       csv,
       accounts,
       categories,

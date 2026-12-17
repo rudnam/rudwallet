@@ -197,7 +197,7 @@ test('a wallet outside yen is offered the imports that work for it', async ({ pa
   await page.goto('/app/#/settings?section=import');
   await expect(page.getByRole('button', { name: /^BudgetBakers/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^PayPay/ })).toHaveCount(0);
-  await expect(page.getByText('PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen')).toBeVisible();
+  await expect(page.getByText('PayPay, MUFG, PayPay Bank, Vpass and transit IC cards are Japanese services in yen')).toBeVisible();
   // Its checklist names the payment app that works everywhere.
   await page.goto('/app/#/');
   await expect(page.getByLabel('Get set up')).toContainText('Google Wallet payments become records by themselves.');
@@ -363,7 +363,7 @@ test('import PayPay transaction history', async ({ page }) => {
   expect((await page.request.post('/api/transactions', { data: emailed })).status()).toBe(201);
 
   await page.goto('/app/#/settings?section=import');
-  await page.getByRole('button', { name: /^PayPay/ }).click();
+  await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(payPayCsv(day)) });
   await expect(page.getByText(/^3 payments/)).toBeVisible();
   await expect(page.getByLabel(/^PayPayカード/)).toHaveValue(String(card.id));
@@ -437,7 +437,7 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
   const upload = () => page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 
   await page.goto('/app/#/settings?section=import');
-  await page.getByRole('button', { name: /^PayPay/ }).click();
+  await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await upload();
   await page.getByLabel(/^PayPayポイント ·/).selectOption({ label: "Don't import" });
   // Counted again for the choice: the points' rows are left out.
@@ -1171,4 +1171,48 @@ test('Activity month stepper and header icons stay aligned across months', async
     expect(Math.abs(x - x0)).toBeLessThan(1);
     expect(Math.abs(sx - sx0)).toBeLessThan(1);
   }
+});
+
+/**
+ * A PayPay Bank 入出金明細 export, in Shift_JIS as the bank sends it: money
+ * from the PayPay balance, a charge back to it, a friend paying the user
+ * back, and a fee, from nothing to ¥108,355.
+ */
+const payPayBankStatement = Buffer.from(
+  'IpGAjeyT+iiUTikiLCKRgI3sk/oojI4pIiwikYCN7JP6KJP6KSIsIpGAjeyOno2PKI6eKSIsIpGAjeyOno2PKJWqKSIsIpGAjeyOno2PKJViKSIsIo7miPiPh5TUjYYiLCKTRZd2IiwigqiOeJWli+CKeiIsIoKol2GC6IvginoiLCKOY42CIiwig4GDgiINCiIyMDI2IiwiMTEiLCIyIiwiMTkiLCIxMCIsIjUiLCIwMDAwMTAxIiwikFWNniCCb4JggniCb4JggngiLCIiLCIzMDAwIiwiMzAwMCIsIiINCiIyMDI2IiwiMTEiLCIzIiwiOCIsIjQxIiwiMTIiLCIwMDAwMTAxIiwikFWNniBQYXlQYXmOY42CmEGMZyIsIiIsIjE1MDAiLCI0NTAwIiwiIg0KIjIwMjYiLCIxMSIsIjMiLCIxMiIsIjUiLCI0MCIsIjAwMDAyMDEiLCJQYXlQYXkgg2CDg4Fbg1ciLCIxMDAwIiwiIiwiMzUwMCIsIiINCiIyMDI2IiwiMTEiLCI1IiwiNyIsIjEyIiwiMzAiLCIwMDAwMTAxIiwikFWNniCCb4JggniCb4JggngiLCIiLCIyMDAwMCIsIjIzNTAwIiwiIg0KIjIwMjYiLCIxMSIsIjUiLCI3IiwiMTMiLCIyIiwiMDAwMDIwMSIsIpBVjZ4ggm+CYIJ4gm+CYIJ4IiwiIiwiODAwMDAiLCIxMDM1MDAiLCIiDQoiMjAyNiIsIjExIiwiNiIsIjEwIiwiMCIsIjAiLCIwMDAwMTAxIiwikFWNniCDhIN9g18gg16DjYNFIiwiIiwiNTAwMCIsIjEwODUwMCIsIoqEguiKqCINCiIyMDI2IiwiMTEiLCI2IiwiMTEiLCIwIiwiMCIsIjAwMDAyMDEiLCKQVY2ejuiQlJe/IiwiMTQ1IiwiIiwiMTA4MzU1IiwiIg0K',
+  'base64',
+);
+
+test('a PayPay Bank statement is known by any statement, and its PayPay money is transfers', async ({ page }) => {
+  await signUp(page);
+  const api = page.request;
+  const account = async (name, kind) => (await (await api.post('/api/accounts', { data: { name, kind } })).json()).id;
+  const bank = await account('PayPay Bank', 'bank');
+  const payPay = await account('PayPay Balance', 'e_money');
+  // The ¥20,000 sent from PayPay, recorded from its notification.
+  const sent = { kind: 'transfer', amount: 20000, account_id: payPay, to_account_id: bank, occurred_at: '2026-11-05T07:12:00+09:00' };
+  expect((await api.post('/api/transactions', { data: sent })).status()).toBe(201);
+
+  // Chosen as any statement, the file goes to PayPay Bank's import.
+  await page.goto('/app/#/settings?section=import');
+  await page.getByLabel('Choose a file').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: payPayBankStatement });
+  await expect(page.getByRole('heading', { name: 'PayPay Bank' })).toBeVisible();
+  await expect(page.getByText(/^7 rows/)).toBeVisible();
+  await expect(page.getByLabel(/^The PayPay Bank account this statement is for/)).toHaveValue(String(bank));
+  await expect(page.getByLabel(/^PayPay balance/)).toHaveValue(String(payPay));
+  const rows = page.getByRole('table', { name: 'Statement rows' });
+  await expect(rows.getByRole('row').filter({ hasText: 'PayPay チャージ' })).toContainText('Transfer: PayPay Bank → PayPay Balance');
+  await expect(rows.getByRole('row').filter({ hasText: '+¥80,000' })).toContainText('Transfer: PayPay Balance → PayPay Bank');
+  // Matched where it went: the bank's side of the transfer.
+  await expect(rows.getByRole('row').filter({ hasText: '+¥20,000' })).toContainText('Already recorded in PayPay Bank');
+  await expect(rows.getByRole('row').filter({ hasText: 'ヤマダ タロウ' })).toContainText('No rule: needs a category');
+  for (const [width, height, name] of [[390, 844, 'phone'], [1280, 900, 'desktop']]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: test.info().outputPath(`paypaybank-review-${name}.png`), fullPage: true });
+  }
+
+  await page.getByRole('button', { name: 'Import 6 rows' }).click();
+  await expect(page.getByText(/^Imported 6 records, skipped 1 already recorded/)).toBeVisible();
+  // Everything from the statement is in PayPay Bank now: it agrees with the bank.
+  await expect(page.getByText(/^Statement balance on .*: ¥108,355\. The account in the app: ¥108,355\. They match\./)).toBeVisible();
 });

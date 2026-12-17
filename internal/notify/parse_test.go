@@ -67,6 +67,8 @@ func TestParse(t *testing.T) {
 			status: "unparsed"},
 		{name: "paypay withdrawal", pkg: pp, title: "PayPay", text: "*****45の 2,000円の出金を受け付けました。\n2026-12-16に処理されます。\n取引番号：02428007234321375236",
 			status: "payment", amount: 2000, currency: "JPY", merchant: "", source: "PayPay"},
+		{name: "paypay charge", pkg: pp, title: "PayPay", text: "PayPay残高を50,000円チャージしました（取引番号：02429040354345066500）",
+			status: "payment", amount: 50000, currency: "JPY", merchant: "", source: "PayPay charge"},
 
 		// Vpass (三井住友カード).
 		{name: "vpass", pkg: vp, title: "ご利用のお知らせ", text: vpassAlert,
@@ -106,6 +108,14 @@ func TestParsePayPayWithdrawal(t *testing.T) {
 	r := Parse(pp, "PayPay", "＊＊＊＊＊45の　2,000円の出金を受け付けました。\n2026-12-16に処理されます。", "JPY")
 	if p := r.Payment; r.Status != "payment" || !p.Transfer || p.To != "*****45" || p.Amount != 2000 || p.Refund {
 		t.Errorf("withdrawal %+v", r)
+	}
+}
+
+// A PayPay charge is a transfer into the PayPay balance from a funding account.
+func TestParsePayPayCharge(t *testing.T) {
+	r := Parse(pp, "PayPay", "PayPay残高を　５０，０００円チャージしました（取引番号：02429040354345066500）", "JPY")
+	if p := r.Payment; r.Status != "payment" || !p.Transfer || p.Source != "PayPay charge" || p.ToSource != "PayPay" || p.To != "" || p.Amount != 50000 || p.Refund {
+		t.Errorf("charge %+v", r)
 	}
 }
 

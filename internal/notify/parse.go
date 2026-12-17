@@ -118,6 +118,9 @@ var (
 	// A withdrawal from the balance to the user's bank account:
 	// "*****45の 2,000円の出金を受け付けました。".
 	payPayWithdrawal = regexp.MustCompile(`^(.+?)の\s*(\d[\d,]*)\s*円の出金を受け付けました`)
+	// A top-up into the PayPay balance:
+	// "PayPay残高を50,000円チャージしました(取引番号:02429040354345066500)".
+	payPayCharge = regexp.MustCompile(`PayPay残高を\s*(\d[\d,]*)\s*円チャージしました`)
 )
 
 // jst is Japan time, which PayPay's times are in. Japan has no daylight saving.
@@ -135,7 +138,9 @@ var jst = time.FixedZone("JST", 9*60*60)
 // 金額:3,477円(22 USD). It is recorded in yen, noting the foreign amount.
 // A withdrawal to the bank is titled PayPay and reads
 // "*****45の 2,000円の出金を受け付けました。": a transfer from the balance
-// to the bank account it names (To).
+// to the bank account it names (To). A charge into the balance reads
+// "PayPay残高を50,000円チャージしました": a transfer from the funding
+// account into the balance (ToSource).
 func payPay(title, text string) Read {
 	all := title + "\n" + text
 	if m := payPayWithdrawal.FindStringSubmatch(text); m != nil {
@@ -143,6 +148,14 @@ func payPay(title, text string) Read {
 		var ok bool
 		if p.Amount, ok = minorUnits(m[2], 0); !ok || p.Amount <= 0 {
 			return Read{Status: "unparsed", Detail: "Couldn't read the amount " + m[2] + "円."}
+		}
+		return Read{Status: "payment", Payment: p}
+	}
+	if m := payPayCharge.FindStringSubmatch(text); m != nil {
+		p := wallet.Payment{Currency: "JPY", Source: "PayPay charge", Transfer: true, ToSource: "PayPay"}
+		var ok bool
+		if p.Amount, ok = minorUnits(m[1], 0); !ok || p.Amount <= 0 {
+			return Read{Status: "unparsed", Detail: "Couldn't read the amount " + m[1] + "円."}
 		}
 		return Read{Status: "payment", Payment: p}
 	}

@@ -127,7 +127,7 @@ class RecordSheetTest {
 
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Payee").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 120f, durationMillis = 120L)
+            swipeDown(startY = centerY, endY = centerY + 60f, durationMillis = 200L)
         }
         // Advance 500ms: well under the 1-2s decay stall if SideEffect deltas were consumed.
         compose.mainClock.advanceTimeBy(500L)
@@ -137,5 +137,37 @@ class RecordSheetTest {
         assertFalse(dismissed)
         val settledTop = compose.onNodeWithText("New record").fetchSemanticsNode().boundsInWindow.top
         assertEquals(initialTop, settledTop, 2f)
+    }
+
+    @Test
+    fun `downward swipe on header dismisses sheet`() {
+        var dismissed = false
+        compose.setContent {
+            WalletTheme {
+                RecordSheet(readyState(), actions(), onDismiss = { dismissed = true })
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("New record").performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + 240f, durationMillis = 200L)
+        }
+        compose.waitForIdle()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun `downward swipe on scrollable body at top dismisses sheet`() {
+        var dismissed = false
+        compose.setContent {
+            WalletTheme {
+                RecordSheet(readyState(), actions(), onDismiss = { dismissed = true })
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Payee").performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + 240f, durationMillis = 200L)
+        }
+        compose.waitForIdle()
+        assertTrue(dismissed)
     }
 }

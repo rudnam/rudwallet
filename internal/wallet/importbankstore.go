@@ -20,7 +20,7 @@ type BankPreview struct {
 	Format BankFormat `json:"format"`
 	File   BankFile   `json:"file"`
 	// Source is set when the file is one RudWallet has its own import for
-	// ("paypay", "mufg", "vpass", "budgetbakers"): import it there.
+	// ("paypay", "mufg", "paypaybank", "vpass", "budgetbakers"): import it there.
 	Source string `json:"source,omitempty"`
 }
 
@@ -82,6 +82,9 @@ func builtIn(data []byte, currency string) string {
 		}
 		if rows, err := readMUFG(data); err == nil && len(rows) > 0 {
 			return SourceMUFG
+		}
+		if rows, err := readPayPayBank(data); err == nil && len(rows) > 0 {
+			return SourcePayPayBank
 		}
 		res = ImportResult{}
 		if rows, err := readVpass(data, &res); err == nil && len(rows) > 0 && len(res.Problems) == 0 {

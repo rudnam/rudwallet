@@ -97,6 +97,7 @@ internal fun ImportReviewDestination(navigation: ImportsNavigation, @Suppress("U
 private fun sourceName(source: ImportSource) = when (source) {
     ImportSource.PayPay -> "PayPay"
     ImportSource.Mufg -> "MUFG"
+    ImportSource.PayPayBank -> stringResource(R.string.feature_imports_paypaybank)
     ImportSource.BudgetBakers -> "BudgetBakers"
     ImportSource.IcCard -> stringResource(R.string.feature_imports_ic_card)
     ImportSource.Vpass -> "Vpass"
@@ -185,7 +186,7 @@ private fun LazyListScope.review(
                 stringResource(
                     when (p.source) {
                         ImportSource.PayPay, ImportSource.Vpass -> R.string.feature_imports_paypay_categories
-                        ImportSource.Mufg -> R.string.feature_imports_mufg_categories
+                        ImportSource.Mufg, ImportSource.PayPayBank -> R.string.feature_imports_mufg_categories
                         ImportSource.BudgetBakers -> R.string.feature_imports_budgetbakers_categories
                         ImportSource.Bank -> R.string.feature_imports_bank_categories
                         ImportSource.IcCard -> R.string.feature_imports_ic_categories
@@ -205,7 +206,7 @@ private fun LazyListScope.review(
                 stringResource(
                     when (p.source) {
                         ImportSource.IcCard -> R.string.feature_imports_card_entries
-                        ImportSource.Mufg -> R.string.feature_imports_statement_rows
+                        ImportSource.Mufg, ImportSource.PayPayBank -> R.string.feature_imports_statement_rows
                         else -> R.string.feature_imports_file_rows
                     },
                 ),
@@ -323,7 +324,7 @@ private fun Intro(p: ImportPreview, wallet: Wallet) {
     val to = p.to?.let { format.date(it) }.orEmpty()
     val text = when (p.source) {
         ImportSource.PayPay, ImportSource.Vpass -> pluralStringResource(R.plurals.feature_imports_payments_range, p.records, p.records, from, to)
-        ImportSource.Mufg -> pluralStringResource(R.plurals.feature_imports_rows_range, p.records, p.records, from, to)
+        ImportSource.Mufg, ImportSource.PayPayBank -> pluralStringResource(R.plurals.feature_imports_rows_range, p.records, p.records, from, to)
         ImportSource.BudgetBakers, ImportSource.Bank -> pluralStringResource(R.plurals.feature_imports_records_range, p.records, p.records, from, to)
         ImportSource.IcCard -> pluralStringResource(R.plurals.feature_imports_entries_range, p.records, p.records, from, to, p.card.orEmpty())
     }
@@ -333,8 +334,8 @@ private fun Intro(p: ImportPreview, wallet: Wallet) {
 /** What a group is: a role's description, or its name in the file. */
 @Composable
 private fun groupLabel(source: ImportSource, key: String): String = when (source) {
-    ImportSource.Mufg -> when (key) {
-        "bank" -> stringResource(R.string.feature_imports_role_bank)
+    ImportSource.Mufg, ImportSource.PayPayBank -> when (key) {
+        "bank" -> stringResource(if (source == ImportSource.PayPayBank) R.string.feature_imports_role_paypaybank else R.string.feature_imports_role_bank)
         "cash" -> stringResource(R.string.feature_imports_role_cash)
         "paypay-card" -> stringResource(R.string.feature_imports_role_paypay_card)
         "smbc-card" -> stringResource(R.string.feature_imports_role_smbc_card)
@@ -679,7 +680,7 @@ private fun ImportBar(stage: ReviewStage.Ready, actions: ReviewActions, navigati
     val label = when {
         p.new == 0 -> stringResource(R.string.feature_imports_import_nothing)
         p.source == ImportSource.PayPay || p.source == ImportSource.Vpass -> pluralStringResource(R.plurals.feature_imports_import_payments, p.new, p.new)
-        p.source == ImportSource.Mufg -> pluralStringResource(R.plurals.feature_imports_import_rows, p.new, p.new)
+        p.source.isStatement -> pluralStringResource(R.plurals.feature_imports_import_rows, p.new, p.new)
         p.source == ImportSource.BudgetBakers || p.source == ImportSource.Bank -> pluralStringResource(R.plurals.feature_imports_import_records, p.new, p.new)
         else -> pluralStringResource(R.plurals.feature_imports_import_entries, p.new, p.new)
     }
