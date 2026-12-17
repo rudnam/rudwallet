@@ -52,7 +52,6 @@ export function RecordsPage({
   // While choosing records: the chosen IDs.
   const [selected, setSelected] = useState<Set<number> | null>(null);
   const hasActiveFilter = !!(account || category !== undefined || tag);
-  const isCurrentMonth = !everyMonth && currentYm === ym(monthStart(new Date()));
 
   const filterKey = p.toString();
   const filter: TransactionFilter = {
@@ -99,6 +98,7 @@ export function RecordsPage({
   }
   const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const currentYm = ym(month);
+  const isCurrentMonth = !everyMonth && currentYm === ym(monthStart(new Date()));
   const nonMonthKey = `${account ?? ''}|${category ?? ''}|${search}|${tag}`;
   const prevStepRef = useRef<{ ym: string; filter: string } | null>(null);
   const stepClass = (() => {
