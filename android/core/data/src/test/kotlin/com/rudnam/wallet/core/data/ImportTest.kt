@@ -76,4 +76,11 @@ class ImportTest {
         assertEquals(ImportSource.Vpass, ImportSource.fromServer("vpass"))
         assertEquals(true, ImportSource.Vpass.previewsChoices)
     }
+
+    @Test
+    fun `a PayPay Bank statement is read as MUFG's is`() {
+        assertEquals(ImportSource.PayPayBank, ImportSource.fromServer("paypaybank"))
+        assertEquals(true, ImportSource.PayPayBank.isStatement)
+        assertEquals(false, ImportSource.PayPayBank.previewsChoices)
+    }
 }

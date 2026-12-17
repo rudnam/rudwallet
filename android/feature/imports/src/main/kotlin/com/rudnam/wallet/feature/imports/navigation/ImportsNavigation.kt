@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * An import's preview, with where each part goes, before anything is
- * recorded: [source] is paypay, mufg, budgetbakers (the file at [uri]) or
+ * recorded: [source] is paypay, mufg, paypaybank, budgetbakers (the file at [uri]) or
  * ic (the card the card page handed over).
  */
 @Serializable data class ImportReviewRoute(val source: String, val uri: String? = null)

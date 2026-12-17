@@ -20,6 +20,7 @@
     <string name="feature_imports_ic_categories">種類ごとにカテゴリを選んでください。次に読み取るときにも使われます。</string>
     <string name="feature_imports_problems">次の行は読み取れないため、取り込みません:</string>
     <string name="feature_imports_role_bank">この明細の三菱UFJ銀行の口座</string>
+    <string name="feature_imports_role_paypaybank">この明細のPayPay銀行の口座</string>
     <string name="feature_imports_role_cash">現金（ATMでの引き出し）</string>
     <string name="feature_imports_role_paypay_card">PayPayカード（毎月の引き落とし）</string>
     <string name="feature_imports_role_smbc_card">三井住友カード（毎月の引き落とし）</string>
@@ -187,6 +188,9 @@
     <string name="feature_imports_sources_intro">ファイルやカードから取り込みます。RudWalletにすでにある記録は飛ばし、どのインポートも取り消せます。</string>
     <string name="feature_imports_paypay_hint">PayPayアプリの取引履歴CSV</string>
     <string name="feature_imports_mufg_hint">三菱UFJダイレクトの入出金明細CSV</string>
+    <string name="feature_imports_paypaybank">PayPay銀行</string>
+    <string name="feature_imports_paypaybank_hint">PayPay銀行の入出金明細CSV</string>
+    <string name="feature_imports_paypaybank_how">PayPay銀行で入出金明細を開き、期間を選んでCSVファイルをダウンロードしてください。PayPayとのお金の移動は振替として記録し、取り込み済みの行や、通知から記録済みの行は飛ばします。</string>
     <string name="feature_imports_vpass_hint">Vpass（三井住友カード）のご利用明細CSV</string>
     <string name="feature_imports_ic_hint">Suica・PASMO・ICOCAなどをスマホの背面にかざす</string>
     <string name="feature_imports_budgetbakers_hint">BudgetBakers WalletのCSVエクスポート</string>

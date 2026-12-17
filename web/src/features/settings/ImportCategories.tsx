@@ -435,6 +435,7 @@ export function FileRows({ rows, localDays = false }: { rows: ImportFileRow[]; l
 const sourceNames: Record<ImportBatch['source'], () => string> = {
   paypay: () => 'PayPay',
   mufg: () => 'MUFG',
+  paypaybank: () => t('PayPay Bank'),
   iccard: () => t('IC card'),
   budgetbakers: () => 'BudgetBakers',
   vpass: () => 'Vpass',
