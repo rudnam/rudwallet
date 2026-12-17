@@ -192,6 +192,83 @@ func TestPayPayWithdrawalNotification(t *testing.T) {
 	}
 }
 
+// A PayPay charge is a transfer into the PayPay balance; once the user puts
+// the funding side in the right account, the next charge uses it too. A
+// same-amount withdrawal right after is not flagged as a duplicate, and an
+// MUFG statement import matches the charge rather than adding it again.
+func TestPayPayChargeNotification(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	balance := newAccount(t, c, "PayPay", "e_money")
+	newAccount(t, c, "Rakuten", "bank")
+	mufg := newAccount(t, c, "MUFG", "bank")
+	payPayBank := newAccount(t, c, "PayPay Bank", "bank")
+	findTx := func(id int64) wallet.Transaction {
+		t.Helper()
+		for _, r := range records(t, c) {
+			if r.ID == id {
+				return r
+			}
+		}
+		t.Fatalf("no record %d", id)
+		return wallet.Transaction{}
+	}
+	charge := func(when time.Time, text string) wallet.Transaction {
+		t.Helper()
+		n := post(t, c, notify.Incoming{Package: payPay, When: when.UnixMilli(), Title: "PayPay", Text: text})[0]
+		if n.Status != "payment" || n.TransactionID == nil {
+			t.Fatalf("notification %+v", n)
+		}
+		return findTx(*n.TransactionID)
+	}
+	t0 := time.Date(2026, 12, 17, 21, 20, 0, 0, time.UTC) // 2026-12-18 06:20 JST
+	first := charge(t0, "PayPay残高を50,000円チャージしました（取引番号：02429040354345066500）")
+	if first.Kind != "transfer" || first.Amount != 50000 || first.ToAccountID == nil || *first.ToAccountID != balance ||
+		first.AccountID == balance || first.SourceLabel != "PayPay charge" || first.Status != "review" || first.CategoryID != nil {
+		t.Fatalf("charge %+v", first)
+	}
+	if code := c.do("PUT", fmt.Sprintf("/api/transactions/%d", first.ID), map[string]any{
+		"kind": "transfer", "amount": first.Amount, "account_id": mufg, "to_account_id": balance,
+		"occurred_at": first.OccurredAt, "payee": first.Payee, "status": "confirmed",
+	}, nil); code != 200 {
+		t.Fatalf("confirm: %d", code)
+	}
+	second := charge(t0.Add(7*time.Minute), "PayPay残高を250,000円チャージしました（取引番号：02429043910577356800）")
+	if second.AccountID != mufg || second.ToAccountID == nil || *second.ToAccountID != balance {
+		t.Errorf("second charge %+v, want %d -> %d", second, mufg, balance)
+	}
+
+	// A same-amount withdrawal right after (MUFG -> PayPay -> PayPay Bank)
+	// must be recorded as its own transfer from PayPay, not set aside.
+	wn := post(t, c, notify.Incoming{Package: payPay, When: t0.Add(24 * time.Minute).UnixMilli(), Title: "PayPay",
+		Text: "*****45の 50,000円の出金を受け付けました。\n2026-12-18に処理されます。\n取引番号：02429044099555360768"})[0]
+	if wn.Status != "payment" || wn.TransactionID == nil {
+		t.Fatalf("withdrawal notification %+v", wn)
+	}
+	w := findTx(*wn.TransactionID)
+	if w.Kind != "transfer" || w.Amount != 50000 || w.AccountID != balance || w.Payee != "*****45" {
+		t.Errorf("withdrawal %+v (payPayBank=%d)", w, payPayBank)
+	}
+
+	// Importing the MUFG statement matches the ¥50,000 charge instead of duplicating it.
+	csv := "日付,摘要,摘要内容,支払い金額,預かり金額,差引残高,メモ,未資金化区分,入払区分\r\n" +
+		`"2026/12/18","口座振替","ＲＴＫ　ペイペイ","50,000","","519,898","","","振替支払い"` + "\r\n"
+	var res wallet.MUFGResult
+	if code := c.do("POST", "/api/import/mufg", map[string]any{
+		"csv": csv,
+		"accounts": []map[string]any{
+			{"name": wallet.MUFGBank, "account_id": mufg},
+			{"name": wallet.MUFGPayPay, "account_id": balance},
+		},
+	}, &res); code != 200 {
+		t.Fatalf("mufg import: %d", code)
+	}
+	if res.Matched != 1 || res.Imported != 0 {
+		t.Errorf("mufg import %+v, want 1 matched and 0 imported", res.ImportResult)
+	}
+}
+
 // A billed PayPay Card payment gives only its date. Notified days later, it
 // is recorded at noon that day; notified the same day, at the notification's
 // time.
