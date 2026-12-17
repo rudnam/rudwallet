@@ -52,6 +52,7 @@ export function RecordsPage({
   // While choosing records: the chosen IDs.
   const [selected, setSelected] = useState<Set<number> | null>(null);
   const hasActiveFilter = !!(account || category !== undefined || tag);
+  const isCurrentMonth = !everyMonth && currentYm === ym(monthStart(new Date()));
 
   const filterKey = p.toString();
   const filter: TransactionFilter = {
@@ -148,7 +149,6 @@ export function RecordsPage({
           )}
         </div>
       </header>
-      {above}
       {everyMonth ? (
         <div className="month-bar">
           <div className="search-scope">
@@ -275,6 +275,7 @@ export function RecordsPage({
         </>
       )}
       <div key={`${currentYm}-${nonMonthKey}`} className={stepClass ? `stack ${stepClass}` : 'stack'}>
+        {isCurrentMonth && above}
         {error && (
           <p role="alert" className="error">
             {error}

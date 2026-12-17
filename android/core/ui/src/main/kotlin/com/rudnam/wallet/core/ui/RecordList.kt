@@ -79,26 +79,6 @@ fun LazyListScope.recordDays(
     }
 }
 
-/** Renders [records] grouped by day in a plain [Column], for use inside animated period transitions. */
-@Composable
-fun RecordDaysColumn(
-    records: List<Transaction>,
-    wallet: Wallet,
-    format: MoneyFormat,
-    onOpen: (Transaction) -> Unit,
-    modifier: Modifier = Modifier,
-    now: Instant = Instant.now(),
-    selected: Set<Long>? = null,
-    onToggle: (Transaction) -> Unit = {},
-    detail: RecordDetail = RecordDetail.Account,
-) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        for (day in records.byDay()) {
-            DayGroup(day, wallet, format, onOpen, now, selected, onToggle, detail)
-        }
-    }
-}
-
 @Composable
 private fun DayGroup(
     day: List<Transaction>,
