@@ -139,8 +139,9 @@ internal fun InsightsScreen(state: InsightsUiState.Ready, actions: InsightsActio
                     },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
+                PeriodStepper(state, format, actions, Modifier.padding(horizontal = 8.dp)) { picking = true }
                 // Stepping to the period before or after matches the bottom-bar tab transition;
-                // another span or account crossfades in place.
+                // the span bar and arrow row stay stationary while the stats below transition.
                 AnimatedContent(
                     targetState = state,
                     contentKey = { it.period to it.accountId },
@@ -161,7 +162,6 @@ internal fun InsightsScreen(state: InsightsUiState.Ready, actions: InsightsActio
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        item(key = "period") { PeriodStepper(pageState, format, actions) { picking = true } }
                         pageState.problem?.let { problem ->
                             item(key = "problem") { Box(Modifier.animateItem()) { Problem(problem, hasFigures = stats != null) } }
                         }
@@ -277,22 +277,34 @@ private fun SpanBar(state: InsightsUiState.Ready, onSetSpan: (Span) -> Unit, mod
 }
 
 @Composable
-private fun PeriodStepper(state: InsightsUiState.Ready, format: MoneyFormat, actions: InsightsActions, onPickRange: () -> Unit) {
+private fun PeriodStepper(
+    state: InsightsUiState.Ready,
+    format: MoneyFormat,
+    actions: InsightsActions,
+    modifier: Modifier = Modifier,
+    onPickRange: () -> Unit,
+) {
     val period = state.period
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { actions.step(-1) }) {
             LineIcon(WalletIcons.back, contentDescription = stringResource(previousLabel(period.span)))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            val title = periodTitle(period, format)
-            if (period.span == Span.Range) {
-                TextButton(onClick = onPickRange) {
-                    LineIcon(WalletIcons.calendar, contentDescription = null, size = 18.dp)
-                    Box(Modifier.width(8.dp))
-                    Text(title, style = MaterialTheme.typography.titleMedium, color = WalletTheme.colors.text)
+            AnimatedContent(
+                targetState = period,
+                transitionSpec = { stepTransform(0) },
+                label = "insights-period-title",
+            ) { p ->
+                val title = periodTitle(p, format)
+                if (p.span == Span.Range) {
+                    TextButton(onClick = onPickRange) {
+                        LineIcon(WalletIcons.calendar, contentDescription = null, size = 18.dp)
+                        Box(Modifier.width(8.dp))
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = WalletTheme.colors.text)
+                    }
+                } else {
+                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 }
-            } else {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             }
         }
         IconButton(onClick = { actions.step(1) }, enabled = !state.atLatest) {

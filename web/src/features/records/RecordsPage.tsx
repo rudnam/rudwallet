@@ -1,7 +1,7 @@
 // All records, a month at a time, with filters; a search, or a tag, looks
 // through every month. Records can be chosen to delete, categorise, move or
 // tag many at once.
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { categoryPath } from '../../categories';
 import { api, errorMessage, type BulkChange, type CategoryKind, type Tag, type Transaction, type TransactionFilter } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
@@ -97,6 +97,18 @@ export function RecordsPage({
     navigate('records', next);
   }
   const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const currentYm = ym(month);
+  const nonMonthKey = `${account ?? ''}|${category ?? ''}|${search}|${tag}`;
+  const prevStepRef = useRef<{ ym: string; filter: string } | null>(null);
+  const stepClass = (() => {
+    const prev = prevStepRef.current;
+    if (!prev || (prev.ym === currentYm && prev.filter === nonMonthKey)) return '';
+    if (prev.filter === nonMonthKey) return currentYm > prev.ym ? 'step-in-right' : 'step-in-left';
+    return 'step-in-fade';
+  })();
+  useEffect(() => {
+    prevStepRef.current = { ym: currentYm, filter: nonMonthKey };
+  }, [currentYm, nonMonthKey]);
 
   const confirmed = (records ?? []).filter((t) => t.status === 'confirmed');
   const shown = records && hideReview ? records.filter((t) => t.status !== 'review') : records;
@@ -173,7 +185,7 @@ export function RecordsPage({
             <button type="button" className="link" aria-label={t('Previous month')} onClick={() => set({ month: ym(addMonths(month, -1)) })}>
               ‹
             </button>
-            <strong>{formatMonth(month)}</strong>
+            <strong key={currentYm} className="step-in-fade">{formatMonth(month)}</strong>
             <button type="button" className="link" aria-label={t('Next month')} onClick={() => set({ month: ym(addMonths(month, 1)) })}>
               ›
             </button>
@@ -261,44 +273,46 @@ export function RecordsPage({
           )}
         </>
       )}
-      {above}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {shown === null ? (
-        <p className="muted">{t('Loading…')}</p>
-      ) : shown.length === 0 ? (
-        <div className="card stack empty">
-          <p className="muted">{t('No records match.')}</p>
-        </div>
-      ) : (
-        <>
-          {(records?.length ?? 0) >= maxRecords && (
-            <p className="muted small">{t('Showing the newest {n} matches. Add words or a filter to narrow the search.', { n: maxRecords.toLocaleString() })}</p>
-          )}
-          {selected && (
-            <BulkBar
+      <div key={`${currentYm}-${nonMonthKey}`} className={stepClass ? `stack ${stepClass}` : 'stack'}>
+        {above}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {shown === null ? (
+          <p className="muted">{t('Loading…')}</p>
+        ) : shown.length === 0 ? (
+          <div className="card stack empty">
+            <p className="muted">{t('No records match.')}</p>
+          </div>
+        ) : (
+          <>
+            {(records?.length ?? 0) >= maxRecords && (
+              <p className="muted small">{t('Showing the newest {n} matches. Add words or a filter to narrow the search.', { n: maxRecords.toLocaleString() })}</p>
+            )}
+            {selected && (
+              <BulkBar
+                records={shown}
+                tags={tags}
+                selected={selected}
+                onSelect={setSelected}
+                onChanged={reload}
+              />
+            )}
+            <TransactionList
               records={shown}
-              tags={tags}
-              selected={selected}
-              onSelect={setSelected}
-              onChanged={reload}
+              onOpen={setOpen}
+              selected={selected ?? undefined}
+              onToggle={(t) => {
+                const next = new Set(selected);
+                if (!next.delete(t.id)) next.add(t.id);
+                setSelected(next);
+              }}
             />
-          )}
-          <TransactionList
-            records={shown}
-            onOpen={setOpen}
-            selected={selected ?? undefined}
-            onToggle={(t) => {
-              const next = new Set(selected);
-              if (!next.delete(t.id)) next.add(t.id);
-              setSelected(next);
-            }}
-          />
-        </>
-      )}
+          </>
+        )}
+      </div>
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
     </section>
   );
