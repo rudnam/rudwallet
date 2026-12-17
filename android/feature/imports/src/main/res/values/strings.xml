@@ -21,6 +21,7 @@
     <string name="feature_imports_ic_categories">Choose a category for each kind of entry. It is remembered for the next time you read a card.</string>
     <string name="feature_imports_problems">These rows can’t be read and will be left out:</string>
     <string name="feature_imports_role_bank">The MUFG account this statement is for</string>
+    <string name="feature_imports_role_paypaybank">The PayPay Bank account this statement is for</string>
     <string name="feature_imports_role_cash">Cash (ATM withdrawals)</string>
     <string name="feature_imports_role_paypay_card">PayPay Card (monthly payment)</string>
     <string name="feature_imports_role_smbc_card">SMBC card (monthly payment)</string>
@@ -216,6 +217,9 @@
     <string name="feature_imports_sources_intro">Import from a file or a card. What’s already in RudWallet is skipped, and you can undo any import.</string>
     <string name="feature_imports_paypay_hint">取引履歴 (transaction history) CSV from the PayPay app</string>
     <string name="feature_imports_mufg_hint">入出金明細 CSV from 三菱UFJダイレクト</string>
+    <string name="feature_imports_paypaybank">PayPay Bank</string>
+    <string name="feature_imports_paypaybank_hint">入出金明細 CSV from PayPay銀行</string>
+    <string name="feature_imports_paypaybank_how">In PayPay銀行, open 入出金明細, pick the period, and download the CSV file. Money to and from PayPay is recorded as transfers, and rows already imported, or already recorded from notifications, are skipped.</string>
     <string name="feature_imports_vpass_hint">ご利用明細 (statement) CSV from Vpass (三井住友カード)</string>
     <string name="feature_imports_ic_hint">Suica, PASMO, ICOCA… held to the back of the phone</string>
     <string name="feature_imports_budgetbakers_hint">CSV export from BudgetBakers’ Wallet</string>

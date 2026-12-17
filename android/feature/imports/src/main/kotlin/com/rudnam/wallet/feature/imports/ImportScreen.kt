@@ -198,12 +198,13 @@ internal fun ImportScreen(
     val allSources = listOf(
         Triple(ImportSource.PayPay, R.string.feature_imports_paypay_hint, R.string.feature_imports_paypay_how),
         Triple(ImportSource.Mufg, R.string.feature_imports_mufg_hint, R.string.feature_imports_mufg_how),
+        Triple(ImportSource.PayPayBank, R.string.feature_imports_paypaybank_hint, R.string.feature_imports_paypaybank_how),
         Triple(ImportSource.Vpass, R.string.feature_imports_vpass_hint, R.string.feature_imports_vpass_how),
         Triple(ImportSource.IcCard, R.string.feature_imports_ic_hint, R.string.feature_imports_ic_how),
         Triple(ImportSource.Bank, R.string.feature_imports_bank_hint, R.string.feature_imports_bank_how),
         Triple(ImportSource.BudgetBakers, R.string.feature_imports_budgetbakers_hint, R.string.feature_imports_budgetbakers_how),
     )
-    // PayPay, MUFG, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
+    // PayPay, MUFG, PayPay Bank, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
     val japanOnly = wallet != null && wallet.settings.currency != "JPY"
     val sources = if (japanOnly) allSources.filter { it.first == ImportSource.BudgetBakers || it.first == ImportSource.Bank } else allSources
     val q = query.trim()
@@ -301,6 +302,7 @@ internal fun ImportScreen(
 private fun sourceLabel(source: ImportSource) = when (source) {
     ImportSource.PayPay -> "PayPay"
     ImportSource.Mufg -> "MUFG"
+    ImportSource.PayPayBank -> stringResource(R.string.feature_imports_paypaybank)
     ImportSource.BudgetBakers -> "BudgetBakers"
     ImportSource.IcCard -> stringResource(R.string.feature_imports_ic_card)
     ImportSource.Vpass -> "Vpass"

@@ -211,7 +211,7 @@ interface WalletNetworkDataSource {
 
     /**
      * What an import file holds, and where each part is suggested to go
-     * ([source]: paypay, mufg or budgetbakers). [tzOffset]: the phone's
+     * ([source]: paypay, mufg, paypaybank or budgetbakers). [tzOffset]: the phone's
      * offset from UTC in minutes, west positive (BudgetBakers' times have none).
      */
     suspend fun previewImport(source: String, csv: String, tzOffset: Int): NetworkImportPreview

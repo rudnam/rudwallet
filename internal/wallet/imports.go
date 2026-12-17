@@ -15,6 +15,7 @@ import (
 const (
 	SourcePayPay       = "paypay"
 	SourceMUFG         = "mufg"
+	SourcePayPayBank   = "paypaybank"
 	SourceICCard       = "iccard"
 	SourceBudgetBakers = "budgetbakers"
 	SourceVpass        = "vpass"

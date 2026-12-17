@@ -45,6 +45,33 @@ import (
 // and the category for each payer or payee in payee_rules under the same
 // prefix.
 
+// statementBank is a bank whose statement lists each movement of money with
+// the balance after it, read by rules that know the bank's wording: MUFG's
+// (here) and PayPay Bank's (importpaypaybank.go). Reading and classifying
+// rows is the bank's own; matching them to records, the accounts for each
+// role, the payees' categories, the balance check and what is remembered
+// are shared, and so are the preview's and the result's shapes (MUFGPreview,
+// MUFGResult), so one screen shows either bank's file.
+type statementBank struct {
+	source     string // import_batches.source
+	name       string // the bank, in messages
+	keyPrefix  string // starts each imported row's import_key
+	rulePrefix string // marks what its imports remember in source_rules and payee_rules
+	// roles are the accounts its statements move money between, MUFGBank first.
+	roles []string
+	// bankName names a new account for the bank; bankWords are words the
+	// user's own account for it may have in its name.
+	bankName  string
+	bankWords []string
+	read      func([]byte) ([]mufgRow, error)
+	classify  func(mufgRow) mufgRecord
+}
+
+var statementMUFG = statementBank{
+	source: SourceMUFG, name: "MUFG", keyPrefix: mufgKeyPrefix, rulePrefix: mufgRulePrefix, roles: mufgRoles,
+	bankName: "MUFG", bankWords: []string{"MUFG", "三菱UFJ", "UFJ"}, read: readMUFG, classify: classifyMUFG,
+}
+
 // mufgRulePrefix marks what an MUFG import remembers in source_rules
 // (account for a role) and payee_rules (category for a payee), apart from
 // what payments teach the app.
@@ -67,11 +94,14 @@ var mufgRoles = []string{MUFGBank, MUFGCash, MUFGPayPayCard, MUFGSMBCCard, MUFGP
 
 var mufgHeader = []string{"日付", "摘要", "摘要内容", "支払い金額", "預かり金額", "差引残高"}
 
-// mufgRow is one row of the statement.
+// mufgRow is one row of a statement (MUFG's, or another statementBank's).
 type mufgRow struct {
-	line            int
-	day             time.Time // midnight, Japan time
-	summary, detail string    // 摘要 and 摘要内容 as written, trimmed
+	line int
+	day  time.Time // midnight, Japan time
+	// at is when its record happened: the day at noon for MUFG, which gives
+	// no time, or the time the bank gives.
+	at              time.Time
+	summary, detail string // 摘要 and 摘要内容 as written, trimmed
 	memo            string
 	out, in         int64
 	balance         int64
@@ -214,7 +244,7 @@ func readMUFG(data []byte) ([]mufgRow, error) {
 		if err != nil {
 			return nil, invalid("line %d: date %q not understood", line, get(rec, "日付"))
 		}
-		row := mufgRow{line: line, day: day, summary: get(rec, "摘要"), detail: get(rec, "摘要内容"), memo: get(rec, "メモ")}
+		row := mufgRow{line: line, day: day, at: day.Add(12 * time.Hour), summary: get(rec, "摘要"), detail: get(rec, "摘要内容"), memo: get(rec, "メモ")}
 		var errs [3]error
 		row.out, errs[0] = yen(width.Fold.String(get(rec, "支払い金額")))
 		row.in, errs[1] = yen(width.Fold.String(get(rec, "預かり金額")))
@@ -365,19 +395,19 @@ type MUFGResult struct {
 	Balance MUFGBalance `json:"balance"`
 }
 
-// PreviewMUFG reads a statement and shows how each row would be recorded,
-// with the accounts and categories suggested. Nothing is saved.
-func (s *Store) PreviewMUFG(ctx context.Context, userID int64, data []byte) (MUFGPreview, error) {
+// previewStatement reads a bank's statement and shows how each row would be
+// recorded, with the accounts and categories suggested. Nothing is saved.
+func (s *Store) previewStatement(ctx context.Context, userID int64, b statementBank, data []byte) (MUFGPreview, error) {
 	p := MUFGPreview{Accounts: []MUFGAccount{}, Categories: []ImportCategory{}, Rows: []MUFGRow{}}
-	rows, err := s.readMUFGFor(ctx, userID, data)
+	rows, err := s.readStatementFor(ctx, userID, b, data)
 	if err != nil {
 		return p, err
 	}
 	recs := make([]mufgRecord, len(rows))
 	for i, r := range rows {
-		recs[i] = classifyMUFG(r)
+		recs[i] = b.classify(r)
 	}
-	if p.Accounts, err = s.mufgAccounts(ctx, userID, recs); err != nil {
+	if p.Accounts, err = s.mufgAccounts(ctx, userID, b, recs); err != nil {
 		return p, err
 	}
 	account := map[string]*int64{}
@@ -388,7 +418,7 @@ func (s *Store) PreviewMUFG(ctx context.Context, userID int64, data []byte) (MUF
 	if err != nil {
 		return p, err
 	}
-	learned, err := s.mufgPayeeRules(ctx, userID)
+	learned, err := s.mufgPayeeRules(ctx, userID, b.rulePrefix)
 	if err != nil {
 		return p, err
 	}
@@ -399,7 +429,7 @@ func (s *Store) PreviewMUFG(ctx context.Context, userID int64, data []byte) (MUF
 		return p, err
 	}
 	defer tx.Rollback()
-	m, err := newMUFGMatcher(ctx, tx, userID, rows)
+	m, err := newMUFGMatcher(ctx, tx, userID, b.keyPrefix, rows)
 	if err != nil {
 		return p, err
 	}
@@ -512,12 +542,12 @@ type mufgMatcher struct {
 	*importDedup
 }
 
-func newMUFGMatcher(ctx context.Context, tx *sql.Tx, userID int64, rows []mufgRow) (mufgMatcher, error) {
+func newMUFGMatcher(ctx context.Context, tx *sql.Tx, userID int64, keyPrefix string, rows []mufgRow) (mufgMatcher, error) {
 	keys := make([]string, len(rows))
 	for i, r := range rows {
 		keys[i] = r.key
 	}
-	d, err := newImportDedup(ctx, tx, userID, mufgKeyPrefix, keys)
+	d, err := newImportDedup(ctx, tx, userID, keyPrefix, keys)
 	return mufgMatcher{d}, err
 }
 
@@ -525,7 +555,7 @@ func newMUFGMatcher(ctx context.Context, tx *sql.Tx, userID int64, rows []mufgRo
 // category. bank is the bank's account and other the counterpart's (0 for
 // one the import creates).
 func mufgTransaction(r mufgRow, rec mufgRecord, bank, other int64) Transaction {
-	t := Transaction{Kind: rec.kind, Amount: r.out + r.in, AccountID: bank, OccurredAt: r.day.Add(12 * time.Hour), Note: mufgNote(r)}
+	t := Transaction{Kind: rec.kind, Amount: r.out + r.in, AccountID: bank, OccurredAt: r.at, Note: mufgNote(r)}
 	if rec.kind == "transfer" {
 		from, to := bank, other
 		if r.in > 0 {
@@ -568,26 +598,26 @@ func (m *mufgMatcher) status(out *MUFGRow, r mufgRow, rec mufgRecord, bank int64
 	q := `SELECT id, account_id FROM transactions
 		WHERE user_id = $1 AND kind = $2 AND amount = $3
 		  AND occurred_at >= $4::timestamptz - interval '1 day' AND occurred_at < $4::timestamptz + interval '2 days'
-		  AND (import_key IS NULL OR import_key NOT LIKE 'mufg:%')
-		  AND NOT (id = ANY($5::bigint[]))`
-	args := []any{m.userID, rec.kind, r.out + r.in, r.day, m.takenArray()}
+		  AND (import_key IS NULL OR import_key NOT LIKE $5 || '%')
+		  AND NOT (id = ANY($6::bigint[]))`
+	args := []any{m.userID, rec.kind, r.out + r.in, r.day, m.prefix, m.takenArray(), r.at}
 	switch {
 	case rec.kind != "transfer":
 		if bank == 0 {
 			return nil
 		}
-		q += ` AND account_id = $6`
+		q += ` AND account_id = $8`
 		args = append(args, bank)
 	case other == nil:
 		return nil
 	case r.out > 0:
-		q += ` AND to_account_id = $6`
+		q += ` AND to_account_id = $8`
 		args = append(args, *other)
 	default:
-		q += ` AND account_id = $6`
+		q += ` AND account_id = $8`
 		args = append(args, *other)
 	}
-	q += ` ORDER BY abs(extract(epoch FROM occurred_at - ($4::timestamptz + interval '12 hours'))), id LIMIT 1`
+	q += ` ORDER BY abs(extract(epoch FROM occurred_at - $7::timestamptz)), id LIMIT 1`
 	var id, acct int64
 	err := m.tx.QueryRowContext(m.ctx, q, args...).Scan(&id, &acct)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -660,7 +690,7 @@ func mufgBalance(ctx context.Context, tx *sql.Tx, userID int64, bank *int64, row
 // mufgAccounts suggests an account for each role in the statement: the one
 // chosen last time, else the user's account that fits by kind and name,
 // else a new one.
-func (s *Store) mufgAccounts(ctx context.Context, userID int64, recs []mufgRecord) ([]MUFGAccount, error) {
+func (s *Store) mufgAccounts(ctx context.Context, userID int64, b statementBank, recs []mufgRecord) ([]MUFGAccount, error) {
 	counts := map[string]int{MUFGBank: len(recs)}
 	for _, r := range recs {
 		if r.role != "" {
@@ -673,7 +703,7 @@ func (s *Store) mufgAccounts(ctx context.Context, userID int64, recs []mufgRecor
 	}
 	learned := map[string]int64{}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT source, account_id FROM source_rules WHERE user_id = $1 AND source LIKE $2 || '%'`, userID, mufgRulePrefix)
+		`SELECT source, account_id FROM source_rules WHERE user_id = $1 AND source LIKE $2 || '%'`, userID, b.rulePrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -684,7 +714,7 @@ func (s *Store) mufgAccounts(ctx context.Context, userID int64, recs []mufgRecor
 		if err := rows.Scan(&src, &id); err != nil {
 			return nil, err
 		}
-		learned[strings.TrimPrefix(src, mufgRulePrefix)] = id
+		learned[strings.TrimPrefix(src, b.rulePrefix)] = id
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -705,7 +735,7 @@ func (s *Store) mufgAccounts(ctx context.Context, userID int64, recs []mufgRecor
 		return ids
 	}
 	out := []MUFGAccount{}
-	for _, role := range mufgRoles {
+	for _, role := range b.roles {
 		if counts[role] == 0 {
 			continue
 		}
@@ -713,8 +743,8 @@ func (s *Store) mufgAccounts(ctx context.Context, userID int64, recs []mufgRecor
 		var found []int64
 		switch role {
 		case MUFGBank:
-			a.NewName, a.NewKind = "MUFG", "bank"
-			found = like("bank", "MUFG", "三菱UFJ", "UFJ")
+			a.NewName, a.NewKind = b.bankName, "bank"
+			found = like("bank", b.bankWords...)
 		case MUFGCash:
 			a.NewName, a.NewKind = "Cash", "cash"
 			found = like("cash")
@@ -743,12 +773,12 @@ func (s *Store) mufgAccounts(ctx context.Context, userID int64, recs []mufgRecor
 	return out, nil
 }
 
-// mufgPayeeRules are the categories chosen for payees in earlier imports,
-// by PayeeKey.
-func (s *Store) mufgPayeeRules(ctx context.Context, userID int64) (map[string]int64, error) {
+// mufgPayeeRules are the categories chosen for payees in earlier imports of
+// a bank's statements (whose rulePrefix this is), by PayeeKey.
+func (s *Store) mufgPayeeRules(ctx context.Context, userID int64, rulePrefix string) (map[string]int64, error) {
 	out := map[string]int64{}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT payee_key, category_id FROM payee_rules WHERE user_id = $1 AND payee_key LIKE $2 || '%'`, userID, mufgRulePrefix)
+		`SELECT payee_key, category_id FROM payee_rules WHERE user_id = $1 AND payee_key LIKE $2 || '%'`, userID, rulePrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -759,25 +789,25 @@ func (s *Store) mufgPayeeRules(ctx context.Context, userID int64) (map[string]in
 		if err := rows.Scan(&key, &id); err != nil {
 			return nil, err
 		}
-		out[strings.TrimPrefix(key, mufgRulePrefix)] = id
+		out[strings.TrimPrefix(key, rulePrefix)] = id
 	}
 	return out, rows.Err()
 }
 
-func (s *Store) readMUFGFor(ctx context.Context, userID int64, data []byte) ([]mufgRow, error) {
+func (s *Store) readStatementFor(ctx context.Context, userID int64, b statementBank, data []byte) ([]mufgRow, error) {
 	st, err := s.Settings(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	if st.Currency != "JPY" {
-		return nil, invalid("MUFG amounts are in yen, and your main currency is %s", st.Currency)
+		return nil, invalid("%s amounts are in yen, and your main currency is %s", b.name, st.Currency)
 	}
-	return readMUFG(data)
+	return b.read(data)
 }
 
 // ---------- Import ----------
 
-// ImportMUFG records a statement. accounts maps a role to the account for
+// importStatement records a bank's statement. accounts maps a role to the account for
 // it; one with a NewName goes to the account by that name (created if
 // new), and a role left out, or mapped to 0, gets the suggested account (created
 // if new). categories (groups from PreviewMUFG) give expenses and income a
@@ -795,17 +825,17 @@ func (s *Store) readMUFGFor(ctx context.Context, userID int64, data []byte) ([]m
 // recorded in another account (MUFGBalance.Misplaced): those stay a
 // difference to fix by moving them, rather than being hidden in the
 // starting balance, which would be wrong once they're moved.
-func (s *Store) ImportMUFG(ctx context.Context, userID int64, data []byte, accounts map[string]AccountPick, categories []CategoryChoice, matchBalance bool) (MUFGResult, error) {
+func (s *Store) importStatement(ctx context.Context, userID int64, b statementBank, data []byte, accounts map[string]AccountPick, categories []CategoryChoice, matchBalance bool) (MUFGResult, error) {
 	res := MUFGResult{ImportResult: ImportResult{Problems: []string{}}, Rows: []MUFGRow{}}
-	rows, err := s.readMUFGFor(ctx, userID, data)
+	rows, err := s.readStatementFor(ctx, userID, b, data)
 	if err != nil {
 		return res, err
 	}
 	recs := make([]mufgRecord, len(rows))
 	for i, r := range rows {
-		recs[i] = classifyMUFG(r)
+		recs[i] = b.classify(r)
 	}
-	suggested, err := s.mufgAccounts(ctx, userID, recs)
+	suggested, err := s.mufgAccounts(ctx, userID, b, recs)
 	if err != nil {
 		return res, err
 	}
@@ -854,12 +884,12 @@ func (s *Store) ImportMUFG(ctx context.Context, userID int64, data []byte, accou
 	}
 	for role, id := range account {
 		if role != MUFGBank && id == account[MUFGBank] {
-			return res, invalid("the bank account and the account for %s must be different", MUFGRoleLabel(role))
+			return res, invalid("the bank account and the account for %s must be different", b.roleLabel(role))
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO source_rules (user_id, source, account_id) VALUES ($1, $2, $3)
 			 ON CONFLICT (user_id, source) DO UPDATE SET account_id = EXCLUDED.account_id`,
-			userID, mufgRulePrefix+role, id); err != nil {
+			userID, b.rulePrefix+role, id); err != nil {
 			return res, err
 		}
 	}
@@ -868,7 +898,7 @@ func (s *Store) ImportMUFG(ctx context.Context, userID int64, data []byte, accou
 	if err != nil {
 		return res, err
 	}
-	learned, err := s.mufgPayeeRules(ctx, userID)
+	learned, err := s.mufgPayeeRules(ctx, userID, b.rulePrefix)
 	if err != nil {
 		return res, err
 	}
@@ -890,7 +920,7 @@ func (s *Store) ImportMUFG(ctx context.Context, userID int64, data []byte, accou
 				return nil, err
 			}
 			// Remember the choice for this payee, or forget one undone.
-			key := mufgRulePrefix + PayeeKey(rec.group)
+			key := b.rulePrefix + PayeeKey(rec.group)
 			if id != nil {
 				_, err = tx.ExecContext(ctx,
 					`INSERT INTO payee_rules (user_id, payee_key, category_id) VALUES ($1, $2, $3)
@@ -911,11 +941,11 @@ func (s *Store) ImportMUFG(ctx context.Context, userID int64, data []byte, accou
 		return id, nil
 	}
 
-	m, err := newMUFGMatcher(ctx, tx, userID, rows)
+	m, err := newMUFGMatcher(ctx, tx, userID, b.keyPrefix, rows)
 	if err != nil {
 		return res, err
 	}
-	run := &importRun{importDedup: m.importDedup, source: SourceMUFG}
+	run := &importRun{importDedup: m.importDedup, source: b.source}
 	for i, r := range rows {
 		rec := recs[i]
 		out := describeMUFG(r, rec)
@@ -923,7 +953,7 @@ func (s *Store) ImportMUFG(ctx context.Context, userID int64, data []byte, accou
 		if err := m.status(&out, r, rec, account[MUFGBank], &other); err != nil {
 			return res, err
 		}
-		run.period(r.day.Add(12 * time.Hour))
+		run.period(r.at)
 		res.Rows = append(res.Rows, out)
 		switch out.Status {
 		case "imported":
@@ -976,10 +1006,12 @@ func mufgNote(r mufgRow) string {
 	return clip(strings.Join(parts, " · "), maxText)
 }
 
-// MUFGRoleLabel names a role for messages.
-func MUFGRoleLabel(role string) string {
+// roleLabel names a role for messages.
+func (b statementBank) roleLabel(role string) string {
+	if role == MUFGBank {
+		return "the " + b.name + " account"
+	}
 	return map[string]string{
-		MUFGBank: "the MUFG account", MUFGCash: "cash", MUFGPayPayCard: "PayPay Card",
-		MUFGSMBCCard: "SMBC card", MUFGPayPay: "PayPay balance",
+		MUFGCash: "cash", MUFGPayPayCard: "PayPay Card", MUFGSMBCCard: "SMBC card", MUFGPayPay: "PayPay balance",
 	}[role]
 }

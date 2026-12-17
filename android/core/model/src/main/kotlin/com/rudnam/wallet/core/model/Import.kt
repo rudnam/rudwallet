@@ -6,6 +6,9 @@ import java.time.LocalDate
 enum class ImportSource(val key: String) {
     PayPay("paypay"),
     Mufg("mufg"),
+
+    /** A PayPay Bank statement, which the server answers as it does MUFG's: its rows, with a role for each account. */
+    PayPayBank("paypaybank"),
     BudgetBakers("budgetbakers"),
     IcCard("ic"),
 
@@ -15,6 +18,9 @@ enum class ImportSource(val key: String) {
     /** Any bank's or card's file, read by a [BankFormat] the user checks (or shows) once. */
     Bank("bank"),
     ;
+
+    /** A bank's statement read row by row, with the balance after each (MUFG's shape). */
+    val isStatement get() = this == Mufg || this == PayPayBank
 
     /** Its preview takes the choices, and is the import run and rolled back (PayPay's shape). */
     val previewsChoices get() = this == PayPay || this == BudgetBakers || this == Vpass || this == Bank

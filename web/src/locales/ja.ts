@@ -626,8 +626,8 @@ export const ja = {
   // Settings › Currency
   'Main currency': 'メインの通貨',
   'Google Wallet payments become records by themselves.': 'Googleウォレットでの支払いが自動で記録になります。',
-  'PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.':
-    'PayPay・MUFG・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。',
+  'PayPay, MUFG, PayPay Bank, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.':
+    'PayPay・MUFG・PayPay銀行・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。',
   'Welcome to RudWallet': 'RudWalletへようこそ',
   'Which currency do you use?': 'どの通貨を使いますか？',
   'One quick question, and your wallet is ready.': 'ひとつだけ質問です。すぐにウォレットの準備ができます。',
@@ -680,7 +680,7 @@ export const ja = {
   'Import the rest': '残りを取り込む',
   // What an import does, undoing it, and the recent imports
   'Any statement': 'どの明細でも',
-  'Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.': 'PayPay、MUFG、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。',
+  'Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.': 'PayPay、MUFG、PayPay銀行、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。',
   'Choose a file': 'ファイルを選ぶ',
   'Paste': '貼り付け',
   'The file’s rows': 'ファイルの行',
@@ -721,6 +721,7 @@ export const ja = {
   'Show amounts': '金額を表示',
   '取引履歴 (transaction history) CSV from the PayPay app': 'PayPayアプリの取引履歴CSV',
   '入出金明細 CSV from 三菱UFJダイレクト': '三菱UFJダイレクトの入出金明細CSV',
+  '入出金明細 CSV from PayPay銀行': 'PayPay銀行の入出金明細CSV',
   'ご利用明細 (statement) CSV from Vpass (三井住友カード)': 'Vpass（三井住友カード）のご利用明細CSV',
   'Suica, PASMO, ICOCA… held to the back of the phone': 'Suica・PASMO・ICOCAなどをスマホの背面にかざす',
   "CSV export from BudgetBakers' Wallet": 'BudgetBakers WalletのCSVエクスポート',
@@ -754,6 +755,12 @@ export const ja = {
   'In 三菱UFJダイレクト, open 入出金明細, pick the period, and download the CSV file. Rows already imported, or already recorded from notifications, are skipped.':
     '三菱UFJダイレクトで入出金明細を開き、期間を選んでCSVファイルをダウンロードしてください。取り込み済みの行や、通知から記録済みの行は飛ばします。',
   'MUFG CSV file': '三菱UFJ銀行のCSVファイル',
+  // PayPay Bank statement import
+  'PayPay Bank': 'PayPay銀行',
+  'The PayPay Bank account this statement is for': 'この明細のPayPay銀行の口座',
+  'In PayPay銀行, open 入出金明細, pick the period, and download the CSV file. Money to and from PayPay is recorded as transfers, and rows already imported, or already recorded from notifications, are skipped.':
+    'PayPay銀行で入出金明細を開き、期間を選んでCSVファイルをダウンロードしてください。PayPayとのお金の移動は振替として記録し、取り込み済みの行や、通知から記録済みの行は飛ばします。',
+  'PayPay Bank CSV file': 'PayPay銀行のCSVファイル',
   '{n} row, {from} to {to}. Choose the accounts:': '{n}行（{from}〜{to}）。口座を選んでください:',
   '{n} rows, {from} to {to}. Choose the accounts:': '{n}行（{from}〜{to}）。口座を選んでください:',
   'Also looks like this account: {names}': 'この口座に似た口座もあります: {names}',

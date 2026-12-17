@@ -3,7 +3,7 @@
 // categories, currency, and import.
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../categories';
-import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type MUFGBalance, skipAccount } from '../../api';
+import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type StatementBank, type MUFGBalance, skipAccount } from '../../api';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
 import { amountInput, currencyOptions, parseAmount } from '../../money';
@@ -106,7 +106,7 @@ export function SettingsPage({
     accounts: tn(active, '{n} account', '{n} accounts'),
     categories: tn(w.categories.length, '{n} category', '{n} categories'),
     general: w.settings.currency,
-    import: 'PayPay, MUFG, Vpass, BudgetBakers',
+    import: 'PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers',
     widgets: 'Android',
     language: languages.find((l) => l.code === language())!.name,
     appearance: t(appearanceNames[appearance]),
@@ -917,7 +917,13 @@ const importSources: ImportSourceEntry[] = [
     id: 'mufg',
     name: 'MUFG',
     hint: '入出金明細 CSV from 三菱UFJダイレクト',
-    render: (_, initial) => <MUFGImport initial={initial} />,
+    render: (_, initial) => <StatementImport source={mufgStatement} initial={initial} />,
+  },
+  {
+    id: 'paypaybank',
+    name: () => t('PayPay Bank'),
+    hint: '入出金明細 CSV from PayPay銀行',
+    render: (_, initial) => <StatementImport source={payPayBankStatement} initial={initial} />,
   },
   {
     id: 'vpass',
@@ -955,7 +961,7 @@ function Import() {
     setHanded(text ? { text, key: Date.now() } : null);
   };
   const [query, setQuery] = useState('');
-  // PayPay, MUFG, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
+  // PayPay, MUFG, PayPay Bank, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
   const japanOnly = w.settings.currency !== 'JPY';
   const sources = japanOnly ? importSources.filter((s) => s.id === 'budgetbakers' || s.id === 'bank') : importSources;
   const selected = sources.find((s) => s.id === active);
@@ -1016,7 +1022,7 @@ function Import() {
       </div>
       {japanOnly && (
         <p className="muted small">
-          {t('PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.')}
+          {t('PayPay, MUFG, PayPay Bank, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.')}
         </p>
       )}
       <RecentImports />
@@ -1091,7 +1097,7 @@ function AnyStatement({ onText }: { onText: (text: string) => void }) {
   return (
     <div className="card stack">
       <h2>{t('Any statement')}</h2>
-      <p className="small muted">{t('Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.')}</p>
+      <p className="small muted">{t('Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.')}</p>
       <div className="row wrap">
         <input
           type="file"
@@ -1304,9 +1310,8 @@ function PaymentsImport({ source, initial }: { source: PaymentsFile; initial?: s
   );
 }
 
-/** What each role in an MUFG statement is, for its account picker. */
-const mufgRoles: Record<MUFGRole, Key> = {
-  bank: 'The MUFG account this statement is for',
+/** What each role in a statement is, for its account picker; the bank's own is the StatementSource's. */
+const statementRoles: Record<Exclude<MUFGRole, 'bank'>, Key> = {
   cash: 'Cash (ATM withdrawals)',
   'paypay-card': 'PayPay Card (monthly payment)',
   'smbc-card': 'SMBC card (monthly payment)',
@@ -1357,13 +1362,39 @@ function MUFGBalanceNote({ balance, match, done }: { balance: MUFGBalance; match
   );
 }
 
+/** A bank whose statement StatementImport reads, and how the page names it. */
+interface StatementSource {
+  bank: StatementBank;
+  title: () => string;
+  how: Key;
+  file: Key;
+  /** The bank's own role, for its account picker. */
+  bankRole: Key;
+}
+
+const mufgStatement: StatementSource = {
+  bank: 'mufg',
+  title: () => 'MUFG',
+  how: 'In 三菱UFJダイレクト, open 入出金明細, pick the period, and download the CSV file. Rows already imported, or already recorded from notifications, are skipped.',
+  file: 'MUFG CSV file',
+  bankRole: 'The MUFG account this statement is for',
+};
+
+const payPayBankStatement: StatementSource = {
+  bank: 'paypaybank',
+  title: () => t('PayPay Bank'),
+  how: 'In PayPay銀行, open 入出金明細, pick the period, and download the CSV file. Money to and from PayPay is recorded as transfers, and rows already imported, or already recorded from notifications, are skipped.',
+  file: 'PayPay Bank CSV file',
+  bankRole: 'The PayPay Bank account this statement is for',
+};
+
 /**
- * MUFG's statement (入出金明細): the file is read first, and every row is
- * shown with how it would be recorded, with an account for each role (the
- * bank, cash, the cards it pays) and a category for each payee to choose,
- * before anything is recorded.
+ * A bank's statement (入出金明細: MUFG's or PayPay Bank's): the file is read
+ * first, and every row is shown with how it would be recorded, with an
+ * account for each role (the bank, cash, the cards it pays, PayPay) and a
+ * category for each payee to choose, before anything is recorded.
  */
-function MUFGImport({ initial }: { initial?: string }) {
+function StatementImport({ source, initial }: { source: StatementSource; initial?: string }) {
   const w = useWallet();
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<MUFGPreview | null>(null);
@@ -1396,7 +1427,7 @@ function MUFGImport({ initial }: { initial?: string }) {
     setResult(null);
     try {
       const text = await reading;
-      const p = await api.previewMUFG(text);
+      const p = await api.previewStatement(source.bank, text);
       setCsv(text);
       setPreview(p);
       setChoice(Object.fromEntries(p.accounts.map((a) => [a.role, a.account_id ?? 0])));
@@ -1415,7 +1446,7 @@ function MUFGImport({ initial }: { initial?: string }) {
     setBusy(true);
     setError('');
     try {
-      setResult(await api.importMUFG(csv, accountChoices(choice, names), categoryChoices(preview?.categories ?? [], cats), match));
+      setResult(await api.importStatement(source.bank, csv, accountChoices(choice, names), categoryChoices(preview?.categories ?? [], cats), match));
       importsChanged();
       reset();
       await w.refresh();
@@ -1434,15 +1465,11 @@ function MUFGImport({ initial }: { initial?: string }) {
   const accounts = w.accounts.filter((a) => !a.archived || Object.values(choice).includes(a.id));
   return (
     <div className="card stack">
-      <h2>MUFG</h2>
-      <p className="small muted">
-        {t(
-          'In 三菱UFJダイレクト, open 入出金明細, pick the period, and download the CSV file. Rows already imported, or already recorded from notifications, are skipped.',
-        )}
-      </p>
+      <h2>{source.title()}</h2>
+      <p className="small muted">{t(source.how)}</p>
       {!preview && (
         <label className="field">
-          {t('MUFG CSV file')}
+          {t(source.file)}
           <input key={fileKey} type="file" accept=".csv,text/csv" disabled={busy} onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
         </label>
       )}
@@ -1464,7 +1491,7 @@ function MUFGImport({ initial }: { initial?: string }) {
               <ImportAccount
                 label={
                   <>
-                    {t(mufgRoles[a.role])}
+                    {t(a.role === 'bank' ? source.bankRole : statementRoles[a.role])}
                     <span className="muted small"> · {tn(a.count, '{n} record', '{n} records')}</span>
                   </>
                 }

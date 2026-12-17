@@ -16,7 +16,7 @@ import (
 // What the app has learned from confirmed payments, shown so the user can
 // check and correct it: each shop's category (payee_rules) and each card's
 // account (source_rules). The imports' own choices (payPayRulePrefix,
-// mufgRulePrefix, bbRulePrefix, vpassRulePrefix) belong to the imports and
+// mufgRulePrefix, payPayBankRulePrefix, bbRulePrefix, vpassRulePrefix) belong to the imports and
 // are left out.
 
 // PayeeRule gives records from a shop a category.
@@ -47,8 +47,8 @@ type Rules struct {
 func (s *Store) Rules(ctx context.Context, userID int64) (Rules, error) {
 	out := Rules{Payees: []PayeeRule{}, Cards: []CardRule{}}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT payee_key, category_id FROM payee_rules WHERE user_id = $1 AND payee_key NOT LIKE $2 || '%'`,
-		userID, mufgRulePrefix)
+		`SELECT payee_key, category_id FROM payee_rules WHERE user_id = $1 AND payee_key NOT LIKE $2 || '%' AND payee_key NOT LIKE $3 || '%'`,
+		userID, mufgRulePrefix, payPayBankRulePrefix)
 	if err != nil {
 		return out, err
 	}
@@ -110,9 +110,9 @@ func (s *Store) Rules(ctx context.Context, userID int64) (Rules, error) {
 		`SELECT r.source, r.account_id,
 			(SELECT count(*) FROM transactions t WHERE t.user_id = r.user_id AND t.source_label = r.source)
 		 FROM source_rules r WHERE r.user_id = $1 AND r.source NOT LIKE $2 || '%' AND r.source NOT LIKE $3 || '%'
-		   AND r.source NOT LIKE $4 || '%' AND r.source NOT LIKE $5 || '%'
+		   AND r.source NOT LIKE $4 || '%' AND r.source NOT LIKE $5 || '%' AND r.source NOT LIKE $6 || '%'
 		 ORDER BY r.source`,
-		userID, payPayRulePrefix, mufgRulePrefix, bbRulePrefix, vpassRulePrefix)
+		userID, payPayRulePrefix, mufgRulePrefix, bbRulePrefix, vpassRulePrefix, payPayBankRulePrefix)
 	if err != nil {
 		return out, err
 	}
@@ -194,7 +194,7 @@ func (s *Store) DeleteCardRule(ctx context.Context, userID int64, source string)
 
 // importRule is a source_rules entry an import keeps for itself.
 func importRule(source string) bool {
-	return strings.HasPrefix(source, payPayRulePrefix) || strings.HasPrefix(source, mufgRulePrefix) ||
+	return strings.HasPrefix(source, payPayRulePrefix) || strings.HasPrefix(source, mufgRulePrefix) || strings.HasPrefix(source, payPayBankRulePrefix) ||
 		strings.HasPrefix(source, bbRulePrefix) || strings.HasPrefix(source, vpassRulePrefix)
 }
 
