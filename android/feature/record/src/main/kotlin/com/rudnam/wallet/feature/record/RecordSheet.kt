@@ -260,13 +260,23 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
     val colors = WalletTheme.colors
     val typing = WindowInsets.isImeVisible
     val scrollState = rememberScrollState()
-    val preventAccidentalDismiss = remember {
+    val preventAccidentalDismiss = remember(scrollState) {
         object : NestedScrollConnection {
+            private var flingStartedScrolled = false
+
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
                 if (source == NestedScrollSource.UserInput && available.y > 0f && consumed.y != 0f) available else Offset.Zero
 
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
-                if (available.y > 0f && consumed.y != 0f) available else Velocity.Zero
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                flingStartedScrolled = scrollState.value > 0
+                return Velocity.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                val block = flingStartedScrolled
+                flingStartedScrolled = false
+                return if (block && available.y > 0f) available else Velocity.Zero
+            }
         }
     }
     Column(Modifier.fillMaxWidth()) {
