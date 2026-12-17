@@ -96,7 +96,6 @@
 }
 
 * { box-sizing: border-box; }
-html { scrollbar-gutter: stable; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 /* In the Android app the page runs under the status bar (index.html asks for viewport-fit=cover); elsewhere these are 0. */
 body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
