@@ -75,8 +75,8 @@ import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.RecordDaysColumn
 import com.rudnam.wallet.core.ui.ServerText
-import com.rudnam.wallet.core.ui.recordDays
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import java.time.Instant
 import java.time.YearMonth
@@ -190,57 +190,57 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
             onRefresh = { actions.refresh(userAsked = true) },
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            Column(Modifier.fillMaxSize()) {
-                PeriodAndSummary(state, format, actions, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 if (showSearch || f.query.isNotEmpty()) {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { SearchBar(state, actions) }
+                    item(key = "search", contentType = "search") { SearchBar(state, actions) }
                 }
                 if (showFilters || hasActiveFilter) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChips(state, actions)
-                        if (state.tags.isNotEmpty() || f.tag.isNotEmpty()) {
-                            TagFilter(state, actions)
-                        }
+                    item(key = "filters", contentType = "filters") { FilterChips(state, actions) }
+                    if (state.tags.isNotEmpty() || f.tag.isNotEmpty()) {
+                        item(key = "tags", contentType = "tags") { TagFilter(state, actions) }
                     }
                 }
-                // Another month comes in from the side its arrow points to, matching the bottom-bar tabs;
-                // the arrow row and filters stay stationary above while everything below transitions together.
-                AnimatedContent(
-                    targetState = state,
-                    contentKey = { it.month to it.filter },
-                    transitionSpec = {
-                        val side = if (initialState.filter == targetState.filter) targetState.month.compareTo(initialState.month) else 0
-                        stepTransform(side)
-                    },
-                    modifier = Modifier.weight(1f),
-                    label = "activity-period",
-                ) { pageState ->
-                    val pf = pageState.filter
-                    val pChoosing = pageState.selected != null
-                    LazyColumn(
-                        Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        if (pageState.toReview.isNotEmpty()) {
-                            toCheck(pageState, format, actions, navigation, now)
-                        }
-                        if (pageState.caught > 0 && !pf.everyMonth && !pChoosing) {
-                            item(key = "caught", contentType = "caught") { Box(Modifier.animateItem()) { Caught(pageState.caught, navigation) } }
-                        }
-                        if (pChoosing) {
-                            stickyHeader(key = "bulk", contentType = "bulk") { BulkBar(pageState, actions) }
-                        }
+                if (state.toReview.isNotEmpty()) {
+                    toCheck(state, format, actions, navigation, now)
+                }
+                if (state.caught > 0 && !f.everyMonth && !choosing) {
+                    item(key = "caught", contentType = "caught") { Box(Modifier.animateItem()) { Caught(state.caught, navigation) } }
+                }
+                item(key = "period", contentType = "period") { PeriodAndSummary(state, format, actions) }
+                if (choosing) {
+                    stickyHeader(key = "bulk", contentType = "bulk") { BulkBar(state, actions) }
+                }
+                // Only the month's records below the arrow row transition when stepping months;
+                // wallet-wide To check and possible duplicates stay stationary above.
+                item(key = "records-stage", contentType = "records-stage") {
+                    AnimatedContent(
+                        targetState = state,
+                        contentKey = { it.month to it.filter },
+                        transitionSpec = {
+                            val side = if (initialState.filter == targetState.filter) targetState.month.compareTo(initialState.month) else 0
+                            stepTransform(side)
+                        },
+                        label = "activity-period",
+                    ) { pageState ->
                         val records = pageState.records
                         when {
-                            pageState.searchOffline -> item(key = "offline") { Box(Modifier.animateItem()) { Note(stringResource(R.string.feature_activity_search_offline)) } }
-                            records == null -> item(key = "loading") { Box(Modifier.animateItem().fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                            records.isEmpty() -> item(key = "empty") { Box(Modifier.animateItem()) { EmptyState(stringResource(R.string.feature_activity_nothing)) } }
-                            else -> {
-                                if (pageState.capped) item(key = "capped") { Note(stringResource(R.string.feature_activity_capped, "2,000")) }
-                                recordDays(
-                                    records, pageState.wallet, format, navigation::openRecord, now,
-                                    selected = pageState.selected, onToggle = { actions.toggle(it.id) },
+                            pageState.searchOffline -> Note(stringResource(R.string.feature_activity_search_offline))
+                            records == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            records.isEmpty() -> EmptyState(stringResource(R.string.feature_activity_nothing))
+                            else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                if (pageState.capped) Note(stringResource(R.string.feature_activity_capped, "2,000"))
+                                RecordDaysColumn(
+                                    records = records,
+                                    wallet = pageState.wallet,
+                                    format = format,
+                                    onOpen = navigation::openRecord,
+                                    now = now,
+                                    selected = pageState.selected,
+                                    onToggle = { actions.toggle(it.id) },
                                 )
                             }
                         }

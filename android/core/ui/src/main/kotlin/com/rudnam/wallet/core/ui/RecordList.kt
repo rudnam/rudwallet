@@ -74,14 +74,49 @@ fun LazyListScope.recordDays(
 ) {
     for (day in records.byDay()) {
         item(key = "day-${day.first().id}", contentType = "day") {
-            Column(Modifier.animateItem().then(modifier)) {
-                DayHeading(day, format, now)
-                WalletPanel(Modifier.fillMaxWidth()) {
-                    day.forEachIndexed { i, t ->
-                        if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
-                        RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { if (selected != null) onToggle(t) else onOpen(t) }
-                    }
-                }
+            DayGroup(day, wallet, format, onOpen, now, selected, onToggle, detail, Modifier.animateItem().then(modifier))
+        }
+    }
+}
+
+/** Renders [records] grouped by day in a plain [Column], for use inside animated period transitions. */
+@Composable
+fun RecordDaysColumn(
+    records: List<Transaction>,
+    wallet: Wallet,
+    format: MoneyFormat,
+    onOpen: (Transaction) -> Unit,
+    modifier: Modifier = Modifier,
+    now: Instant = Instant.now(),
+    selected: Set<Long>? = null,
+    onToggle: (Transaction) -> Unit = {},
+    detail: RecordDetail = RecordDetail.Account,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        for (day in records.byDay()) {
+            DayGroup(day, wallet, format, onOpen, now, selected, onToggle, detail)
+        }
+    }
+}
+
+@Composable
+private fun DayGroup(
+    day: List<Transaction>,
+    wallet: Wallet,
+    format: MoneyFormat,
+    onOpen: (Transaction) -> Unit,
+    now: Instant,
+    selected: Set<Long>?,
+    onToggle: (Transaction) -> Unit,
+    detail: RecordDetail,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        DayHeading(day, format, now)
+        WalletPanel(Modifier.fillMaxWidth()) {
+            day.forEachIndexed { i, t ->
+                if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
+                RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { if (selected != null) onToggle(t) else onOpen(t) }
             }
         }
     }

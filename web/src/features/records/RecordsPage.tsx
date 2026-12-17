@@ -148,6 +148,7 @@ export function RecordsPage({
           )}
         </div>
       </header>
+      {above}
       {everyMonth ? (
         <div className="month-bar">
           <div className="search-scope">
@@ -274,7 +275,6 @@ export function RecordsPage({
         </>
       )}
       <div key={`${currentYm}-${nonMonthKey}`} className={stepClass ? `stack ${stepClass}` : 'stack'}>
-        {above}
         {error && (
           <p role="alert" className="error">
             {error}
