@@ -2,7 +2,7 @@
 // pace chart's second line, the usual, is dashed and muted, and named in its
 // legend. Status colours appear only in meters, always with an icon and
 // words. Values are written out in text, so nothing is colour-only.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, icons } from './Icon';
 import { t } from '../i18n';
 
