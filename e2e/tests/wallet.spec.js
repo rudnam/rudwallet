@@ -1158,6 +1158,7 @@ test('Activity month stepper and header icons stay aligned across months', async
   const searchBtn = page.getByRole('button', { name: 'Search' });
   await expect(nextBtn).toBeVisible();
   await expect(page.getByRole('button', { name: 'Select' })).toBeVisible();
+  await page.locator('main.page').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 
   const x0 = (await nextBtn.boundingBox()).x;
   const sx0 = (await searchBtn.boundingBox()).x;
