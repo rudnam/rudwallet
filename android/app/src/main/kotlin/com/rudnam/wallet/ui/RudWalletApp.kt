@@ -329,7 +329,7 @@ private fun TabBar(
                         if (tab == TopLevelDestination.Activity) {
                             val badge = if (reviewCount > 0) pluralStringResource(R.plurals.to_review, reviewCount, reviewCount) else ""
                             BadgedBox(badge = {
-                                AnimatedVisibility(
+                                androidx.compose.animation.AnimatedVisibility(
                                     visible = reviewCount > 0,
                                     enter = scaleIn() + fadeIn(),
                                     exit = scaleOut() + fadeOut(),
