@@ -122,4 +122,6 @@ test('a payment to check waits for a category before it can be confirmed', async
   await ikea.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText('Confirmed IKEAオンライン')).toBeVisible();
   await expect(section.getByRole('heading')).toHaveText('1 to check−¥1,280');
+  // Confirmed, it joins the month's records below at once.
+  await expect(page.getByRole('button', { name: /^IKEAオンライン, / })).toBeVisible();
 });
