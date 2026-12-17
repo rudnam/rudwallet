@@ -320,8 +320,12 @@ type Payment struct {
 	// Transfer is set when the money went to another of the user's
 	// accounts (PayPay's withdrawal to the bank): To names it as the
 	// notification does ("*****45"), and is the record's payee.
+	// When ToSource is set (e.g. a PayPay balance charge), the transfer
+	// goes into the account for ToSource, and Source ("PayPay charge")
+	// learns the funding account.
 	Transfer bool
 	To       string
+	ToSource string
 }
 
 // SameMoment is how far apart two reports of one payment can be: a record
@@ -379,6 +383,33 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	// is a guess the user should see before it counts.
 	guessed := false
 	switch {
+	case t.Kind == "transfer" && p.ToSource != "":
+		learnedTo, err := s.learnedAccount(ctx, userID, p.ToSource)
+		if err != nil {
+			return t, false, err
+		}
+		var to int64
+		if learnedTo != nil {
+			to = *learnedTo
+		} else {
+			if to, err = s.guessAccount(ctx, userID, p.ToSource); err != nil {
+				return t, false, err
+			}
+			guessed = true
+		}
+		if learned != nil && *learned != to {
+			t.AccountID = *learned
+		} else {
+			if t.AccountID, err = s.otherAccount(ctx, userID, to); err != nil {
+				return t, false, err
+			}
+			guessed = true
+		}
+		if t.AccountID == 0 {
+			t.Kind, t.AccountID = "income", to
+		} else {
+			t.ToAccountID = &to
+		}
 	case learned != nil:
 		t.AccountID = *learned
 	case st.DefaultAccountID != nil:
@@ -389,7 +420,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		}
 		guessed = true
 	}
-	if t.Kind == "transfer" {
+	if t.Kind == "transfer" && p.ToSource == "" {
 		to, learnedTo, err := s.transferTarget(ctx, userID, t)
 		if err != nil {
 			return t, false, err
@@ -416,13 +447,15 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		   -- Two notifications about the same card are two payments (the same
 		   -- one twice is caught before this): compare with other sources.
 		   AND NOT (source = 'notification' AND source_label = $5)
+		   -- Chained transfers (A -> B and B -> C) are not duplicates of each other.
+		   AND ($2 <> 'transfer' OR account_id = $6 OR to_account_id = $7)
 		   -- A record made another way that a notification already matched is
 		   -- explained by it: the same amount again is another payment (a
 		   -- second tap at the till), not this one reported twice.
 		   AND NOT (source <> 'notification'
 		     AND EXISTS (SELECT 1 FROM payment_notifications n WHERE n.user_id = $1 AND n.transaction_id = transactions.id))
 		 ORDER BY abs(extract(epoch FROM occurred_at - $4::timestamptz)) LIMIT 1`,
-		userID, t.Kind, t.Amount, t.OccurredAt, t.SourceLabel).Scan(&dup)
+		userID, t.Kind, t.Amount, t.OccurredAt, t.SourceLabel, t.AccountID, t.ToAccountID).Scan(&dup)
 	switch {
 	case err == nil:
 		t.DuplicateOfID = &dup
@@ -497,9 +530,7 @@ func transferRule(t Transaction) string {
 }
 
 // transferTarget is where a notified transfer goes: the account the user
-// chose for this destination before (learned), else a bank account, else
-// any other account that isn't cash, else any other; 0 if t's account is
-// the only one.
+// chose for this destination before (learned), else another account.
 func (s *Store) transferTarget(ctx context.Context, userID int64, t Transaction) (id int64, learned bool, err error) {
 	rule, err := s.learnedAccount(ctx, userID, transferRule(t))
 	if err != nil {
@@ -508,13 +539,22 @@ func (s *Store) transferTarget(ctx context.Context, userID int64, t Transaction)
 	if rule != nil && *rule != t.AccountID {
 		return *rule, true, nil
 	}
-	err = s.db.QueryRowContext(ctx,
-		`SELECT a.id FROM wallet_accounts a WHERE a.user_id = $1 AND a.id <> $2
-		 ORDER BY a.archived, a.kind = 'bank' DESC, a.kind = 'cash', `+accountOrder+` LIMIT 1`, userID, t.AccountID).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
-	}
+	id, err = s.otherAccount(ctx, userID, t.AccountID)
 	return id, false, err
+}
+
+// otherAccount picks another account for one side of a transfer: a bank
+// account first, else any other account that isn't cash, else any other;
+// 0 if excludeID is the only account.
+func (s *Store) otherAccount(ctx context.Context, userID, excludeID int64) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT a.id FROM wallet_accounts a WHERE a.user_id = $1 AND a.id <> $2
+		 ORDER BY a.archived, a.kind = 'bank' DESC, a.kind = 'cash', `+accountOrder+` LIMIT 1`, userID, excludeID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }
 
 // learnedAccount is the account the user chose for a card before, or nil.
