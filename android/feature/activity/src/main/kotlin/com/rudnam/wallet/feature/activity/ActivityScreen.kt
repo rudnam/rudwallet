@@ -123,6 +123,7 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
             is ActivityMessage.ConfirmedOne -> res.getString(R.string.feature_activity_confirmed_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
             is ActivityMessage.Confirmed -> res.getQuantityString(R.plurals.feature_activity_confirmed, message.count, message.count)
             is ActivityMessage.DeletedOne -> res.getString(R.string.feature_activity_deleted_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
+            is ActivityMessage.DiscardedOne -> res.getString(R.string.feature_activity_discarded_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
             is ActivityMessage.Restored ->
                 if (message.count == 1) res.getString(R.string.feature_activity_restored_one) else res.getQuantityString(R.plurals.feature_activity_restored, message.count, message.count)
             ActivityMessage.Offline -> res.getString(R.string.feature_activity_offline)
@@ -143,6 +144,7 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
         // A delete can be undone: the server keeps deleted records a day.
         val undo: List<Long>? = when (message) {
             is ActivityMessage.DeletedOne -> listOf(message.id)
+            is ActivityMessage.DiscardedOne -> listOf(message.id)
             is ActivityMessage.Bulk -> (message.change as? BulkChange.Delete)?.ids?.takeIf { message.changed > 0 }
             else -> null
         }

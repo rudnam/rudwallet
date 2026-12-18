@@ -84,6 +84,7 @@ sealed interface ActivityMessage {
     data class ConfirmedOne(val payee: String) : ActivityMessage
     data class Confirmed(val count: Int) : ActivityMessage
     data class DeletedOne(val payee: String, val id: Long) : ActivityMessage
+    data class DiscardedOne(val payee: String, val id: Long) : ActivityMessage
     data class Bulk(val change: BulkChange, val changed: Int, val skipped: Int) : ActivityMessage
     data class Restored(val count: Int) : ActivityMessage
     data object Offline : ActivityMessage
@@ -104,6 +105,7 @@ interface ActivityActions {
     fun setRemember(record: Long, on: Boolean)
     fun confirm(item: ReviewItem)
     fun confirmAll()
+    fun discard(item: ReviewItem)
     fun deleteDuplicate(item: ReviewItem)
     fun startChoosing()
     fun toggle(id: Long)
@@ -300,6 +302,21 @@ class ActivityViewModel @Inject constructor(
                     afterChange()
                 }
                 else -> failBulk(outcome)
+            }
+            busy.value = false
+        }
+    }
+
+    /** Chooses not to record a payment in "to check"; Undo brings it back. */
+    override fun discard(item: ReviewItem) {
+        viewModelScope.launch {
+            busy.value = true
+            when (val result = records.delete(item.record.id)) {
+                SaveResult.Done -> {
+                    post(ActivityMessage.DiscardedOne(item.record.payee, item.record.id))
+                    afterChange()
+                }
+                else -> fail(result)
             }
             busy.value = false
         }

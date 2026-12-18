@@ -45,6 +45,7 @@ class ActivityScreenshotTest {
         override fun setRemember(record: Long, on: Boolean) {}
         override fun confirm(item: ReviewItem) {}
         override fun confirmAll() {}
+        override fun discard(item: ReviewItem) {}
         override fun deleteDuplicate(item: ReviewItem) {}
         override fun startChoosing() {}
         override fun toggle(id: Long) {}

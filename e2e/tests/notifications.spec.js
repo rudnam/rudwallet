@@ -125,3 +125,25 @@ test('a payment to check waits for a category before it can be confirmed', async
   // Confirmed, it joins the month's records below at once.
   await expect(page.getByRole('button', { name: /^IKEAオンライン, / })).toBeVisible();
 });
+
+test('a payment to check can be discarded without recording, and undone', async ({ page }) => {
+  await signUp(page);
+  const when = new Date(Date.now() - 60_000);
+  await sendNotifications(page.request, payPayCard({ merchant: 'IKEAオンライン', yen: 4994, when }), payPayCard({ merchant: 'Amazon.co.jp', yen: 1280, when: new Date(when.getTime() + 1000) }));
+
+  await page.goto('/app/#/records');
+  const section = page.getByRole('region', { name: 'Payments to review' });
+  await expect(section.getByRole('heading')).toHaveText('2 to check−¥6,274');
+
+  const amazon = section.getByRole('listitem', { name: 'Amazon.co.jp' });
+  await amazon.getByRole('button', { name: "Don't record" }).click();
+  await expect(page.getByText("Didn't record Amazon.co.jp")).toBeVisible();
+  await expect(section.getByRole('heading')).toHaveText('1 to check−¥4,994');
+  await expect(section.getByRole('listitem', { name: 'Amazon.co.jp' })).toHaveCount(0);
+  // Not recorded in the month's records below.
+  await expect(page.getByRole('button', { name: /^Amazon\.co\.jp, / })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(section.getByRole('heading')).toHaveText('2 to check−¥6,274');
+  await expect(section.getByRole('listitem', { name: 'Amazon.co.jp' })).toBeVisible();
+});
