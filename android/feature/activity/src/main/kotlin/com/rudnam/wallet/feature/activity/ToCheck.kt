@@ -25,6 +25,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -36,6 +37,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -116,8 +118,10 @@ internal fun LazyListScope.toCheck(state: ActivityUiState.Ready, format: MoneyFo
                 }
             }
             state.toReview.forEach { item ->
-                HorizontalDivider(thickness = 0.5.dp, color = colors.border)
-                ReviewRow(item, state, format, actions, navigation, now)
+                key(item.record.id) {
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+                    ReviewRow(item, state, format, actions, navigation, now)
+                }
             }
         }
     }
@@ -139,18 +143,28 @@ private fun ReviewRow(
     val colors = WalletTheme.colors
     val haptics = rememberHaptics()
     val canSwipe = item.ready && !state.busy
-    // Swipe right to confirm; past the point where letting go confirms, the phone gives a detent.
+    val canDismiss = t.duplicateOfId == null && !state.busy
+    // Swipe right to confirm, or left not to record; past the point where letting go acts, the phone gives a detent.
     val swipe = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.StartToEnd && canSwipe) {
-                actions.confirm(item)
-                true
-            } else {
-                false
+            when {
+                value == SwipeToDismissBoxValue.StartToEnd && canSwipe -> {
+                    actions.confirm(item)
+                    true
+                }
+                value == SwipeToDismissBoxValue.EndToStart && canDismiss -> {
+                    actions.discard(item)
+                    true
+                }
+                else -> false
             }
         },
     )
-    LaunchedEffect(swipe.targetValue) { if (swipe.targetValue == SwipeToDismissBoxValue.StartToEnd) haptics.threshold() }
+    LaunchedEffect(swipe.targetValue) {
+        if (swipe.targetValue == SwipeToDismissBoxValue.StartToEnd || swipe.targetValue == SwipeToDismissBoxValue.EndToStart) {
+            haptics.threshold()
+        }
+    }
     val title = t.payee.ifEmpty { stringResource(R.string.feature_activity_payment) }
     // Confirming needs a category (a transfer has none): until there is one, the
     // button under the amount picks it, so the step to take is the one shown.
@@ -160,15 +174,27 @@ private fun ReviewRow(
         SwipeToDismissBox(
             state = swipe,
             enableDismissFromStartToEnd = canSwipe,
-            enableDismissFromEndToStart = false,
+            enableDismissFromEndToStart = canDismiss,
             backgroundContent = {
-                Row(
-                    Modifier.fillMaxSize().background(colors.positive.copy(alpha = 0.16f)).padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LineIcon(WalletIcons.check, contentDescription = null, tint = colors.positive)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.feature_activity_confirm), color = colors.positive, style = MaterialTheme.typography.labelLarge)
+                when (swipe.dismissDirection) {
+                    SwipeToDismissBoxValue.StartToEnd -> Row(
+                        Modifier.fillMaxSize().background(colors.positive.copy(alpha = 0.16f)).padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LineIcon(WalletIcons.check, contentDescription = null, tint = colors.positive)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.feature_activity_confirm), color = colors.positive, style = MaterialTheme.typography.labelLarge)
+                    }
+                    SwipeToDismissBoxValue.EndToStart -> Row(
+                        Modifier.fillMaxSize().background(colors.danger.copy(alpha = 0.14f)).padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.feature_activity_dont_record), color = colors.danger, style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.width(8.dp))
+                        LineIcon(WalletIcons.close, contentDescription = null, tint = colors.danger)
+                    }
+                    else -> Box(Modifier.fillMaxSize())
                 }
             },
         ) {
@@ -209,21 +235,40 @@ private fun ReviewRow(
                         color = if (t.kind == TransactionKind.Income) colors.positive else colors.text,
                         maxLines = 1,
                     )
-                    if (t.duplicateOfId == null && needsCategory) {
-                        FilledTonalButton(
-                            onClick = { picking = true },
-                            enabled = !state.busy,
-                            modifier = Modifier.heightIn(min = 36.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.attentionSoft, contentColor = colors.attention),
-                        ) { Text(stringResource(R.string.feature_activity_category), maxLines = 1) }
-                    } else if (t.duplicateOfId == null) {
-                        FilledTonalButton(
-                            onClick = { if (t.amount > 0) actions.confirm(item) else navigation.openRecord(t) },
-                            enabled = !state.busy && item.categoryId != null,
-                            modifier = Modifier.heightIn(min = 36.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                        ) { Text(stringResource(R.string.feature_activity_confirm), maxLines = 1) }
+                    if (t.duplicateOfId == null) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = { actions.discard(item) },
+                                enabled = !state.busy,
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                LineIcon(
+                                    WalletIcons.close,
+                                    contentDescription = stringResource(R.string.feature_activity_dont_record),
+                                    tint = colors.muted,
+                                    size = 18.dp,
+                                )
+                            }
+                            if (needsCategory) {
+                                FilledTonalButton(
+                                    onClick = { picking = true },
+                                    enabled = !state.busy,
+                                    modifier = Modifier.heightIn(min = 36.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.attentionSoft, contentColor = colors.attention),
+                                ) { Text(stringResource(R.string.feature_activity_category), maxLines = 1) }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { if (t.amount > 0) actions.confirm(item) else navigation.openRecord(t) },
+                                    enabled = !state.busy && item.categoryId != null,
+                                    modifier = Modifier.heightIn(min = 36.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                ) { Text(stringResource(R.string.feature_activity_confirm), maxLines = 1) }
+                            }
+                        }
                     }
                 }
             }

@@ -30,6 +30,7 @@
     <string name="feature_activity_choose_category">Choose a category</string>
     <string name="feature_activity_change_category">Category: %s. Change it</string>
     <string name="feature_activity_confirm">Confirm</string>
+    <string name="feature_activity_dont_record">Don’t record</string>
     <string name="feature_activity_amount_unknown">Amount?</string>
     <string name="feature_activity_duplicate_of">Possible duplicate of a record you already have:</string>
     <string name="feature_activity_duplicate">Possible duplicate: you already have a record of this amount around this time.</string>
@@ -49,6 +50,7 @@
     <string name="feature_activity_undo">Undo</string>
     <string name="feature_activity_confirmed_payee">Confirmed %s</string>
     <string name="feature_activity_deleted_payee">Deleted %s</string>
+    <string name="feature_activity_discarded_payee">Didn’t record %s</string>
     <string name="feature_activity_restored_one">Record restored</string>
     <string name="feature_activity_failed">Couldn’t do that: %s</string>
     <string name="feature_activity_offline">Can’t reach the server. That needs a connection.</string>

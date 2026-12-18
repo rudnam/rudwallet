@@ -514,6 +514,8 @@ export const ja = {
   'Possible duplicate of a record you already have:': '重複の可能性: 次の記録がすでにあります。',
   'Delete duplicate': '重複を削除',
   'Deleted {payee}': '{payee}を削除しました',
+  "Don't record": '記録しない',
+  "Didn't record {payee}": '{payee}は記録しませんでした',
   'Category for {name}': '{name}のカテゴリ',
 
   // Sort records (Claude)

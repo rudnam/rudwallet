@@ -29,6 +29,7 @@
     <string name="feature_activity_choose_category">カテゴリを選ぶ</string>
     <string name="feature_activity_change_category">カテゴリ: %s。変更する</string>
     <string name="feature_activity_confirm">確定</string>
+    <string name="feature_activity_dont_record">記録しない</string>
     <string name="feature_activity_amount_unknown">金額不明</string>
     <string name="feature_activity_duplicate_of">重複の可能性: 次の記録がすでにあります。</string>
     <string name="feature_activity_duplicate">重複の可能性: 同じ時間帯に同じ金額の記録がすでにあります。</string>
@@ -48,6 +49,7 @@
     <string name="feature_activity_undo">元に戻す</string>
     <string name="feature_activity_confirmed_payee">%sを確定しました</string>
     <string name="feature_activity_deleted_payee">%sを削除しました</string>
+    <string name="feature_activity_discarded_payee">%sは記録しませんでした</string>
     <string name="feature_activity_restored_one">記録を元に戻しました</string>
     <string name="feature_activity_failed">できませんでした: %s</string>
     <string name="feature_activity_offline">サーバーに接続できません。接続が必要です。</string>

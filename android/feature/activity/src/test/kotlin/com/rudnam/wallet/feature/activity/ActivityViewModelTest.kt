@@ -87,6 +87,19 @@ class ActivityViewModelTest {
     }
 
     @Test
+    fun `a payment to check can be discarded without recording, and undone`() = runTest {
+        val vm = viewModel()
+        val item = vm.ready().toReview.single()
+        vm.discard(item)
+        assertEquals(listOf(item.record.id), records.deleted)
+        val message = vm.messages.value.single() as ActivityMessage.DiscardedOne
+        assertEquals(item.record.id, message.id)
+        assertEquals(item.record.payee, message.payee)
+        vm.restore(listOf(item.record.id))
+        assertEquals(listOf(listOf(item.record.id)), activity.restored)
+    }
+
+    @Test
     fun `chosen records change together, and a delete can be undone`() = runTest {
         val vm = viewModel()
         vm.ready()

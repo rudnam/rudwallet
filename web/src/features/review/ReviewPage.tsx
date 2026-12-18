@@ -220,12 +220,15 @@ function ReviewItem({
   }
 
   // No question first: the toast's Undo brings it back.
-  async function remove() {
+  async function remove(kind: 'duplicate' | 'discard' = 'duplicate') {
     setBusy(true);
     try {
       await api.deleteTransaction(t.id);
       await w.refresh();
-      toast(tr('Deleted {payee}', { payee: title }), { label: tr('Undo'), run: restore });
+      toast(
+        kind === 'discard' ? tr("Didn't record {payee}", { payee: title }) : tr('Deleted {payee}', { payee: title }),
+        { label: tr('Undo'), run: restore },
+      );
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -252,13 +255,29 @@ function ReviewItem({
   const needsCategory = t.kind !== 'transfer' && categoryId === null;
   // The card that paid, where it says more than the account's name.
   const paidWith = t.source_label && t.source_label !== w.account(t.account_id)?.name ? t.source_label : w.account(t.account_id)?.name;
-  const swipe = useSwipe(canConfirm && !needsCategory && !busy ? () => confirm() : undefined);
+  const swipe = useSwipe(
+    canConfirm && !needsCategory && !busy ? () => confirm() : undefined,
+    !t.duplicate_of_id && !busy ? () => remove('discard') : undefined,
+  );
   return (
     <li className="review-item" aria-label={title}>
       <div className="review-swipe">
-        <span className="review-behind" aria-hidden="true" style={{ opacity: swipe.reveal }}>
-          <Icon d={icons.check} className="glyph" />
-          {tr('Confirm')}
+        <span
+          className={swipe.dx < 0 ? 'review-behind dismiss' : 'review-behind'}
+          aria-hidden="true"
+          style={{ opacity: swipe.reveal }}
+        >
+          {swipe.dx < 0 ? (
+            <>
+              {tr("Don't record")}
+              <Icon d={icons.close} className="glyph" />
+            </>
+          ) : (
+            <>
+              <Icon d={icons.check} className="glyph" />
+              {tr('Confirm')}
+            </>
+          )}
         </span>
         <div className="review-row with-actions" {...swipe.handlers} style={swipe.style}>
           {needsCategory ? (
@@ -301,6 +320,11 @@ function ReviewItem({
                 {tr('Confirm')}
               </button>
             )}
+            {!t.duplicate_of_id && (
+              <button type="button" className="link review-dismiss" disabled={busy} onClick={() => remove('discard')}>
+                {tr("Don't record")}
+              </button>
+            )}
           </span>
         </div>
       </div>
@@ -320,7 +344,7 @@ function ReviewItem({
               tr('Possible duplicate: you already have a record of this amount around this time.')
             )}
           </span>
-          <button type="button" className="secondary" disabled={busy} onClick={remove}>
+          <button type="button" className="secondary" disabled={busy} onClick={() => remove('duplicate')}>
             {tr('Delete duplicate')}
           </button>
         </div>
@@ -362,60 +386,77 @@ function ReviewItem({
 
 
 /**
- * Swipe a row right to confirm it (touch only: a mouse and keyboard use the
- * Confirm button). Past the point where letting go confirms, the phone
- * gives a detent; short of it, the row springs back.
+ * Swipe a row right to confirm it or left not to record it (touch only: a
+ * mouse and keyboard use the buttons). Past the point where letting go acts,
+ * the row slides out and acts; short of it, the row springs back.
  */
-function useSwipe(onConfirm: (() => void) | undefined) {
+function useSwipe(onConfirm: (() => void) | undefined, onDismiss?: (() => void) | undefined) {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ x: number; y: number; id: number; horizontal: boolean | null } | null>(null);
   const past = useRef(false);
+  const dir = useRef<'confirm' | 'dismiss' | null>(null);
   const threshold = 96;
 
-  const handlers = onConfirm
-    ? {
-        onPointerDown: (e: PointerEvent) => {
-          if (e.pointerType !== 'touch') return;
-          start.current = { x: e.clientX, y: e.clientY, id: e.pointerId, horizontal: null };
-          past.current = false;
-        },
-        onPointerMove: (e: PointerEvent) => {
-          const s = start.current;
-          if (!s || s.id !== e.pointerId) return;
-          const x = e.clientX - s.x;
-          const y = e.clientY - s.y;
-          // Decide once whether this is a swipe or a scroll.
-          if (s.horizontal === null && Math.abs(x) + Math.abs(y) > 8) s.horizontal = Math.abs(x) > Math.abs(y);
-          if (!s.horizontal) return;
-          setDragging(true);
-          const d = Math.max(0, x);
-          setDx(d);
-          if (d >= threshold !== past.current) {
-            past.current = d >= threshold;
-          }
-        },
-        onPointerUp: () => {
-          const go = past.current;
-          start.current = null;
-          setDragging(false);
-          if (go) {
-            setDx(480);
-            onConfirm();
-          } else {
+  const handlers =
+    onConfirm || onDismiss
+      ? {
+          onPointerDown: (e: PointerEvent) => {
+            if (e.pointerType !== 'touch') return;
+            start.current = { x: e.clientX, y: e.clientY, id: e.pointerId, horizontal: null };
+            past.current = false;
+            dir.current = null;
+          },
+          onPointerMove: (e: PointerEvent) => {
+            const s = start.current;
+            if (!s || s.id !== e.pointerId) return;
+            const x = e.clientX - s.x;
+            const y = e.clientY - s.y;
+            // Decide once whether this is a swipe or a scroll.
+            if (s.horizontal === null && Math.abs(x) + Math.abs(y) > 8) s.horizontal = Math.abs(x) > Math.abs(y);
+            if (!s.horizontal) return;
+            setDragging(true);
+            let d = 0;
+            if (x > 0 && onConfirm) {
+              d = x;
+              dir.current = 'confirm';
+            } else if (x < 0 && onDismiss) {
+              d = x;
+              dir.current = 'dismiss';
+            } else {
+              dir.current = null;
+            }
+            setDx(d);
+            const crossed = Math.abs(d) >= threshold;
+            if (crossed !== past.current) past.current = crossed;
+          },
+          onPointerUp: () => {
+            const go = past.current ? dir.current : null;
+            start.current = null;
+            dir.current = null;
+            setDragging(false);
+            if (go === 'confirm') {
+              setDx(480);
+              onConfirm?.();
+            } else if (go === 'dismiss') {
+              setDx(-480);
+              onDismiss?.();
+            } else {
+              setDx(0);
+            }
+          },
+          onPointerCancel: () => {
+            start.current = null;
+            dir.current = null;
+            setDragging(false);
             setDx(0);
-          }
-        },
-        onPointerCancel: () => {
-          start.current = null;
-          setDragging(false);
-          setDx(0);
-        },
-      }
-    : {};
+          },
+        }
+      : {};
   return {
     handlers,
-    reveal: Math.min(dx / threshold, 1),
+    dx,
+    reveal: Math.min(Math.abs(dx) / threshold, 1),
     style: {
       transform: dx ? `translateX(${dx}px)` : undefined,
       transition: dragging ? 'none' : 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
