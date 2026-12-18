@@ -66,7 +66,7 @@ export function RecordsPage({
     q: search || undefined,
     tag: tag || undefined,
   };
-  const { records, error, reload } = useRecords({
+  const { records, error, loading, reload } = useRecords({
     from: everyMonth ? undefined : month,
     to: everyMonth ? undefined : addMonths(month, 1),
     ...filter,
@@ -104,16 +104,32 @@ export function RecordsPage({
   const currentYm = ym(month);
   const isCurrentMonth = !everyMonth && currentYm === ym(monthStart(new Date()));
   const nonMonthKey = `${account ?? ''}|${category ?? ''}|${search}|${tag}`;
-  const prevStepRef = useRef<{ ym: string; filter: string } | null>(null);
-  const stepClass = (() => {
-    const prev = prevStepRef.current;
+  const viewKey = `${currentYm}-${nonMonthKey}`;
+  const [shownMeta, setShownMeta] = useState(() => ({ key: viewKey, ym: currentYm, filter: nonMonthKey }));
+  if (!loading && shownMeta.key !== viewKey) {
+    setShownMeta({ key: viewKey, ym: currentYm, filter: nonMonthKey });
+  }
+  const prevTitleRef = useRef<{ ym: string; filter: string } | null>(null);
+  const titleStepClass = (() => {
+    const prev = prevTitleRef.current;
     if (!prev || (prev.ym === currentYm && prev.filter === nonMonthKey)) return '';
     if (prev.filter === nonMonthKey) return currentYm > prev.ym ? 'step-in-right' : 'step-in-left';
     return 'step-in-fade';
   })();
   useEffect(() => {
-    prevStepRef.current = { ym: currentYm, filter: nonMonthKey };
+    prevTitleRef.current = { ym: currentYm, filter: nonMonthKey };
   }, [currentYm, nonMonthKey]);
+
+  const prevStepRef = useRef<{ key: string; ym: string; filter: string } | null>(null);
+  const stepClass = (() => {
+    const prev = prevStepRef.current;
+    if (!prev || prev.key === shownMeta.key) return '';
+    if (prev.filter === shownMeta.filter) return shownMeta.ym > prev.ym ? 'step-in-right' : 'step-in-left';
+    return 'step-in-fade';
+  })();
+  useEffect(() => {
+    prevStepRef.current = shownMeta;
+  }, [shownMeta]);
 
   const confirmed = (records ?? []).filter((t) => t.status === 'confirmed');
   const shown = records && hideReview ? records.filter((t) => t.status !== 'review') : records;
@@ -146,11 +162,15 @@ export function RecordsPage({
             <Icon d={icons.filter} />
             {hasActiveFilter && !showFilters && <span className="icon-button-dot" aria-hidden="true" />}
           </button>
-          {records && records.length > 0 && (
-            <button type="button" className="secondary" onClick={() => setSelected(selected ? null : new Set())}>
-              {selected ? t('Done') : t('Select')}
-            </button>
-          )}
+          <button
+            type="button"
+            className={records && records.length > 0 ? 'secondary select-toggle' : 'secondary select-toggle invisible'}
+            tabIndex={records && records.length > 0 ? undefined : -1}
+            aria-hidden={records && records.length > 0 ? undefined : true}
+            onClick={() => records && records.length > 0 && setSelected(selected ? null : new Set())}
+          >
+            {selected ? t('Done') : t('Select')}
+          </button>
         </div>
       </header>
       {everyMonth ? (
@@ -190,7 +210,7 @@ export function RecordsPage({
             <button type="button" className="link" aria-label={t('Previous month')} onClick={() => set({ month: ym(addMonths(month, -1)) })}>
               ‹
             </button>
-            <strong key={currentYm} className="step-in-fade">{formatMonth(month)}</strong>
+            <strong key={currentYm} className={titleStepClass || undefined}>{formatMonth(month)}</strong>
             <button type="button" className="link" aria-label={t('Next month')} onClick={() => set({ month: ym(addMonths(month, 1)) })}>
               ›
             </button>
@@ -214,7 +234,7 @@ export function RecordsPage({
       )}
       {(showSearch || search) && (
         <form
-          className="search-bar"
+          className="search-bar panel-reveal"
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
@@ -225,7 +245,7 @@ export function RecordsPage({
         </form>
       )}
       {(showFilters || hasActiveFilter) && (
-        <>
+        <div className="stack panel-reveal">
           <div className="filters two">
             <select aria-label={t('Account')} className={account ? 'set' : undefined} value={account ?? ''} onChange={(e) => set({ account: e.target.value })}>
               <option value="">{t('Account')}</option>
@@ -276,9 +296,9 @@ export function RecordsPage({
               })}
             </ul>
           )}
-        </>
+        </div>
       )}
-      <div key={`${currentYm}-${nonMonthKey}`} className={stepClass ? `stack ${stepClass}` : 'stack'}>
+      <div key={shownMeta.key} className={['stack', stepClass, loading && shown !== null ? 'loading-stale' : ''].filter(Boolean).join(' ')}>
         {isCurrentMonth && above?.(reload)}
         {error && (
           <p role="alert" className="error">
@@ -306,6 +326,7 @@ export function RecordsPage({
               />
             )}
             <TransactionList
+              key={shownMeta.key}
               records={shown}
               onOpen={setOpen}
               selected={selected ?? undefined}

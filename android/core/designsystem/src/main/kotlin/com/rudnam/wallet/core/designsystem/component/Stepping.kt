@@ -53,17 +53,18 @@ fun stepTransform(side: Int): ContentTransform {
 }
 
 /**
- * [target], counting to it from what was shown when it changes. The first value shows at
- * once; after that it eases from the old amount to the new one.
+ * [target], counting to it from [initial] (or from what was shown when it changes).
+ * When [initial] == [target], the first value shows at once; after that it eases
+ * from the old amount to the new one.
  */
 @Composable
-fun countedAmount(target: Long): Long {
-    var from by remember { mutableLongStateOf(target) }
-    var to by remember { mutableLongStateOf(target) }
-    val progress = remember { Animatable(1f) }
+fun countedAmount(target: Long, initial: Long = target): Long {
+    var from by remember { mutableLongStateOf(initial) }
+    var to by remember { mutableLongStateOf(initial) }
+    val progress = remember { Animatable(if (initial == target) 1f else 0f) }
     fun now() = from + ((to - from) * progress.value.toDouble()).roundToLong()
     LaunchedEffect(target) {
-        if (target == to) return@LaunchedEffect
+        if (target == to && progress.value >= 1f) return@LaunchedEffect
         from = now()
         to = target
         progress.snapTo(0f)

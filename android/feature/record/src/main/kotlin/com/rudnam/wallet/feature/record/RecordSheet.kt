@@ -1,8 +1,17 @@
 package com.rudnam.wallet.feature.record
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -10,6 +19,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,9 +32,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -96,6 +108,7 @@ import com.rudnam.wallet.core.designsystem.component.NoticeTone
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.designsystem.theme.parseHexColor
@@ -317,7 +330,8 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
                 }
             }
         }
-        HorizontalDivider(Modifier.alpha(if (scrollState.canScrollBackward) 1f else 0f), color = colors.border)
+        val dividerAlpha by animateFloatAsState(if (scrollState.canScrollBackward) 1f else 0f, label = "record-divider")
+        HorizontalDivider(Modifier.alpha(dividerAlpha), color = colors.border)
         Column(
             Modifier
                 .weight(1f, fill = false)
@@ -329,23 +343,29 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
             Notices(state)
             KindPicker(state.form.kind, actions::kind)
             Amount(state, format)
-            if (state.form.kind != TransactionKind.Transfer) {
+            AnimatedVisibility(
+                visible = state.form.kind != TransactionKind.Transfer,
+                enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
+                exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
+            ) {
                 CategoryRail(state, actions)
             }
             Details(state, format, actions)
             Spacer(Modifier.height(12.dp))
         }
         Problem(state)
-        if (typing) {
-            // The phone's keyboard is up: the pad steps aside, and Save stays in reach.
-            Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                SaveButton(state, actions)
+        Box(Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
+            if (typing) {
+                // The phone's keyboard is up: the pad steps aside, and Save stays in reach.
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    SaveButton(state, actions)
+                }
+            } else {
+                NumberPad(decimal = state.wallet.settings.currencyExponent > 0, state = state, actions = actions)
             }
-        } else {
-            NumberPad(decimal = state.wallet.settings.currencyExponent > 0, state = state, actions = actions)
         }
     }
 }
@@ -378,32 +398,49 @@ private fun KindPicker(kind: TransactionKind, onKind: (TransactionKind) -> Unit)
         TransactionKind.Transfer to R.string.feature_record_transfer,
     )
     val label = stringResource(R.string.feature_record_type)
+    val selectedIndex = kinds.indexOfFirst { it.first == kind }.coerceAtLeast(0)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = colors.sunken,
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(3.dp).selectableGroup().semantics { contentDescription = label },
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            for ((k, name) in kinds) {
-                val selected = kind == k
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .selectable(selected = selected, role = Role.RadioButton, onClick = { onKind(k) }),
-                    shape = RoundedCornerShape(9.dp),
-                    color = if (selected) colors.surface else Color.Transparent,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(3.dp).selectableGroup().semantics { contentDescription = label }) {
+            val count = kinds.size
+            val gap = 2.dp
+            val segmentWidth = (maxWidth - gap * (count - 1)) / count
+            val pillOffset by animateDpAsState(
+                targetValue = (segmentWidth + gap) * selectedIndex,
+                animationSpec = WalletMotion.pageSpring(),
+                label = "kind-pill",
+            )
+            Box(
+                Modifier
+                    .offset(x = pillOffset)
+                    .width(segmentWidth)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(colors.surface),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                for ((k, name) in kinds) {
+                    val selected = kind == k
+                    val textColor by animateColorAsState(if (selected) colors.text else colors.muted, label = "kind-text")
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .selectable(selected = selected, role = Role.RadioButton, onClick = { onKind(k) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
                             stringResource(name),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selected) colors.text else colors.muted,
+                            color = textColor,
                             maxLines = 1,
                         )
                     }
@@ -508,7 +545,7 @@ private fun Details(state: RecordUiState.Ready, format: MoneyFormat, actions: Re
     val panelColor = if (colors.isDark) colors.surface else colors.sunken.copy(alpha = 0.55f)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece()),
             shape = MaterialTheme.shapes.medium,
             color = panelColor,
         ) {
@@ -719,13 +756,20 @@ private fun Problem(state: RecordUiState.Ready) {
         RecordProblem.SentMeanwhile -> stringResource(R.string.feature_record_sent_meanwhile)
         RecordProblem.SignedOut -> stringResource(R.string.feature_record_signed_out)
         null -> null
-    } ?: return
-    Text(
-        text,
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).semantics { this.contentDescription = text },
-        color = WalletTheme.colors.danger,
-        style = MaterialTheme.typography.bodySmall,
-    )
+    }
+    AnimatedVisibility(
+        visible = text != null,
+        enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
+        exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
+    ) {
+        val msg = text.orEmpty()
+        Text(
+            msg,
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).semantics { this.contentDescription = msg },
+            color = WalletTheme.colors.danger,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
 }
 
 @Composable

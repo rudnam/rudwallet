@@ -1,5 +1,6 @@
 package com.rudnam.wallet.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -10,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,10 +40,11 @@ fun WalletListItem(
 ) {
     val colors = WalletTheme.colors
     val type = MaterialTheme.typography
+    val containerColor by animateColorAsState(if (selected) colors.sunken else colors.surface, label = "listitem-bg")
     ListItem(
         modifier = modifier,
         colors = ListItemDefaults.colors(
-            containerColor = if (selected) colors.sunken else colors.surface,
+            containerColor = containerColor,
             headlineColor = colors.text,
             supportingColor = colors.muted,
             trailingIconColor = colors.text,

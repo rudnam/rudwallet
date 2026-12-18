@@ -399,8 +399,12 @@ function useSwipe(onConfirm: (() => void) | undefined) {
           const go = past.current;
           start.current = null;
           setDragging(false);
-          setDx(0);
-          if (go) onConfirm();
+          if (go) {
+            setDx(480);
+            onConfirm();
+          } else {
+            setDx(0);
+          }
         },
         onPointerCancel: () => {
           start.current = null;

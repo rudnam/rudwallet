@@ -1,5 +1,6 @@
 package com.rudnam.wallet.core.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -169,13 +170,15 @@ fun RecordRow(
         },
         selected = chosen == true,
         leading = {
-            if (chosen != null) {
-                Checkbox(checked = chosen, onCheckedChange = null)
-            } else if (t.kind == TransactionKind.Transfer) {
-                IconTile(WalletIcons.transfer, tint = colors.muted)
-            } else {
-                // Without a category (to review or not), the dashed tile, so it stands out (web: CategoryIcon).
-                CategoryIcon(category, waiting = category == null)
+            Crossfade(targetState = chosen, label = "record-leading") { isChosen ->
+                if (isChosen != null) {
+                    Checkbox(checked = isChosen, onCheckedChange = null)
+                } else if (t.kind == TransactionKind.Transfer) {
+                    IconTile(WalletIcons.transfer, tint = colors.muted)
+                } else {
+                    // Without a category (to review or not), the dashed tile, so it stands out (web: CategoryIcon).
+                    CategoryIcon(category, waiting = category == null)
+                }
             }
         },
         headline = {

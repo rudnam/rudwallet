@@ -2,6 +2,12 @@ package com.rudnam.wallet.feature.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +78,7 @@ import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
@@ -278,13 +285,18 @@ private fun MainCategoryRow(wallet: Wallet, main: Category, open: Boolean, onTog
                 }
             }
             if (subs.isNotEmpty()) {
+                val chevronAngle by animateFloatAsState(if (open) 180f else 0f, label = "cat-chevron")
                 IconButton(onClick = { actions.edit(main) }) {
                     LineIcon(WalletIcons.edit, contentDescription = edit, tint = colors.muted, size = 18.dp)
                 }
-                LineIcon(WalletIcons.expand, contentDescription = null, tint = colors.muted, size = 20.dp, modifier = Modifier.padding(end = 12.dp).rotate(if (open) 180f else 0f))
+                LineIcon(WalletIcons.expand, contentDescription = null, tint = colors.muted, size = 20.dp, modifier = Modifier.padding(end = 12.dp).rotate(chevronAngle))
             }
         }
-        if (open) {
+        AnimatedVisibility(
+            visible = open,
+            enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
+            exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
+        ) {
             FlowRow(
                 Modifier.fillMaxWidth().padding(start = 60.dp, end = 16.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

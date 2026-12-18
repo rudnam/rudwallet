@@ -1,6 +1,7 @@
 package com.rudnam.wallet.feature.wallet
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -69,22 +70,27 @@ internal fun CardStack(accounts: List<Account>, format: MoneyFormat, onOpen: (Ac
             key(id) {
                 val isLifted = lifted == id
                 val top by animateDpAsState(Edge * i, label = "card")
-                AccountCard(
-                    account = account,
-                    format = format,
-                    front = i == last,
-                    elevation = when {
+                val scale by animateFloatAsState(if (isLifted) 1.03f else 1f, label = "card-scale")
+                val elevation by animateDpAsState(
+                    when {
                         isLifted -> 16.dp
                         i == last -> 10.dp
                         i == 0 -> 0.dp // the back card casts nothing upwards
                         else -> 2.dp
                     },
+                    label = "card-elevation",
+                )
+                AccountCard(
+                    account = account,
+                    format = format,
+                    front = i == last,
+                    elevation = elevation,
                     // Tapping and holding are handled here together: a card's own click would claim the
                     // press first, and holding could then never lift it. TalkBack gets the tap as an action.
                     modifier = Modifier
                         .zIndex(if (isLifted) order.size.toFloat() else i.toFloat())
                         .offset { if (isLifted) IntOffset(0, (from * edge + dragged).roundToInt()) else IntOffset(0, top.roundToPx()) }
-                        .scale(if (isLifted) 1.03f else 1f)
+                        .scale(scale)
                         // Opening the account, the card grows into the one at the top of its page;
                         // closing it, it shrinks back into its place, behind the cards in front.
                         .sharedBoundsInStack(accountCardKey(id), MaterialTheme.shapes.medium, i.toFloat())

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Icon, icons } from './Icon';
 import { t } from '../i18n';
 
@@ -26,7 +26,18 @@ export function Dialog({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [closing, setClosing] = useState(false);
   const drag = useRef<{ id: number; y: number; dy: number; moves: { t: number; dy: number }[] } | null>(null);
+
+  const closeAnimated = useCallback(() => {
+    if (closing) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    setTimeout(onClose, 150);
+  }, [closing, onClose]);
 
   useEffect(() => {
     const d = ref.current;
@@ -78,11 +89,11 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={className ? `dialog ${className}` : 'dialog'}
+      className={[className ? `dialog ${className}` : 'dialog', closing ? 'closing' : ''].filter(Boolean).join(' ')}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        closeAnimated();
       }}
     >
       <div
@@ -95,7 +106,7 @@ export function Dialog({
         <div className="dialog-grab" aria-hidden="true" />
         <div className="dialog-head">
           <h2>{title}</h2>
-          <button type="button" className="link" aria-label={t('Close')} onClick={onClose}>
+          <button type="button" className="link" aria-label={t('Close')} onClick={closeAnimated}>
             <Icon d={icons.close} className="glyph" />
           </button>
         </div>

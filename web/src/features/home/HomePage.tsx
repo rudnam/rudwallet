@@ -75,7 +75,7 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
         <a className="card month-row month-link" href={href('stats')}>
           <span className="row">
             <span className="grow muted small">{t('Spent this month')}</span>
-            <span className="month-figure">{w.money(spent)}</span>
+            <span className="month-figure"><Figure amount={spent} animate /></span>
           </span>
           <span className="muted small">
             {spent === 0 && records !== null

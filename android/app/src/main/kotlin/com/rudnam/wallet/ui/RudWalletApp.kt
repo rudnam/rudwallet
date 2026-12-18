@@ -3,7 +3,12 @@ package com.rudnam.wallet.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -307,7 +312,7 @@ private fun TabBar(
                         }
                     }
                     val selected = tab == current
-                    val tint = if (selected) colors.text else colors.muted
+                    val tint by animateColorAsState(if (selected) colors.text else colors.muted, label = "tab-tint")
                     val label = stringResource(tab.label)
                     Column(
                         Modifier
@@ -321,15 +326,21 @@ private fun TabBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        if (tab == TopLevelDestination.Activity && reviewCount > 0) {
-                            val badge = pluralStringResource(R.plurals.to_review, reviewCount, reviewCount)
+                        if (tab == TopLevelDestination.Activity) {
+                            val badge = if (reviewCount > 0) pluralStringResource(R.plurals.to_review, reviewCount, reviewCount) else ""
                             BadgedBox(badge = {
-                                Badge(
-                                    Modifier.semantics { contentDescription = badge },
-                                    containerColor = colors.attention,
-                                    contentColor = colors.ground,
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = reviewCount > 0,
+                                    enter = scaleIn() + fadeIn(),
+                                    exit = scaleOut() + fadeOut(),
                                 ) {
-                                    Text(reviewCount.toString())
+                                    Badge(
+                                        Modifier.semantics { contentDescription = badge },
+                                        containerColor = colors.attention,
+                                        contentColor = colors.ground,
+                                    ) {
+                                        Text(reviewCount.toString())
+                                    }
                                 }
                             }) { LineIcon(tab.icon, contentDescription = null, tint = tint, size = 22.dp) }
                         } else {

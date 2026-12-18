@@ -107,6 +107,7 @@ export function CategoryPicker({
     </li>
   );
 
+  const [dir, setDir] = useState<'forward' | 'back' | null>(null);
   let body;
   if (q) {
     body = (
@@ -130,7 +131,7 @@ export function CategoryPicker({
     body = (
       <div className="stack tight picker-page" key={openMain.id}>
         <div className="picker-subhead">
-          <button type="button" className="picker-back" aria-label={t('Back')} onClick={() => setOpen(null)}>
+          <button type="button" className="picker-back" aria-label={t('Back')} onClick={() => { setDir('back'); setOpen(null); }}>
             <Icon d={icons.back} className="glyph" />
           </button>
           <strong className="picker-subhead-title">{openMain.name}</strong>
@@ -171,7 +172,7 @@ export function CategoryPicker({
           const list = all.filter((c) => !isSubcategory(c, categories) && c.kind === k);
           if (list.length === 0) return null;
           return (
-            <div key={k} className="stack tight picker-page">
+            <div key={k} className={dir === 'back' ? 'stack tight picker-page-back' : 'stack tight'}>
               {!kind && <span className="muted small">{k === 'expense' ? t('Expenses') : t('Income')}</span>}
               <ul className="picker-list" role="list">
                 {list.map((c) => {
@@ -187,7 +188,7 @@ export function CategoryPicker({
                         className={holds ? 'holds' : undefined}
                         data-main={c.id}
                         aria-label={`${c.name}, ${detail}`}
-                        onClick={() => setOpen(c.id)}
+                        onClick={() => { setDir('forward'); setOpen(c.id); }}
                       >
                         <CategoryIcon icon={c.icon} name={c.name} color={c.color} />
                         <span className="picker-main">

@@ -18,6 +18,7 @@ function useRolling(amount: number, animate: boolean): number {
   const from = useRef(shown);
   useEffect(() => {
     if (still) {
+      from.current = amount;
       setShown(amount);
       return;
     }
@@ -25,7 +26,7 @@ function useRolling(amount: number, animate: boolean): number {
     const start = from.current;
     if (start === amount) return;
     const began = performance.now();
-    const ms = 700;
+    const ms = 360;
     let frame = 0;
     const step = (now: number) => {
       const p = Math.min((now - began) / ms, 1);

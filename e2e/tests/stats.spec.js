@@ -22,6 +22,8 @@ test('stats over other periods, and how spending compares with usual', async ({ 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Insights' }).click();
   const month = now.toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
   await expect(page.locator('.month-picker strong').filter({ hasText: month })).toBeVisible();
+  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '1');
+  const pickerHeight = (await page.locator('.month-picker').boundingBox()).height;
   await expect(page.locator('.hero-figure')).toHaveText('¥5,000');
 
   const trends = page.getByLabel('Trends');
@@ -55,6 +57,8 @@ test('stats over other periods, and how spending compares with usual', async ({ 
 
   // A year, by month.
   await page.getByText('Year', { exact: true }).click();
+  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '2');
+  expect(Math.abs((await page.locator('.month-picker').boundingBox()).height - pickerHeight)).toBeLessThan(1);
   await expect(page.locator('.month-picker strong').filter({ hasText: String(new Date(now.getFullYear(), now.getMonth() - 1, 1).getFullYear()) })).toBeVisible();
   await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
   // The seeded months reach back three months before the one shown.
@@ -63,10 +67,13 @@ test('stats over other periods, and how spending compares with usual', async ({ 
 
   // A week, by day.
   await page.getByText('Week', { exact: true }).click();
+  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '0');
+  expect(Math.abs((await page.locator('.month-picker').boundingBox()).height - pickerHeight)).toBeLessThan(1);
   await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
 
   // Any range.
   await page.getByText('Range', { exact: true }).click();
+  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '3');
   const p = (n) => String(n).padStart(2, '0');
   const day = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   await page.getByLabel('From', { exact: true }).fill(day(new Date(now.getFullYear(), now.getMonth() - 3, 1)));

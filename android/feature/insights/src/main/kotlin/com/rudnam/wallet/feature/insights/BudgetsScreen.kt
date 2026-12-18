@@ -1,5 +1,12 @@
 package com.rudnam.wallet.feature.insights
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -61,6 +69,7 @@ import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.CategoryKind
@@ -107,9 +116,11 @@ internal fun BudgetsScreen(state: BudgetsUiState, editor: BudgetEditor?, actions
                 title = {
                     Column {
                         Text(stringResource(R.string.feature_insights_budgets))
-                        if (ready != null) {
-                            Text(rememberMoneyFormat(ready.wallet.settings).date(ready.month.atDay(1), "yMMMM"), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-                        }
+                        Text(
+                            ready?.let { rememberMoneyFormat(it.wallet.settings).date(it.month.atDay(1), "yMMMM") } ?: " ",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WalletTheme.colors.muted,
+                        )
                     }
                 },
                 onBack = navigation::back,
@@ -117,7 +128,11 @@ internal fun BudgetsScreen(state: BudgetsUiState, editor: BudgetEditor?, actions
             )
         },
         floatingActionButton = {
-            if (ready != null && ready.budgets.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = ready != null && ready.budgets.isNotEmpty(),
+                enter = scaleIn(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
+                exit = scaleOut(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
+            ) {
                 ExtendedFloatingActionButton(
                     onClick = actions::create,
                     icon = { LineIcon(WalletIcons.plus, contentDescription = null, stroke = 2.2f) },
@@ -130,17 +145,27 @@ internal fun BudgetsScreen(state: BudgetsUiState, editor: BudgetEditor?, actions
             }
         },
     ) { padding ->
-        when {
-            ready == null -> PageLoading(Modifier.fillMaxSize().padding(padding))
-            ready.budgets.isEmpty() -> NoBudgets(actions, Modifier.padding(padding))
-            else -> {
-                val format = rememberMoneyFormat(ready.wallet.settings)
-                LazyColumn(
-                    Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(ready.budgets, key = { it.budget.id }) { row -> BudgetCard(row, ready.wallet, format, actions) }
+        AnimatedContent(
+            targetState = ready,
+            contentKey = { r -> when { r == null -> "loading"; r.budgets.isEmpty() -> "empty"; else -> "list" } },
+            transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+            modifier = Modifier.fillMaxSize().padding(padding),
+            label = "budgets-state",
+        ) { r ->
+            when {
+                r == null -> PageLoading(Modifier.fillMaxSize())
+                r.budgets.isEmpty() -> NoBudgets(actions, Modifier)
+                else -> {
+                    val format = rememberMoneyFormat(r.wallet.settings)
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(r.budgets, key = { it.budget.id }) { row ->
+                            Box(Modifier.animateItem()) { BudgetCard(row, r.wallet, format, actions) }
+                        }
+                    }
                 }
             }
         }
@@ -285,8 +310,10 @@ private fun BudgetSheet(wallet: Wallet, editor: BudgetEditor, actions: BudgetsAc
                     enabled = !editor.busy,
                     colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                 ) {
-                    if (editor.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = WalletTheme.colors.onAction)
-                    else Text(stringResource(DesignSystemR.string.designsystem_save))
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(stringResource(DesignSystemR.string.designsystem_save), Modifier.alpha(if (editor.busy) 0f else 1f))
+                        if (editor.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = WalletTheme.colors.onAction)
+                    }
                 }
             }
         }

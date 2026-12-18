@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api, ApiError, errorMessage, savedMe, type Me } from './api';
 import { AuthForm } from './components/AuthForm';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
@@ -266,22 +266,6 @@ function Shell({
   const { refresh } = w;
   const current = pages.some((p) => p.page === route.page) || route.page in subpages ? route.page : 'home';
   const navPage = subpages[current] ?? current;
-  const prevNavRef = useRef<{ current: string; navPage: string } | null>(null);
-  const pageMotion = (() => {
-    const prev = prevNavRef.current;
-    if (!prev || prev.current === current) return '';
-    if (current in subpages && !(prev.current in subpages)) return 'page-in-right';
-    if (!(current in subpages) && prev.current in subpages) return 'page-in-left';
-    const curIdx = pages.findIndex((p) => p.page === navPage);
-    const prevIdx = pages.findIndex((p) => p.page === prev.navPage);
-    if (curIdx >= 0 && prevIdx >= 0 && curIdx !== prevIdx) {
-      return curIdx > prevIdx ? 'page-in-right' : 'page-in-left';
-    }
-    return 'page-in-fade';
-  })();
-  useEffect(() => {
-    prevNavRef.current = { current, navPage };
-  }, [current, navPage]);
 
   // #/add opens the record sheet, e.g. from a link or a bookmark.
   useEffect(() => {
@@ -397,7 +381,7 @@ function Shell({
           </button>
         </span>
       </nav>
-      <main className={pageMotion ? `page ${pageMotion}` : 'page'} key={`${route.page}-${version}`}>
+      <main className="page" key={`${route.page}-${version}`}>
         {me.demo && <DemoBanner onCreateAccount={onCreateAccount} />}
         {me.confirm_email && <ConfirmEmail email={me.email} />}
         {page}

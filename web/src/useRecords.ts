@@ -13,11 +13,17 @@ export function useRecords(filter: TransactionFilter) {
   const key = JSON.stringify(filter);
   const [records, setRecords] = useState<Transaction[] | null>(() => api.seen.transactions(filter) ?? null);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(() => !api.seen.transactions(filter));
   const [shown, setShown] = useState(key);
   if (shown !== key) {
     setShown(key);
     const seen = api.seen.transactions(filter);
-    if (seen) setRecords(seen);
+    if (seen) {
+      setRecords(seen);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
   }
 
   const reload = useCallback(async () => {
@@ -26,6 +32,8 @@ export function useRecords(filter: TransactionFilter) {
       setError('');
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setLoading(false);
     }
   }, [key]);
 
@@ -48,7 +56,7 @@ export function useRecords(filter: TransactionFilter) {
     return [...records, ...extra].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
   }, [records, unsent, key]);
 
-  return { records: withUnsent, error, reload };
+  return { records: withUnsent, error, loading, reload };
 }
 
 // JSON turns Dates into strings; turn from/to back into Dates.

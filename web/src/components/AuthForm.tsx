@@ -26,6 +26,7 @@ export function AuthForm({
   const [google, setGoogle] = useState(false);
   const [demo, setDemo] = useState(false);
   const [reset, setReset] = useState(false);
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
 
   useEffect(() => {
     api
@@ -35,7 +36,8 @@ export function AuthForm({
         setDemo(!!o.demo);
         setReset(!!o.reset);
       })
-      .catch(() => {}); // the email form still works
+      .catch(() => {}) // the email form still works
+      .finally(() => setOptionsLoaded(true));
   }, []);
 
   async function submit(e: FormEvent) {
@@ -63,10 +65,12 @@ export function AuthForm({
     setStatus('');
   }
 
+  if (!optionsLoaded) return null;
+
   const signingIn = mode === 'sign-in';
   if (mode === 'forgot') {
     return (
-      <form className="card stack" onSubmit={submit}>
+      <form className="card stack panel-reveal" onSubmit={submit}>
         <h1>{t('Reset your password')}</h1>
         {status ? (
           <p role="status" className="notice">
@@ -94,7 +98,7 @@ export function AuthForm({
     );
   }
   return (
-    <form className="card stack" onSubmit={submit}>
+    <form className="card stack panel-reveal" onSubmit={submit}>
       <h1>{signingIn ? t('Sign in') : t('Create an account')}</h1>
       {status && (
         <p role="status" className="notice">

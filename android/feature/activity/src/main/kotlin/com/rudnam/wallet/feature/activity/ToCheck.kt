@@ -1,5 +1,6 @@
 package com.rudnam.wallet.feature.activity
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.CategoryKind
@@ -72,14 +74,14 @@ import java.time.Instant
 internal fun LazyListScope.toCheck(state: ActivityUiState.Ready, format: MoneyFormat, actions: ActivityActions, navigation: ActivityNavigation, now: Instant) {
     item(key = "to-check", contentType = "to-check-panel") {
         val colors = WalletTheme.colors
-        WalletPanel(Modifier.fillMaxWidth().animateItem()) {
+        WalletPanel(Modifier.fillMaxWidth().animateItem().animateContentSize(WalletMotion.piece())) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(colors.attention))
-                Text(stringResource(R.string.feature_activity_to_check, state.toReview.size), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.feature_activity_to_check, state.toReview.size), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium.figures())
                 // What the payments waiting add up to: spending less refunds.
                 val waiting = state.toReview.sumOf {
                     when (it.record.kind) {

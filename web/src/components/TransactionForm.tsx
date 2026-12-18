@@ -1,5 +1,5 @@
 // Add, edit, or review a record.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { categoryPath } from '../categories';
 import { api, errorMessage, type Transaction, type TransactionInput, type TransactionKind } from '../api';
 import { t, type Key } from '../i18n';
@@ -371,7 +371,12 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
               : t('Saved on this phone. It’s sent when you’re online.')}
           </p>
         )}
-        <div className="segmented" role="radiogroup" aria-label={t('Type')}>
+        <div
+          className="segmented"
+          role="radiogroup"
+          aria-label={t('Type')}
+          style={{ '--seg-index': (['expense', 'income', 'transfer'] as const).indexOf(kind), '--seg-count': 3 } as CSSProperties}
+        >
           {(['expense', 'income', 'transfer'] as const).map((k) => (
             <label key={k} className={kind === k ? 'on' : ''}>
               <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => changeKind(k)} />

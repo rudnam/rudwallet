@@ -1,6 +1,6 @@
 // Spending and income over a week, a month, a year or any range, compared
 // with the period before.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { byMainCategory, withSubcategories } from '../../categories';
 import { api, errorMessage, type Budget, type RecurringMonth, type Stats } from '../../api';
 import { CategoryBars, PaceChart, type BarItem } from '../../components/charts';
@@ -39,7 +39,12 @@ export function StatsPage({ route }: { route: Route }) {
   const ongoing = days > 0 && days < lengthInDays(period);
   // The month in progress, across all accounts, also shows where it's heading.
   const ahead = period.span === 'month' && ongoing && !account;
-  const [stats, setStats] = useState<Loaded | null>(() => seenStats(period, account));
+  const key = `${period.from.getTime()}-${period.to.getTime()}-${days}-${account}`;
+  const [shown, setShown] = useState<{ key: string; span: Span; from: number; account?: number; stats: Loaded } | null>(() => {
+    const s = seenStats(period, account);
+    return s ? { key, span: period.span, from: period.from.getTime(), account, stats: s } : null;
+  });
+  const [loading, setLoading] = useState(() => !seenStats(period, account));
   const [budgets, setBudgets] = useState<Budget[]>(() => api.seen.budgets() ?? []);
   const [recurring, setRecurring] = useState<{ month: RecurringMonth; count: number } | null>(() => recurringMonth(api.seen.recurring()));
   const [error, setError] = useState('');
@@ -49,24 +54,33 @@ export function StatsPage({ route }: { route: Route }) {
     api.budgets().then(setBudgets, () => {});
     // Asked again with the figures: a record added may be a bill paid.
     api.recurring().then((o) => setRecurring(recurringMonth(o)), () => {});
-  }, [ahead, stats?.now]);
+  }, [ahead, shown?.stats.now]);
 
-  const key = `${period.from.getTime()}-${period.to.getTime()}-${days}-${account}`;
   useEffect(() => {
     let current = true;
-    // A period seen before shows at once, while it reloads.
-    setStats(seenStats(period, account));
+    const cached = seenStats(period, account);
+    if (cached) {
+      setShown({ key, span: period.span, from: period.from.getTime(), account, stats: cached });
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     const ask = (q: Period) => api.stats(q.from, q.to, account);
     Promise.all(statsPeriods(period).map(ask)).then(
       (answers) => {
         if (!current) return;
-        setStats(loaded(answers));
+        setShown({ key, span: period.span, from: period.from.getTime(), account, stats: loaded(answers) });
+        setLoading(false);
         setError('');
         // Load the periods either side, so stepping to them is instant.
         const neighbours = [shift(period, -1), shift(period, 1)].filter((q) => q.from <= new Date());
         for (const q of neighbours) prefetchStats(q, account);
       },
-      (err) => current && setError(errorMessage(err)),
+      (err) => {
+        if (!current) return;
+        setLoading(false);
+        setError(errorMessage(err));
+      },
     );
     return () => {
       current = false;
@@ -89,25 +103,41 @@ export function StatsPage({ route }: { route: Route }) {
     else go(periodAt(span, anchor));
   }
 
-  const prevPeriodRef = useRef<{ span: Span; from: number; account?: number } | null>(null);
-  const stepClass = (() => {
-    const prev = prevPeriodRef.current;
+  const prevHeaderRef = useRef<{ span: Span; from: number } | null>(null);
+  const titleStepClass = (() => {
+    const prev = prevHeaderRef.current;
     const fromMs = period.from.getTime();
-    if (!prev) return '';
-    if (prev.span === period.span && prev.account === account) {
+    if (!prev) return 'step-in-fade';
+    if (prev.span === period.span) {
       if (prev.from === fromMs) return '';
       return fromMs > prev.from ? 'step-in-right' : 'step-in-left';
     }
     return 'step-in-fade';
   })();
   useEffect(() => {
-    prevPeriodRef.current = { span: period.span, from: period.from.getTime(), account };
-  }, [period.span, period.from, account]);
+    prevHeaderRef.current = { span: period.span, from: period.from.getTime() };
+  }, [period.span, period.from]);
 
+  const prevShownRef = useRef<{ key: string; span: Span; from: number; account?: number } | null>(null);
+  const stepClass = (() => {
+    const prev = prevShownRef.current;
+    if (!shown || !prev || prev.key === shown.key) return '';
+    if (prev.span === shown.span && prev.account === shown.account) {
+      if (prev.from === shown.from) return '';
+      return shown.from > prev.from ? 'step-in-right' : 'step-in-left';
+    }
+    return 'step-in-fade';
+  })();
+  useEffect(() => {
+    if (shown) prevShownRef.current = { key: shown.key, span: shown.span, from: shown.from, account: shown.account };
+  }, [shown]);
+
+  const stats = shown?.stats ?? null;
   const s = stats?.now;
   const expenses = s ? categoryBars(s, 'expense', w) : [];
   const incomes = s ? categoryBars(s, 'income', w) : [];
   const chart = stats ? pace(period, stats.now, stats.earlier) : null;
+  const spanIndex = Math.max(0, spans.findIndex((o) => o.span === period.span));
 
   return (
     <section className="stack loose">
@@ -132,7 +162,12 @@ export function StatsPage({ route }: { route: Route }) {
       </header>
 
       <div className="stack">
-        <div className="segmented four" role="radiogroup" aria-label={t('Period')}>
+        <div
+          className="segmented four"
+          role="radiogroup"
+          aria-label={t('Period')}
+          style={{ '--seg-index': spanIndex, '--seg-count': spans.length } as CSSProperties}
+        >
           {spans.map((o) => (
             <label key={o.span} className={period.span === o.span ? 'on' : ''}>
               <input type="radio" name="span" value={o.span} checked={period.span === o.span} onChange={() => changeSpan(o.span)} />
@@ -141,7 +176,7 @@ export function StatsPage({ route }: { route: Route }) {
           ))}
         </div>
         {period.span === 'custom' ? (
-          <div className="card range-picker">
+          <div className="card range-picker panel-reveal">
             <label>
               <span className="muted small">{t('From')}</span>
               <input
@@ -166,7 +201,9 @@ export function StatsPage({ route }: { route: Route }) {
             <button type="button" className="link" aria-label={t(previousLabel[period.span])} onClick={() => go(shift(period, -1))}>
               ‹
             </button>
-            <strong key={period.from.getTime()} className="step-in-fade">{periodTitle(period)}</strong>
+            <strong key={`${period.span}-${period.from.getTime()}`} className={titleStepClass}>
+              {periodTitle(period)}
+            </strong>
             <button
               type="button"
               className="link"
@@ -180,33 +217,34 @@ export function StatsPage({ route }: { route: Route }) {
         )}
       </div>
 
-      <div key={key} className={stepClass ? `stack loose ${stepClass}` : 'stack loose'}>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
 
-        <div className="hero plain balance">
-          <span className="muted">{t('Spent')}</span>
-          <span className="hero-figure">{s ? <Figure amount={s.spent} /> : '…'}</span>
-          {/* Per day, and income and net (which say nothing new without income). */}
-          <span className="balance-month">
-            <span>
-              {t('Per day')} <strong>{s && days > 0 ? w.money(Math.round(s.spent / days)) : '–'}</strong>
-            </span>
-            {s && s.income > 0 && (
-              <>
-                <span>
-                  {t('Income')} <strong>{w.money(s.income)}</strong>
-                </span>
-                <span>
-                  {t('Net')} <strong>{w.money(s.income - s.spent, true)}</strong>
-                </span>
-              </>
-            )}
+      <div className={loading && stats ? 'hero plain balance loading-stale' : 'hero plain balance'}>
+        <span className="muted">{t('Spent')}</span>
+        <span className="hero-figure">{s ? <Figure amount={s.spent} animate /> : '…'}</span>
+        {/* Per day, and income and net (which say nothing new without income). */}
+        <span className="balance-month">
+          <span>
+            {t('Per day')} <strong>{s && days > 0 ? w.money(Math.round(s.spent / days)) : '–'}</strong>
           </span>
-        </div>
+          {s && s.income > 0 && (
+            <>
+              <span>
+                {t('Income')} <strong>{w.money(s.income)}</strong>
+              </span>
+              <span>
+                {t('Net')} <strong>{w.money(s.income - s.spent, true)}</strong>
+              </span>
+            </>
+          )}
+        </span>
+      </div>
+
+      <div key={shown?.key ?? 'loading'} className={[`stack loose`, stepClass, loading && stats ? 'loading-stale' : ''].filter(Boolean).join(' ')}>
 
         {stats && ahead && (
           <MonthAhead now={stats.now} budgets={budgets} recurring={recurring} days={days} period={period} />

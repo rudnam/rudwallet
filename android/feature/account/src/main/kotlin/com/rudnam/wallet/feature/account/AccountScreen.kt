@@ -1,5 +1,9 @@
 package com.rudnam.wallet.feature.account
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +49,7 @@ import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.AccountKind
@@ -143,12 +148,20 @@ internal fun AccountScreen(
             )
         },
     ) { padding ->
-        when (state) {
-            AccountUiState.Loading -> PageLoading(Modifier.fillMaxSize().padding(padding))
-            AccountUiState.Gone -> Box(Modifier.fillMaxSize().padding(padding).padding(24.dp)) {
-                Text(stringResource(R.string.feature_account_gone), color = WalletTheme.colors.muted)
+        AnimatedContent(
+            targetState = state,
+            contentKey = { it::class },
+            transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+            modifier = Modifier.fillMaxSize().padding(padding),
+            label = "account-state",
+        ) { s ->
+            when (s) {
+                AccountUiState.Loading -> PageLoading(Modifier.fillMaxSize())
+                AccountUiState.Gone -> Box(Modifier.fillMaxSize().padding(24.dp)) {
+                    Text(stringResource(R.string.feature_account_gone), color = WalletTheme.colors.muted)
+                }
+                is AccountUiState.Ready -> Account(s, navigation, actions, now, Modifier)
             }
-            is AccountUiState.Ready -> Account(state, navigation, actions, now, Modifier.padding(padding))
         }
     }
     if (ready != null && counting != null) CountCashDialog(ready, counting, actions)

@@ -10,8 +10,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.toRoute
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
+import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
+import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
+import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
+import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 
 // How pages change. One thing moves at a time, and not far, so going around the app is calm:
@@ -40,8 +45,18 @@ private const val TAB_IN = 210
 private const val TAB_NUDGE = 10
 private const val TAB_DRIFT = 20
 
-/** The entry's place in the tab bar, or -1 for a page that isn't a tab. */
-private fun NavBackStackEntry.tab() = TopLevelDestination.entries.indexOfFirst { destination.hasRoute(it.route::class) }
+/** The entry's place in the tab bar, or -1 for a page that isn't a tab (including filtered Activity/Insights). */
+private fun NavBackStackEntry.tab(): Int {
+    if (destination.hasRoute(ActivityRoute::class)) {
+        val r = toRoute<ActivityRoute>()
+        if (r.month != null || r.account != null || r.category != null || r.query != null || r.tag != null) return -1
+    }
+    if (destination.hasRoute(InsightsRoute::class)) {
+        val r = toRoute<InsightsRoute>()
+        if (r.span != null || r.start != null || r.end != null || r.account != null) return -1
+    }
+    return TopLevelDestination.entries.indexOfFirst { destination.hasRoute(it.route::class) }
+}
 
 private fun NavBackStackEntry.isTab() = tab() >= 0
 
@@ -49,10 +64,13 @@ private fun NavBackStackEntry.isAccount() = destination.hasRoute(AccountRoute::c
 
 private fun NavBackStackEntry.isWallet() = destination.hasRoute(WalletRoute::class)
 
-private enum class Kind { Tabs, Stack, OverCard }
+private fun NavBackStackEntry.isAuthGate() = destination.hasRoute(SignInRoute::class) || destination.hasRoute(WelcomeRoute::class)
+
+private enum class Kind { Tabs, Stack, OverCard, Fade }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.kind(): Kind = when {
     (initialState.isWallet() && targetState.isAccount()) || (initialState.isAccount() && targetState.isWallet()) -> Kind.OverCard
+    initialState.isAuthGate() || targetState.isAuthGate() -> Kind.Fade
     initialState.isTab() && targetState.isTab() -> Kind.Tabs
     else -> Kind.Stack
 }
@@ -92,25 +110,25 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabOut(): ExitTran
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition = when (kind()) {
     Kind.Tabs -> tabIn()
     Kind.Stack -> coverIn
-    Kind.OverCard -> fadeOver
+    Kind.OverCard, Kind.Fade -> fadeOver
 }
 
 // The page underneath stays as it is, under the one coming in, till that one has covered it.
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(): ExitTransition = when (kind()) {
     Kind.Tabs -> tabOut()
-    Kind.Stack, Kind.OverCard -> ExitTransition.KeepUntilTransitionsFinished
+    Kind.Stack, Kind.OverCard, Kind.Fade -> ExitTransition.KeepUntilTransitionsFinished
 }
 
 // The page underneath is already in place as the one above goes.
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter(): EnterTransition = when (kind()) {
     Kind.Tabs -> tabIn()
-    Kind.Stack, Kind.OverCard -> EnterTransition.None
+    Kind.Stack, Kind.OverCard, Kind.Fade -> EnterTransition.None
 }
 
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition = when (kind()) {
     Kind.Tabs -> tabOut()
     Kind.Stack -> coverOut
-    Kind.OverCard -> fadeAway
+    Kind.OverCard, Kind.Fade -> fadeAway
 }
 
 /** Navigation's swipe edge for a back gesture from the right edge of the screen. */
@@ -120,5 +138,5 @@ private const val EDGE_RIGHT = 1
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.predictivePopExit(swipeEdge: Int): ExitTransition = when (kind()) {
     Kind.Tabs -> tabOut()
     Kind.Stack -> coverDragged(toLeft = swipeEdge == EDGE_RIGHT)
-    Kind.OverCard -> fadeDragged
+    Kind.OverCard, Kind.Fade -> fadeDragged
 }
