@@ -9,6 +9,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/lib/pq"
 	"github.com/rudnam/wallet-app/internal/db"
 )
 
@@ -103,8 +104,8 @@ func (s *Store) Delete(ctx context.Context, userID, id int64) error {
 // that it was used.
 func (s *Store) User(ctx context.Context, token string) (userID int64, readOnly bool, err error) {
 	err = s.db.QueryRowContext(ctx,
-		`UPDATE mcp_tokens SET last_used_at = $2
-		 WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > $2) RETURNING user_id, read_only`, hash(token), db.Now()).
+		`UPDATE mcp_tokens SET last_used_at = now()
+		 WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now()) RETURNING user_id, read_only`, hash(token)).
 		Scan(&userID, &readOnly)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, db.ErrNotFound
@@ -136,7 +137,7 @@ type Client struct {
 func (s *Store) RegisterClient(ctx context.Context, name string, redirectURIs []string) (string, error) {
 	id := newSecret(clientPrefix)[:len(clientPrefix)+22] // 128 bits: an ID, not a secret
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO mcp_clients (client_id, name, redirect_uris) VALUES ($1, $2, $3)`, id, name, db.JSONList(redirectURIs))
+		`INSERT INTO mcp_clients (client_id, name, redirect_uris) VALUES ($1, $2, $3)`, id, name, pq.Array(redirectURIs))
 	return id, err
 }
 
@@ -144,7 +145,7 @@ func (s *Store) RegisterClient(ctx context.Context, name string, redirectURIs []
 func (s *Store) Client(ctx context.Context, id string) (Client, error) {
 	c := Client{ID: id}
 	err := s.db.QueryRowContext(ctx, `SELECT name, redirect_uris FROM mcp_clients WHERE client_id = $1`, id).
-		Scan(&c.Name, db.ScanJSON(&c.RedirectURIs))
+		Scan(&c.Name, pq.Array(&c.RedirectURIs))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Client{}, db.ErrNotFound
 	}
@@ -162,14 +163,14 @@ func (s *Store) CreateCode(ctx context.Context, userID int64, clientID, redirect
 	if n >= maxTokens {
 		return "", errTooMany
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM mcp_auth_codes WHERE expires_at < $1`, db.Now()); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM mcp_auth_codes WHERE expires_at < now()`); err != nil {
 		return "", err
 	}
 	code := newSecret(codePrefix)
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO mcp_auth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, expires_at, read_only)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		hash(code), clientID, userID, redirectURI, challenge, db.Now().Add(codeTTL), readOnly)
+		 VALUES ($1, $2, $3, $4, $5, now() + $6 * interval '1 second', $7)`,
+		hash(code), clientID, userID, redirectURI, challenge, codeTTL.Seconds(), readOnly)
 	return code, err
 }
 
@@ -186,8 +187,8 @@ type grant struct {
 func (s *Store) TakeCode(ctx context.Context, code string) (grant, error) {
 	var g grant
 	err := s.db.QueryRowContext(ctx,
-		`DELETE FROM mcp_auth_codes WHERE code_hash = $1 AND expires_at > $2
-		 RETURNING client_id, user_id, redirect_uri, code_challenge, read_only`, hash(code), db.Now()).
+		`DELETE FROM mcp_auth_codes WHERE code_hash = $1 AND expires_at > now()
+		 RETURNING client_id, user_id, redirect_uri, code_challenge, read_only`, hash(code)).
 		Scan(&g.clientID, &g.userID, &g.redirectURI, &g.challenge, &g.readOnly)
 	if errors.Is(err, sql.ErrNoRows) {
 		return grant{}, db.ErrNotFound
@@ -208,8 +209,8 @@ func (s *Store) Connect(ctx context.Context, userID int64, c Client, readOnly bo
 	t := Tokens{Access: newSecret(tokenPrefix), Refresh: newSecret(refreshPrefix), ReadOnly: readOnly}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO mcp_tokens (token_hash, user_id, name, client_id, expires_at, refresh_hash, read_only)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		hash(t.Access), userID, c.Name, c.ID, db.Now().Add(accessTTL), hash(t.Refresh), readOnly)
+		 VALUES ($1, $2, $3, $4, now() + $5 * interval '1 second', $6, $7)`,
+		hash(t.Access), userID, c.Name, c.ID, accessTTL.Seconds(), hash(t.Refresh), readOnly)
 	return t, err
 }
 
@@ -219,9 +220,9 @@ func (s *Store) Connect(ctx context.Context, userID int64, c Client, readOnly bo
 func (s *Store) Refresh(ctx context.Context, clientID, refresh string) (Tokens, error) {
 	t := Tokens{Access: newSecret(tokenPrefix), Refresh: newSecret(refreshPrefix)}
 	err := s.db.QueryRowContext(ctx,
-		`UPDATE mcp_tokens SET token_hash = $1, refresh_hash = $2, expires_at = $3
+		`UPDATE mcp_tokens SET token_hash = $1, refresh_hash = $2, expires_at = now() + $3 * interval '1 second'
 		 WHERE refresh_hash = $4 AND client_id = $5 RETURNING read_only`,
-		hash(t.Access), hash(t.Refresh), db.Now().Add(accessTTL), hash(refresh), clientID).Scan(&t.ReadOnly)
+		hash(t.Access), hash(t.Refresh), accessTTL.Seconds(), hash(refresh), clientID).Scan(&t.ReadOnly)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Tokens{}, db.ErrNotFound
 	}

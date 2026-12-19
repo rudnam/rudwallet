@@ -11,7 +11,7 @@ func env(m map[string]string) func(string) string {
 }
 
 func TestDefaults(t *testing.T) {
-	c, err := Load(env(map[string]string{}))
+	c, err := Load(env(map[string]string{"DATABASE_URL": "postgres://x"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,6 +23,7 @@ func TestDefaults(t *testing.T) {
 
 func TestParsesValues(t *testing.T) {
 	c, err := Load(env(map[string]string{
+		"DATABASE_URL":              "postgres://x",
 		"COOKIE_SECURE":             "false",
 		"PUBLIC_ORIGIN":             "https://app.example.com/",
 		"LOG_LEVEL":                 "debug",
@@ -51,7 +52,7 @@ func TestReportsEveryError(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error")
 	}
-	for _, want := range []string{"COOKIE_SECURE", "AUTH_RATE_LIMIT", "LOG_LEVEL", "ANDROID_CERT_FINGERPRINTS", "GOOGLE_CLIENT_SECRET", "PUBLIC_ORIGIN", "MAIL_FROM"} {
+	for _, want := range []string{"DATABASE_URL", "COOKIE_SECURE", "AUTH_RATE_LIMIT", "LOG_LEVEL", "ANDROID_CERT_FINGERPRINTS", "GOOGLE_CLIENT_SECRET", "PUBLIC_ORIGIN", "MAIL_FROM"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %s: %v", want, err)
 		}
@@ -68,6 +69,7 @@ func TestDemoFollowsSignup(t *testing.T) {
 		{map[string]string{"ALLOW_SIGNUP": "false", "DEMO": "true"}, true},
 		{map[string]string{"DEMO": "false"}, false},
 	} {
+		c.env["DATABASE_URL"] = "postgres://x"
 		got, err := Load(env(c.env))
 		if err != nil {
 			t.Fatal(err)

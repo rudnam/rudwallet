@@ -19,15 +19,11 @@ ARG VERSION=dev
 # The compiler cache survives between builds, so a rebuild recompiles only
 # what changed.
 RUN --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server ./cmd/server \
-    && mkdir -p /out/data
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server ./cmd/server
 
 # ---- Runtime: no shell, no package manager, non-root ----
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=build /out/server /server
-# The SQLite database (DATABASE_PATH, /data/app.db). A new volume mounted
-# here takes this folder's owner, so the app can write to it.
-COPY --from=build --chown=nonroot:nonroot /out/data /data
 USER nonroot:nonroot
 EXPOSE 8080
 ENV ADDR=:8080

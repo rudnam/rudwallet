@@ -373,7 +373,7 @@ func (s *Store) importVpass(ctx context.Context, userID int64, data []byte, acco
 	defer tx.Rollback()
 
 	owned := map[string]int64{}
-	if err := loadNames(ctx, tx, `SELECT CAST(id AS TEXT), id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
+	if err := loadNames(ctx, tx, `SELECT id::text, id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
 		return res, err
 	}
 	account := map[string]int64{}
@@ -498,11 +498,10 @@ func (s *Store) importVpass(ctx context.Context, userID int64, data []byte, acco
 				`SELECT id FROM transactions
 				 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND to_account_id IS NULL
 				   AND source = 'notification' AND source_label = $4
-				   AND occurred_at >= $7 AND occurred_at <= $8
-				   AND NOT (id IN (SELECT value FROM json_each($6)))
-				 ORDER BY abs(julianday(occurred_at) - julianday($5)), id LIMIT 1`,
-				userID, t.Kind, t.Amount, vpassNotifySource(r.card), t.OccurredAt, run.takenArray(),
-				t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour)); err != nil {
+				   AND occurred_at BETWEEN $5::timestamptz - interval '1 day' AND $5::timestamptz + interval '1 day'
+				   AND NOT (id = ANY($6::bigint[]))
+				 ORDER BY abs(extract(epoch FROM occurred_at - $5::timestamptz)), id LIMIT 1`,
+				userID, t.Kind, t.Amount, vpassNotifySource(r.card), t.OccurredAt, run.takenArray()); err != nil {
 				return res, err
 			} else if ok {
 				status, id = "matched", mid

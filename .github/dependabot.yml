@@ -36,13 +36,20 @@ updates:
       docker:
         patterns: ["*"]
 
-  # The images in e2e/compose.yml (the golangci-lint that verify.sh runs, and
-  # Mailpit), which the docker entry above, reading only the Dockerfile,
-  # doesn't see.
+  # The images in docker-compose.yml (PostgreSQL) and e2e/compose.yml (the
+  # golangci-lint that verify.sh runs), which the docker entry above, reading
+  # only the Dockerfile, doesn't see.
   - package-ecosystem: docker-compose
-    directory: /e2e
+    directories:
+      - /
+      - /e2e
     schedule:
       interval: monthly
+    # A new PostgreSQL major can't open the last one's data directory: production's
+    # database wouldn't start. Upgrading takes pg_upgrade or a dump and restore, by hand.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     groups:
       docker-compose:
         patterns: ["*"]

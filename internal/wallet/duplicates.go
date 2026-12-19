@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/rudnam/wallet-app/internal/db"
+	"github.com/lib/pq"
 	"github.com/rudnam/wallet-app/internal/httpx"
 )
 
@@ -52,7 +52,7 @@ const maxSetAside = 500
 // still kept, the latest payment first.
 func (s *Store) SetAsideRecords(ctx context.Context, userID int64) ([]SetAsideRecord, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+txColumns+`, deleted_at, tags FROM deleted_transactions d
+		`SELECT `+txColumns+`, deleted_at FROM deleted_transactions d
 		 WHERE d.user_id = $1 AND d.set_aside AND `+kept+`
 		 ORDER BY d.occurred_at DESC, d.id DESC LIMIT $2`, userID, maxSetAside)
 	if err != nil {
@@ -63,11 +63,9 @@ func (s *Store) SetAsideRecords(ctx context.Context, userID int64) ([]SetAsideRe
 	var originals []int64
 	for rows.Next() {
 		var r SetAsideRecord
-		var tags []string
-		if r.Transaction, err = scanTx(withExtra{rows, []any{&r.SetAsideAt, db.ScanJSON(&tags)}}); err != nil {
+		if r.Transaction, err = scanTx(withExtra{rows, []any{&r.SetAsideAt}}); err != nil {
 			return nil, err
 		}
-		r.Tags = tags
 		if r.DuplicateOfID != nil {
 			originals = append(originals, *r.DuplicateOfID)
 		}
@@ -80,29 +78,21 @@ func (s *Store) SetAsideRecords(ctx context.Context, userID int64) ([]SetAsideRe
 		return out, nil
 	}
 	orig, err := s.db.QueryContext(ctx,
-		`SELECT `+txColumns+` FROM transactions WHERE user_id = $1 AND id IN (SELECT value FROM json_each($2))`, userID, db.JSONList(originals))
+		`SELECT `+txColumns+` FROM transactions WHERE user_id = $1 AND id = ANY($2::bigint[])`, userID, pq.Array(originals))
 	if err != nil {
 		return nil, err
 	}
 	defer orig.Close()
-	var found []Transaction
+	byID := map[int64]Transaction{}
 	for orig.Next() {
 		t, err := scanTx(orig)
 		if err != nil {
 			return nil, err
 		}
-		found = append(found, t)
+		byID[t.ID] = t
 	}
 	if err := orig.Err(); err != nil {
 		return nil, err
-	}
-	orig.Close()
-	if err := withTags(ctx, s.db, found); err != nil {
-		return nil, err
-	}
-	byID := map[int64]Transaction{}
-	for _, t := range found {
-		byID[t.ID] = t
 	}
 	for i, r := range out {
 		if r.DuplicateOfID == nil {

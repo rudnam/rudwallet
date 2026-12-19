@@ -23,6 +23,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/lib/pq"
+
 	"github.com/rudnam/wallet-app/internal/account"
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
@@ -90,14 +92,12 @@ func (s *Store) List(ctx context.Context, userID int64) ([]Recurring, error) {
 	out := []Recurring{}
 	for rows.Next() {
 		var r Recurring
-		var start string
+		var start time.Time
 		var cat, acc sql.NullInt64
-		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, db.ScanJSON(&r.Matches), &r.Amount, &r.Months, &start, &cat, &acc, &r.Active); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, pq.Array(&r.Matches), &r.Amount, &r.Months, &start, &cat, &acc, &r.Active); err != nil {
 			return nil, err
 		}
-		if r.StartDate, err = parseDate(start); err != nil {
-			return nil, err
-		}
+		r.StartDate = dateOf(start)
 		r.CategoryID, r.AccountID = ptr(cat), ptr(acc)
 		if r.Matches == nil {
 			r.Matches = []string{}
@@ -125,7 +125,7 @@ func (s *Store) Create(ctx context.Context, userID int64, r Recurring) (Recurrin
 	err := s.db.QueryRowContext(ctx, `
 		INSERT INTO recurring_payments (user_id, name, kind, matches, amount, months, start_date, category_id, account_id, active)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-		userID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active).Scan(&r.ID)
+		userID, r.Name, r.Kind, pq.Array(r.Matches), r.Amount, r.Months, r.StartDate.Time, r.CategoryID, r.AccountID, r.Active).Scan(&r.ID)
 	return r, err
 }
 
@@ -134,7 +134,7 @@ func (s *Store) Update(ctx context.Context, userID int64, r Recurring) error {
 		UPDATE recurring_payments SET name = $3, kind = $4, matches = $5, amount = $6, months = $7,
 			start_date = $8, category_id = $9, account_id = $10, active = $11
 		WHERE user_id = $1 AND id = $2`,
-		userID, r.ID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active))
+		userID, r.ID, r.Name, r.Kind, pq.Array(r.Matches), r.Amount, r.Months, r.StartDate.Time, r.CategoryID, r.AccountID, r.Active))
 }
 
 // exists reports whether the user has the recurring payment.

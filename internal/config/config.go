@@ -16,10 +16,9 @@ import (
 type Config struct {
 	// Addr is the listen address.
 	Addr string
-	// DatabasePath is the SQLite database file. Production keeps it on the
-	// app's /data volume, where Litestream on the host replicates it.
-	DatabasePath string
-	LogLevel     slog.Level
+	// DatabaseURL is the PostgreSQL connection URL.
+	DatabaseURL string
+	LogLevel    slog.Level
 	// SecureCookies sets the Secure flag on the session cookie. Turn it off
 	// only for local development over plain http.
 	SecureCookies bool
@@ -70,7 +69,7 @@ func Load(getenv func(string) string) (Config, error) {
 	r := reader{getenv: getenv}
 	c := Config{
 		Addr:                    r.str("ADDR", ":8080"),
-		DatabasePath:            r.str("DATABASE_PATH", "/data/app.db"),
+		DatabaseURL:             r.required("DATABASE_URL"),
 		LogLevel:                r.level("LOG_LEVEL", slog.LevelInfo),
 		SecureCookies:           r.bool("COOKIE_SECURE", true),
 		TrustProxy:              r.bool("TRUST_PROXY", false),
@@ -120,6 +119,14 @@ func (r *reader) str(key, def string) string {
 		return v
 	}
 	return def
+}
+
+func (r *reader) required(key string) string {
+	v := r.str(key, "")
+	if v == "" {
+		r.errs = append(r.errs, fmt.Errorf("%s is required", key))
+	}
+	return v
 }
 
 func (r *reader) bool(key string, def bool) bool {

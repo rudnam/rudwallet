@@ -7,10 +7,21 @@
 # No ports here: Caddy reaches the app as "wallet-app" on the shared "edge"
 # network. The memory limits keep this stack's share of the small (1 GB)
 # instance fixed, so one app can't starve the others.
-#
-# The database is /data/app.db on the "data" volume; Litestream on the host
-# (rudnam-infra) replicates it to S3.
 services:
+  db:
+    # Sized for a 1 GB server running three apps.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - max_connections=30
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=16MB
+    mem_limit: 192m
+
   app:
     mem_limit: 128m
     networks:

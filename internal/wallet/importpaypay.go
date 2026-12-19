@@ -312,7 +312,7 @@ func (s *Store) importPayPay(ctx context.Context, userID int64, data []byte, acc
 	defer tx.Rollback()
 
 	owned := map[string]int64{}
-	if err := loadNames(ctx, tx, `SELECT CAST(id AS TEXT), id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
+	if err := loadNames(ctx, tx, `SELECT id::text, id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
 		return res, err
 	}
 	account := map[string]int64{}

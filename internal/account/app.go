@@ -28,7 +28,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
 )
 
@@ -107,19 +106,23 @@ func (s *Store) createAppCode(ctx context.Context, userID int64, challenge []byt
 	if err != nil {
 		return "", err
 	}
-	if err := s.q.DeleteExpiredAppCodes(ctx, db.Now()); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM app_codes WHERE expires_at <= now()`); err != nil {
 		return "", err
 	}
-	err = s.q.CreateAppCode(ctx, CreateAppCodeParams{
-		CodeHash: hash, UserID: userID, Challenge: challenge, ExpiresAt: expires.UTC(),
-	})
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO app_codes (code_hash, user_id, challenge, expires_at) VALUES ($1, $2, $3, $4)`,
+		hash, userID, challenge, expires)
 	return code, err
 }
 
 // redeemAppCode uses up a code and returns its user if verifier matches its
 // challenge. A wrong verifier still uses the code up.
 func (s *Store) redeemAppCode(ctx context.Context, codeHash []byte, verifier string) (int64, error) {
-	r, err := s.q.UseAppCode(ctx, UseAppCodeParams{CodeHash: codeHash, Now: db.Now()})
+	var userID int64
+	var challenge []byte
+	err := s.db.QueryRowContext(ctx,
+		`DELETE FROM app_codes WHERE code_hash = $1 AND expires_at > now() RETURNING user_id, challenge`,
+		codeHash).Scan(&userID, &challenge)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, errBadAppCode
 	}
@@ -127,8 +130,8 @@ func (s *Store) redeemAppCode(ctx context.Context, codeHash []byte, verifier str
 		return 0, err
 	}
 	sum := sha256.Sum256([]byte(verifier))
-	if subtle.ConstantTimeCompare(sum[:], r.Challenge) != 1 {
+	if subtle.ConstantTimeCompare(sum[:], challenge) != 1 {
 		return 0, errBadAppCode
 	}
-	return r.UserID, nil
+	return userID, nil
 }
