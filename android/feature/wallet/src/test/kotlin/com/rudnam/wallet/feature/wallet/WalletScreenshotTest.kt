@@ -53,6 +53,11 @@ class WalletScreenshotTest {
         update = update,
         refreshing = false,
         notificationAccessLost = accessLost,
+        // The line that opens Upcoming: this month's card bill in a few days.
+        upcoming = if (world || empty) null else com.rudnam.wallet.core.model.Upcoming(
+            emptyList(),
+            com.rudnam.wallet.core.model.UpcomingSoon(2, 48_360, LocalDate.of(2026, 11, 27), short = false, shortAccountId = null),
+        ),
     )
 
     private fun sample(world: Boolean, japanese: Boolean) = when {

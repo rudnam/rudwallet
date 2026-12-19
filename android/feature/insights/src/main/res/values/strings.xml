@@ -167,8 +167,8 @@
     <string name="feature_insights_upcoming">Upcoming</string>
     <string name="feature_insights_coming_up">Coming up</string>
     <string name="feature_insights_paid_was_due">Paid · was due %1$s</string>
-    <string name="feature_insights_would_be_short">%1$s would be short: %2$s</string>
-    <string name="feature_insights_left_after">%1$s left after</string>
+    <string name="feature_insights_would_be_short">%1$s would be short</string>
+    <string name="feature_insights_left_after">%1$s left</string>
     <string name="feature_insights_once">Once</string>
     <string name="feature_insights_repeats">Repeats</string>
     <string name="feature_insights_new_upcoming">New upcoming payment</string>
@@ -182,4 +182,6 @@
     <string name="feature_insights_note">Note</string>
     <string name="feature_insights_choose_account">Choose an account</string>
     <string name="feature_insights_paid_record_found">Paid: a record for it turned up.</string>
+    <string name="feature_insights_show_all">Show all %1$d</string>
+    <string name="feature_insights_show_less">Show less</string>
 </resources>

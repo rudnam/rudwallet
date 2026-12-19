@@ -109,7 +109,8 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
   await expect(add).toBeHidden();
   const list = page.getByRole('list', { name: 'Coming up' });
   await expect(list).toContainText('Card');
-  await expect(list).toContainText('Bank → Card · ¥20,000 left after');
+  await expect(list).toContainText('Bank → Card');
+  await expect(list).toContainText('¥20,000 left');
 
   // Wallet shows it in one line, and warns once the bank can't cover it.
   await page.goto('/app/');
@@ -120,7 +121,8 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
   const edit = page.getByRole('dialog', { name: 'Edit upcoming payment' });
   await edit.getByLabel('Amount (JPY)').fill('80000');
   await edit.getByRole('button', { name: 'Save' }).click();
-  await expect(list).toContainText(/Bank would be short: .?¥30,000/);
+  await expect(list).toContainText('Bank would be short');
+  await expect(list).toContainText(/.¥30,000 left/);
   await page.goto('/app/');
   await expect(page.locator('.coming-up.short')).toContainText('Bank won’t cover what’s coming up');
 });

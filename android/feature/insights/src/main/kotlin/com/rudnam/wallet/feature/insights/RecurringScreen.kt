@@ -210,7 +210,7 @@ internal fun RecurringScreen(
                         r.problem?.let { problem -> item(key = "problem") { Box(Modifier.animateItem()) { Problem(problem, hasFigures = ov != null) } } }
                         if (ov == null) return@LazyColumn
                         val items = r.upcoming?.items.orEmpty()
-                        if (items.isNotEmpty()) item(key = "coming-up") { Box(Modifier.animateItem()) { ComingUp(items, r.wallet, format) { upcomingActions?.open(it) } } }
+                        if (items.isNotEmpty()) item(key = "coming-up") { Box(Modifier.animateItem()) { ComingUp(items, r.wallet, r.today, format) { upcomingActions?.open(it) } } }
                         if (ov.suggestions.isNotEmpty()) item(key = "found") { Box(Modifier.animateItem()) { Suggestions(ov.suggestions, r.wallet, format, actions) } }
                         if (ov.recurring.isEmpty() && ov.suggestions.isEmpty() && items.isEmpty()) item(key = "none") { Box(Modifier.animateItem()) { NoRecurring(actions) } }
                         for ((kind, heading) in kindHeadings) {
@@ -230,12 +230,23 @@ internal fun RecurringScreen(
 
 /** Everything due, by date: when, from which account, and what that account has left after it. */
 @Composable
-private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, format: MoneyFormat, onOpen: (UpcomingItem) -> Unit) {
+private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, today: LocalDate, format: MoneyFormat, onOpen: (UpcomingItem) -> Unit) {
     val colors = WalletTheme.colors
+    // The next two weeks (and anything late); the rest on asking, since the
+    // recurring ones are listed again below. At least the next three.
+    var all by rememberSaveable { mutableStateOf(false) }
+    val near = items.filter { !it.dueDate.isAfter(today.plusDays(14)) || it.status == UpcomingStatus.Late }
+    val shown = if (all) items else if (near.size >= 3) near else items.take(3)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(stringResource(R.string.feature_insights_coming_up))
+        SectionHeader(stringResource(R.string.feature_insights_coming_up)) {
+            if (items.size > 3 && (all || shown.size < items.size)) {
+                TextButton(onClick = { all = !all }) {
+                    Text(if (all) stringResource(R.string.feature_insights_show_less) else stringResource(R.string.feature_insights_show_all, items.size))
+                }
+            }
+        }
         WalletPanel(Modifier.fillMaxWidth()) {
-            items.forEachIndexed { i, it ->
+            shown.forEachIndexed { i, it ->
                 if (i > 0) HorizontalDivider(color = colors.border)
                 val edit = stringResource(R.string.feature_insights_edit_named, it.name)
                 val day = format.date(it.dueDate, "MMMd")
@@ -246,15 +257,13 @@ private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, format: MoneyFor
                 } + if (it.months > 0) " · " + everyName(it.months) else ""
                 val from = wallet.account(it.accountId)?.name
                 val to = wallet.account(it.toAccountId)?.name
-                val balance = it.balanceAfter
-                val accountLine = if (from == null || it.status == UpcomingStatus.Paid) {
-                    null
-                } else {
-                    (if (to != null) "$from → $to" else from) + when {
-                        balance == null -> ""
-                        it.short -> " · " + stringResource(R.string.feature_insights_would_be_short, from, format.money(balance))
-                        else -> " · " + stringResource(R.string.feature_insights_left_after, format.money(balance))
-                    }
+                val balance = if (it.status != UpcomingStatus.Paid) it.balanceAfter else null
+                // The route on its own line; what's left goes under the amount.
+                val accountLine = when {
+                    from == null || it.status == UpcomingStatus.Paid -> null
+                    it.short -> stringResource(R.string.feature_insights_would_be_short, from)
+                    to != null -> "$from → $to"
+                    else -> from
                 }
                 WalletListItem(
                     modifier = Modifier.clickable(role = Role.Button, onClickLabel = edit) { onOpen(it) },
@@ -269,13 +278,23 @@ private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, format: MoneyFor
                     supporting = {
                         Column {
                             Text(whenText, color = if (it.status == UpcomingStatus.Late) colors.danger else colors.muted)
-                            accountLine?.let { line -> Text(line, color = if (it.short) colors.danger else colors.muted, maxLines = 2) }
+                            accountLine?.let { line -> Text(line, color = if (it.short) colors.danger else colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     },
                     trailing = {
                         val sign = if (it.kind == UpcomingKind.Income) "+" else ""
                         val approx = if (!it.oneOff && it.kind != UpcomingKind.Income) "≈ " else ""
-                        Text(approx + sign + format.money(it.amount), style = MaterialTheme.typography.bodyMedium.figures())
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(approx + sign + format.money(it.amount), style = MaterialTheme.typography.bodyMedium.figures(), maxLines = 1)
+                            balance?.let { b ->
+                                Text(
+                                    stringResource(R.string.feature_insights_left_after, format.money(b)),
+                                    style = MaterialTheme.typography.bodySmall.figures(),
+                                    color = if (it.short) colors.danger else colors.muted,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     },
                 )
             }

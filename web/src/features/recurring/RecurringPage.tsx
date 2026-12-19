@@ -496,14 +496,26 @@ function Repeats({ repeats, onChange }: { repeats: boolean; onChange: (repeats: 
 /** Everything due, by date, with the account's balance after each. */
 function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: UpcomingItem) => void }) {
   const w = useWallet();
+  const [all, setAll] = useState(false);
   const name = (id: number | null) => w.accounts.find((a) => a.id === id)?.name;
+  // The next two weeks (and anything late); the rest on asking, since the
+  // recurring ones are listed again below. At least the next three.
+  const soon = dayKey(new Date(Date.now() + 14 * 864e5));
+  const near = items.filter((it) => it.due_date <= soon || it.status === 'late');
+  const shown = all ? items : near.length >= 3 ? near : items.slice(0, 3);
+  const more = items.length - shown.length;
   return (
     <div className="stack tight">
       <div className="section-head">
         <h2>{t('Coming up')}</h2>
+        {(more > 0 || all) && items.length > 3 && (
+          <button type="button" className="link" onClick={() => setAll(!all)}>
+            {all ? t('Show less') : t('Show all {n}', { n: items.length })}
+          </button>
+        )}
       </div>
       <ul className="list card flush" aria-label={t('Coming up')}>
-        {items.map((it) => {
+        {shown.map((it) => {
           const c = w.category(it.category_id);
           const from = name(it.account_id);
           const to = name(it.to_account_id);
@@ -530,22 +542,22 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
                     {it.months > 0 && ` · ${t(every[it.months])}`}
                   </span>
                   {from && it.status !== 'paid' && (
-                    <span className={it.short ? 'small late block' : 'muted small block'}>
-                      {to ? `${from} → ${to}` : from}
-                      {it.balance_after !== null &&
-                        ` · ${
-                          it.short
-                            ? t('{account} would be short: {amount}', { account: from, amount: w.money(it.balance_after) })
-                            : t('{amount} left after', { amount: w.money(it.balance_after) })
-                        }`}
+                    <span className={it.short ? 'small late block ellipsis' : 'muted small block ellipsis'}>
+                      {it.short ? t('{account} would be short', { account: from }) : to ? `${from} → ${to}` : from}
                     </span>
                   )}
                 </span>
-                <strong className={it.kind === 'income' ? 'recurring-figures income' : 'recurring-figures'}>
-                  {it.kind === 'income' ? '+' : ''}
-                  {it.type === 'recurring' && it.kind !== 'income' && it.months > 0 ? '≈ ' : ''}
-                  {w.money(it.amount)}
-                </strong>
+                {/* The amount, and under it what the account has left once it's paid. */}
+                <span className="recurring-figures">
+                  <strong className={it.kind === 'income' ? 'block income' : 'block'}>
+                    {it.kind === 'income' ? '+' : ''}
+                    {it.type === 'recurring' && it.kind !== 'income' && it.months > 0 ? '≈ ' : ''}
+                    {w.money(it.amount)}
+                  </strong>
+                  {it.balance_after !== null && it.status !== 'paid' && (
+                    <span className={it.short ? 'small late' : 'muted small'}>{t('{amount} left', { amount: w.money(it.balance_after) })}</span>
+                  )}
+                </span>
               </button>
             </li>
           );

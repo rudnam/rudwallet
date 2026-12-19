@@ -156,8 +156,8 @@
     <string name="feature_insights_upcoming">予定</string>
     <string name="feature_insights_coming_up">これからの支払い</string>
     <string name="feature_insights_paid_was_due">支払い済み · 期日 %1$s</string>
-    <string name="feature_insights_would_be_short">%1$sが不足: %2$s</string>
-    <string name="feature_insights_left_after">支払い後 %1$s</string>
+    <string name="feature_insights_would_be_short">%1$sの残高が不足</string>
+    <string name="feature_insights_left_after">残り %1$s</string>
     <string name="feature_insights_once">1回</string>
     <string name="feature_insights_repeats">繰り返し</string>
     <string name="feature_insights_new_upcoming">予定の支払いを追加</string>
@@ -171,4 +171,6 @@
     <string name="feature_insights_note">メモ</string>
     <string name="feature_insights_choose_account">口座を選択</string>
     <string name="feature_insights_paid_record_found">支払い済み: 対応する記録が見つかりました。</string>
+    <string name="feature_insights_show_all">すべて表示（%1$d件）</string>
+    <string name="feature_insights_show_less">閉じる</string>
 </resources>

@@ -984,6 +984,7 @@ export const ja = {
   // Upcoming: one-offs and recurring payments by date, and Wallet's line about them
   'Upcoming': '予定',
   'Upcoming payments': '予定の支払い',
+  'Show less': '閉じる',
   'Next: {name} · {date}': '次: {name} · {date}',
   'Coming up': 'これからの支払い',
   'Coming up: {n} payment · {amount} by {date}': 'これから: {n}件 · {date}までに{amount}',
@@ -1005,8 +1006,7 @@ export const ja = {
   'Choose an account.': '口座を選んでください。',
   'Paid · was due {date}': '支払い済み · 期日 {date}',
   'Paid: a record for it turned up.': '支払い済み: 対応する記録が見つかりました。',
-  '{amount} left after': '支払い後 {amount}',
-  '{account} would be short: {amount}': '{account}が不足: {amount}',
+  '{account} would be short': '{account}の残高が不足',
 } as const satisfies Record<string, string>;
 
 /**
