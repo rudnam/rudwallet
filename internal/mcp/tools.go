@@ -129,7 +129,10 @@ func parseTime(s, name string) (time.Time, error) {
 	return time.Time{}, toolErrorf("%s must be a date like 2026-10-01 or an RFC 3339 time", name)
 }
 
-var toolList = []*tool{
+// toolList is every tool, the upcoming payments' (upcoming.go) last.
+var toolList = append(baseTools, upcomingTools...)
+
+var baseTools = []*tool{
 	{
 		Name:        "get_overview",
 		Title:       "Overview",
