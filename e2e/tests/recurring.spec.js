@@ -114,7 +114,9 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
 
   // Wallet shows it in one line, and warns once the bank can't cover it.
   await page.goto('/app/');
-  await expect(page.locator('.coming-up')).toContainText('Coming up: 1 payment · ¥30,000 by');
+  await expect(page.locator('.coming-up')).toContainText('Coming up');
+  await expect(page.locator('.coming-up')).toContainText('1 payment by');
+  await expect(page.locator('.coming-up')).toContainText('¥30,000');
   await page.locator('.coming-up').click();
   await expect(page.getByRole('heading', { name: 'Upcoming' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit Card' }).click();

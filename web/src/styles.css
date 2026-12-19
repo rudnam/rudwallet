@@ -1295,3 +1295,5 @@ button.unstyled:active:not(:disabled) { transform: none; }
 .coming-up > svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
 .coming-up.short, .coming-up.short > svg { color: var(--status-critical); }
 .coming-up .chevron { color: var(--muted); }
+.coming-up .grow { min-width: 0; }
+.coming-up-total { white-space: nowrap; font-variant-numeric: tabular-nums; }

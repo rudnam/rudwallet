@@ -14,7 +14,7 @@ import { AccountForm, accountKinds } from '../settings/SettingsPage';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
 import { t, tn, tx } from '../../i18n';
-import { formatDate } from '../recurring/RecurringPage';
+import { shortDate } from '../recurring/RecurringPage';
 import { locale } from '../../language';
 
 export function HomePage({ onAdd }: { onAdd: () => void }) {
@@ -124,20 +124,27 @@ function ComingUpLine({ upcoming }: { upcoming: Upcoming }) {
   const soon = upcoming.soon;
   const next = upcoming.upcoming.find((it) => it.status !== 'paid');
   const account = w.accounts.find((a) => a.id === soon.short_account_id)?.name;
+  // What's due soon: "Coming up" and how many by when, the total on the right.
+  const due = !soon.short && soon.count > 0;
   const text = soon.short
     ? t('{account} won’t cover what’s coming up', { account: account ?? t('An account') })
-    : soon.count === 0
-      ? next
-        ? t('Next: {name} · {date}', { name: next.name, date: formatDate(next.due_date) })
-        : t('Upcoming payments')
-      : tn(soon.count, 'Coming up: {n} payment · {amount} by {date}', 'Coming up: {n} payments · {amount} by {date}', {
-        amount: w.money(soon.total),
-        date: soon.until ? formatDate(soon.until) : '',
-      });
+    : due
+      ? t('Coming up')
+      : next
+        ? t('Next: {name} · {date}', { name: next.name, date: shortDate(next.due_date) })
+        : t('Upcoming payments');
   return (
     <a className={soon.short ? 'card coming-up short' : 'card coming-up'} href={href('upcoming')}>
       <Icon d={soon.short ? icons.warning : icons.repeat} />
-      <span className="grow small">{text}</span>
+      <span className="grow small">
+        <span className="block ellipsis">{text}</span>
+        {due && (
+          <span className="block muted">
+            {tn(soon.count, '{n} payment by {date}', '{n} payments by {date}', { date: soon.until ? shortDate(soon.until) : '' })}
+          </span>
+        )}
+      </span>
+      {due && <strong className="coming-up-total">{w.money(soon.total)}</strong>}
       <Icon d={icons.chevron} className="chevron" />
     </a>
   );

@@ -475,18 +475,14 @@ private fun ComingUpLine(upcoming: com.rudnam.wallet.core.model.Upcoming, wallet
     val colors = WalletTheme.colors
     val soon = upcoming.soon
     val next = upcoming.items.firstOrNull { it.status != com.rudnam.wallet.core.model.UpcomingStatus.Paid }
+    // What's due soon: "Coming up" and how many by when, the total on the right.
+    val due = !soon.short && soon.count > 0
     val text = when {
         soon.short -> stringResource(
             R.string.feature_wallet_upcoming_short,
             wallet.account(soon.shortAccountId)?.name ?: stringResource(R.string.feature_wallet_an_account),
         )
-        soon.count > 0 -> pluralStringResource(
-            R.plurals.feature_wallet_coming_up,
-            soon.count,
-            soon.count,
-            format.money(soon.total),
-            soon.until?.let { format.date(it, "MMMd") }.orEmpty(),
-        )
+        due -> stringResource(R.string.feature_wallet_coming_up_title)
         next != null -> stringResource(R.string.feature_wallet_upcoming_next, next.name, format.date(next.dueDate, "MMMd"))
         else -> stringResource(R.string.feature_wallet_upcoming_payments)
     }
@@ -498,7 +494,18 @@ private fun ComingUpLine(upcoming: com.rudnam.wallet.core.model.Upcoming, wallet
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LineIcon(if (soon.short) WalletIcons.warning else WalletIcons.repeat, contentDescription = null, tint = tint, size = 18.dp)
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (soon.short) colors.danger else colors.text)
+            Column(Modifier.weight(1f)) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = if (soon.short) colors.danger else colors.text)
+                if (due) {
+                    Text(
+                        pluralStringResource(R.plurals.feature_wallet_coming_up, soon.count, soon.count, soon.until?.let { format.date(it, "MMMd") }.orEmpty()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (due) Text(format.money(soon.total), style = MaterialTheme.typography.titleMedium.figures(), maxLines = 1)
             LineIcon(WalletIcons.chevron, contentDescription = null, tint = colors.muted, size = 16.dp)
         }
     }

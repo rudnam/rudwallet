@@ -51,6 +51,12 @@ export function formatDate(day: string): string {
   return date.toLocaleDateString(locale(), { year, month: 'short', day: 'numeric' });
 }
 
+/** A YYYY-MM-DD day as "Jan 1", without the year: upcoming days are at most two months away. */
+export function shortDate(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
+}
+
 export function RecurringPage() {
   const w = useWallet();
   const [data, setData] = useState<RecurringOverview | null>(() => api.seen.recurring() ?? null);
@@ -521,10 +527,10 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
           const to = name(it.to_account_id);
           const when =
             it.status === 'paid'
-              ? t('Paid · was due {date}', { date: formatDate(it.due_date) })
+              ? t('Paid · was due {date}', { date: shortDate(it.due_date) })
               : it.status === 'late'
-                ? t('Was due {date}', { date: formatDate(it.due_date) })
-                : formatDate(it.due_date);
+                ? t('Was due {date}', { date: shortDate(it.due_date) })
+                : shortDate(it.due_date);
           return (
             <li key={`${it.type}-${it.id}`}>
               <button type="button" className="record" aria-label={t('Edit {name}', { name: it.name })} onClick={() => onOpen(it)}>

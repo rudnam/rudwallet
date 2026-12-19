@@ -53,9 +53,10 @@
     <string name="feature_wallet_upcoming_short">%1$sの残高が予定の支払いに足りません</string>
     <string name="feature_wallet_an_account">口座</string>
     <string name="feature_wallet_upcoming_next">次: %1$s · %2$s</string>
+    <string name="feature_wallet_coming_up_title">これからの支払い</string>
     <string name="feature_wallet_upcoming_payments">予定の支払い</string>
     <plurals name="feature_wallet_coming_up">
-        <item quantity="one">これから: %1$d件 · %3$sまでに%2$s</item>
-        <item quantity="other">これから: %1$d件 · %3$sまでに%2$s</item>
+        <item quantity="one">%2$sまでに%1$d件</item>
+        <item quantity="other">%2$sまでに%1$d件</item>
     </plurals>
 </resources>

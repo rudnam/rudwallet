@@ -54,9 +54,10 @@
     <string name="feature_wallet_upcoming_short">%1$s won’t cover what’s coming up</string>
     <string name="feature_wallet_an_account">An account</string>
     <string name="feature_wallet_upcoming_next">Next: %1$s · %2$s</string>
+    <string name="feature_wallet_coming_up_title">Coming up</string>
     <string name="feature_wallet_upcoming_payments">Upcoming payments</string>
     <plurals name="feature_wallet_coming_up">
-        <item quantity="one">Coming up: %1$d payment · %2$s by %3$s</item>
-        <item quantity="other">Coming up: %1$d payments · %2$s by %3$s</item>
+        <item quantity="one">%1$d payment by %2$s</item>
+        <item quantity="other">%1$d payments by %2$s</item>
     </plurals>
 </resources>
