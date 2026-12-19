@@ -48,7 +48,7 @@ test('recurring payments: suggested from the records, added, and counted in the 
   }
 
   // Its records are listed when it's opened; stopped, it's no longer expected.
-  await page.getByRole('button', { name: 'Edit Netflix' }).click();
+  await subscriptions.getByRole('button', { name: 'Edit Netflix' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit recurring payment' });
   await expect(edit.getByRole('list', { name: 'Its records' }).getByRole('listitem')).toHaveCount(4);
   await edit.getByText('Stopped (cancelled, or paid off)').click();
@@ -103,8 +103,8 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
   const add = page.getByRole('dialog', { name: 'New upcoming payment' });
   await add.getByLabel('Amount (JPY)').fill('30000');
   await add.getByLabel('Due').fill(day);
-  await add.getByLabel('From').selectOption({ label: 'Bank' });
-  await add.getByLabel('To', { exact: true }).selectOption({ label: 'Card' });
+  await add.getByRole('combobox', { name: /^From/ }).selectOption({ label: 'Bank' });
+  await add.getByRole('combobox', { name: /^To/ }).selectOption({ label: 'Card' });
   await add.getByRole('button', { name: 'Add' }).click();
   await expect(add).toBeHidden();
   const list = page.getByRole('list', { name: 'Coming up' });

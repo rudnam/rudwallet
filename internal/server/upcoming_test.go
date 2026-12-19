@@ -118,7 +118,8 @@ func TestUpcomingPayments(t *testing.T) {
 			t.Errorf("paid bill %+v", it)
 		}
 	}
-	if u.Soon.Count != 1 || u.Soon.Short {
+	// Only Netflix is to come, and the bill left the bank at -¥21,253: it's short.
+	if u.Soon.Count != 1 || u.Soon.Total != 1490 || !u.Soon.Short {
 		t.Errorf("only Netflix is to come: %+v", u.Soon)
 	}
 
