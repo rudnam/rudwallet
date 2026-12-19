@@ -1,6 +1,8 @@
 # verify: on pull requests and pushes to main, ./verify.sh, with the browser
-#   tests' screenshots kept as the e2e-results artifact.
-# android: builds the Android app and runs its tests and lint.
+#   tests' screenshots kept as the e2e-results artifact and published on PRs
+#   as web-screenshots PR artifacts.
+# android: builds the Android app and runs its tests and lint, and publishes
+#   Roborazzi screenshots on PRs as android-screenshots PR artifacts.
 # (Android releases: android-release.yml, after a merged pull request labelled
 #   android-release, or by hand.)
 # deploy: on pushes to main, build the image, push it to ECR and run it on
@@ -26,6 +28,9 @@ jobs:
   verify:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # PR artifact image upload grant
+      pull-requests: write # PR artifact publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The Go tests' module and build caches, kept between runs so they
@@ -53,6 +58,20 @@ jobs:
           path: e2e/test-results/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Publish screenshots as PR artifact
+        if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          python3 .github/scripts/publish-pr-screenshots.py \
+            --pr "${{ github.event.pull_request.number }}" \
+            --sha "${{ github.event.pull_request.head.sha }}" \
+            --name web-screenshots \
+            --title "Web screenshots" \
+            --mode web \
+            --root e2e/test-results
 
   # Builds the Android app (android/README.md) as its preview build, which
   # needs no signing key, so its native code is checked on every change. Releases
@@ -119,6 +138,20 @@ jobs:
           name: native-screenshots
           path: android/**/build/outputs/roborazzi/
           retention-days: 7
+      - name: Publish screenshots as PR artifact
+        if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          python3 .github/scripts/publish-pr-screenshots.py \
+            --pr "${{ github.event.pull_request.number }}" \
+            --sha "${{ github.event.pull_request.head.sha }}" \
+            --name android-screenshots \
+            --title "Android screenshots" \
+            --mode android \
+            --root android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         if: ${{ !cancelled() && hashFiles('android/app/build/outputs/apk/preview/app-preview.apk') != '' }}
