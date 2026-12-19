@@ -62,7 +62,6 @@
   --serif: var(--sans);
   color-scheme: light;
   background: var(--bg);
-  scrollbar-gutter: stable;
   font-family: var(--sans);
   line-height: 1.45;
   letter-spacing: -0.005em;
@@ -72,6 +71,8 @@
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+/* Keep the page width steady across tall and short views once signed in. */
+:root:has(.shell) { scrollbar-gutter: stable; }
 
 /* Dark, twice: following the phone, and chosen in Settings. Keep them the same. */
 @media (prefers-color-scheme: dark) {

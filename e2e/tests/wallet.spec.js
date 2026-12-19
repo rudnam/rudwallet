@@ -1281,7 +1281,7 @@ test('opening an account card from Wallet does not flash Loading or shift layout
   await page.unroute('**/api/transactions*account_id=*');
   await page.getByRole('link', { name: 'Wallet' }).first().click();
   await expect(page.getByRole('list', { name: 'Latest records' })).toBeVisible();
-  await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Bank' }).click();
+  await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Bank' }).click({ position: { x: 40, y: 20 } });
   await expect(page.getByRole('heading', { level: 1, name: 'Bank' })).toBeVisible();
   const emptyAccount = await measure();
   expect(Math.abs(emptyAccount.x - home.x)).toBeLessThan(1);
