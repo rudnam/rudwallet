@@ -158,20 +158,8 @@ type credentials struct {
 	Password string `json:"password"`
 }
 
-type meResponse struct {
-	Email string `json:"email"`
-	// HasPassword is false for accounts that only sign in with Google.
-	HasPassword bool `json:"has_password"`
-	// ConfirmEmail asks the person to open the link we emailed them.
-	ConfirmEmail bool `json:"confirm_email"`
-	// Demo is a throwaway demo account, deleted after a day.
-	Demo bool `json:"demo"`
-	// Token is the new session's token, for the Android app only.
-	Token string `json:"token,omitempty"`
-}
-
-func (h *Handler) meFor(u User) meResponse {
-	return meResponse{Email: u.Email, HasPassword: u.HasPassword, ConfirmEmail: h.cfg.Mail != nil && !u.EmailVerified, Demo: u.Demo}
+func (h *Handler) meFor(u User) Me {
+	return Me{Email: u.Email, HasPassword: u.HasPassword, ConfirmEmail: h.cfg.Mail != nil && !u.EmailVerified, Demo: u.Demo}
 }
 
 func (h *Handler) rateLimited(fn httpx.HandlerFunc) httpx.HandlerFunc {
