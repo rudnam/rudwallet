@@ -224,6 +224,9 @@ type Handler struct {
 
 func NewHandler(st *Store, ws *wallet.Store) *Handler { return &Handler{store: st, wallet: ws} }
 
+// Store is where the handler keeps recurring and one-off payments.
+func (h *Handler) Store() *Store { return h.store }
+
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
 	route := func(pattern string, fn httpx.HandlerFunc) { mux.Handle(pattern, requireUser(fn)) }
 	route("GET /api/recurring", h.list)
@@ -231,6 +234,10 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("POST /api/recurring/dismiss", h.dismiss)
 	route("PUT /api/recurring/{id}", h.update)
 	route("DELETE /api/recurring/{id}", h.delete)
+	route("GET /api/upcoming", h.upcoming)
+	route("POST /api/upcoming", h.createOneOff)
+	route("PUT /api/upcoming/{id}", h.updateOneOff)
+	route("DELETE /api/upcoming/{id}", h.deleteOneOff)
 }
 
 func userID(r *http.Request) int64 { return account.UserFrom(r).ID }
@@ -283,8 +290,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// input is a recurring payment as sent: Active and StartDate may be left out.
-type input struct {
+// Input is a recurring payment as sent: Active and StartDate may be left out.
+type Input struct {
 	Name       string   `json:"name"`
 	Kind       string   `json:"kind"`
 	Matches    []string `json:"matches"`
@@ -298,10 +305,16 @@ type input struct {
 
 // read checks a recurring payment sent by the user.
 func (h *Handler) read(w http.ResponseWriter, r *http.Request) (Recurring, error) {
-	var in input
+	var in Input
 	if err := httpx.ReadJSON(w, r, 64<<10, &in); err != nil {
 		return Recurring{}, err
 	}
+	return h.Check(r.Context(), userID(r), in)
+}
+
+// Check checks a recurring payment sent by the user against their
+// accounts and categories.
+func (h *Handler) Check(ctx context.Context, uid int64, in Input) (Recurring, error) {
 	bad := func(msg string) (Recurring, error) {
 		return Recurring{}, httpx.Errorf(http.StatusBadRequest, "%s", msg)
 	}
@@ -347,7 +360,7 @@ func (h *Handler) read(w http.ResponseWriter, r *http.Request) (Recurring, error
 		}
 	}
 
-	o, err := h.wallet.Overview(r.Context(), userID(r))
+	o, err := h.wallet.Overview(ctx, uid)
 	if err != nil {
 		return rec, err
 	}

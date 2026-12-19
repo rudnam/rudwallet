@@ -30,7 +30,7 @@ class WalletViewModelTest {
     private val users = com.rudnam.wallet.core.testing.TestUserRepository()
     private val clock = Clock.fixed(SampleWallet.now, SampleWallet.zone)
 
-    private fun viewModel() = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock)
+    private fun viewModel() = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, com.rudnam.wallet.core.testing.TestRecurringRepository())
 
     @Test
     fun `shows what's on the phone, this month's latest five, and refreshes once`() = runTest {
@@ -133,7 +133,7 @@ class WalletViewModelTest {
     fun `a demo says so and has no checklist, and leaving it signs out`() = runTest {
         wallet.send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records)
         val demo = com.rudnam.wallet.core.testing.TestUserRepository(com.rudnam.wallet.core.model.Me("demo-1@demo.invalid", hasPassword = false, demo = true))
-        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), demo, com.rudnam.wallet.core.testing.TestAuthRepository(), clock)
+        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), demo, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, com.rudnam.wallet.core.testing.TestRecurringRepository())
         val ready = vm.uiState.first { (it as? WalletUiState.Ready)?.me != null } as WalletUiState.Ready
         assertEquals(true, ready.me!!.demo)
         assertEquals(null, ready.setup)
@@ -142,11 +142,24 @@ class WalletViewModelTest {
     }
 
     @Test
+    fun `what's coming up is asked for with the wallet, for the line that opens Upcoming`() = runTest {
+        wallet.send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records)
+        val recurring = com.rudnam.wallet.core.testing.TestRecurringRepository()
+        recurring.upcomingAnswer = recurring.upcomingAnswer.copy(
+            soon = com.rudnam.wallet.core.model.UpcomingSoon(1, 46_770, java.time.LocalDate.of(2026, 11, 27), short = true, shortAccountId = 2),
+        )
+        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, recurring)
+        val ready = vm.uiState.first { (it as? WalletUiState.Ready)?.upcoming != null } as WalletUiState.Ready
+        assertEquals(true, ready.upcoming?.soon?.short)
+        assertEquals(46_770L, ready.upcoming?.soon?.total)
+    }
+
+    @Test
     fun `an address to confirm can have its link sent again`() = runTest {
         wallet.send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records)
         val auth = com.rudnam.wallet.core.testing.TestAuthRepository()
         val unconfirmed = com.rudnam.wallet.core.testing.TestUserRepository(com.rudnam.wallet.core.model.Me("new@example.com", hasPassword = true, demo = false, confirmEmail = true))
-        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), unconfirmed, auth, clock)
+        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), unconfirmed, auth, clock, com.rudnam.wallet.core.testing.TestRecurringRepository())
         vm.uiState.first { (it as? WalletUiState.Ready)?.me?.confirmEmail == true }
         vm.resendConfirmation()
         assertEquals(Confirmation.Sent, (vm.uiState.first { (it as? WalletUiState.Ready)?.confirmation == Confirmation.Sent } as WalletUiState.Ready).confirmation)

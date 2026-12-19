@@ -71,6 +71,15 @@ interface WalletNetworkDataSource {
     /** Stops a suggestion being made again. */
     suspend fun dismissRecurring(key: String)
 
+    /** One-offs and recurring payments by date, with each account's balance after them, dated in [zone]. */
+    suspend fun upcoming(zone: String): com.rudnam.wallet.core.network.model.NetworkUpcoming
+
+    suspend fun createOneOff(input: com.rudnam.wallet.core.network.model.NetworkOneOffInput)
+
+    suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.network.model.NetworkOneOffInput)
+
+    suspend fun deleteOneOff(id: Long)
+
     /** Payment notifications the phone has sent (for the first-run checklist). */
     suspend fun notifications(): NetworkNotifications
 

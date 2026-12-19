@@ -1,4 +1,4 @@
--- The whole schema, in SQLite's dialect: what 001–026 built in PostgreSQL
+-- The whole schema, in SQLite's dialect: what 001–027 built in PostgreSQL
 -- (002 was deleted), squashed when RudWallet moved to SQLite (git history
 -- has the old files).
 --
@@ -6,7 +6,7 @@
 -- money is exact. Timestamps are UTC text in DATETIME columns. Queries pass
 -- times from Go (db.Now()); a created_at left out of an INSERT defaults to
 -- the database's UTC clock in the same format. recurring_payments.start_date
--- is 'YYYY-MM-DD' text.
+-- and upcoming_payments.due_date are 'YYYY-MM-DD' text.
 --
 -- Ids are AUTOINCREMENT, so that, as in PostgreSQL, an id is never given
 -- again after its row is deleted: a deleted record keeps its id to be
@@ -283,6 +283,29 @@ CREATE INDEX transactions_import_batch_idx ON transactions (import_batch_id) WHE
 CREATE UNIQUE INDEX transactions_import_key_idx ON transactions (user_id, import_key) WHERE import_key IS NOT NULL;
 CREATE INDEX transactions_user_status_idx ON transactions (user_id, status);
 CREATE INDEX transactions_user_time_idx ON transactions (user_id, occurred_at DESC);
+
+-- One-off payments the user expects (internal/recurring, upcoming.go): a
+-- card's bill on its due date, a transfer they plan, a bill that won't come
+-- back. Each is paid by the record that turns up for it, found when asked
+-- and kept in transaction_id, so a deleted record makes it due again.
+CREATE TABLE upcoming_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    due_date TEXT NOT NULL,
+    account_id INTEGER NOT NULL REFERENCES wallet_accounts (id) ON DELETE CASCADE,
+    to_account_id INTEGER REFERENCES wallet_accounts (id) ON DELETE CASCADE,
+    category_id INTEGER REFERENCES categories (id) ON DELETE SET NULL,
+    note TEXT DEFAULT '' NOT NULL,
+    transaction_id INTEGER REFERENCES transactions (id) ON DELETE SET NULL,
+    created_at DATETIME DEFAULT (strftime('%Y-%m-%d %H:%M:%f+00:00', 'now')) NOT NULL,
+    CHECK ((amount > 0)),
+    CHECK ((kind IN ('transfer', 'expense', 'income')))
+);
+CREATE INDEX upcoming_payments_user_idx ON upcoming_payments (user_id, due_date);
+CREATE UNIQUE INDEX upcoming_payments_transaction_idx ON upcoming_payments (transaction_id);
 
 CREATE TABLE user_settings (
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,

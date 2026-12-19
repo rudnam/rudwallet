@@ -58,6 +58,7 @@ export const icons = {
 export const glyphs: Record<string, { label: Key; d: string }> = {
   food: { label: 'Food', d: 'M4 12h16a8 8 0 0 1-16 0zM9 20.5h6M13 4l-2.5 8M18.5 5L14 12' },
   grocery: { label: 'Groceries', d: 'M3 4h2.5l2.2 11h10.6L20.5 8H6.4M9 19.5h.01M17 19.5h.01' },
+  store: { label: 'Convenience store', d: 'M4.5 10.5V20h15v-9.5M3.5 4h17l-1 4.2a2.4 2.4 0 0 1-4.6 0 2.4 2.4 0 0 1-4.8 0 2.4 2.4 0 0 1-4.8 0 2.4 2.4 0 0 1-4.6 0zM10 20v-5.5h4V20' },
   shopping: { label: 'Shopping', d: 'M5 8h14l-1 12.5H6zM9 10V6.5a3 3 0 0 1 6 0V10' },
   transit: { label: 'Transport', d: 'M6 4h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM6 11h12M9 14h.01M15 14h.01M9 21l1.5-4M15 21l-1.5-4' },
   home: { label: 'Home', d: icons.home },

@@ -591,11 +591,11 @@ function MonthAhead({
         {m && m.upcoming > 0
           ? tx('With {amount} of bills and subscriptions still to come. {link}', {
               amount: <strong>{w.money(m.upcoming)}</strong>,
-              link: <a href={href('recurring')}>{t('See them')}</a>,
+              link: <a href={href('upcoming')}>{t('See them')}</a>,
             })
           : m && recurring!.count > 0
-            ? tx('Your bills and subscriptions are paid for this month. {link}', { link: <a href={href('recurring')}>{t('See them')}</a> })
-            : tx('Add your subscriptions and bills for a better estimate. {link}', { link: <a href={href('recurring')}>{t('Recurring payments')}</a> })}
+            ? tx('Your bills and subscriptions are paid for this month. {link}', { link: <a href={href('upcoming')}>{t('See them')}</a> })
+            : tx('Add your subscriptions and bills for a better estimate. {link}', { link: <a href={href('upcoming')}>{t('Recurring payments')}</a> })}
       </p>
       {budgets.length > 0 && (
         <div className="stack tight">

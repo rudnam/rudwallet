@@ -97,6 +97,9 @@ import com.rudnam.wallet.core.model.RecurringKind
 import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.RecurringSuggestion
 import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.model.UpcomingItem
+import com.rudnam.wallet.core.model.UpcomingKind
+import com.rudnam.wallet.core.model.UpcomingStatus
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
@@ -112,6 +115,7 @@ import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 internal fun RecurringDestination(navigation: InsightsNavigation, snackbar: SnackbarHostState, viewModel: RecurringViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editor.collectAsStateWithLifecycle()
+    val oneOff by viewModel.oneOff.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val haptics = rememberHaptics()
@@ -127,7 +131,7 @@ internal fun RecurringDestination(navigation: InsightsNavigation, snackbar: Snac
         snackbar.showSnackbar(text)
     }
 
-    RecurringScreen(state, editor, viewModel, navigation)
+    RecurringScreen(state, editor, viewModel, navigation, oneOff, viewModel)
 }
 
 /** Kinds in the order they're listed, with their headings. */
@@ -138,21 +142,30 @@ private val kindHeadings = listOf(
 )
 
 /**
- * Recurring payments: what this month's have taken and will take, those
- * found in the records to add, and the ones added, by kind.
+ * Upcoming: everything expected by date (one-offs such as a card's bill, and
+ * each recurring payment's next) with the account's balance after it; then
+ * recurring payments found in the records to add, and the ones added, by kind.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RecurringScreen(state: RecurringUiState, editor: RecurringEditor?, actions: RecurringActions, navigation: InsightsNavigation) {
+internal fun RecurringScreen(
+    state: RecurringUiState,
+    editor: RecurringEditor?,
+    actions: RecurringActions,
+    navigation: InsightsNavigation,
+    oneOff: OneOffEditor? = null,
+    upcomingActions: UpcomingActions? = null,
+) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val ready = state as? RecurringUiState.Ready
     val overview = ready?.overview
+    val upcoming = ready?.upcoming?.items.orEmpty()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = TopAppBarDefaults.windowInsets,
         topBar = {
             WalletTopBar(
-                title = { Text(stringResource(R.string.feature_insights_recurring)) },
+                title = { Text(stringResource(R.string.feature_insights_upcoming)) },
                 onBack = navigation::back,
                 scrollBehavior = scroll,
             )
@@ -160,7 +173,7 @@ internal fun RecurringScreen(state: RecurringUiState, editor: RecurringEditor?, 
         floatingActionButton = {
             // As the website's Add: whenever there's a list (the empty page has its own button).
             AnimatedVisibility(
-                visible = overview != null && (overview.recurring.isNotEmpty() || overview.suggestions.isNotEmpty()),
+                visible = overview != null && (overview.recurring.isNotEmpty() || overview.suggestions.isNotEmpty() || upcoming.isNotEmpty()),
                 enter = scaleIn(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
                 exit = scaleOut(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
             ) {
@@ -196,9 +209,10 @@ internal fun RecurringScreen(state: RecurringUiState, editor: RecurringEditor?, 
                     ) {
                         r.problem?.let { problem -> item(key = "problem") { Box(Modifier.animateItem()) { Problem(problem, hasFigures = ov != null) } } }
                         if (ov == null) return@LazyColumn
-                        if (ov.recurring.isNotEmpty()) item(key = "month") { Box(Modifier.animateItem()) { ThisMonth(ov, format) } }
+                        val items = r.upcoming?.items.orEmpty()
+                        if (items.isNotEmpty()) item(key = "coming-up") { Box(Modifier.animateItem()) { ComingUp(items, r.wallet, r.today, format) { upcomingActions?.open(it) } } }
                         if (ov.suggestions.isNotEmpty()) item(key = "found") { Box(Modifier.animateItem()) { Suggestions(ov.suggestions, r.wallet, format, actions) } }
-                        if (ov.recurring.isEmpty() && ov.suggestions.isEmpty()) item(key = "none") { Box(Modifier.animateItem()) { NoRecurring(actions) } }
+                        if (ov.recurring.isEmpty() && ov.suggestions.isEmpty() && items.isEmpty()) item(key = "none") { Box(Modifier.animateItem()) { NoRecurring(actions) } }
                         for ((kind, heading) in kindHeadings) {
                             val items = ov.recurring.filter { it.active && it.kind == kind }
                             if (items.isNotEmpty()) item(key = "kind-${kind.apiName}") { Box(Modifier.animateItem()) { Group(stringResource(heading), items, r, format, actions) } }
@@ -210,7 +224,299 @@ internal fun RecurringScreen(state: RecurringUiState, editor: RecurringEditor?, 
             }
         }
     }
-    if (ready != null && editor != null) RecurringSheet(ready.wallet, editor, actions)
+    if (ready != null && editor != null) RecurringSheet(ready.wallet, editor, actions, upcomingActions)
+    if (ready != null && oneOff != null && upcomingActions != null) OneOffSheet(ready.wallet, oneOff, upcomingActions)
+}
+
+/** Everything due, by date: when, from which account, and what that account has left after it. */
+@Composable
+private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, today: LocalDate, format: MoneyFormat, onOpen: (UpcomingItem) -> Unit) {
+    val colors = WalletTheme.colors
+    // The next two weeks (and anything late); the rest on asking, since the
+    // recurring ones are listed again below. At least the next three.
+    var all by rememberSaveable { mutableStateOf(false) }
+    val near = items.filter { !it.dueDate.isAfter(today.plusDays(14)) || it.status == UpcomingStatus.Late }
+    val shown = if (all) items else if (near.size >= 3) near else items.take(3)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader(stringResource(R.string.feature_insights_coming_up)) {
+            if (items.size > 3 && (all || shown.size < items.size)) {
+                TextButton(onClick = { all = !all }) {
+                    Text(if (all) stringResource(R.string.feature_insights_show_less) else stringResource(R.string.feature_insights_show_all, items.size))
+                }
+            }
+        }
+        WalletPanel(Modifier.fillMaxWidth()) {
+            shown.forEachIndexed { i, it ->
+                if (i > 0) HorizontalDivider(color = colors.border)
+                val edit = stringResource(R.string.feature_insights_edit_named, it.name)
+                val day = format.date(it.dueDate, "MMMd")
+                val whenText = when (it.status) {
+                    UpcomingStatus.Paid -> stringResource(R.string.feature_insights_paid_was_due, day)
+                    UpcomingStatus.Late -> stringResource(R.string.feature_insights_was_due, day)
+                    UpcomingStatus.Due -> day
+                } + if (it.months > 0) " · " + everyName(it.months) else ""
+                val from = wallet.account(it.accountId)?.name
+                val to = wallet.account(it.toAccountId)?.name
+                val balance = if (it.status != UpcomingStatus.Paid) it.balanceAfter else null
+                // The route on its own line; what's left goes under the amount.
+                val accountLine = when {
+                    from == null || it.status == UpcomingStatus.Paid -> null
+                    it.short -> stringResource(R.string.feature_insights_would_be_short, from)
+                    to != null -> "$from → $to"
+                    else -> from
+                }
+                WalletListItem(
+                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = edit) { onOpen(it) },
+                    leading = {
+                        if (it.kind == UpcomingKind.Transfer) {
+                            LineIcon(WalletIcons.transfer, contentDescription = null, tint = colors.muted, size = 24.dp)
+                        } else {
+                            CategoryIcon(wallet.category(it.categoryId))
+                        }
+                    },
+                    headline = { Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supporting = {
+                        Column {
+                            Text(whenText, color = if (it.status == UpcomingStatus.Late) colors.danger else colors.muted)
+                            accountLine?.let { line -> Text(line, color = if (it.short) colors.danger else colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    },
+                    trailing = {
+                        val sign = if (it.kind == UpcomingKind.Income) "+" else ""
+                        val approx = if (!it.oneOff && it.kind != UpcomingKind.Income) "≈ " else ""
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(approx + sign + format.money(it.amount), style = MaterialTheme.typography.bodyMedium.figures(), maxLines = 1)
+                            balance?.let { b ->
+                                Text(
+                                    stringResource(R.string.feature_insights_left_after, format.money(b)),
+                                    style = MaterialTheme.typography.bodySmall.figures(),
+                                    color = if (it.short) colors.danger else colors.muted,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Once or repeating, while adding: a one-off's sheet or a recurring payment's. */
+@Composable
+private fun RepeatsChoice(repeats: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = WalletTheme.colors
+    val options = listOf(false to R.string.feature_insights_once, true to R.string.feature_insights_repeats)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (value, label) ->
+            SegmentedButton(
+                selected = repeats == value,
+                onClick = { onChange(value) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                icon = {},
+                colors = SegmentedButtonDefaults.colors(activeContainerColor = colors.text, activeContentColor = colors.surface, inactiveContainerColor = colors.surface),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+/** Adding or changing a one-off: a card's bill (a transfer from the bank to the card), a payment, or income. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OneOffSheet(wallet: Wallet, editor: OneOffEditor, actions: UpcomingActions) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val format = rememberMoneyFormat(wallet.settings)
+    val colors = WalletTheme.colors
+    ModalBottomSheet(onDismissRequest = actions::closeOneOff, sheetState = sheet, containerColor = colors.surface) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                stringResource(if (editor.id == null) R.string.feature_insights_new_upcoming else R.string.feature_insights_edit_upcoming),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (editor.id == null) RepeatsChoice(repeats = false, onChange = actions::setRepeats)
+
+            val kinds = listOf(
+                UpcomingKind.Transfer to R.string.feature_insights_bill_or_transfer,
+                UpcomingKind.Expense to R.string.feature_insights_payment,
+                UpcomingKind.Income to R.string.feature_insights_income,
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                kinds.forEachIndexed { i, (kind, label) ->
+                    SegmentedButton(
+                        selected = editor.kind == kind,
+                        onClick = { actions.setOneOffKind(kind) },
+                        shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
+                        icon = {},
+                        colors = SegmentedButtonDefaults.colors(activeContainerColor = colors.text, activeContentColor = colors.surface, inactiveContainerColor = colors.surface),
+                    ) { Text(stringResource(label), maxLines = 1) }
+                }
+            }
+
+            val exponent = wallet.settings.currencyExponent
+            OutlinedTextField(
+                value = editor.amount,
+                onValueChange = actions::setOneOffAmount,
+                label = { Text(stringResource(R.string.feature_insights_amount, wallet.settings.currency)) },
+                prefix = { Text(format.symbol) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.titleLarge.figures(),
+                isError = editor.invalidAmount,
+                supportingText = if (editor.invalidAmount) {
+                    { Text(stringResource(R.string.feature_insights_enter_amount)) }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = if (exponent == 0) KeyboardType.Number else KeyboardType.Decimal, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            var picking by rememberSaveable { mutableStateOf(false) }
+            Box {
+                OutlinedTextField(
+                    value = format.date(editor.dueDate),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(stringResource(R.string.feature_insights_due)) },
+                    trailingIcon = { LineIcon(WalletIcons.calendar, contentDescription = null, size = 18.dp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Box(Modifier.matchParentSize().clickable(role = Role.Button) { picking = true })
+            }
+            if (picking) DuePicker(editor.dueDate, onDismiss = { picking = false }, onPick = { picking = false; actions.setOneOffDate(it) })
+
+            ChooseAccount(
+                wallet,
+                stringResource(if (editor.kind == UpcomingKind.Income) R.string.feature_insights_into else R.string.feature_insights_from),
+                editor.accountId,
+                exclude = null,
+                isError = editor.invalidAccount && editor.accountId == null,
+                onChoose = actions::setOneOffFrom,
+            )
+            if (editor.kind == UpcomingKind.Transfer) {
+                ChooseAccount(
+                    wallet,
+                    stringResource(R.string.feature_insights_to),
+                    editor.toAccountId,
+                    exclude = editor.accountId,
+                    isError = editor.invalidAccount && editor.toAccountId == null,
+                    onChoose = actions::setOneOffTo,
+                )
+            }
+
+            OutlinedTextField(
+                value = editor.name,
+                onValueChange = actions::setOneOffName,
+                label = { Text(stringResource(R.string.feature_insights_name)) },
+                placeholder = if (editor.kind == UpcomingKind.Transfer) {
+                    { Text(wallet.account(editor.toAccountId)?.name.orEmpty()) }
+                } else {
+                    null
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (editor.kind != UpcomingKind.Transfer) {
+                var choosing by rememberSaveable { mutableStateOf(false) }
+                val chosen = wallet.category(editor.categoryId)
+                val none = stringResource(R.string.feature_insights_no_category)
+                Box {
+                    OutlinedTextField(
+                        value = wallet.categoryPath(chosen?.id) ?: none,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.feature_insights_category)) },
+                        leadingIcon = chosen?.let { { CategoryIcon(it, Modifier.size(28.dp)) } },
+                        trailingIcon = { LineIcon(WalletIcons.expand, contentDescription = null, size = 18.dp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Box(Modifier.matchParentSize().clickable(role = Role.Button) { choosing = true })
+                }
+                if (choosing) {
+                    CategoryPickerSheet(
+                        wallet = wallet,
+                        kind = if (editor.kind == UpcomingKind.Income) com.rudnam.wallet.core.model.CategoryKind.Income else com.rudnam.wallet.core.model.CategoryKind.Expense,
+                        selectedId = chosen?.id,
+                        onPick = { actions.setOneOffCategory(it.id) },
+                        onDismiss = { choosing = false },
+                        title = stringResource(R.string.feature_insights_category),
+                        extras = listOf(CategoryPickerExtra(none, chosen == null) { actions.setOneOffCategory(null) }),
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = editor.note,
+                onValueChange = actions::setOneOffNote,
+                label = { Text(stringResource(R.string.feature_insights_note)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (editor.paid) Text(stringResource(R.string.feature_insights_paid_record_found), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            editor.refused?.let { Text(serverText(it), color = colors.danger, style = MaterialTheme.typography.bodySmall) }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (editor.id != null) {
+                    OutlinedButton(onClick = { actions.askDeleteOneOff(true) }, enabled = !editor.busy) {
+                        Text(stringResource(DesignSystemR.string.designsystem_delete), color = colors.danger)
+                    }
+                }
+                Box(Modifier.weight(1f))
+                Button(
+                    onClick = actions::saveOneOff,
+                    enabled = !editor.busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.action, contentColor = colors.onAction),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(if (editor.id == null) DesignSystemR.string.designsystem_add else DesignSystemR.string.designsystem_save),
+                            Modifier.alpha(if (editor.busy) 0f else 1f),
+                        )
+                        if (editor.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onAction)
+                    }
+                }
+            }
+        }
+    }
+    if (editor.confirmingDelete) {
+        AlertDialog(
+            onDismissRequest = { actions.askDeleteOneOff(false) },
+            text = { Text(stringResource(R.string.feature_insights_delete_recurring_question, editor.name)) },
+            confirmButton = { TextButton(onClick = actions::deleteOneOff) { Text(stringResource(DesignSystemR.string.designsystem_delete), color = colors.danger) } },
+            dismissButton = { TextButton(onClick = { actions.askDeleteOneOff(false) }) { Text(stringResource(DesignSystemR.string.designsystem_cancel)) } },
+        )
+    }
+}
+
+/** One of the accounts, for a one-off's from or to. */
+@Composable
+private fun ChooseAccount(wallet: Wallet, label: String, accountId: Long?, exclude: Long?, isError: Boolean, onChoose: (Long) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        OutlinedTextField(
+            value = wallet.account(accountId)?.name ?: stringResource(R.string.feature_insights_choose_account),
+            onValueChange = {},
+            readOnly = true,
+            isError = isError,
+            label = { Text(label) },
+            trailingIcon = { LineIcon(WalletIcons.expand, contentDescription = null, size = 18.dp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Box(Modifier.matchParentSize().clickable(role = Role.Button) { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (a in wallet.activeAccounts.filter { it.id != exclude }) {
+                DropdownMenuItem(text = { Text(a.name) }, onClick = { open = false; onChoose(a.id) })
+            }
+        }
+    }
 }
 
 @Composable
@@ -226,34 +532,6 @@ private fun NoRecurring(actions: RecurringActions) {
             ) { Text(stringResource(R.string.feature_insights_add_recurring)) }
         },
     )
-}
-
-/** What this month's subscriptions and bills have taken, and what's still to come, each with its day. */
-@Composable
-private fun ThisMonth(overview: RecurringOverview, format: MoneyFormat) {
-    val month = overview.month
-    val colors = WalletTheme.colors
-    Section(stringResource(R.string.feature_insights_this_month)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            StatFigure(stringResource(R.string.feature_insights_paid_this_month), format.money(month.paid), Modifier.weight(1f))
-            StatFigure(stringResource(R.string.feature_insights_still_to_come), format.money(month.upcoming), Modifier.weight(1f))
-        }
-        for (due in month.due) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(due.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (due.late) stringResource(R.string.feature_insights_was_due, format.date(due.date, "MMMd")) else format.date(due.date, "MMMd"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (due.late) colors.danger else colors.muted,
-                )
-                Text(format.money(due.amount), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium.figures())
-            }
-        }
-    }
 }
 
 @Composable
@@ -376,7 +654,7 @@ private fun status(r: Recurring, format: MoneyFormat): String {
 /** Adding or changing a recurring payment; one being changed can be stopped or deleted. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: RecurringActions) {
+private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: RecurringActions, upcomingActions: UpcomingActions?) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val format = rememberMoneyFormat(wallet.settings)
     val colors = WalletTheme.colors
@@ -390,6 +668,8 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
+            // Adding from scratch: it can still be a one-off.
+            if (editor.id == null && editor.suggestion == null && upcomingActions != null) RepeatsChoice(repeats = true, onChange = upcomingActions::setRepeats)
 
             val kinds = RecurringKind.entries
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

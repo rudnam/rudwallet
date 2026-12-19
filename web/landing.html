@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title data-ja="RudWallet: お金のことを、静かに整えて">RudWallet: your money, quietly kept in order</title>
+<title data-ja="RudWallet：払うだけ、記録はひとりでに">RudWallet: you pay, it's written down</title>
 <meta name="description" content="Track accounts, budgets and spending. PayPay and Google Wallet payment notifications become records for you." data-ja-content="口座、予算、支出を記録。PayPayやGoogleウォレットの決済通知が、そのまま記録になります。">
 <meta name="theme-color" content="#f5f5f3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c0d0f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b0c0e" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <!-- The site's introduction, served at /. The app itself is at /app/ (index.html).
-     landing.ts reveals sections as they scroll into view and drives the
-     "How it works" stage; without it, everything simply shows. It also
-     shows the page in Japanese: each text's translation is in its data-ja. -->
+     Everything here is the finished page: landing.ts only adds motion (the
+     payments arriving in the hero, the story beside its picture, sections
+     rising in) and the Japanese, which each text carries in its data-ja. -->
 <script type="module" src="/src/landing.ts"></script>
 </head>
 <body class="landing">
@@ -23,130 +23,216 @@
     <img class="logo" src="/favicon.svg" width="32" height="32" alt="">
     RudWallet
   </a>
-  <div class="landing-bar-end">
-    <button type="button" class="link" id="language-toggle" lang="ja" data-other="en" data-ja="English">日本語</button>
+  <nav class="landing-bar-end" aria-label="Site">
+    <a class="landing-nav" href="#how" data-ja="使い方">How it works</a>
+    <a class="landing-nav" href="#android" data-ja="Androidアプリ">Android app</a>
+    <button type="button" class="link" id="language-toggle" lang="ja" data-ja="English">日本語</button>
     <a class="button secondary" href="/app/" data-ja="ログイン">Sign in</a>
-  </div>
+  </nav>
 </header>
 
-<main>
-  <!-- What it is, and the app itself beside it. -->
-  <section class="landing-hero">
-    <div class="landing-pitch">
-      <h1 data-ja="お金のことを、静かに整えて。">Your money, quietly kept in order.</h1>
-      <p class="landing-lead" data-ja="PayPayやGoogleウォレットで払うと、記録はひとりでに届きます。あなたは新しいものを確かめるだけ。">Pay with PayPay or Google Wallet and the record arrives by itself. You only check what's new.</p>
-      <div class="landing-actions">
-        <a class="button" href="/app/" data-ja="はじめる">Get started</a>
-        <a class="button secondary" href="/app/?demo" data-demo-hidden hidden data-ja="デモを試す">Try the demo</a>
-        <a class="button secondary" href="#android" data-ja="Androidアプリを入手">Get the Android app</a>
-      </div>
+<main class="home">
+  <!-- One promise, then the thing itself: payments arrive as notifications and become records. -->
+  <section class="hero">
+    <h1 class="display" data-ja="<span class=&quot;line&quot;><span>払うだけ。</span></span> <span class=&quot;line muted&quot;><span>記録は、ひとりでに。</span></span>"><span class="line"><span>You pay.</span></span> <span class="line muted"><span>It's written down.</span></span></h1>
+    <p class="lead" data-ja="PayPayやGoogleウォレットの決済通知が、払ったその場で記録になります。あなたは新しいものを確かめるだけ。">RudWallet turns PayPay and Google Wallet payment notifications into records the moment you pay. You only check what's new.</p>
+    <div class="actions">
+      <a class="button" href="/app/"><span data-ja="はじめる">Get started</span> <span class="arrow" aria-hidden="true">→</span></a>
+      <a class="button secondary" href="/app/?demo" data-demo-hidden hidden data-ja="デモを試す">Try the demo</a>
     </div>
 
-    <!-- Wallet, drawn with the app's own pieces. -->
-    <div class="phone" aria-hidden="true">
-      <div class="phone-screen">
-        <span class="muted small" data-ja="総残高">Total balance</span>
-        <span class="phone-total">¥312,480</span>
-        <div class="landing-stack">
-          <span class="landing-card bank"><span>MUFG</span><span>¥268,120</span></span>
-          <span class="landing-card emoney"><span>PayPay</span><span>¥17,910</span></span>
-          <span class="landing-card front cash"><span data-ja="現金">Cash</span><strong>¥26,450</strong></span>
-        </div>
-        <div class="phone-row">
-          <span class="landing-tile question">?</span>
-          <span class="grow"><strong>IKEAオンライン</strong><span class="attention small block" data-ja="カテゴリを選んでください">Choose a category</span></span>
-          <span class="phone-amount">−¥4,994</span>
-        </div>
-        <div class="phone-row">
-          <span class="landing-tile food"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0zM8 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg></span>
-          <span class="grow"><strong>コメダ珈琲店</strong><span class="muted small block" data-ja="食費">Food and drinks</span></span>
-          <span class="phone-amount">−¥660</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- The path a payment takes, as it really looks at each stop. -->
-  <section class="landing-section flow" aria-labelledby="flow-title">
-    <h2 id="flow-title" class="reveal" data-ja="支払いから、記録まで。">From a payment to a record.</h2>
-    <div class="flow-row">
-      <figure class="flow-stop reveal">
-        <div class="card flow-notice">
-          <span class="flow-app"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg>PayPay<span class="muted small">13:21</span></span>
+    <div class="screen" aria-hidden="true">
+      <div class="heads">
+        <div class="notice paypay">
+          <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff0033"/><path fill="#fff" fill-rule="evenodd" d="M8.5 18.5V6h4.6a4 4 0 0 1 0 8h-1.7v4.5zm2.9-9.9v2.8h1.5a1.4 1.4 0 0 0 0-2.8z"/></svg><span>PayPay · <span data-ja="今">now</span></span></div>
           <strong>支払いを受け付けました</strong>
-          <span class="small">お店：テスト書店<br>金額：3,280円</span>
+          <span class="notice-text">お店：コメダ珈琲店　金額：660円</span>
         </div>
-        <figcaption data-ja="スマホに届いた決済通知を読み取ります。">Your phone gets the payment notification.</figcaption>
-      </figure>
-      <figure class="flow-stop reveal">
-        <div class="card flow-check">
-          <span class="landing-tile question">?</span>
-          <span class="grow"><strong>テスト書店</strong><span class="flow-chip" data-ja="カテゴリ">Category</span></span>
-          <span class="flow-side"><span class="phone-amount">−¥3,280</span><span class="flow-confirm" data-ja="確定">Confirm</span></span>
+        <div class="notice wallet">
+          <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#fff"/><rect x="5" y="6" width="14" height="5" rx="2" fill="#4285f4"/><rect x="5" y="9" width="14" height="5" rx="2" fill="#ea4335"/><rect x="5" y="12" width="14" height="5" rx="2" fill="#fbbc04"/><path fill="#34a853" d="M5 15h5.5c1.2 0 2 .9 2.6 1.8.5.7 1.1 1.2 1.9 1.2s1.4-.5 1.9-1.2c.4-.6.9-1.2 2.1-1.4V17a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/></svg><span data-ja="Googleウォレット · 今">Google Wallet · now</span></div>
+          <strong>ローソン 知立駅前店</strong>
+          <span class="notice-text">¥418 · Visa ••4242</span>
         </div>
-        <figcaption data-ja="お店と金額は入力済み。初めてのお店だけ、カテゴリを選びます。">The shop and amount are filled in. For a shop it hasn't seen, you pick a category.</figcaption>
-      </figure>
-      <figure class="flow-stop reveal">
-        <div class="card flow-done">
-          <span class="landing-tile book"><svg viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10"/></svg></span>
-          <span class="grow"><strong>テスト書店</strong><span class="muted small block" data-ja="本">Books</span></span>
-          <span class="phone-amount">−¥3,280</span>
+        <div class="notice paypay">
+          <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff0033"/><path fill="#fff" fill-rule="evenodd" d="M8.5 18.5V6h4.6a4 4 0 0 1 0 8h-1.7v4.5zm2.9-9.9v2.8h1.5a1.4 1.4 0 0 0 0-2.8z"/></svg><span>PayPay · <span data-ja="今">now</span></span></div>
+          <strong>支払いを受け付けました</strong>
+          <span class="notice-text">お店：IKEAオンライン　金額：4,994円</span>
         </div>
-        <figcaption data-ja="次からは、確認なしでそのまま記録されます。">Next time there, it's filed without asking.</figcaption>
-      </figure>
+      </div>
+      <span class="screen-label" data-ja="今月の支出">Spent this month</span>
+      <span class="screen-total" id="month-total">¥86,034</span>
+      <div class="day-head"><span data-ja="今日">Today</span><span id="day-net">-¥6,072</span></div>
+      <!-- The day's records, as the app lists them: newest first. landing.ts
+           brings them in one by one; without it they simply show. -->
+      <ul class="feed">
+        <li class="record" data-amount="660">
+          <span class="cat-tile food"><svg viewBox="0 0 24 24"><path d="M6 3v5a2.5 2.5 0 0 0 5 0V3M8.5 3v18M17.5 21V3c-2 1.5-3 4-3 7v3h3"/></svg></span>
+          <span class="record-main"><span>コメダ珈琲店</span><span class="muted" data-ja="外食">Eating out</span></span>
+          <span class="record-side"><span>-¥660</span><span class="muted">PayPay</span></span>
+        </li>
+        <li class="record" data-amount="418">
+          <span class="cat-tile food"><svg viewBox="0 0 24 24"><path d="M4.5 10.5V20h15v-9.5M3.5 4h17l-1 4.2a2.4 2.4 0 0 1-4.6 0 2.4 2.4 0 0 1-4.8 0 2.4 2.4 0 0 1-4.8 0 2.4 2.4 0 0 1-4.6 0zM10 20v-5.5h4V20"/></svg></span>
+          <span class="record-main"><span>ローソン 知立駅前店</span><span class="muted" data-ja="コンビニ">Convenience stores</span></span>
+          <span class="record-side"><span>-¥418</span><span class="muted" data-ja="クレジットカード">Credit card</span></span>
+        </li>
+        <li class="record" data-amount="4994">
+          <span class="cat-tile question"><svg viewBox="0 0 24 24"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span>
+          <span class="record-main"><span>IKEAオンライン</span><span class="attention" data-ja="カテゴリを選んでください">Choose a category</span></span>
+          <span class="record-side"><span>-¥4,994</span><span class="muted">PayPay</span></span>
+        </li>
+      </ul>
     </div>
   </section>
 
-  <!-- Where the records come from: the actual sources, plainly. -->
-  <section class="landing-section sources" aria-labelledby="sources-title">
-    <h2 id="sources-title" class="reveal" data-ja="日本での支払いに合わせて。">Made for paying in Japan.</h2>
-    <ul class="source-list reveal" aria-label="Where records come from">
-      <li><strong>PayPay</strong><span data-ja="支払いの通知から、すぐに記録。カードの利用も。">From its payment notifications, as you pay. PayPay Card too.</span></li>
-      <li><strong data-ja="Googleウォレット">Google Wallet</strong><span data-ja="タッチ決済の通知から。手で入力済みなら、二重に数えません。">From tap-to-pay notifications. Typed it in already? It's matched, not counted twice.</span></li>
-      <li><strong data-ja="交通系ICカード">Transit IC cards</strong><span data-ja="Suica、PASMO、ICOCA、manacaをスマホにかざすと、乗車と残高を取り込みます。">Hold a Suica, PASMO, ICOCA or manaca to the phone to bring in its rides and balance.</span></li>
-      <li><strong data-ja="明細ファイル">Statements</strong><span data-ja="三菱UFJ銀行とPayPayのCSV、BudgetBakersのWalletから。同じものは二度入りません。">CSV files from MUFG and PayPay, and BudgetBakers' Wallet. Nothing comes in twice.</span></li>
+  <!-- How it works: the steps scroll past their picture, which stays in view. -->
+  <section class="story" id="how" aria-labelledby="how-title">
+    <h2 id="how-title" class="sr-only" data-ja="使い方">How it works</h2>
+    <div class="story-inner">
+      <ol class="story-steps">
+        <li class="story-step on">
+          <span class="step-n">1 / 4</span>
+          <h3 class="display" data-ja="決済通知が届く。">A payment notification arrives.</h3>
+          <p data-ja="PayPayで払うか、Googleウォレットでタッチ決済。いつもの通知を、Androidアプリが読み取ります。">Pay with PayPay or tap to pay with Google Wallet. Your phone gets its usual notification, and the Android app reads it.</p>
+        </li>
+        <li class="story-step">
+          <span class="step-n">2 / 4</span>
+          <h3 class="display" data-ja="それが記録になる。">It becomes a record.</h3>
+          <p data-ja="お店と金額は入力済み。初めてのお店だけ、カテゴリを一度選びます。">The shop and amount are already filled in. For a shop it hasn't seen, you pick a category, once.</p>
+        </li>
+        <li class="story-step">
+          <span class="step-n">3 / 4</span>
+          <h3 class="display" data-ja="次からは、ひとりでに。">Next time, it files itself.</h3>
+          <p data-ja="同じお店は、同じカテゴリへそのまま。確認はいりません。">The same shop goes straight to the same category. Nothing to confirm.</p>
+        </li>
+        <li class="story-step">
+          <span class="step-n">4 / 4</span>
+          <h3 class="display" data-ja="1か月が、まとまる。">The month adds up.</h3>
+          <p data-ja="口座も予算もカテゴリも一か所に。Webでも、スマホでも。">Every account, budget and category in one place, on the web and on your phone.</p>
+        </li>
+      </ol>
+      <div class="story-stage" aria-hidden="true">
+        <div class="stage-panel on">
+          <div class="notice paypay still">
+            <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff0033"/><path fill="#fff" fill-rule="evenodd" d="M8.5 18.5V6h4.6a4 4 0 0 1 0 8h-1.7v4.5zm2.9-9.9v2.8h1.5a1.4 1.4 0 0 0 0-2.8z"/></svg><span>PayPay · 13:21</span></div>
+            <strong>支払いを受け付けました</strong>
+            <span class="notice-text">お店：テスト書店　金額：3,280円</span>
+          </div>
+        </div>
+        <div class="stage-panel">
+          <div class="stage-col">
+            <div class="record card-row">
+              <span class="cat-tile question"><svg viewBox="0 0 24 24"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span>
+              <span class="record-main"><span>テスト書店</span><span class="attention" data-ja="カテゴリを選んでください">Choose a category</span></span>
+              <span class="record-side"><span>-¥3,280</span><span class="muted">PayPay</span></span>
+            </div>
+            <ul class="chips">
+              <li data-ja="食費">Food &amp; Drinks</li>
+              <li data-ja="外食">Eating out</li>
+              <li class="pick" data-ja="書籍・教材">Books &amp; materials</li>
+              <li data-ja="買い物">Shopping</li>
+              <li data-ja="日用品">Daily goods</li>
+              <li data-ja="交通費">Transport</li>
+            </ul>
+          </div>
+        </div>
+        <div class="stage-panel">
+          <ul class="stage-col filed">
+            <li class="record card-row">
+              <span class="cat-tile books"><svg viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10"/></svg></span>
+              <span class="record-main"><span>テスト書店</span><span class="muted" data-ja="書籍・教材">Books &amp; materials</span></span>
+              <span class="record-side"><span>-¥1,540</span><span class="muted" data-ja="今日">Today</span></span>
+            </li>
+            <li class="record card-row">
+              <span class="cat-tile books"><svg viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10"/></svg></span>
+              <span class="record-main"><span>テスト書店</span><span class="muted" data-ja="書籍・教材">Books &amp; materials</span></span>
+              <span class="record-side"><span>-¥3,280</span><span class="muted" data-ja="12月12日">Dec 12</span></span>
+            </li>
+            <li class="record card-row">
+              <span class="cat-tile books"><svg viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10"/></svg></span>
+              <span class="record-main"><span>テスト書店</span><span class="muted" data-ja="書籍・教材">Books &amp; materials</span></span>
+              <span class="record-side"><span>-¥880</span><span class="muted" data-ja="12月3日">Dec 3</span></span>
+            </li>
+          </ul>
+        </div>
+        <div class="stage-panel">
+          <div class="stage-col month">
+            <span class="muted" data-ja="12月">December</span>
+            <span class="month-total">¥84,210</span>
+            <ul class="bars">
+              <li class="food"><span><span data-ja="食費">Food &amp; Drinks</span><span class="muted">¥31,420</span></span><span class="bar"><span></span></span></li>
+              <li class="bills"><span><span data-ja="水道光熱費">Bills &amp; Utilities</span><span class="muted">¥24,900</span></span><span class="bar"><span></span></span></li>
+              <li class="transport"><span><span data-ja="交通費">Transport</span><span class="muted">¥15,560</span></span><span class="bar"><span></span></span></li>
+              <li class="books"><span><span data-ja="書籍・教材">Books &amp; materials</span><span class="muted">¥12,330</span></span><span class="bar"><span></span></span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Where the records come from, set large like an index. -->
+  <section class="sources" aria-labelledby="sources-title">
+    <h2 id="sources-title" class="display reveal" data-ja="日本での支払いに合わせて。">Made for paying in Japan.</h2>
+    <ul class="source-list" aria-label="Where records come from">
+      <li class="reveal"><strong class="display">PayPay</strong><span data-ja="支払いの通知から、すぐに記録。カードの利用も。">From its payment notifications, as you pay. PayPay Card too.</span></li>
+      <li class="reveal"><strong class="display" data-ja="Googleウォレット">Google Wallet</strong><span data-ja="タッチ決済の通知から。手で入力済みなら、二重に数えません。">From tap-to-pay notifications. Typed it in already? It's matched, not counted twice.</span></li>
+      <li class="reveal"><strong class="display" data-ja="交通系ICカード">Transit IC cards</strong><span data-ja="Suica、PASMO、ICOCA、manacaをスマホにかざすと、乗車と残高を取り込みます。">Hold a Suica, PASMO, ICOCA or manaca to the phone to bring in its rides and balance.</span></li>
+      <li class="reveal"><strong class="display" data-ja="明細ファイル">Statements</strong><span data-ja="三菱UFJ銀行とPayPayのCSV、BudgetBakersのWalletから。同じものは二度入りません。">CSV files from MUFG and PayPay, and BudgetBakers' Wallet. Nothing comes in twice.</span></li>
     </ul>
   </section>
 
-  <section class="landing-section android" id="android" aria-labelledby="android-title">
-    <div class="android-intro reveal">
-      <h2 id="android-title" data-ja="Androidアプリ">The Android app</h2>
-      <p class="muted" data-ja="通知とICカードを読み取るのは、このアプリです。ホーム画面のウィジェットで今月の支出も見られます。いまはGoogle Playでテスト中なので、スマホのGoogleアカウントで次の3つを。">It's the app that reads notifications and IC cards, and its home screen widgets show this month at a glance. It's in testing on Google Play for now, so with the Google account on your phone:</p>
+  <!-- The Android app, on a band in the opposite colours. -->
+  <section class="android" id="android" aria-labelledby="android-title">
+    <div class="android-inner">
+      <div class="android-intro reveal">
+        <div class="android-copy">
+          <h2 id="android-title" class="display" data-ja="読み取るのは、Androidアプリ。">The Android app does the reading.</h2>
+          <p data-ja="通知とICカードを読み取るのは、このアプリです。ホーム画面のウィジェットで今月の支出も見られます。いまはGoogle Playでテスト中なので、スマホのGoogleアカウントで次の3つを。">It reads payment notifications and IC cards, and its home screen widgets show the month at a glance. It's in testing on Google Play for now, so with the Google account on your phone:</p>
+        </div>
+        <!-- The This month widget, one row tall, as on a home screen. -->
+        <div class="widget" aria-hidden="true">
+          <div class="widget-row"><span class="widget-spent">¥84,320</span><span class="widget-check"><span data-ja="確認待ち1件">1 to check</span></span></div>
+          <span class="widget-meter"><span></span></span>
+        </div>
+      </div>
+      <ol class="android-steps">
+        <li class="reveal">
+          <span class="step-n">1</span>
+          <strong data-ja="テスターのグループに参加">Join the testers' group</strong>
+          <span data-ja="誰でも参加できるGoogleグループです。">A Google Group anyone can join.</span>
+          <a class="button secondary" href="https://groups.google.com/g/rudwallet-testers" rel="noopener" data-ja="グループに参加">Join the group</a>
+        </li>
+        <li class="reveal">
+          <span class="step-n">2</span>
+          <strong data-ja="テストに参加">Become a tester</strong>
+          <span data-ja="Google Playで、テストへの参加を確定します。">Confirm it on Google Play's test page.</span>
+          <a class="button secondary" href="https://play.google.com/apps/testing/com.rudnam.wallet" rel="noopener" data-ja="テストに参加">Join the test</a>
+        </li>
+        <li class="reveal">
+          <span class="step-n">3</span>
+          <strong data-ja="インストール">Install</strong>
+          <span data-ja="あとは普通のアプリと同じ。更新も自動です。">Then it's like any other app, and updates itself.</span>
+          <a class="button" id="play-link" href="https://play.google.com/store/apps/details?id=com.rudnam.wallet" rel="noopener" data-ja="Google Playで入手">Get it on Google Play</a>
+        </li>
+      </ol>
     </div>
-    <ol class="android-steps reveal">
-      <li>
-        <span class="android-step-n">1</span>
-        <strong data-ja="テスターのグループに参加">Join the testers' group</strong>
-        <span data-ja="誰でも参加できるGoogleグループです。">A Google Group anyone can join.</span>
-        <a class="button secondary" href="https://groups.google.com/g/rudwallet-testers" rel="noopener" data-ja="グループに参加">Join the group</a>
-      </li>
-      <li>
-        <span class="android-step-n">2</span>
-        <strong data-ja="テストに参加">Become a tester</strong>
-        <span data-ja="Google Playで、テストへの参加を確定します。">Confirm it on Google Play's test page.</span>
-        <a class="button secondary" href="https://play.google.com/apps/testing/com.rudnam.wallet" rel="noopener" data-ja="テストに参加">Join the test</a>
-      </li>
-      <li>
-        <span class="android-step-n">3</span>
-        <strong data-ja="インストール">Install</strong>
-        <span data-ja="あとは普通のアプリと同じ。更新も自動です。">Then it's like any other app, and updates itself.</span>
-        <a class="button" id="play-link" href="https://play.google.com/store/apps/details?id=com.rudnam.wallet" rel="noopener" data-ja="Google Playで入手">Get it on Google Play</a>
-      </li>
-    </ol>
   </section>
 
-  <section class="landing-close reveal">
-    <h2 data-ja="まずはカード1枚から。">Start with one card.</h2>
-    <div class="landing-actions">
-      <a class="button" href="/app/" data-ja="はじめる">Get started</a>
+  <section class="landing-close">
+    <h2 class="display reveal" data-ja="まずは<br>カード1枚から。">Start with<br>one card.</h2>
+    <div class="actions reveal">
+      <a class="button" href="/app/"><span data-ja="はじめる">Get started</span> <span class="arrow" aria-hidden="true">→</span></a>
       <a class="button secondary" href="/app/?demo" data-demo-hidden hidden data-ja="デモを試す">Try the demo</a>
     </div>
-    <p class="muted small" data-demo-hidden hidden data-ja="デモはアカウント不要。サンプルデータで、1日以内に削除されます。">The demo needs no account: it's sample data, deleted within a day.</p>
+    <p class="muted small reveal" data-demo-hidden hidden data-ja="デモはアカウント不要。サンプルデータで、1日以内に削除されます。">The demo needs no account: it's sample data, deleted within a day.</p>
   </section>
 </main>
 <footer class="landing-foot">
-  <a href="/privacy" data-ja="プライバシーポリシー">Privacy policy</a>
-  <a href="/delete-account" data-ja="アカウントの削除">Deleting your account</a>
+  <span>RudWallet</span>
+  <span class="landing-foot-links">
+    <a href="/privacy" data-ja="プライバシーポリシー">Privacy policy</a>
+    <a href="/delete-account" data-ja="アカウントの削除">Deleting your account</a>
+  </span>
 </footer>
 </body>
 </html>

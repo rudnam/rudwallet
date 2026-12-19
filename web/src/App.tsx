@@ -228,12 +228,13 @@ function prefetchPages() {
   api.prefetch.transactions({ status: 'review' });
   api.prefetch.budgets();
   api.prefetch.recurring();
+  api.prefetch.upcoming();
   api.prefetch.tags();
   prefetchStats();
 }
 
 /** Pages outside the main navigation, and the entry they belong under. */
-const subpages: Record<string, string> = { card: 'home', account: 'home', review: 'records', duplicates: 'records', budgets: 'stats', recurring: 'stats' };
+const subpages: Record<string, string> = { card: 'home', account: 'home', review: 'records', duplicates: 'records', budgets: 'stats', recurring: 'home', upcoming: 'home' };
 
 function Shell({
   me,
@@ -322,6 +323,7 @@ function Shell({
       page = <BudgetsPage />;
       break;
     case 'recurring':
+    case 'upcoming':
       page = <RecurringPage />;
       break;
     case 'account':

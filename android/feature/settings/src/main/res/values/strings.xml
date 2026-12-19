@@ -96,6 +96,7 @@
     <string name="feature_settings_offline">Can’t reach the server. Changes need a connection.</string>
     <string name="feature_settings_glyph_food">Food</string>
     <string name="feature_settings_glyph_grocery">Groceries</string>
+    <string name="feature_settings_glyph_store">Convenience store</string>
     <string name="feature_settings_glyph_shopping">Shopping</string>
     <string name="feature_settings_glyph_transit">Transport</string>
     <string name="feature_settings_glyph_home">Home</string>

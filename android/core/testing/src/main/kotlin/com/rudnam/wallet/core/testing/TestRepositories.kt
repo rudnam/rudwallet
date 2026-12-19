@@ -173,6 +173,19 @@ class TestRecurringRepository(
     override suspend fun update(id: Long, input: com.rudnam.wallet.core.model.RecurringInput) = result.also { updated += id to input }
     override suspend fun delete(id: Long) = result.also { deleted += id }
     override suspend fun dismiss(key: String) = result.also { dismissed += key }
+
+    var upcomingAnswer = com.rudnam.wallet.core.model.Upcoming(emptyList(), com.rudnam.wallet.core.model.UpcomingSoon(0, 0, null, false, null))
+    val createdOneOffs = mutableListOf<com.rudnam.wallet.core.model.OneOffInput>()
+    override val upcoming = kotlinx.coroutines.flow.MutableStateFlow<com.rudnam.wallet.core.model.Upcoming?>(null)
+
+    override suspend fun refreshUpcoming(zone: java.time.ZoneId): com.rudnam.wallet.core.data.repository.Fetched<com.rudnam.wallet.core.model.Upcoming> {
+        upcoming.value = upcomingAnswer
+        return com.rudnam.wallet.core.data.repository.Fetched.Done(upcomingAnswer)
+    }
+
+    override suspend fun createOneOff(input: com.rudnam.wallet.core.model.OneOffInput) = result.also { createdOneOffs += input }
+    override suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.model.OneOffInput) = result
+    override suspend fun deleteOneOff(id: Long) = result
 }
 
 /** A [SettingsRepository] that keeps what it's asked, and answers [result]. */

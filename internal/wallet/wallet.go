@@ -106,6 +106,7 @@ var (
 		{Name: "Food & Drinks", Kind: "expense", Icon: "food", Color: "#d9534f"},
 		{Name: "Groceries", Kind: "expense", Icon: "grocery", Color: "#d9534f"},
 		{Name: "Eating out", Kind: "expense", Icon: "dining", Color: "#d9534f"},
+		{Name: "Convenience stores", Kind: "expense", Icon: "store", Color: "#d9534f"},
 		{Name: "Delivery", Kind: "expense", Icon: "delivery", Color: "#d9534f"},
 		{Name: "Shopping", Kind: "expense", Icon: "shopping", Color: "#c9a227"},
 		{Name: "Daily goods", Kind: "expense", Icon: "clean", Color: "#c9a227"},
@@ -196,7 +197,7 @@ var (
 	// "Eating out"): two to four per main category, none for the
 	// catch-alls Other and Other income (TestDefaultTree).
 	defaultParents = map[string]string{
-		"Groceries": "Food & Drinks", "Eating out": "Food & Drinks", "Delivery": "Food & Drinks",
+		"Groceries": "Food & Drinks", "Eating out": "Food & Drinks", "Convenience stores": "Food & Drinks", "Delivery": "Food & Drinks",
 		"Daily goods": "Shopping", "Clothing": "Shopping", "Electronics": "Shopping", "Furniture & home": "Shopping",
 		"Rent": "Housing", "Management fees": "Housing", "Repairs": "Housing",
 		"Electricity & gas": "Bills & Utilities", "Water": "Bills & Utilities", "Phone & Internet": "Bills & Utilities",
@@ -222,7 +223,7 @@ var (
 	// japaneseNames are the defaults' names in a wallet set up in Japanese,
 	// by English name. Every default needs one (TestJapaneseNames).
 	japaneseNames = map[string]string{
-		"Food & Drinks": "食費", "Groceries": "食料品", "Eating out": "外食", "Delivery": "デリバリー",
+		"Food & Drinks": "食費", "Groceries": "食料品", "Eating out": "外食", "Convenience stores": "コンビニ", "Delivery": "デリバリー",
 		"Shopping": "買い物", "Daily goods": "日用品", "Clothing": "衣服", "Electronics": "家電・ガジェット", "Furniture & home": "家具・インテリア",
 		"Housing": "住居費", "Rent": "家賃", "Management fees": "管理費・共益費", "Repairs": "修繕",
 		"Bills & Utilities": "水道光熱費", "Electricity & gas": "電気・ガス", "Water": "水道", "Phone & Internet": "通信費",

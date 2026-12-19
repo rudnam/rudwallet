@@ -163,4 +163,25 @@
     <string name="feature_insights_its_records">Its records</string>
     <string name="feature_insights_delete_recurring_question">Delete “%s”? Its records stay.</string>
     <string name="feature_insights_recurring_offline">Can’t reach the server. Recurring payments need a connection.</string>
+    <!-- Upcoming: one-offs and recurring payments by date -->
+    <string name="feature_insights_upcoming">Upcoming</string>
+    <string name="feature_insights_coming_up">Coming up</string>
+    <string name="feature_insights_paid_was_due">Paid · was due %1$s</string>
+    <string name="feature_insights_would_be_short">%1$s would be short</string>
+    <string name="feature_insights_left_after">%1$s left</string>
+    <string name="feature_insights_once">Once</string>
+    <string name="feature_insights_repeats">Repeats</string>
+    <string name="feature_insights_new_upcoming">New upcoming payment</string>
+    <string name="feature_insights_edit_upcoming">Edit upcoming payment</string>
+    <string name="feature_insights_bill_or_transfer">Bill or transfer</string>
+    <string name="feature_insights_payment">Payment</string>
+    <string name="feature_insights_due">Due</string>
+    <string name="feature_insights_from">From</string>
+    <string name="feature_insights_into">Into</string>
+    <string name="feature_insights_to">To</string>
+    <string name="feature_insights_note">Note</string>
+    <string name="feature_insights_choose_account">Choose an account</string>
+    <string name="feature_insights_paid_record_found">Paid: a record for it turned up.</string>
+    <string name="feature_insights_show_all">Show all %1$d</string>
+    <string name="feature_insights_show_less">Show less</string>
 </resources>
