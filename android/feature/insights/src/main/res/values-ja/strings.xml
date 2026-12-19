@@ -152,4 +152,23 @@
     <string name="feature_insights_its_records">この支払いの記録</string>
     <string name="feature_insights_delete_recurring_question">「%s」を削除しますか？記録は残ります。</string>
     <string name="feature_insights_recurring_offline">サーバーに接続できません。定期支払いの変更には接続が必要です。</string>
+    <!-- Upcoming: one-offs and recurring payments by date -->
+    <string name="feature_insights_upcoming">予定</string>
+    <string name="feature_insights_coming_up">これからの支払い</string>
+    <string name="feature_insights_paid_was_due">支払い済み · 期日 %1$s</string>
+    <string name="feature_insights_would_be_short">%1$sが不足: %2$s</string>
+    <string name="feature_insights_left_after">支払い後 %1$s</string>
+    <string name="feature_insights_once">1回</string>
+    <string name="feature_insights_repeats">繰り返し</string>
+    <string name="feature_insights_new_upcoming">予定の支払いを追加</string>
+    <string name="feature_insights_edit_upcoming">予定の支払いを編集</string>
+    <string name="feature_insights_bill_or_transfer">請求・振替</string>
+    <string name="feature_insights_payment">支払い</string>
+    <string name="feature_insights_due">期日</string>
+    <string name="feature_insights_from">支払元</string>
+    <string name="feature_insights_into">入金先</string>
+    <string name="feature_insights_to">振替先</string>
+    <string name="feature_insights_note">メモ</string>
+    <string name="feature_insights_choose_account">口座を選択</string>
+    <string name="feature_insights_paid_record_found">支払い済み: 対応する記録が見つかりました。</string>
 </resources>
