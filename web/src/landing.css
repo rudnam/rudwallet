@@ -1,126 +1,229 @@
-/* The introduction page (landing.html). Tokens, fonts and buttons come from
-   styles.css, so it looks like the app. No inline styles: the page's CSP
-   allows none, so every colour is a class here. */
-.landing { padding: 0; }
-.landing main, .landing-bar, .landing-foot { max-width: 1040px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
-.landing main { overflow-x: clip; }
+/* The introduction page (landing.html), and the bar and footer the privacy
+   and delete-account pages share with it. Tokens, fonts and buttons come
+   from styles.css, so it looks like the app. No inline styles: the page's
+   CSP allows none, so every colour is a class here (landing.ts moves things
+   through CSS variables, which the CSP allows). */
+html:has(body.landing) { scrollbar-gutter: stable; scroll-padding-top: 72px; }
+.landing { padding: 0; --ease: cubic-bezier(0.16, 1, 0.3, 1); --gutter: max(20px, calc((100% - 1200px) / 2)); --notif: #ffffff; }
+.landing main { max-width: 1040px; margin: 0 auto; padding-left: 20px; padding-right: 20px; overflow-x: clip; }
+.landing main.home { max-width: none; padding: 0; }
 .landing p { margin: 0; }
-.landing-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 18px; padding-bottom: 18px; }
-.landing-bar-end { display: flex; align-items: center; gap: 8px; }
+.landing [hidden] { display: none !important; } /* a.button sets display, which would show a hidden one */
+.landing ul, .landing ol { list-style: none; margin: 0; padding: 0; }
+.landing .display { font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+.landing :lang(ja) .display, .landing:lang(ja) .display { letter-spacing: -0.01em; line-height: 1.12; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .landing { --notif: #2a2c31; } }
+:root[data-theme='dark'] .landing { --notif: #2a2c31; }
+
+/* ---------- The bar: stays at the top, and frosts once the page moves ---------- */
+.landing-bar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px var(--gutter, 20px); transition: background-color 0.3s, box-shadow 0.3s;
+}
+.landing-bar.scrolled {
+  background: color-mix(in srgb, var(--bg) 82%, transparent); box-shadow: 0 1px 0 var(--border);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.landing-bar-end { display: flex; align-items: center; gap: 4px; }
+.landing-nav { color: var(--muted); text-decoration: none; font-size: 0.9rem; padding: 10px 12px; border-radius: var(--radius-sm); transition: color 0.2s; }
+.landing-nav:hover { color: var(--text); }
 .landing-brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 1.1rem; letter-spacing: -0.02em; }
 .landing-brand .logo { width: 32px; height: 32px; border-radius: 9px; }
-.landing h2 { font-size: clamp(1.6rem, 3.2vw, 2.2rem); line-height: 1.15; letter-spacing: -0.03em; }
-.landing-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.landing-actions .button { padding: 12px 20px; }
+.landing .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.landing .actions .button { padding: 13px 24px; border-radius: 999px; }
+.landing a.button { transition: background-color 0.2s, transform 0.3s var(--ease); }
+.landing a.button:hover { transform: translateY(-1px); }
+.landing .arrow { display: inline-block; transition: transform 0.3s var(--ease); }
+.landing a.button:hover .arrow { transform: translateX(3px); }
 
-/* ---------- The hero: what it is, and the app beside it ---------- */
-.landing-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 56px; align-items: center; padding: 56px 0 88px; }
-.landing-pitch { display: flex; flex-direction: column; gap: 22px; }
-.landing-pitch h1 { font-size: clamp(2.4rem, 5.4vw, 3.8rem); line-height: 1.04; letter-spacing: -0.045em; }
-.landing-lead { font-size: 1.15rem; line-height: 1.5; color: var(--muted); max-width: 28em; }
+/* ---------- The hero: the promise, then payments arriving ---------- */
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 28px; padding: 64px 20px 0; }
+.hero h1 { font-size: clamp(3rem, 9.4vw, 7rem); }
+.hero h1 .line { display: block; overflow: hidden; padding-bottom: 0.08em; }
+.hero h1 .line > span { display: block; }
+.hero h1 .muted { color: var(--muted); }
+.lead { font-size: 1.2rem; line-height: 1.5; color: var(--muted); max-width: 32em; }
 
-/* A phone, drawn as a frame around the app's own pieces (no fake status bar). */
-.phone {
-  justify-self: center; width: min(340px, 100%); padding: 12px; border-radius: 40px;
-  background: var(--surface); border: 1px solid var(--border);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 40px 80px -40px rgb(0 0 0 / 0.45);
+/* A phone's screen, cut off by the next section: the month, then today's records. */
+.screen {
+  position: relative; width: min(420px, 100%); margin-top: 32px; padding: 24px 16px 0; text-align: left;
+  border-radius: 32px 32px 0 0; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border), 0 50px 100px -50px rgb(0 0 0 / 0.35);
 }
-.phone-screen { display: flex; flex-direction: column; gap: 6px; padding: 22px 16px 18px; border-radius: 30px; background: var(--bg); }
-.phone-total { font-size: 2rem; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
-.landing-stack { position: relative; height: 172px; margin-bottom: 12px; }
-.landing-card {
-  position: absolute; left: 0; right: 0; height: 110px; display: flex; justify-content: space-between; align-items: flex-start;
-  padding: 11px 14px; border-radius: 14px; color: #ffffff; font-weight: 600; font-size: 0.85rem; font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--c) var(--card-mix), #000); box-shadow: var(--card-edge);
-}
-.landing-card.bank { --c: #3b6ea8; }
-.landing-card.emoney { --c: #d4553f; }
-.landing-card.cash { --c: #4f8a4c; }
-.landing-card:nth-child(1) { top: 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18); }
-.landing-card:nth-child(2) { top: 31px; }
-.landing-card.front { top: 62px; flex-direction: column; justify-content: space-between; box-shadow: var(--card-edge), var(--card-front); }
-.landing-card.front strong { font-size: 1.45rem; font-weight: 600; letter-spacing: -0.035em; }
-.phone-row {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px;
-  background: var(--surface); border: 1px solid var(--border); font-size: 0.9rem;
-}
-.phone-row strong { font-weight: 500; }
-.phone-amount { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.screen-label { display: block; padding: 0 4px; font-size: 0.85rem; color: var(--muted); }
+.screen-total { display: block; padding: 0 4px; margin: 4px 0 22px; font-size: 2.6rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.day-head { display: flex; justify-content: space-between; padding: 0 4px 8px; font-size: 0.85rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Records as the app lists them (core/ui RecordList): a panel of rows, the
+   newest on top. --y is each row's place; landing.ts moves it. */
+.feed { position: relative; height: 216px; border-radius: 16px 16px 0 0; background: var(--surface); overflow: hidden; }
+.feed .record { position: absolute; left: 0; right: 0; top: 0; height: 72px; transform: translateY(var(--y)); transition: transform 0.7s var(--ease), opacity 0.5s var(--ease); }
+.feed .record::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--border); transition: opacity 0.4s; }
+.feed .record.first::before { opacity: 0; }
+.feed .record:nth-child(1) { --y: 144px; }
+.feed .record:nth-child(2) { --y: 72px; }
+.feed .record:nth-child(3) { --y: 0px; }
+.feed .record.out { --y: -72px; opacity: 0; }
+.record { display: flex; align-items: center; gap: 16px; padding: 0 16px; text-align: left; }
+.record-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.record-main > :first-child { font-size: 0.95rem; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.record-main > :last-child, .record-side > :last-child { font-size: 0.85rem; line-height: 1.4; }
+.record-side { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.record-side > :first-child { font-size: 0.95rem; line-height: 1.4; }
+.attention { color: var(--attention); }
 
 /* Category tiles, as on a record: the icon in its colour on a tint of it. */
-.landing-tile {
-  flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+.tile {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
   background: color-mix(in srgb, var(--cc) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--cc) 26%, transparent);
   color: color-mix(in srgb, var(--cc) 72%, var(--text));
 }
-.landing-tile svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.landing-tile.food { --cc: #e37d95; }
-.landing-tile.book { --cc: #6fa0e0; }
-.landing-tile.question { background: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); font-weight: 600; font-size: 0.85rem; line-height: 1; }
+.tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tile.food { --cc: #d9534f; }
+.tile.books { --cc: #5b4a8a; }
+.tile.question { background: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); }
 
-/* ---------- Sections ---------- */
-.landing-section { display: flex; flex-direction: column; gap: 28px; padding: 64px 0; border-top: 1px solid var(--border); }
-
-/* From a payment to a record: three stops, side by side, joined by a line. */
-.flow-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; position: relative; }
-.flow-stop { margin: 0; display: flex; flex-direction: column; gap: 12px; }
-.flow-stop figcaption { color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
-.flow-stop .card { min-height: 112px; padding: 14px 16px; }
-.flow-notice { display: flex; flex-direction: column; gap: 4px; }
-.flow-app { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.85rem; }
-.flow-app svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.flow-app .muted { margin-left: auto; font-weight: 400; }
-.flow-check, .flow-done { display: flex; align-items: center; gap: 12px; }
-.flow-check strong, .flow-done strong { font-weight: 500; display: block; }
-.flow-chip {
-  display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 500;
-  color: var(--attention); background: var(--attention-soft);
+/* Notifications as Android draws them: the app's icon, its name and when,
+   then the title and text under the name. */
+.heads { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 3; }
+.notice {
+  display: flex; flex-direction: column; padding: 14px 16px 16px; border-radius: 24px; background: var(--notif); text-align: left;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.22);
+  font-family: Roboto, system-ui, -apple-system, 'Segoe UI', 'Noto Sans JP', sans-serif; font-size: 14px; line-height: 20px;
 }
-.flow-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.flow-confirm { padding: 4px 10px; border-radius: 9px; font-size: 0.8rem; font-weight: 600; background: var(--accent); color: var(--accent-text); }
+.heads .notice { position: absolute; left: 0; right: 0; top: 0; opacity: 0; transform: translateY(-40px); transition: opacity 0.5s var(--ease), transform 0.7s var(--ease); }
+.heads .notice.show { opacity: 1; transform: none; }
+.heads .notice.gone { opacity: 0; transform: translateY(-16px) scale(0.96); }
+.notice-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.app-icon { flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border); }
+.notice strong { font-weight: 500; font-size: 15px; line-height: 21px; margin: 2px 0 0 34px; }
+.notice-text { margin-left: 34px; color: var(--muted); }
 
-/* Where records come from: plain rows. */
-.source-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
-.source-list li { display: flex; flex-direction: column; gap: 4px; padding: 18px 0; border-bottom: 1px solid var(--border); }
-.source-list strong { font-weight: 600; font-size: 1.05rem; letter-spacing: -0.01em; }
-.source-list span { color: var(--muted); line-height: 1.5; }
+/* ---------- How it works: steps scroll past their picture ---------- */
+.story { background: var(--surface); border-top: 1px solid var(--border); }
+.story-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; padding: 0 var(--gutter); }
+.story-step { min-height: 72svh; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 48px 0; transition: opacity 0.5s var(--ease); }
+.story-step h3 { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.04; }
+.story-step p { font-size: 1.15rem; line-height: 1.55; color: var(--muted); max-width: 26em; }
+.step-n { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.motion .story-step:not(.on) { opacity: 0.32; }
+.story-stage {
+  position: sticky; top: 88px; align-self: start; height: min(600px, calc(100svh - 120px)); margin: 60px 0;
+  border-radius: 32px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden;
+}
+.stage-panel {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 9%;
+  opacity: 0; transform: translateY(10px) scale(0.97); transition: opacity 0.6s var(--ease), transform 0.8s var(--ease);
+}
+.stage-panel.on { opacity: 1; transform: none; }
+.stage-panel > * { width: 100%; }
+.stage-col { display: flex; flex-direction: column; gap: 12px; }
+.card-row { min-height: 72px; border-radius: 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.filed .card-row:nth-child(2) { opacity: 0.6; }
+.filed .card-row:nth-child(3) { opacity: 0.35; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips li { padding: 7px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 500; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); transition: background-color 0.3s, color 0.3s; }
+.stage-panel.on .chips .pick { background: var(--text); color: var(--bg); transition-delay: 0.7s; }
+.month { gap: 16px; }
+.month-total { font-size: 3rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1; margin-top: -10px; font-variant-numeric: tabular-nums; }
+.bars { display: flex; flex-direction: column; gap: 14px; }
+.bars li > span:first-child { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.bar { display: block; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: 3px; background: var(--bc); transform-origin: left; transform: scaleX(0); transition: transform 1s var(--ease); }
+.stage-panel.on .bar > span { transform: none; }
+.bars .food { --bc: #d9534f; } .bars .food .bar > span { width: 100%; }
+.bars .bills { --bc: #6d6fc4; } .bars .bills .bar > span { width: 79%; transition-delay: 0.08s; }
+.bars .transport { --bc: #3b82c4; } .bars .transport .bar > span { width: 50%; transition-delay: 0.16s; }
+.bars .books { --bc: #5b4a8a; } .bars .books .bar > span { width: 39%; transition-delay: 0.24s; }
 
-/* The Android app: what it does, and the three steps to it, as rows like
-   the sources above. */
-.android-intro { display: flex; flex-direction: column; gap: 10px; max-width: 40em; }
-.android-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; }
-.android-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px 0; border-top: 1px solid var(--border); }
-.android-steps strong { font-weight: 600; font-size: 1.05rem; letter-spacing: -0.01em; }
-.android-steps li > span:not(.android-step-n) { color: var(--muted); line-height: 1.5; margin-bottom: 12px; }
-.android-step-n { color: var(--muted); font-size: 0.85rem; font-weight: 500; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
-.android-steps .button { margin-top: auto; } /* the three line up, however their text wraps */
+/* ---------- Where records come from: an index, set large ---------- */
+.sources { display: flex; flex-direction: column; gap: 40px; padding: 120px var(--gutter); }
+.sources h2, .android h2 { font-size: clamp(2.25rem, 5vw, 4rem); }
+.source-list li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 8px 40px; padding: 28px 0; }
+.source-list li::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--border); transform-origin: left; }
+.source-list strong { font-size: clamp(1.75rem, 3.6vw, 2.75rem); line-height: 1.1; transition: transform 0.5s var(--ease); }
+.source-list span { color: var(--muted); font-size: 1.05rem; line-height: 1.55; }
+.source-list li { transition: opacity 0.35s; }
+@media (hover: hover) {
+  .source-list:hover li { opacity: 0.4; }
+  .source-list li:hover { opacity: 1; }
+  .source-list li:hover strong { transform: translateX(10px); }
+}
 
-.landing-close { display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; padding: 80px 0 96px; border-top: 1px solid var(--border); }
-.landing-close h2 { font-size: clamp(2rem, 4.4vw, 3rem); letter-spacing: -0.04em; }
+/* ---------- The Android app: a band in the opposite colours ---------- */
+.android { background: var(--accent); color: var(--accent-text); --band-muted: color-mix(in srgb, var(--accent-text) 58%, var(--accent)); --band-line: color-mix(in srgb, var(--accent-text) 22%, transparent); }
+.android-inner { display: flex; flex-direction: column; gap: 56px; padding: 120px var(--gutter); }
+.android-intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 32px; }
+.android-copy { display: flex; flex-direction: column; gap: 16px; max-width: 34em; }
+.android-copy p { font-size: 1.1rem; line-height: 1.55; color: var(--band-muted); }
+.android-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.android-steps li { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 28px; }
+.android-steps li::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--band-line); transform-origin: left; }
+.android-steps strong { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; }
+.android-steps li > span:not(.step-n) { color: var(--band-muted); line-height: 1.5; margin-bottom: 18px; }
+.android .step-n { color: var(--band-muted); }
+.android-steps .button { margin-top: auto; border-radius: 999px; padding: 12px 20px; background: var(--accent-text); color: var(--accent); }
+.android-steps .button.secondary { background: transparent; color: var(--accent-text); border-color: var(--band-line); }
+.android-steps .button.secondary:hover { background: color-mix(in srgb, var(--accent-text) 10%, transparent); }
+
+/* The This month widget one row tall (android widget_month_row.xml): the
+   figure, payments to check, and the overall budget's meter. */
+.widget {
+  width: min(256px, 100%); height: 76px; padding: 0 18px; border-radius: 28px; display: flex; flex-direction: column; justify-content: center;
+  background: var(--surface); color: var(--text); box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.5);
+  font-family: Roboto, system-ui, -apple-system, 'Segoe UI', 'Noto Sans JP', sans-serif;
+}
+.widget-row { display: flex; align-items: center; gap: 8px; }
+.widget-spent { flex: 1; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.widget-check { display: flex; align-items: center; gap: 6px; color: var(--attention); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.widget-check::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--attention); }
+.widget-meter { display: block; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
+.widget-meter > span { display: block; width: 70%; height: 100%; border-radius: 2px; background: var(--chart); transform-origin: left; }
+
+/* ---------- Close ---------- */
+.landing-close { display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; padding: 140px 20px; }
+.landing-close h2 { font-size: clamp(3rem, 9.4vw, 7rem); }
+
+/* ---------- Footer: the privacy policy and deleting an account ---------- */
+.landing-foot {
+  max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px;
+  padding: 24px 20px 40px; border-top: 1px solid var(--border); font-size: 0.9rem; color: var(--muted);
+}
+.landing-foot-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.landing-foot a { color: var(--muted); }
 
 /* ---------- Phones ---------- */
 @media (max-width: 860px) {
-  .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 32px 0 56px; }
-  .flow-row { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .source-list { grid-template-columns: minmax(0, 1fr); }
-  .landing-section { padding: 48px 0; }
+  .story-inner { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .story-stage { order: -1; top: 76px; height: 300px; margin: 24px 0 0; z-index: 2; box-shadow: inset 0 0 0 1px var(--border), 0 16px 24px -16px rgb(0 0 0 / 0.2); }
+  .stage-panel { padding: 0 20px; }
+  .story-step { min-height: 56svh; }
+  .source-list li { grid-template-columns: minmax(0, 1fr); }
   .android-steps { grid-template-columns: minmax(0, 1fr); }
+  .sources, .android-inner { padding-top: 88px; padding-bottom: 88px; }
+  .landing-close { padding: 104px 20px; }
+}
+@media (max-width: 640px) {
+  .landing-nav { display: none; }
+  .hero { padding-top: 40px; }
+  .lead { font-size: 1.05rem; }
 }
 
-/* ---------- Motion: one entrance, then sections as they arrive ---------- */
-.motion .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* ---------- Motion: the hero once, sections as they arrive ---------- */
+@keyframes landing-up { from { transform: translateY(110%); } }
+@keyframes landing-rise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes landing-draw { from { transform: scaleX(0); } }
+.motion .hero h1 .line > span { animation: landing-up 1.1s var(--ease) backwards; }
+.motion .hero h1 .line + .line > span { animation-delay: 0.12s; }
+.motion .hero .lead { animation: landing-rise 1s var(--ease) 0.35s backwards; }
+.motion .hero .actions { animation: landing-rise 1s var(--ease) 0.45s backwards; }
+.motion .screen { animation: landing-rise 1.3s var(--ease) 0.6s backwards; }
+.motion .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.8s var(--ease), transform 0.9s var(--ease); }
 .motion .reveal.in { opacity: 1; transform: none; }
-.motion .flow-stop:nth-child(2) { transition-delay: 0.12s; }
-.motion .flow-stop:nth-child(3) { transition-delay: 0.24s; }
-.motion .landing-pitch > *, .motion .phone { animation: landing-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-.motion .landing-pitch > :nth-child(2) { animation-delay: 0.08s; }
-.motion .landing-pitch > :nth-child(3) { animation-delay: 0.16s; }
-.motion .phone { animation-delay: 0.2s; }
-@keyframes landing-rise { from { opacity: 0; transform: translateY(16px); } }
+.motion .source-list li::before, .motion .android-steps li::before, .motion .widget-meter > span { transform: scaleX(0); transition: transform 1.1s var(--ease) 0.15s; }
+.motion .source-list li.in::before, .motion .android-steps li.in::before, .motion .android-intro.in .widget-meter > span { transform: none; }
+.motion .android-steps li:nth-child(2) { transition-delay: 0.1s; }
+.motion .android-steps li:nth-child(3) { transition-delay: 0.2s; }
 @media (prefers-reduced-motion: reduce) {
-  .motion .reveal { opacity: 1; transform: none; }
+  .landing *, .landing *::before { transition: none !important; animation: none !important; }
 }
-
-/* ---------- Footer: the privacy policy and deleting an account ---------- */
-.landing-foot { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-top: 24px; padding-bottom: 32px; border-top: 1px solid var(--border); font-size: 0.9rem; }
-.landing-foot a { color: var(--muted); }

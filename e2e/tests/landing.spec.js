@@ -3,64 +3,78 @@ const { test, expect } = require('./fixtures');
 
 test('the introduction page leads to the app', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your money, quietly kept in order.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /You pay\.\s*It's written down\./ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Where records come from' })).toContainText('Transit IC cards');
   await page.getByRole('link', { name: 'Get started' }).first().click();
   await expect(page).toHaveURL(/\/app\/$/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
-test('the path of a payment shows stop by stop, and everything shows once scrolled to', async ({ page }) => {
+test('payments arrive as notifications and become records, and the story follows the scroll', async ({ page }) => {
   for (const [name, size] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1280, height: 800 }]]) {
     await page.setViewportSize(size);
     await page.goto('/');
-    await expect(page.locator('.landing-card.front strong')).toHaveCSS('font-weight', '600');
+    // The hero plays the day from empty: a notification, then its record on top.
+    const records = page.locator('.feed .record');
+    await expect(records).toHaveCount(3);
+    await expect(page.locator('.heads .notice.show')).toHaveCount(1);
+    await expect(page.locator('.heads .notice.show')).toContainText('支払いを受け付けました');
+    await expect(records.nth(0)).not.toHaveClass(/\bout\b/);
+    await expect(records.nth(0)).toContainText('Eating out');
+    await expect(page.locator('#day-net')).toHaveText('-¥660');
+    await expect(records.nth(1)).not.toHaveClass(/\bout\b/, { timeout: 5000 });
+    await expect(records.nth(1)).toContainText('Convenience stores');
     await page.screenshot({ path: test.info().outputPath(`${name}-hero.png`) });
-    const flow = page.getByRole('heading', { name: 'From a payment to a record.' });
-    await flow.scrollIntoViewIfNeeded();
-    const stops = page.locator('.flow-stop');
-    await expect(stops).toHaveCount(3);
-    await expect(stops.nth(0)).toContainText('支払いを受け付けました');
-    await stops.nth(2).scrollIntoViewIfNeeded();
-    await expect(stops.nth(2)).toHaveClass(/\bin\b/);
-    await page.waitForTimeout(900); // let the stops settle for the picture
-    await page.screenshot({ path: test.info().outputPath(`${name}-flow.png`) });
-    const tiles = page.locator('.landing-tile');
-    await expect(tiles).toHaveCount(4);
-    for (let i = 0; i < 4; i++) {
-      const pad = await tiles.nth(i).evaluate((el) => {
-        const s = getComputedStyle(el);
-        return { left: s.paddingLeft, right: s.paddingRight };
-      });
-      expect(pad).toEqual({ left: '0px', right: '0px' });
+
+    // Category tiles hold their icon in the middle.
+    for (const tile of await page.locator('.feed .tile').all()) {
+      const box = await tile.boundingBox();
+      const icon = await tile.locator('svg').boundingBox();
+      expect(Math.abs(icon.x + icon.width / 2 - (box.x + box.width / 2))).toBeLessThanOrEqual(1);
+      expect(Math.abs(icon.y + icon.height / 2 - (box.y + box.height / 2))).toBeLessThanOrEqual(1);
     }
-    const svgs = page.locator('.landing-tile svg');
-    await expect(svgs).toHaveCount(2);
-    for (let i = 0; i < 2; i++) {
-      const svg = svgs.nth(i);
-      const tileBox = await svg.locator('..').boundingBox();
-      const svgBox = await svg.boundingBox();
-      expect(Math.abs((svgBox.x + svgBox.width / 2) - (tileBox.x + tileBox.width / 2))).toBeLessThanOrEqual(1);
-      expect(Math.abs((svgBox.y + svgBox.height / 2) - (tileBox.y + tileBox.height / 2))).toBeLessThanOrEqual(1);
+
+    // How it works: the picture shows the step in view.
+    const steps = page.locator('.story-step');
+    const panels = page.locator('.stage-panel');
+    await expect(steps).toHaveCount(4);
+    for (const i of [1, 3]) {
+      await steps.nth(i).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await expect(steps.nth(i)).toHaveClass(/\bon\b/);
+      await expect(panels.nth(i)).toHaveClass(/\bon\b/);
+      await expect(page.locator('.stage-panel.on')).toHaveCount(1);
+      await page.waitForTimeout(1200); // let the picture settle for the screenshot
+      await page.screenshot({ path: test.info().outputPath(`${name}-story-${i + 1}.png`) });
     }
-    // Each section fades in as it arrives.
-    const close = page.getByRole('heading', { name: 'Start with one card.' });
+
+    // Each section rises in as it arrives.
+    const close = page.getByRole('heading', { name: /Start with\s*one card\./ });
     await close.scrollIntoViewIfNeeded();
-    await expect(page.locator('.landing-close')).toHaveClass(/\bin\b/);
+    await expect(close).toHaveClass(/\bin\b/);
     await expect(close).toBeVisible();
   }
 });
 
-test('with reduced motion nothing waits to be revealed', async ({ page }) => {
+test('with reduced motion nothing waits to be revealed, and the day shows whole', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('html')).not.toHaveClass(/motion/);
-  await expect(page.locator('.landing-close')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.landing-close h2')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.feed .record.out')).toHaveCount(0);
+  await expect(page.locator('.heads .notice.show')).toHaveCount(0);
+  await expect(page.locator('#day-net')).toHaveText('-¥6,072');
+});
+
+test('the demo is offered only when the server has demos', async ({ page }) => {
+  await page.route('**/api/auth/options', (route) => route.fulfill({ json: { demo: false } }));
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Get started' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Try the demo' })).toHaveCount(0);
 });
 
 test('the Android app is offered on Google Play, with how to join its test', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Get the Android app' }).click();
+  await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Android app' }).click();
   const play = page.getByRole('link', { name: 'Get it on Google Play' });
   await expect(play).toBeInViewport();
   await expect(play).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=com.rudnam.wallet');
