@@ -1,0 +1,8 @@
+# tygo turns the JSON types in a feature's api.go into TypeScript in
+# web/src/gen/ (don't edit those). Regenerate with scripts/gen.sh.
+packages:
+  - path: github.com/rudnam/wallet-app/internal/account
+    include_files: [api.go]
+    output_path: web/src/gen/account.ts
+    type_mappings:
+      time.Time: string

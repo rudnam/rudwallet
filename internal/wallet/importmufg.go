@@ -597,27 +597,28 @@ func (m *mufgMatcher) status(out *MUFGRow, r mufgRow, rec mufgRecord, bank int64
 	out.Status = "new"
 	q := `SELECT id, account_id FROM transactions
 		WHERE user_id = $1 AND kind = $2 AND amount = $3
-		  AND occurred_at >= $4::timestamptz - interval '1 day' AND occurred_at < $4::timestamptz + interval '2 days'
+		  AND occurred_at >= $4 AND occurred_at < $8
 		  AND (import_key IS NULL OR import_key NOT LIKE $5 || '%')
-		  AND NOT (id = ANY($6::bigint[]))`
-	args := []any{m.userID, rec.kind, r.out + r.in, r.day, m.prefix, m.takenArray(), r.at}
+		  AND NOT (id IN (SELECT value FROM json_each($6)))`
+	args := []any{m.userID, rec.kind, r.out + r.in, r.day.Add(-24 * time.Hour), m.prefix, m.takenArray(), r.at,
+		r.day.Add(48 * time.Hour)}
 	switch {
 	case rec.kind != "transfer":
 		if bank == 0 {
 			return nil
 		}
-		q += ` AND account_id = $8`
+		q += ` AND account_id = $9`
 		args = append(args, bank)
 	case other == nil:
 		return nil
 	case r.out > 0:
-		q += ` AND to_account_id = $8`
+		q += ` AND to_account_id = $9`
 		args = append(args, *other)
 	default:
-		q += ` AND account_id = $8`
+		q += ` AND account_id = $9`
 		args = append(args, *other)
 	}
-	q += ` ORDER BY abs(extract(epoch FROM occurred_at - $7::timestamptz)), id LIMIT 1`
+	q += ` ORDER BY abs(julianday(occurred_at) - julianday($7)), id LIMIT 1`
 	var id, acct int64
 	err := m.tx.QueryRowContext(m.ctx, q, args...).Scan(&id, &acct)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -668,9 +669,9 @@ func mufgBalance(ctx context.Context, tx *sql.Tx, userID int64, bank *int64, row
 				ELSE t.amount END)
 			FROM transactions t
 			WHERE t.user_id = a.user_id AND t.status = 'confirmed' AND (t.account_id = a.id OR t.to_account_id = a.id)
-			  AND t.occurred_at < $3::timestamptz + interval '1 day'), 0)
+			  AND t.occurred_at < $3), 0)
 		 FROM wallet_accounts a WHERE a.user_id = $1 AND a.id = $2`,
-		userID, *bank, last.day).Scan(&b.InitialBalance, &b.App)
+		userID, *bank, last.day.Add(24*time.Hour)).Scan(&b.InitialBalance, &b.App)
 	if err != nil {
 		return b, err
 	}
@@ -847,7 +848,7 @@ func (s *Store) importStatement(ctx context.Context, userID int64, b statementBa
 	defer tx.Rollback()
 
 	owned := map[string]int64{}
-	if err := loadNames(ctx, tx, `SELECT id::text, id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
+	if err := loadNames(ctx, tx, `SELECT CAST(id AS TEXT), id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
 		return res, err
 	}
 	account := map[string]int64{}

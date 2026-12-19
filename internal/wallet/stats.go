@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"net/http"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/rudnam/wallet-app/internal/httpx"
@@ -72,42 +71,48 @@ func (s *Store) Stats(ctx context.Context, userID int64, from, to time.Time, tz 
 		return st, err
 	}
 
+	// Days in tz are worked out here: SQLite knows no time zones. The
+	// records come oldest first, so their days do too.
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		return st, err
+	}
 	rows, err = s.db.QueryContext(ctx, `
-		SELECT to_char(occurred_at AT TIME ZONE $5, 'YYYY-MM-DD') AS day,
-		       coalesce(sum(amount) FILTER (WHERE kind = 'expense'), 0),
-		       coalesce(sum(amount) FILTER (WHERE kind = 'income'), 0)
-		FROM transactions WHERE `+where+`
-		GROUP BY 1 ORDER BY 1`, userID, from, to, accountID, tz)
+		SELECT occurred_at, kind, amount FROM transactions WHERE `+where+`
+		ORDER BY occurred_at`, userID, from, to, accountID)
 	if err != nil {
 		return st, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var d DayTotal
-		if err := rows.Scan(&d.Day, &d.Spent, &d.Income); err != nil {
+		var at time.Time
+		var kind string
+		var amount int64
+		if err := rows.Scan(&at, &kind, &amount); err != nil {
 			return st, err
 		}
-		st.Days = append(st.Days, d)
+		day := at.In(loc).Format(time.DateOnly)
+		if n := len(st.Days); n == 0 || st.Days[n-1].Day != day {
+			st.Days = append(st.Days, DayTotal{Day: day})
+		}
+		d := &st.Days[len(st.Days)-1]
+		if kind == "expense" {
+			d.Spent += amount
+		} else {
+			d.Income += amount
+		}
 	}
 	return st, rows.Err()
 }
 
-// knownZones holds the zone names PostgreSQL has said it knows. Reading
-// pg_timezone_names reads every zone file, so each name is asked about once.
-// Only names it knows are kept: there are a few hundred of them.
-var knownZones sync.Map
-
-// knownTimeZone reports whether PostgreSQL knows the IANA zone name.
+// knownTimeZone reports whether tz is an IANA zone name (the server
+// carries the zone database: time/tzdata in cmd/server). "Local" is not one.
 func (s *Store) knownTimeZone(ctx context.Context, tz string) (bool, error) {
-	if _, ok := knownZones.Load(tz); ok {
-		return true, nil
+	if tz == "Local" {
+		return false, nil
 	}
-	var ok bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = $1)`, tz).Scan(&ok)
-	if err == nil && ok {
-		knownZones.Store(tz, struct{}{})
-	}
-	return ok, err
+	_, err := time.LoadLocation(tz)
+	return err == nil, nil
 }
 
 func (h *Handler) stats(w http.ResponseWriter, r *http.Request) error {

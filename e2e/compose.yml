@@ -1,26 +1,9 @@
 # Throwaway stack for ./verify.sh and ./preview.sh. Always run it through
 # those scripts: they give it its own Compose project (<folder>-verify or
-# <folder>-preview), so it never touches the live stack, and the database
-# lives in tmpfs, so nothing persists.
+# <folder>-preview), so it never touches the live stack, and they delete its
+# database volume when they stop it.
 
 services:
-  db:
-    image: postgres:18-alpine
-    environment:
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: verify
-      POSTGRES_DB: app
-    volumes:
-      # Also creates app_test, which the Go integration tests wipe freely.
-      - ./initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
-    tmpfs:
-      - /var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d app"]
-      interval: 1s
-      timeout: 3s
-      retries: 30
-
   # The app built exactly as production builds it, from the working tree or
   # (with preview.sh --ref) from a git ref.
   # Not named "app": Chrome forces HTTPS for that hostname (.app is HSTS-preloaded).
@@ -30,12 +13,9 @@ services:
       args:
         VERSION: ${APP_VERSION:-verify}
     depends_on:
-      db:
-        condition: service_healthy
       mail:
         condition: service_started
     environment:
-      DATABASE_URL: postgres://app:verify@db:5432/app?sslmode=disable
       COOKIE_SECURE: "false"
       # Every browser test signs up its own user, all from this one IP.
       AUTH_RATE_LIMIT: "1000"
@@ -56,6 +36,7 @@ services:
       SMTP_PORT: "1025"
       MAIL_FROM: RudWallet <no-reply@example.test>
     volumes:
+      - data:/data
       - ./fake.apk:/downloads/wallet.apk:ro
     healthcheck:
       test: ["CMD", "/server", "healthcheck"]
@@ -73,12 +54,8 @@ services:
     image: ${GO_IMAGE:?run through verify.sh}
     profiles: [go]
     working_dir: /src
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
       CGO_ENABLED: "0"
-      TEST_DATABASE_URL: postgres://app:verify@db:5432/app_test?sslmode=disable
     volumes:
       - ..:/src:ro
       # GO_MOD_CACHE and GO_BUILD_CACHE, if set, are host directories used
@@ -87,7 +64,7 @@ services:
       - ${GO_BUILD_CACHE:-gobuild}:/root/.cache/go-build
     # govulncheck (a tool in go.mod) checks the code against known
     # vulnerabilities, with this image's Go: the toolchain production is built with.
-    command: ["sh", "-c", "go vet ./... && go tool govulncheck ./... && go test -p 1 -count=1 ./..."]
+    command: ["sh", "-c", "go vet ./... && go tool govulncheck ./... && go test -count=1 ./..."]
 
   # golangci-lint, as configured in .golangci.yml. Its own image, pinned, so
   # the linter's many modules stay out of go.mod; Dependabot updates the tag.
@@ -131,6 +108,8 @@ services:
 # `down --volumes` (preview.sh) and the preview's reaper leave them alone;
 # verify.sh and preview.sh create them.
 volumes:
+  # The app's database; verify.sh and preview.sh delete it with the stack.
+  data:
   gomod:
     external: true
     name: wallet-app-gomod
