@@ -13,11 +13,11 @@ transaction history (CSV, from the PayPay app), MUFG and PayPay Bank
 statements, records exported from BudgetBakers' Wallet app (CSV) and, held to the phone, a transit
 IC card's last entries (Suica, PASMO, ICOCA…) can be imported.
 
-A Go API, a React frontend, and SQLite, shipped as one Docker image.
+A Go API, a React frontend, and PostgreSQL, shipped as one Docker image.
 
-- **Backend:** Go, standard library plus an SQLite driver (`modernc.org/sqlite`, pure Go, so the binary stays static) and `golang.org/x/text`, for MUFG's Shift_JIS statements. The account tables' queries are plain SQL in `internal/account/queries.sql`, turned into typed Go by [sqlc](https://sqlc.dev); the other features keep their SQL in their stores.
+- **Backend:** Go, standard library plus a PostgreSQL driver (`github.com/lib/pq`) and `golang.org/x/text`, for MUFG's Shift_JIS statements.
 - **Frontend:** React + TypeScript, bundled by Vite and embedded in the Go binary. Installable as a PWA.
-- **Database:** SQLite, in WAL mode, in the file `/data/app.db` on the app's volume; in production, Litestream on the host streams every change to S3. Migrations are embedded SQL files, applied on startup.
+- **Database:** PostgreSQL. Migrations are embedded SQL files, applied on startup.
 - **Packaging:** one small, non-root Docker image (under 20 MB) with no shell.
 - **Android:** a native app (Kotlin, Jetpack Compose, Material 3), with home screen widgets (this month, budgets, and a New record button) and a reader for PayPay's, Google Wallet's and Vpass's payment notifications (see [android/README.md](android/README.md)).
 
@@ -43,7 +43,7 @@ docker compose up -d --build    # http://localhost:8080 (the app is at /app/)
 ```sh
 ./preview.sh                          # what's in the working tree right now
 ./preview.sh --ref ai/new-feature     # a branch, without checking it out
-./preview.sh --restore app.db        # with a copy of production data (see Production)
+./preview.sh --restore backup.sql.gz  # with a copy of production data (see Production)
 ./preview.sh down                     # stop it and delete its data
 PREVIEW_MINUTES=0 ./preview.sh        # keep it until `down` (default: it stops after 120 minutes)
 ```
@@ -69,7 +69,12 @@ https://wallet.rudnam.com runs on AWS: one EC2 instance behind CloudFront, share
 - **Deploy:** push to `main`. CI (`.github/workflows/ci.yml`) runs `./verify.sh`, builds the image, pushes it to ECR and starts it on the instance with `deploy/aws.yml`. A failed check stops the deploy.
 - **Roll back:** Actions → CI → **Run workflow** on `main`, with the full SHA of an earlier commit. It reuses that commit's image, or rebuilds it.
 - **Settings and secrets:** the production `.env` is the SSM parameter `/rudnam/wallet-app/env`, not a file in this repo. To change one, update the parameter and redeploy (rudnam-infra README, "App secrets").
-- **Backups:** Litestream on the host streams the database to S3 as it changes (30 days of history, restore-tested every night), and the disk is snapshotted daily (7 days). `litestream restore` gives an `app.db` (rudnam-infra README), and `./preview.sh --restore app.db` runs a change against it.
+- **Backups:** nightly database dumps (kept 30 days) and daily disk snapshots (7 days). To preview a change against real data:
+  ```sh
+  aws s3 ls --profile rudnam-ec2 s3://rudnam-backups-394567896817/wallet-app/
+  aws s3 cp --profile rudnam-ec2 s3://rudnam-backups-394567896817/wallet-app/<dump>.sql.gz backup.sql.gz
+  ./preview.sh --restore backup.sql.gz
+  ```
 - **Migrations** run on startup and only go forward, and a deploy briefly runs the old and new versions side by side. So every migration must keep the previous release working: adding a table, a nullable column or a column with a default is safe; renaming or dropping a column takes two releases (stop using it, then drop it). Don't roll back past a commit that changed the schema.
 
 ## Contributing
@@ -87,7 +92,7 @@ All settings are environment variables (read in `internal/config`).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_PATH` | `/data/app.db` | The SQLite database file. Keep the default in production: the host's backups expect it there. |
+| `DATABASE_URL` | required | PostgreSQL connection URL |
 | `ADDR` | `:8080` | Listen address |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Logs are JSON on stdout. |
 | `COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only. Set `false` only for local http. |
@@ -123,7 +128,7 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 |---|---|
 | `cmd/server/` | Entry point: loads config, connects, migrates, serves, and shuts down cleanly on `SIGTERM`. |
 | `internal/config/` | Reads and validates every setting from the environment. |
-| `internal/db/` | Opens the SQLite database, migrations (`migrations/*.sql`, embedded), shared errors, and helpers for SQL that SQLite and PostgreSQL share: `db.Now()` (timestamps are stored as UTC), `db.Day()`, `db.In()`, `db.JSONList()`/`db.ScanJSON()` and `db.NullTime` (see [Writing SQL](#writing-sql)). |
+| `internal/db/` | Connection pool, migrations (`migrations/*.sql`, embedded), shared errors. |
 | `internal/httpx/` | HTTP plumbing every feature shares: handlers that return errors, JSON in and out, middleware (security headers, CSRF origin check, logging, panic recovery), rate limiting. |
 | `internal/account/` | Feature: sign-up, sign-in (password or Google), sessions, email confirmation, password reset, account deletion, and the `RequireUser` middleware. |
 | `internal/mailer/` | Sends the app's own emails over SMTP. |
@@ -133,8 +138,8 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 | `internal/recurring/` | Feature: recurring payments (subscriptions, bills, income), and with them one-off upcoming payments (`upcoming.go`: a card's bill, a planned transfer; each account's balance after what's to come). Each names the texts its records carry; its payments, next due date and what it should cost are worked out from the records when asked, so records added any way count. `detect.go` finds recurring payments in the records to suggest; `schedule.go` works out what they still take from the month, for the month's estimate. |
 | `internal/widget/` | Feature: the month summary the Android home screen widgets draw. |
 | `internal/demo/`, `internal/sample/` | Feature: the demo. `sample` makes months of believable records, accounts and budgets in English or Japanese; `demo` fills a visitor's demo wallet with them. The demo account itself is `internal/account/demo.go`. `e2e/seed` fills the preview account with the same sample (`-lang ja` for Japanese). |
-| `internal/server/` | Wires the features into one handler; serves the introduction page at `/` and the web app at `/app/`. Its tests run the whole API against a real database (a fresh SQLite file per test). |
-| `internal/testdb/` | Gives each test an empty, migrated database file of its own, so plain `go test ./...` runs every test. |
+| `internal/server/` | Wires the features into one handler; serves the introduction page at `/` and the web app at `/app/`. Its tests run the whole API against a real database. |
+| `internal/testdb/` | Gives integration tests an empty, migrated database. |
 | `web/landing.html`, `web/src/landing.*` | The introduction page at `/`: plain HTML in the app's styles. It sends links meant for the app (`/#/records`, `/?email=…`) and installs from before the app moved on to `/app/`. |
 | `web/privacy.html`, `web/delete-account.html`, `web/src/legal.*` | The privacy policy at `/privacy` and how to delete an account at `/delete-account` (with `#data` for deleting data only), in English and Japanese. The Play Store listing links to both, so keep them true to what the app collects and what deleting removes. |
 | `web/src/` | The React app (`web/index.html`, served at `/app/`): `api.ts` (typed API client), `App.tsx` (sign-in gate and navigation), `wallet.tsx` (shared accounts and categories), `outbox.ts` (records added offline, sent later), `components/`, and `features/<name>/` pages. |
@@ -147,23 +152,11 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 
 Follow `internal/wallet` or `internal/notify`; a feature is about five files:
 
-1. `internal/db/migrations/00N_<name>.sql`: the tables, numbered one above the highest. Never edit a migration that has been deployed, and never reuse a number: a database that ran it would skip the new file. Give an `id INTEGER PRIMARY KEY` `AUTOINCREMENT` (a test checks), or SQLite gives a deleted row's id to the next one.
-2. `internal/<name>/<name>.go`: a `Store` (all the SQL, every query scoped by user, written as in [Writing SQL](#writing-sql)) and a `Handler` with `Register(mux, requireUser)`. Handlers return errors: `httpx.Errorf(404, "...")` reaches the user, and anything else becomes a logged 500.
+1. `internal/db/migrations/00N_<name>.sql`: the tables. Never edit a migration that has been deployed; add a new one.
+2. `internal/<name>/<name>.go`: a `Store` (all the SQL, every query scoped by user) and a `Handler` with `Register(mux, requireUser)`. Handlers return errors: `httpx.Errorf(404, "...")` reaches the user, and anything else becomes a logged 500.
 3. One line in `internal/server/server.go` to register it.
 4. `internal/server/<name>_test.go`: API tests against the real database.
 5. `web/src/api.ts` (types and calls), `web/src/features/<name>/` (the page), and `e2e/tests/<name>.spec.js` (a browser test).
-
-
-### Writing SQL
-
-Queries stay in SQL that SQLite and PostgreSQL share, as far as they can, so if the app ever outgrows one server it moves to PostgreSQL with new migrations and a data copy, not new queries:
-
-- **Parameters are numbered**, `$1`, `$2`, in the stores, and `sqlc.arg(name)` in `queries.sql`. A list is one parameter, `IN (SELECT value FROM json_each($1))` with `db.JSONList(values)`, never `= ANY($1)`.
-- **Times come from Go.** Pass `db.Now()` (UTC) or a time computed from it, instead of `now()`, intervals or time-zone math in SQL. Every time is stored as UTC text (the driver converts), so they sort and compare correctly. A recurring payment's `start_date` is `YYYY-MM-DD` text: write it with `db.Day(t)`. A time that SQL computes (`max(at)`) comes back as text; scan it into `db.NullTime`. To find the record nearest a time, order by `abs(julianday(at) - julianday($n))`.
-- **Lists a query filters on get their own table**, not a JSON or array column: SQLite can't index inside JSON. A record's tags are rows of `transaction_tags`, in order by `position`; read them with `withTags` and write them with `setTags` (`internal/wallet/tags.go`). JSON text (`json_each` in SQL, `db.ScanJSON` in Go) is fine for lists read whole: a deleted record's tags and ids, a recurring payment's `matches`, `mcp_clients.redirect_uris`.
-- **Text search** is `lower(x) LIKE lower($n) ESCAPE '\'`, with `%`, `_` and `\` escaped in the pattern. `lower()` is Go's `strings.ToLower` (internal/db): SQLite's own changes only A–Z.
-- **No data-modifying `WITH`, `FOR UPDATE` or `::` casts.** Use two statements in one transaction, or `RETURNING`. An updated or deleted table's alias needs `AS` (`UPDATE wallet_accounts AS a … FROM …`).
-- **One writer at a time.** Each transaction starts with `BEGIN IMMEDIATE` (internal/db), so a write transaction holds the lock from its first statement, which is what `FOR UPDATE` did; keep them short.
 
 ## API
 

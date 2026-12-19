@@ -5,9 +5,8 @@
 #   ./preview.sh                  build the working tree
 #   ./preview.sh --ref <git-ref>  build a branch, tag or commit instead, e.g. the
 #                                 branch an AI worked on, without checking it out
-#   ./preview.sh --restore FILE   start from a copy of the database (an app.db,
-#                                 or .db.gz) instead of an empty one, e.g. one
-#                                 made by `litestream restore` (rudnam-infra)
+#   ./preview.sh --restore FILE   start from a backup (pg_dump output, .sql or
+#                                 .sql.gz) instead of an empty database
 #   ./preview.sh logs             follow the app's logs
 #   ./preview.sh down             stop the preview and delete its data
 #
@@ -87,13 +86,10 @@ dc down --volumes --remove-orphans >/dev/null 2>&1 || true
 docker volume create wallet-app-gomod >/dev/null   # Go caches for the seed,
 docker volume create wallet-app-gobuild >/dev/null # shared with verify.sh
 if [[ -n $restore ]]; then
-  # Put the copy on the preview's data volume, owned by the app's user
-  # (distroless nonroot, 65532), before the app first opens it.
+  dc up -d --wait db
   echo "Restoring $restore"
-  docker volume create "${project}_data" >/dev/null
   if [[ $restore == *.gz ]]; then gunzip -c "$restore"; else cat "$restore"; fi |
-    docker run --rm -i -v "${project}_data:/data" alpine:3 \
-      sh -c 'cat >/data/app.db && chown 65532:65532 /data/app.db'
+    dc exec -T db psql -q -v ON_ERROR_STOP=1 -U app app >/dev/null
 fi
 if ! dc up -d --build --wait server; then
   dc logs server | tail -40

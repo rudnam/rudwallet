@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/lib/pq"
 	"github.com/rudnam/wallet-app/internal/db"
 )
 
@@ -32,18 +33,18 @@ type Filter struct {
 // maxList caps one page of records; a month of even heavy use fits.
 const maxList = 2000
 
-// txColumns are a record's columns; its tags are rows of transaction_tags,
-// which withTags reads.
 const txColumns = `id, kind, amount, account_id, to_account_id, category_id, occurred_at, payee, note,
-	status, source, source_label, duplicate_of_id, created_at`
+	status, source, source_label, duplicate_of_id, created_at, tags`
 
 func scanTx(row interface{ Scan(...any) error }) (Transaction, error) {
 	var t Transaction
 	var to, cat, dup sql.NullInt64
 	err := row.Scan(&t.ID, &t.Kind, &t.Amount, &t.AccountID, &to, &cat, &t.OccurredAt, &t.Payee, &t.Note,
-		&t.Status, &t.Source, &t.SourceLabel, &dup, &t.CreatedAt)
+		&t.Status, &t.Source, &t.SourceLabel, &dup, &t.CreatedAt, (*pq.StringArray)(&t.Tags))
 	t.ToAccountID, t.CategoryID, t.DuplicateOfID = ptr(to), ptr(cat), ptr(dup)
-	t.Tags = []string{}
+	if t.Tags == nil {
+		t.Tags = []string{}
+	}
 	return t, err
 }
 
@@ -83,15 +84,11 @@ func (s *Store) List(ctx context.Context, userID int64, f Filter) ([]Transaction
 		add("status = $%d", f.Status)
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
-		// lower() is Unicode-aware (internal/db); SQLite's LIKE alone ignores
-		// the case of A–Z only.
-		add(`(lower(payee) LIKE lower($%[1]d) ESCAPE '\' OR lower(note) LIKE lower($%[1]d) ESCAPE '\'
-			OR EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = transactions.id
-				AND lower(g.tag) LIKE lower($%[1]d) ESCAPE '\'))`,
+		add("(payee ILIKE $%[1]d OR note ILIKE $%[1]d OR EXISTS (SELECT 1 FROM unnest(tags) g WHERE g ILIKE $%[1]d))",
 			"%"+escapeLike(q)+"%")
 	}
 	if tag := strings.TrimSpace(f.Tag); tag != "" {
-		add("EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = transactions.id AND lower(g.tag) = lower($%d))", tag)
+		add("EXISTS (SELECT 1 FROM unnest(tags) g WHERE lower(g) = lower($%d))", tag)
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+txColumns+` FROM transactions WHERE `+strings.Join(where, " AND ")+
@@ -108,11 +105,7 @@ func (s *Store) List(ctx context.Context, userID int64, f Filter) ([]Transaction
 		}
 		out = append(out, t)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
-	return out, withTags(ctx, s.db, out)
+	return out, rows.Err()
 }
 
 func escapeLike(s string) string {
@@ -120,8 +113,8 @@ func escapeLike(s string) string {
 }
 
 func (s *Store) Get(ctx context.Context, userID, id int64) (Transaction, error) {
-	t, err := tagged(ctx, s.db)(scanTx(s.db.QueryRowContext(ctx,
-		`SELECT `+txColumns+` FROM transactions WHERE user_id = $1 AND id = $2`, userID, id)))
+	t, err := scanTx(s.db.QueryRowContext(ctx,
+		`SELECT `+txColumns+` FROM transactions WHERE user_id = $1 AND id = $2`, userID, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, db.ErrNotFound
 	}
@@ -191,32 +184,20 @@ func (s *Store) Create(ctx context.Context, userID int64, t Transaction) (Transa
 	if err != nil {
 		return t, err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return t, err
-	}
-	defer tx.Rollback()
 	// A record sent again with the same ClientID is the one saved the first time.
-	created, err := scanTx(tx.QueryRowContext(ctx,
+	created, err := scanTx(s.db.QueryRowContext(ctx,
 		`INSERT INTO transactions (user_id, kind, amount, account_id, to_account_id, category_id, occurred_at,
-			payee, note, status, source, source_label, duplicate_of_id, client_id, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF($14, ''), $15)
+			payee, note, status, source, source_label, duplicate_of_id, tags, client_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NULLIF($15, ''))
 		 ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO NOTHING
 		 RETURNING `+txColumns,
 		userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.CategoryID, t.OccurredAt,
-		t.Payee, t.Note, t.Status, t.Source, t.SourceLabel, t.DuplicateOfID, t.ClientID, db.Now()))
+		t.Payee, t.Note, t.Status, t.Source, t.SourceLabel, t.DuplicateOfID, pq.Array(tags), t.ClientID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return tagged(ctx, tx)(scanTx(tx.QueryRowContext(ctx,
-			`SELECT `+txColumns+` FROM transactions WHERE user_id = $1 AND client_id = $2`, userID, t.ClientID)))
+		return scanTx(s.db.QueryRowContext(ctx,
+			`SELECT `+txColumns+` FROM transactions WHERE user_id = $1 AND client_id = $2`, userID, t.ClientID))
 	}
-	if err != nil {
-		return created, err
-	}
-	if err := setTags(ctx, tx, created.ID, tags); err != nil {
-		return created, err
-	}
-	created.Tags = tags
-	return created, tx.Commit()
+	return created, err
 }
 
 // Update saves the user's edits. When they confirm or correct a record that
@@ -242,30 +223,18 @@ func (s *Store) Update(ctx context.Context, userID int64, t Transaction, remembe
 			return t, err
 		}
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return t, err
-	}
-	defer tx.Rollback()
-	updated, err := scanTx(tx.QueryRowContext(ctx,
+	updated, err := scanTx(s.db.QueryRowContext(ctx,
 		`UPDATE transactions SET kind = $3, amount = $4, account_id = $5, to_account_id = $6, category_id = $7,
-			occurred_at = $8, payee = $9, note = $10, status = $11, duplicate_of_id = $12
+			occurred_at = $8, payee = $9, note = $10, status = $11, duplicate_of_id = $12, tags = $13
 		 WHERE user_id = $1 AND id = $2 RETURNING `+txColumns,
 		userID, t.ID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.CategoryID,
-		t.OccurredAt, t.Payee, t.Note, t.Status, t.DuplicateOfID))
+		t.OccurredAt, t.Payee, t.Note, t.Status, t.DuplicateOfID, pq.Array(tags)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, db.ErrNotFound
 	}
 	if err != nil {
 		return t, err
 	}
-	if err := setTags(ctx, tx, updated.ID, tags); err != nil {
-		return t, err
-	}
-	if err := tx.Commit(); err != nil {
-		return t, err
-	}
-	updated.Tags = tags
 	if (old.Source == "email" || old.Source == "notification") && updated.Status == "confirmed" {
 		if err := s.learn(ctx, userID, updated, remember); err != nil {
 			return updated, err
@@ -474,7 +443,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	err = s.db.QueryRowContext(ctx,
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND amount > 0
-		   AND occurred_at >= $8 AND occurred_at <= $9
+		   AND occurred_at BETWEEN $4::timestamptz - interval '1 day' AND $4::timestamptz + interval '1 day'
 		   -- Two notifications about the same card are two payments (the same
 		   -- one twice is caught before this): compare with other sources.
 		   AND NOT (source = 'notification' AND source_label = $5)
@@ -485,9 +454,8 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		   -- second tap at the till), not this one reported twice.
 		   AND NOT (source <> 'notification'
 		     AND EXISTS (SELECT 1 FROM payment_notifications n WHERE n.user_id = $1 AND n.transaction_id = transactions.id))
-		 ORDER BY abs(julianday(occurred_at) - julianday($4)) LIMIT 1`,
-		userID, t.Kind, t.Amount, t.OccurredAt, t.SourceLabel, t.AccountID, t.ToAccountID,
-		t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour)).Scan(&dup)
+		 ORDER BY abs(extract(epoch FROM occurred_at - $4::timestamptz)) LIMIT 1`,
+		userID, t.Kind, t.Amount, t.OccurredAt, t.SourceLabel, t.AccountID, t.ToAccountID).Scan(&dup)
 	switch {
 	case err == nil:
 		t.DuplicateOfID = &dup
@@ -509,15 +477,15 @@ func (s *Store) samePayment(ctx context.Context, userID int64, t Transaction, le
 	if t.Amount <= 0 {
 		return t, false, nil
 	}
-	same, err := tagged(ctx, s.db)(scanTx(s.db.QueryRowContext(ctx,
+	same, err := scanTx(s.db.QueryRowContext(ctx,
 		`SELECT `+txColumns+` FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3
-		   AND occurred_at >= $5 AND occurred_at <= $7
-		   AND (status = 'review' OR $6 IS NULL OR account_id = $6)
+		   AND occurred_at BETWEEN $4::timestamptz - $5::interval AND $4::timestamptz + $5::interval
+		   AND (status = 'review' OR $6::bigint IS NULL OR account_id = $6)
 		   AND source <> 'notification'
 		   AND NOT EXISTS (SELECT 1 FROM payment_notifications n WHERE n.transaction_id = transactions.id)
-		 ORDER BY abs(julianday(occurred_at) - julianday($4)), id LIMIT 1`,
-		userID, t.Kind, t.Amount, t.OccurredAt, t.OccurredAt.Add(-SameMoment), learned, t.OccurredAt.Add(SameMoment))))
+		 ORDER BY abs(extract(epoch FROM occurred_at - $4::timestamptz)), id LIMIT 1`,
+		userID, t.Kind, t.Amount, t.OccurredAt, fmt.Sprintf("%d seconds", int(SameMoment.Seconds())), learned))
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, false, nil
 	}
@@ -535,14 +503,14 @@ func (s *Store) reportedBefore(ctx context.Context, userID int64, t Transaction,
 	if day.IsZero() || t.Amount <= 0 {
 		return t, false, nil
 	}
-	same, err := tagged(ctx, s.db)(scanTx(s.db.QueryRowContext(ctx,
+	same, err := scanTx(s.db.QueryRowContext(ctx,
 		`SELECT `+txColumns+` FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3
-		   AND occurred_at >= $4 AND occurred_at < $7
+		   AND occurred_at >= $4 AND occurred_at < $4::timestamptz + interval '1 day'
 		   AND source = 'notification' AND source_label = $5
 		   AND NOT EXISTS (SELECT 1 FROM payment_notifications n WHERE n.transaction_id = transactions.id AND n.status = 'matched')
 		 ORDER BY (payee = $6) DESC, occurred_at, id LIMIT 1`,
-		userID, t.Kind, t.Amount, day, t.SourceLabel, t.Payee, day.Add(24*time.Hour))))
+		userID, t.Kind, t.Amount, day, t.SourceLabel, t.Payee))
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, false, nil
 	}
@@ -697,8 +665,8 @@ func (s *Store) ruleCategory(ctx context.Context, userID int64, merchant string)
 	var id int64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT r.category_id FROM payee_rules r JOIN categories c ON c.id = r.category_id AND c.kind = 'expense'
-		 WHERE r.user_id = $1 AND (r.payee_key = $2 OR (length(r.payee_key) >= 3 AND substr($2, 1, length(r.payee_key)) = r.payee_key))
-		 ORDER BY length(r.payee_key) DESC LIMIT 1`, userID, key).Scan(&id)
+		 WHERE r.user_id = $1 AND (r.payee_key = $2 OR (char_length(r.payee_key) >= 3 AND left($2, char_length(r.payee_key)) = r.payee_key))
+		 ORDER BY char_length(r.payee_key) DESC LIMIT 1`, userID, key).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

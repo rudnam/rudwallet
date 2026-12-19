@@ -21,8 +21,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/lib/pq"
+
 	"github.com/rudnam/wallet-app/internal/account"
-	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
 	"github.com/rudnam/wallet-app/internal/wallet"
 )
@@ -146,8 +147,8 @@ func (s *Store) stuck(ctx context.Context, userID int64, now time.Time, limit in
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+columns+` FROM payment_notifications
 		 WHERE user_id = $1 AND status = 'unparsed' AND detail = $2
-		   AND created_at >= $3 AND created_at <= $5
-		 ORDER BY created_at LIMIT $4`, userID, unfinished, now.Add(-7*24*time.Hour), limit, now.Add(-time.Minute))
+		   AND created_at BETWEEN $3::timestamptz - interval '7 days' AND $3::timestamptz - interval '1 minute'
+		 ORDER BY created_at LIMIT $4`, userID, unfinished, now, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -185,8 +186,8 @@ func (s *Store) forgetUnread(ctx context.Context, userID int64, now time.Time) e
 	}
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE payment_notifications SET title = '', body = ''
-		 WHERE user_id = $1 AND status = 'ignored' AND package NOT IN (SELECT value FROM json_each($2)) AND created_at < $3 AND (title <> '' OR body <> '')`,
-		userID, db.JSONList(builtIn), now.Add(-keepUnread))
+		 WHERE user_id = $1 AND status = 'ignored' AND package <> ALL($2) AND created_at < $3 AND (title <> '' OR body <> '')`,
+		userID, pq.Array(builtIn), now.Add(-keepUnread))
 	return err
 }
 

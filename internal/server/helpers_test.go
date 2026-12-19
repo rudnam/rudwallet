@@ -1,7 +1,8 @@
 package server_test
 
 // Integration tests: they run the real HTTP handler against a real
-// SQLite database, a new file for each test (see internal/testdb).
+// PostgreSQL database (see internal/testdb). `./verify.sh go` runs them;
+// a plain `go test ./...` skips them.
 
 import (
 	"bytes"
@@ -12,7 +13,6 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"testing/fstest"
 
@@ -22,9 +22,7 @@ import (
 )
 
 func init() {
-	if os.Getenv("TEST_LOG") == "" {
-		slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
 }
 
 // newTestServer starts the app on an empty database. edit, if given, changes

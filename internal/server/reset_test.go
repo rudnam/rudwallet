@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/rudnam/wallet-app/internal/db"
 )
 
 var resetLinkRe = regexp.MustCompile(`https://wallet\.example/app/#/reset\?token=([\w-]+)`)
@@ -122,7 +120,7 @@ func TestPasswordResetOnlyNewestLinkWorks(t *testing.T) {
 	c.do("POST", "/api/password/forgot", map[string]string{"email": "ada@example.com"}, nil)
 	first := f.waitResetToken(t, "ada@example.com", 1)
 	// Pretend the first link is older than the gap between links.
-	if _, err := conn.Exec(`UPDATE password_tokens SET created_at = $1`, db.Now().Add(-2*time.Minute)); err != nil {
+	if _, err := conn.Exec(`UPDATE password_tokens SET created_at = now() - interval '2 minutes'`); err != nil {
 		t.Fatal(err)
 	}
 	c.do("POST", "/api/password/forgot", map[string]string{"email": "ada@example.com"}, nil)

@@ -428,7 +428,7 @@ func (s *Store) UpdateSettings(ctx context.Context, userID int64, st Settings) e
 	}
 	defer tx.Rollback()
 	var current string
-	if err := tx.QueryRowContext(ctx, `SELECT currency FROM user_settings WHERE user_id = $1`, userID).Scan(&current); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT currency FROM user_settings WHERE user_id = $1 FOR UPDATE`, userID).Scan(&current); err != nil {
 		return err
 	}
 	if current != st.Currency {

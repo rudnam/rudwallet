@@ -284,7 +284,7 @@ func (s *Store) importBudgetBakers(ctx context.Context, userID int64, data []byt
 	if err := loadNames(ctx, tx, `SELECT lower(name), id FROM wallet_accounts WHERE user_id = $1`, userID, accounts); err != nil {
 		return res, err
 	}
-	if err := loadNames(ctx, tx, `SELECT CAST(id AS TEXT), id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
+	if err := loadNames(ctx, tx, `SELECT id::text, id FROM wallet_accounts WHERE user_id = $1`, userID, owned); err != nil {
 		return res, err
 	}
 	for _, ch := range choices.Accounts {

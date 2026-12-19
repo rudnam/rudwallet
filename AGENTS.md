@@ -1,6 +1,6 @@
 # Notes for AI agents
 
-Go API (`internal/`, one package per feature), SQLite (README.md, "Writing SQL"), and a React + TypeScript frontend (`web/src/`, built by Vite into `web/dist/` and embedded in the binary). The Android app (`android/`) is a native app (Kotlin, Compose, Hilt, Room; Android's recommended architecture), with no web view and nothing of `web/` inside it; Android work follows `android/README.md`, "Native app". README.md explains the layout, the API and how to add a feature; follow `internal/wallet` or `internal/notify`. Deploys and migrations: README.md, "Production". The Android app, and its reader for payment notifications: `android/README.md`.
+Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScript frontend (`web/src/`, built by Vite into `web/dist/` and embedded in the binary). The Android app (`android/`) is a native app (Kotlin, Compose, Hilt, Room; Android's recommended architecture), with no web view and nothing of `web/` inside it; Android work follows `android/README.md`, "Native app". README.md explains the layout, the API and how to add a feature; follow `internal/wallet` or `internal/notify`. Deploys and migrations: README.md, "Production". The Android app, and its reader for payment notifications: `android/README.md`.
 
 ## Before making changes
 
@@ -21,9 +21,9 @@ Go API (`internal/`, one package per feature), SQLite (README.md, "Writing SQL")
 
 ### Targeted local checks (fast host checks only)
 
-Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh` and the browser tests:
+Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh`, DB integration tests, and browser tests:
 
-- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Every test, integration tests included, runs with plain `go test` (each makes its own SQLite file). API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). After changing `internal/account/queries.sql` or an `api.go`, run `scripts/gen.sh` and commit what it writes.
+- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Plain `go test` on the host **skips** the integration tests (they need `TEST_DATABASE_URL`); API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). Let CI run them.
 - **Web:** `cd web && npm run typecheck` (run `npm install` first if needed; the Docker build type-checks the frontend, so a TypeScript error fails `./verify.sh`).
 - **Android:** `cd android && ./gradlew :<module>:testDebugUnitTest --tests '*<TestName>'` (and `./gradlew lintNative` when checking lint). `./verify.sh` tests the server and the website, not `android/`; let CI's `android` job run the full test suite, lint, and release build.
 
