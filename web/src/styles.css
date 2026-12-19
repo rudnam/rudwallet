@@ -135,7 +135,7 @@ code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
 .section-head a { font-size: var(--text-xs); text-decoration: none; font-weight: 500; color: var(--muted); }
 .section-head a:hover { text-decoration: underline; }
 .page-head { display: flex; align-items: flex-end; gap: 12px; padding-top: 8px; }
-.page-head > div { flex: 1; min-width: 0; }
+.page-head > :first-child { flex: 1; min-width: 0; }
 
 /* Phones: a slightly smaller type scale and tighter spacing, so a screen
    holds more than a couple of cards. Everything sized in rem follows. */
