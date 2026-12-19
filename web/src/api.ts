@@ -885,7 +885,15 @@ export const api = {
   /** What the same call last returned, if nothing has changed since; show it while the call reloads. */
   seen: {
     overview: () => lastSeen.get('/api/wallet') as Overview | undefined,
-    transactions: (f: TransactionFilter = {}) => lastSeen.get(`/api/transactions${query(f)}`) as Transaction[] | undefined,
+    transactions: (f: TransactionFilter = {}) => {
+      const exact = lastSeen.get(`/api/transactions${query(f)}`) as Transaction[] | undefined;
+      if (exact !== undefined) return exact;
+      if (f.account_id && !f.category_id && !f.q && !f.tag && !f.status) {
+        const all = lastSeen.get(`/api/transactions${query({ from: f.from, to: f.to })}`) as Transaction[] | undefined;
+        if (all !== undefined) return all.filter((t) => t.account_id === f.account_id || t.to_account_id === f.account_id);
+      }
+      return undefined;
+    },
     budgets: () => lastSeen.get('/api/budgets') as Budget[] | undefined,
     recurring: () => lastSeen.get(recurringPath()) as RecurringOverview | undefined,
     tags: () => lastSeen.get('/api/tags') as Tag[] | undefined,
