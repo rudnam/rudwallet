@@ -129,9 +129,11 @@ for (const [name, viewport] of [
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Main' }).getByLabel('2 to review')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Accounts' })).toBeVisible();
-    const head = await page.locator('.page-head').boundingBox();
-    const search = await page.getByRole('link', { name: 'Search records' }).boundingBox();
-    expect(Math.abs(head.x + head.width - (search.x + search.width))).toBeLessThanOrEqual(1);
+    const overviewGap = await page.getByRole('link', { name: 'Search records' }).evaluate((el) => {
+      const head = el.closest('.page-head');
+      return Math.abs(head.getBoundingClientRect().right - el.getBoundingClientRect().right);
+    });
+    expect(overviewGap).toBeLessThanOrEqual(1);
     await shot('2-overview');
 
     await page.goto('/app/#/stats');
@@ -159,9 +161,11 @@ for (const [name, viewport] of [
     await page.goto('/app/#/records');
     await expect(page.getByRole('button', { name: /Rent/ })).toBeVisible();
     await expect(page.getByText('1 possible duplicate was set aside automatically.')).toBeVisible();
-    const recordsHead = await page.locator('.page-head').boundingBox();
-    const selectBtn = await page.getByRole('button', { name: 'Select' }).boundingBox();
-    expect(Math.abs(recordsHead.x + recordsHead.width - (selectBtn.x + selectBtn.width))).toBeLessThanOrEqual(1);
+    const recordsGap = await page.getByRole('button', { name: 'Select' }).evaluate((el) => {
+      const head = el.closest('.page-head');
+      return Math.abs(head.getBoundingClientRect().right - el.getBoundingClientRect().right);
+    });
+    expect(recordsGap).toBeLessThanOrEqual(1);
     await shot('4-records');
     await page.getByRole('button', { name: 'Select' }).click();
     await page.getByRole('checkbox', { name: /Rent/ }).check();
