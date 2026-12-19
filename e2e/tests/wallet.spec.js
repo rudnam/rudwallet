@@ -1216,3 +1216,75 @@ test('a PayPay Bank statement is known by any statement, and its PayPay money is
   // Everything from the statement is in PayPay Bank now: it agrees with the bank.
   await expect(page.getByText(/^Statement balance on .*: ¥108,355\. The account in the app: ¥108,355\. They match\./)).toBeVisible();
 });
+
+test('opening an account card from Wallet does not flash Loading or shift layout', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signUp(page);
+  const { accounts } = await (await page.request.get('/api/wallet')).json();
+  const cashId = accounts[0].id;
+  expect((await page.request.post('/api/accounts', { data: { name: 'Bank', kind: 'bank' } })).status()).toBe(201);
+  const now = new Date();
+  for (let i = 0; i < 12; i++) {
+    const res = await page.request.post('/api/transactions', {
+      data: {
+        kind: 'expense',
+        amount: 500 + i * 100,
+        account_id: cashId,
+        occurred_at: new Date(now.getFullYear(), now.getMonth(), Math.min(now.getDate(), 28), 12, i).toISOString(),
+        payee: `Shop ${i + 1}`,
+      },
+    });
+    expect(res.status()).toBe(201);
+  }
+
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Latest records' })).toBeVisible();
+
+  let releaseAccountFetch;
+  const accountFetchDone = new Promise((resolve) => {
+    releaseAccountFetch = resolve;
+  });
+  await page.route('**/api/transactions*account_id=*', async (route) => {
+    await new Promise((r) => setTimeout(r, 350));
+    await route.continue();
+    releaseAccountFetch();
+  });
+
+  const measure = () =>
+    page.evaluate(() => {
+      const box = document.querySelector('main.page').getBoundingClientRect();
+      return { x: box.x, width: box.width, clientWidth: document.documentElement.clientWidth };
+    });
+
+  const home = await measure();
+
+  await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Cash' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Records' })).toBeVisible();
+  await expect(page.getByText('Loading…')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+
+  const duringLoad = await measure();
+  expect(Math.abs(duringLoad.x - home.x)).toBeLessThan(1);
+  expect(Math.abs(duringLoad.width - home.width)).toBeLessThan(1);
+  expect(duringLoad.clientWidth).toBe(home.clientWidth);
+
+  await accountFetchDone;
+  await page.locator('main.page').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  const afterLoad = await measure();
+  expect(Math.abs(afterLoad.x - home.x)).toBeLessThan(1);
+  expect(Math.abs(afterLoad.width - home.width)).toBeLessThan(1);
+  expect(afterLoad.clientWidth).toBe(home.clientWidth);
+  await page.screenshot({ path: test.info().outputPath('account-card-open.png'), animations: 'disabled' });
+
+  // An empty account (shorter than the viewport) also keeps the same horizontal position and clientWidth.
+  await page.unroute('**/api/transactions*account_id=*');
+  await page.getByRole('link', { name: 'Wallet' }).first().click();
+  await expect(page.getByRole('list', { name: 'Latest records' })).toBeVisible();
+  await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Bank' }).click({ position: { x: 40, y: 20 } });
+  await expect(page.getByRole('heading', { level: 1, name: 'Bank' })).toBeVisible();
+  const emptyAccount = await measure();
+  expect(Math.abs(emptyAccount.x - home.x)).toBeLessThan(1);
+  expect(Math.abs(emptyAccount.width - home.width)).toBeLessThan(1);
+  expect(emptyAccount.clientWidth).toBe(home.clientWidth);
+});
