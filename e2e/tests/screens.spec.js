@@ -27,6 +27,11 @@ async function seed(page) {
     { kind: 'expense', amount: 4994, account_id: cash, category_id: cat('Shopping'), occurred_at: new Date(Date.now() - 3600_000).toISOString(), payee: 'IKEA' },
   ];
   for (const r of records) expect((await api.post('/api/transactions', { data: r })).status()).toBe(201);
+  // The card's bill, paid from the bank in a few days: Wallet's line and Upcoming show it.
+  const billDay = new Date(Date.now() + 5 * 864e5);
+  const due = `${billDay.getFullYear()}-${String(billDay.getMonth() + 1).padStart(2, '0')}-${String(billDay.getDate()).padStart(2, '0')}`;
+  const bill = { amount: 21877, due_date: due, account_id: bank.id, to_account_id: card.id };
+  expect((await api.post('/api/upcoming', { data: bill })).status()).toBe(201);
   // Earlier months, for the trends on Stats.
   const earlier = [1, 2, 3].flatMap((ago) => {
     const at = (d, h) => new Date(now.getFullYear(), now.getMonth() - ago, Math.min(d, now.getDate()), h).toISOString();
@@ -224,7 +229,7 @@ for (const [name, viewport] of [
     await shot('6-recurring-suggested');
     await page.getByRole('button', { name: 'Add all' }).click();
     await expect(page.getByRole('list', { name: 'Suggestions' })).toBeHidden();
-    await expect(page.getByLabel('This month')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Coming up' })).toBeVisible();
     await shot('6-recurring');
 
     await page.goto('/app/#/settings');
