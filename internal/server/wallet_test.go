@@ -1254,3 +1254,71 @@ func TestAccountOrder(t *testing.T) {
 		t.Errorf("no ids: %d, want 400", code)
 	}
 }
+
+// Money PayPay sends to the user's own bank (出金, to "PayPay銀行 *****45")
+// is a transfer from the balance to that bank, not a payment to a shop:
+// one already recorded (by PayPay Bank's statement) is matched, and the
+// bank is suggested by its name, as a charge's bank is.
+func TestPayPayImportWithdrawalsAreTransfers(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	mufg := newAccount(t, c, "MUFG", "bank")
+	payPayBank := newAccount(t, c, "PayPay Bank", "bank")
+	balance := newAccount(t, c, "PayPay Balance", "e_money")
+	recorded := map[string]any{"kind": "transfer", "amount": 50000, "account_id": balance, "to_account_id": payPayBank,
+		"occurred_at": "2026-12-18T06:24:09+09:00"}
+	if code := c.do("POST", "/api/transactions", recorded, nil); code != 201 {
+		t.Fatalf("record transfer: %d", code)
+	}
+
+	csv := strings.Join([]string{
+		"取引日,出金金額（円）,入金金額（円）,海外出金金額,通貨,変換レート（円）,利用国,取引内容,取引先,取引方法,支払い区分,利用者,取引番号",
+		"2026/12/18 06:24:00,\"50,000\",-,-,-,-,-,出金,PayPay銀行 *****45,PayPay残高,-,-,w1",
+		"2026/12/19 01:05:00,\"2,000\",-,-,-,-,-,出金,PayPay銀行 *****45,PayPay残高,-,-,w2",
+		"2026/12/18 06:20:00,-,\"300,000\",-,-,-,-,チャージ,PayPay,三菱ＵＦＪ銀行 *****44,-,-,c1",
+		"2026/12/18 09:56:00,-,\"2,000\",-,-,-,-,受け取った金額,エイドリアン,PayPay残高,-,-,r1",
+	}, "\r\n")
+	var p wallet.PayPayPreview
+	if code := c.send("/api/import/paypay?preview=1", "text/csv", []byte(csv), nil, &p); code != 200 {
+		t.Fatalf("preview: %d", code)
+	}
+	suggested := map[string]wallet.PayPayMethod{}
+	for _, m := range p.Methods {
+		suggested[m.Method] = m
+	}
+	if s := suggested["PayPay銀行 *****45"]; s.AccountID == nil || *s.AccountID != payPayBank || s.Count != 2 {
+		t.Errorf("PayPay Bank withdrawals should go to PayPay Bank: %+v", s)
+	}
+	if s := suggested["三菱ＵＦＪ銀行 *****44"]; s.AccountID == nil || *s.AccountID != mufg {
+		t.Errorf("the charge's bank should be MUFG: %+v", s)
+	}
+	for _, g := range p.Categories {
+		if strings.Contains(g.Name, "PayPay銀行") {
+			t.Errorf("a withdrawal is not a shop to categorize: %+v", g)
+		}
+	}
+	if p.New != 3 || p.Matched != 1 {
+		t.Errorf("preview %d new, %d matched; want 3 new, 1 matched", p.New, p.Matched)
+	}
+
+	var res wallet.ImportResult
+	if code := c.send("/api/import/paypay", "text/csv", []byte(csv), nil, &res); code != 200 {
+		t.Fatalf("import: %d", code)
+	}
+	if res.Imported != 3 || res.Matched != 1 {
+		t.Errorf("import %+v; want 3 imported, 1 matched", res)
+	}
+	found := false
+	for _, r := range records(t, c) {
+		if r.Amount == 2000 && r.Kind == "transfer" {
+			found = r.AccountID == balance && r.ToAccountID != nil && *r.ToAccountID == payPayBank
+		}
+		if r.Amount == 300000 && (r.Kind != "transfer" || r.AccountID != mufg || r.ToAccountID == nil || *r.ToAccountID != balance) {
+			t.Errorf("charge %+v, want MUFG -> PayPay Balance", r)
+		}
+	}
+	if !found {
+		t.Error("the ¥2,000 withdrawal should be a transfer from PayPay Balance to PayPay Bank")
+	}
+}

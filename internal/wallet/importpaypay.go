@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/rudnam/wallet-app/internal/db"
+	"golang.org/x/text/width"
 )
 
 // PayPay's transaction history export (PayPay app → 取引履歴 → download):
@@ -77,6 +78,18 @@ var cardDigits = regexp.MustCompile(`(\d{4})$`)
 // charges (チャージ) move money into.
 const payPayBalance = "PayPay残高"
 
+// payPayWithdrawal is a 取引内容 that moves money from the balance to the
+// user's own bank account.
+func payPayWithdrawal(what, payee string) bool {
+	switch strings.ToLower(what) {
+	case "出金", "bank transfer", "withdrawal":
+		return true
+	}
+	// 取引先 names the bank and the account's last digits, masked:
+	// "PayPay銀行 *****45".
+	return strings.Contains(payee, "銀行") && (strings.Contains(payee, "***") || strings.Contains(payee, "＊＊＊"))
+}
+
 // payPayRulePrefix marks the account remembered for a 取引方法 in
 // source_rules, apart from the card names that notifications use.
 const payPayRulePrefix = "paypay-csv:"
@@ -123,12 +136,15 @@ type PayPayPreview struct {
 
 type payPayRow struct {
 	when   time.Time
-	kind   string // expense, income, or transfer (a charge into the balance)
+	kind   string // expense, income, or transfer (a charge into the balance, a withdrawal from it)
 	amount int64
 	payee  string
 	method string
-	note   string
-	key    string
+	// to is where a transfer goes: the balance for a charge, the bank
+	// account (as 取引先 names it) for a withdrawal.
+	to   string
+	note string
+	key  string
 	// total is the whole payment, of which amount is this method's share.
 	total int64
 	// foreign: paid in another currency, so the yen amount is the one
@@ -421,17 +437,17 @@ func (s *Store) importPayPay(ctx context.Context, userID int64, data []byte, acc
 		row := ImportRow{OccurredAt: r.when, Kind: r.kind, Amount: r.amount, Payee: r.payee, Note: r.note, Account: r.method}
 		run.period(r.when)
 		switch {
-		case r.kind == "transfer" && skip[r.method] && skip[payPayBalance], r.kind != "transfer" && skip[r.method]:
+		case r.kind == "transfer" && skip[r.method] && skip[r.to], r.kind != "transfer" && skip[r.method]:
 			res.Skipped++
 			row.Status = "skipped"
 			res.Rows = append(res.Rows, row)
 			continue
 		case r.kind == "transfer" && skip[r.method]: // money in from somewhere not tracked
-			t.Kind, t.AccountID = "income", account[payPayBalance]
-		case r.kind == "transfer" && skip[payPayBalance]: // money out to somewhere not tracked
+			t.Kind, t.AccountID = "income", account[r.to]
+		case r.kind == "transfer" && skip[r.to]: // money out to somewhere not tracked
 			t.Kind = "expense"
 		case r.kind == "transfer":
-			to := account[payPayBalance]
+			to := account[r.to]
 			t.ToAccountID = &to
 			if to == t.AccountID { // both sides mapped to one account
 				t.Kind, t.ToAccountID = "income", nil
@@ -515,7 +531,7 @@ func (s *Store) payPayMethods(ctx context.Context, userID int64, rows []payPayRo
 	for _, r := range rows {
 		add(r.method)
 		if r.kind == "transfer" {
-			add(payPayBalance)
+			add(r.to)
 		}
 	}
 	slices.SortStableFunc(order, func(a, b string) int { return counts[b] - counts[a] })
@@ -606,6 +622,9 @@ func (s *Store) payPayMethods(ctx context.Context, userID int64, rows []payPayRo
 			pm.AccountID = find(pm.NewKind, true, digits)
 		} else if pm.NewKind == "credit_card" && strings.Contains(lower, "gold") && find(pm.NewKind, true, "gold") != nil {
 			pm.AccountID = find(pm.NewKind, true, "gold")
+		} else if words := bankWords(m); pm.NewKind == "bank" && words != nil {
+			// "三菱ＵＦＪ銀行 *****44" is the MUFG account, not PayPay Bank.
+			pm.AccountID = find("bank", true, words...)
 		} else if pm.NewKind != "other" {
 			// e.g. a card account called "PayPay Gold" for PayPayカード.
 			pm.AccountID = find(pm.NewKind, true, "paypay", m)
@@ -613,6 +632,29 @@ func (s *Store) payPayMethods(ctx context.Context, userID int64, rows []payPayRo
 		methods = append(methods, pm)
 	}
 	return methods, nil
+}
+
+// bankWords are the words an account named for the bank in m would have:
+// "PayPay銀行 *****45" is PayPay Bank, "三菱ＵＦＪ銀行" MUFG. Nil for a
+// bank not known here.
+func bankWords(m string) []string {
+	f := strings.ToLower(width.Fold.String(m))
+	for _, b := range [][]string{
+		{"paypay", "ペイペイ", "ジャパンネット"},
+		{"三菱", "ufj", "mufg"},
+		{"三井住友", "smbc"},
+		{"みずほ", "mizuho"},
+		{"ゆうちょ", "japan post"},
+		{"楽天", "rakuten"},
+		{"住信", "sbi"},
+	} {
+		for _, w := range b {
+			if strings.Contains(f, w) {
+				return b
+			}
+		}
+	}
+	return nil
 }
 
 func isCard(m string) bool {
@@ -801,7 +843,12 @@ func readPayPay(data []byte, res *ImportResult) ([]payPayRow, error) {
 			r := row
 			r.method, r.amount = p.method, p.amount
 			if charge && r.kind == "income" && r.method != payPayBalance {
-				r.kind = "transfer"
+				r.kind, r.to = "transfer", payPayBalance
+			}
+			// Money out of the balance to the user's bank: a transfer to
+			// the account 取引先 names, not a payment to a shop.
+			if r.kind == "expense" && r.method == payPayBalance && row.payee != "" && payPayWithdrawal(what, row.payee) {
+				r.kind, r.to = "transfer", row.payee
 			}
 			k := id + "\x1f" + r.kind + "\x1f" + r.method
 			seen[k]++
