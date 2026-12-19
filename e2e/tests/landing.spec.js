@@ -27,11 +27,16 @@ test('payments arrive as notifications and become records, and the story follows
     await page.screenshot({ path: test.info().outputPath(`${name}-hero.png`) });
 
     // Category tiles hold their icon in the middle.
-    for (const tile of await page.locator('.feed .cat-tile').all()) {
-      const box = await tile.boundingBox();
-      const icon = await tile.locator('svg').boundingBox();
-      expect(Math.abs(icon.x + icon.width / 2 - (box.x + box.width / 2))).toBeLessThanOrEqual(1);
-      expect(Math.abs(icon.y + icon.height / 2 - (box.y + box.height / 2))).toBeLessThanOrEqual(1);
+    // Measured in one frame: records slide while they're filed.
+    const offsets = await page.locator('.feed .cat-tile').evaluateAll((tiles) => tiles.map((tile) => {
+      const box = tile.getBoundingClientRect();
+      const icon = tile.querySelector('svg').getBoundingClientRect();
+      return [icon.x + icon.width / 2 - (box.x + box.width / 2), icon.y + icon.height / 2 - (box.y + box.height / 2)];
+    }));
+    expect(offsets).toHaveLength(3);
+    for (const [dx, dy] of offsets) {
+      expect(Math.abs(dx)).toBeLessThanOrEqual(1);
+      expect(Math.abs(dy)).toBeLessThanOrEqual(1);
     }
 
     // How it works: the picture shows the step in view.

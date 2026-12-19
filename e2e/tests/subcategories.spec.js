@@ -63,7 +63,7 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   // it in general first, then its subcategories, every row the same shape.
   await foodRow.click();
   const page1 = picker.getByRole('list', { name: 'Food & Drinks' });
-  await expect(page1.getByRole('button')).toHaveText(['Food & Drinks (general)', 'Groceries', 'Eating out', 'Delivery', 'Bakeries']);
+  await expect(page1.getByRole('button')).toHaveText(['Food & Drinks (general)', 'Groceries', 'Eating out', 'Convenience stores', 'Delivery', 'Bakeries']);
   await page.screenshot({ path: test.info().outputPath('picker-open.png'), fullPage: true });
   // Back, and Escape, return to the main categories without closing the picker.
   await picker.getByRole('button', { name: 'Back' }).click();
