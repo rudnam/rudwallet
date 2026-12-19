@@ -19,6 +19,7 @@
   --accent: #111214;
   --accent-text: #ffffff;
   --accent-soft: #ededea;
+  --selection: rgb(56 139 253 / 0.22);
   /* Something that needs a look (to check, over budget). Never a category colour. */
   --attention: #b4560b;
   --attention-soft: #f6e9de;
@@ -76,6 +77,7 @@
   :root:not([data-theme='light']) {
     --bg: #0b0c0e; --surface: #141518; --sunken: #1c1e22; --text: #eeeff1; --muted: #8d919a; --border: #202227;
     --accent: #eeeff1; --accent-text: #0b0c0e; --accent-soft: #24262b;
+    --selection: rgb(110 175 255 / 0.28);
     --attention: #f0a35e; --attention-soft: #2e2117; --danger: #f2867c; --positive: #5fc08a; --chart: #c9cbd0;
     --status-good: #5fc08a; --status-warning: #f0a35e; --status-critical: #f2867c;
     --shadow: none; --shadow-lift: 0 18px 40px -16px rgb(0 0 0 / 0.8);
@@ -87,6 +89,7 @@
 :root[data-theme='dark'] {
   --bg: #0b0c0e; --surface: #141518; --sunken: #1c1e22; --text: #eeeff1; --muted: #8d919a; --border: #202227;
   --accent: #eeeff1; --accent-text: #0b0c0e; --accent-soft: #24262b;
+  --selection: rgb(110 175 255 / 0.28);
   --attention: #f0a35e; --attention-soft: #2e2117; --danger: #f2867c; --positive: #5fc08a; --chart: #c9cbd0;
   --status-good: #5fc08a; --status-warning: #f0a35e; --status-critical: #f2867c;
   --shadow: none; --shadow-lift: 0 18px 40px -16px rgb(0 0 0 / 0.8);
@@ -99,6 +102,7 @@
 body { margin: 0; background: var(--bg); color: var(--text); }
 /* In the Android app the page runs under the status bar (index.html asks for viewport-fit=cover); elsewhere these are 0. */
 body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+::selection { background: var(--selection); color: inherit; }
 h1, h2, h3 { font-family: var(--sans); font-weight: 600; letter-spacing: -0.025em; margin: 0; }
 /* Japanese wraps between phrases, not mid-word, where the browser can tell them apart. */
 :lang(ja) :is(h1, h2, h3, .lede, .auth-brand p, .eyebrow) { word-break: auto-phrase; letter-spacing: 0; }

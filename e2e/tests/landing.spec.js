@@ -95,3 +95,42 @@ test('the installed app opens the app, and so does an install from before the mo
   await page.goto('/');
   await expect(page).toHaveURL(/\/app\/$/);
 });
+
+test('text selection uses a translucent cool highlight in light and dark themes', async ({ page }) => {
+  const light = 'rgba(56, 139, 253, 0.22)';
+  const dark = 'rgba(110, 175, 255, 0.28)';
+
+  for (const [colorScheme, expected, oppositeTheme, oppositeExpected] of [
+    ['light', light, 'dark', dark],
+    ['dark', dark, 'light', light],
+  ]) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const h1 = page.locator('h1');
+    await expect(h1).toBeVisible();
+
+    const actual = await page.evaluate(() => getComputedStyle(document.body, '::selection').backgroundColor);
+    expect(actual).toBe(expected);
+
+    const overridden = await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+      const bg = getComputedStyle(document.body, '::selection').backgroundColor;
+      delete document.documentElement.dataset.theme;
+      return bg;
+    }, oppositeTheme);
+    expect(overridden).toBe(oppositeExpected);
+
+    for (const [name, size] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
+      await page.setViewportSize(size);
+      await page.evaluate(() => {
+        const heading = document.querySelector('h1');
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      });
+      await page.screenshot({ path: test.info().outputPath(`selection-${colorScheme}-${name}.png`) });
+    }
+  }
+});
