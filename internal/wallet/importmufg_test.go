@@ -227,3 +227,22 @@ func TestParseMinor(t *testing.T) {
 		}
 	}
 }
+
+// Money sent to a card company to pay its bill early (臨時のお支払い) pays
+// that card, as its monthly 口座振替 does; money back from it doesn't.
+func TestClassifyMUFGCardPaidByTransfer(t *testing.T) {
+	for _, c := range []struct {
+		row  mufgRow
+		kind string
+		role string
+	}{
+		{mufgRow{summary: "振込ＩＢ２", detail: "ミツイスミトモカ－ド　（カ", out: 27200}, "transfer", MUFGSMBCCard},
+		{mufgRow{summary: "振込ＩＢ１", detail: "ＰＡＹＰＡＹカード（カ", out: 5000}, "transfer", MUFGPayPayCard},
+		{mufgRow{summary: "振込", detail: "ミツイスミトモカ－ド　（カ", in: 1000}, "income", ""},
+	} {
+		got := classifyMUFG(c.row)
+		if got.kind != c.kind || got.role != c.role {
+			t.Errorf("%s %s: got %+v, want %s %s", c.row.summary, c.row.detail, got, c.kind, c.role)
+		}
+	}
+}

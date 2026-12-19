@@ -163,9 +163,11 @@ func classifyMUFG(r mufgRow) mufgRecord {
 		return mufgRecord{kind: "transfer", role: MUFGCash, rule: true}
 	case strings.Contains(s, "手数料"):
 		return expenseOrIncome(true, "fee")
-	case strings.Contains(s, "口座振替") && strings.Contains(d, "PAYPAYカード"):
+	// A card's bill: its monthly 口座振替, or money sent to the card company
+	// by 振込 to pay early (臨時のお支払い).
+	case out && strings.Contains(d, "PAYPAYカード"):
 		return mufgRecord{kind: "transfer", role: MUFGPayPayCard, rule: true}
-	case strings.Contains(s, "口座振替") && strings.Contains(d, "ミツイスミトモカード"):
+	case out && strings.Contains(d, "ミツイスミトモカード"):
 		return mufgRecord{kind: "transfer", role: MUFGSMBCCard, rule: true}
 	case strings.Contains(s, "口座振替") && strings.Contains(d, "ペイペイ"):
 		return mufgRecord{kind: "transfer", role: MUFGPayPay, rule: true}
