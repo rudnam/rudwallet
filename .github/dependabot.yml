@@ -1,5 +1,5 @@
 # Monthly update PRs, grouped so each ecosystem is one PR. Each runs CI like
-# any other PR; merging it deploys.
+# any other PR; dependabot-auto-merge.yml squash-merges it once CI passes.
 version: 2
 updates:
   - package-ecosystem: github-actions
