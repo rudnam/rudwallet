@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/lib/pq"
+	"github.com/rudnam/wallet-app/internal/db"
 )
 
 // importDedup decides which rows of an import are already in the wallet.
@@ -42,8 +42,8 @@ func newImportDedup(ctx context.Context, tx *sql.Tx, userID int64, prefix string
 		keys = []string{}
 	}
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, import_key FROM transactions WHERE user_id = $1 AND import_key = ANY($2::text[])`,
-		userID, pq.Array(keys))
+		`SELECT id, import_key FROM transactions WHERE user_id = $1 AND import_key IN (SELECT value FROM json_each($2))`,
+		userID, db.JSONList(keys))
 	if err != nil {
 		return nil, err
 	}
@@ -78,9 +78,9 @@ func (d *importDedup) sameRow(t Transaction) (int64, bool, error) {
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND account_id = $4
 		   AND to_account_id IS NOT DISTINCT FROM $5 AND occurred_at = $6
 		   AND import_key LIKE $7 || '%'
-		   AND NOT (id = ANY($8::bigint[]))
+		   AND NOT (id IN (SELECT value FROM json_each($8)))
 		 ORDER BY id LIMIT 1`,
-		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, d.prefix, pq.Array(d.taken))
+		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, d.prefix, db.JSONList(d.taken))
 }
 
 // recorded finds a record made another way (not by this source's imports)
@@ -94,11 +94,12 @@ func (d *importDedup) recorded(t Transaction, window time.Duration) (int64, bool
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND account_id = $4
 		   AND to_account_id IS NOT DISTINCT FROM $5
-		   AND occurred_at BETWEEN $6::timestamptz - $7 * interval '1 second' AND $6::timestamptz + $7 * interval '1 second'
+		   AND occurred_at >= $7 AND occurred_at <= $10
 		   AND (import_key IS NULL OR import_key NOT LIKE $8 || '%')
-		   AND NOT (id = ANY($9::bigint[]))
-		 ORDER BY abs(extract(epoch FROM occurred_at - $6::timestamptz)), id LIMIT 1`,
-		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, int64(window/time.Second), d.prefix, pq.Array(d.taken))
+		   AND NOT (id IN (SELECT value FROM json_each($9)))
+		 ORDER BY abs(julianday(occurred_at) - julianday($6)), id LIMIT 1`,
+		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, t.OccurredAt.Add(-window), d.prefix, db.JSONList(d.taken),
+		t.OccurredAt.Add(window))
 }
 
 // check asks the three questions in order for a row with this key that
@@ -135,12 +136,13 @@ func (d *importDedup) recordedNear(t Transaction, window time.Duration, slack fl
 	return d.find(
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND account_id = $3 AND to_account_id IS NULL
-		   AND amount BETWEEN $4::bigint - $5::bigint AND $4::bigint + $5::bigint
-		   AND occurred_at BETWEEN $6::timestamptz - $7 * interval '1 second' AND $6::timestamptz + $7 * interval '1 second'
+		   AND amount >= $4 - $5 AND amount <= $4 + $5
+		   AND occurred_at >= $7 AND occurred_at <= $10
 		   AND (import_key IS NULL OR import_key NOT LIKE $8 || '%')
-		   AND NOT (id = ANY($9::bigint[]))
-		 ORDER BY abs(extract(epoch FROM occurred_at - $6::timestamptz)), abs(amount - $4::bigint), id LIMIT 1`,
-		d.userID, t.Kind, t.AccountID, t.Amount, diff, t.OccurredAt, int64(window/time.Second), d.prefix, pq.Array(d.taken))
+		   AND NOT (id IN (SELECT value FROM json_each($9)))
+		 ORDER BY abs(julianday(occurred_at) - julianday($6)), abs(amount - $4), id LIMIT 1`,
+		d.userID, t.Kind, t.AccountID, t.Amount, diff, t.OccurredAt, t.OccurredAt.Add(-window), d.prefix, db.JSONList(d.taken),
+		t.OccurredAt.Add(window))
 }
 
 // notifiedWindow is how far apart a statement row and the notification of
@@ -163,10 +165,10 @@ func (d *importDedup) notified(t Transaction, total int64, window time.Duration)
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND to_account_id IS NULL AND source = 'notification'
 		   AND (amount = $3 OR amount = $4)
-		   AND occurred_at BETWEEN $5::timestamptz - $6 * interval '1 second' AND $5::timestamptz + $6 * interval '1 second'
-		   AND NOT (id = ANY($7::bigint[]))
-		 ORDER BY abs(extract(epoch FROM occurred_at - $5::timestamptz)), (amount = $3) DESC, id LIMIT 1`,
-		d.userID, t.Kind, t.Amount, total, t.OccurredAt, int64(window/time.Second), pq.Array(d.taken))
+		   AND occurred_at >= $6 AND occurred_at <= $8
+		   AND NOT (id IN (SELECT value FROM json_each($7)))
+		 ORDER BY abs(julianday(occurred_at) - julianday($5)), (amount = $3) DESC, id LIMIT 1`,
+		d.userID, t.Kind, t.Amount, total, t.OccurredAt, t.OccurredAt.Add(-window), db.JSONList(d.taken), t.OccurredAt.Add(window))
 }
 
 // correctNotified puts a notification's record found by notified in the
@@ -206,4 +208,4 @@ func (d *importDedup) find(q string, args ...any) (int64, bool, error) {
 func (d *importDedup) take(id int64) { d.taken = append(d.taken, id) }
 
 // takenArray is the taken records, for an importer's own query.
-func (d *importDedup) takenArray() any { return pq.Array(d.taken) }
+func (d *importDedup) takenArray() any { return db.JSONList(d.taken) }

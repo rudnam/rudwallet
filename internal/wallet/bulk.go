@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/lib/pq"
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
 )
@@ -43,8 +42,8 @@ func (s *Store) BulkCategorize(ctx context.Context, userID int64, ids []int64, c
 	}
 	return affected(s.db.ExecContext(ctx,
 		`UPDATE transactions SET category_id = $3
-		 WHERE user_id = $1 AND id = ANY($2::bigint[]) AND kind = ANY($4::text[])`,
-		userID, pq.Array(ids), categoryID, pq.Array(kinds)))
+		 WHERE user_id = $1 AND id IN (SELECT value FROM json_each($2)) AND kind IN (SELECT value FROM json_each($4))`,
+		userID, db.JSONList(ids), categoryID, db.JSONList(kinds)))
 }
 
 // BulkMove moves the user's records among ids to an account; for a
@@ -58,8 +57,8 @@ func (s *Store) BulkMove(ctx context.Context, userID int64, ids []int64, account
 	}
 	return affected(s.db.ExecContext(ctx,
 		`UPDATE transactions SET account_id = $3
-		 WHERE user_id = $1 AND id = ANY($2::bigint[]) AND to_account_id IS DISTINCT FROM $3`,
-		userID, pq.Array(ids), accountID))
+		 WHERE user_id = $1 AND id IN (SELECT value FROM json_each($2)) AND to_account_id IS DISTINCT FROM $3`,
+		userID, db.JSONList(ids), accountID))
 }
 
 // BulkConfirm confirms the user's records among ids that are waiting for
@@ -74,9 +73,9 @@ func (s *Store) BulkConfirm(ctx context.Context, userID int64, ids []int64) (int
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx,
 		`UPDATE transactions SET status = 'confirmed'
-		 WHERE user_id = $1 AND id = ANY($2::bigint[]) AND status = 'review' AND kind <> 'transfer'
+		 WHERE user_id = $1 AND id IN (SELECT value FROM json_each($2)) AND status = 'review' AND kind <> 'transfer'
 		   AND category_id IS NOT NULL AND amount > 0 AND duplicate_of_id IS NULL
-		 RETURNING `+txColumns, userID, pq.Array(ids))
+		 RETURNING `+txColumns, userID, db.JSONList(ids))
 	if err != nil {
 		return 0, err
 	}

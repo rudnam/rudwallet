@@ -12,6 +12,9 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	// The IANA zone database, for the stats' days in the user's zone
+	// (internal/wallet), whatever the image carries.
+	_ "time/tzdata"
 
 	"github.com/rudnam/wallet-app/internal/config"
 	"github.com/rudnam/wallet-app/internal/db"
@@ -44,13 +47,19 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	conn, err := db.Open(ctx, cfg.DatabaseURL, 60*time.Second)
+	conn, err := db.Open(ctx, cfg.DatabasePath)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 	if err := db.Migrate(ctx, conn); err != nil {
 		return fmt.Errorf("migrate: %w", err)
+	}
+	// `server migrate` creates or updates the schema and stops. rudnam-infra's
+	// deploy uses it to make an empty database to copy existing data into.
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		slog.Info("migrated", "database", cfg.DatabasePath)
+		return nil
 	}
 
 	app := server.New(cfg, conn, web.Static(), version)
