@@ -20,39 +20,57 @@ type User struct {
 	Demo          bool // a throwaway demo account (demo.go)
 }
 
-// Store holds the account SQL.
-type Store struct{ db *sql.DB }
+// Store holds the account SQL. The queries themselves are in queries.sql;
+// sqlc generates their Go (queries.sql.go).
+type Store struct {
+	db *sql.DB
+	q  *Queries
+}
 
-func NewStore(conn *sql.DB) *Store { return &Store{db: conn} }
+func NewStore(conn *sql.DB) *Store { return &Store{db: conn, q: New(conn)} }
+
+// inTx runs fn in one write transaction.
+func (s *Store) inTx(ctx context.Context, fn func(q *Queries) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(s.q.WithTx(tx)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// notFound maps "no row" to db.ErrNotFound.
+func notFound(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return db.ErrNotFound
+	}
+	return err
+}
+
+func nullTime(t time.Time) sql.NullTime { return sql.NullTime{Time: t, Valid: true} }
 
 func (s *Store) createUser(ctx context.Context, email, passwordHash string) (int64, error) {
-	var id int64
-	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id`,
-		email, passwordHash).Scan(&id)
+	id, err := s.q.CreateUser(ctx, CreateUserParams{Email: email, PasswordHash: passwordHash, Now: db.Now()})
 	if db.IsUniqueViolation(err) {
 		return 0, errEmailTaken
 	}
 	return id, err
 }
 
-func (s *Store) userByEmail(ctx context.Context, email string) (u User, passwordHash string, err error) {
-	err = s.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, email_verified_at IS NOT NULL FROM users WHERE email = $1`, email).
-		Scan(&u.ID, &u.Email, &passwordHash, &u.EmailVerified)
-	u.HasPassword = passwordHash != ""
-	if errors.Is(err, sql.ErrNoRows) {
-		err = db.ErrNotFound
-	}
-	return u, passwordHash, err
+func (s *Store) userByEmail(ctx context.Context, email string) (User, string, error) {
+	r, err := s.q.UserByEmail(ctx, email)
+	u := User{ID: r.ID, Email: r.Email, EmailVerified: r.EmailVerifiedAt.Valid, HasPassword: r.PasswordHash != ""}
+	return u, r.PasswordHash, notFound(err)
 }
 
 // createGoogleUser adds an account that signs in with Google only.
 func (s *Store) createGoogleUser(ctx context.Context, email, googleSub string) (int64, error) {
-	var id int64
-	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO users (email, password_hash, google_sub, email_verified_at) VALUES ($1, '', $2, now()) RETURNING id`,
-		email, googleSub).Scan(&id)
+	id, err := s.q.CreateGoogleUser(ctx, CreateGoogleUserParams{
+		Email: email, GoogleSub: sql.NullString{String: googleSub, Valid: true}, Now: nullTime(db.Now()),
+	})
 	if db.IsUniqueViolation(err) {
 		return 0, errEmailTaken
 	}
@@ -60,25 +78,15 @@ func (s *Store) createGoogleUser(ctx context.Context, email, googleSub string) (
 }
 
 func (s *Store) userByGoogle(ctx context.Context, googleSub string) (User, error) {
-	var u User
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, email FROM users WHERE google_sub = $1`, googleSub).Scan(&u.ID, &u.Email)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = db.ErrNotFound
-	}
-	return u, err
+	r, err := s.q.UserByGoogle(ctx, sql.NullString{String: googleSub, Valid: true})
+	return User{ID: r.ID, Email: r.Email}, notFound(err)
 }
 
 // googleSubByEmail returns the account with this email, the Google ID
 // linked to it ("" if none), and whether its email is confirmed.
 func (s *Store) googleSubByEmail(ctx context.Context, email string) (id int64, googleSub string, verified bool, err error) {
-	err = s.db.QueryRowContext(ctx,
-		`SELECT id, coalesce(google_sub, ''), email_verified_at IS NOT NULL FROM users WHERE email = $1`, email).
-		Scan(&id, &googleSub, &verified)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = db.ErrNotFound
-	}
-	return id, googleSub, verified, err
+	r, err := s.q.UserByEmail(ctx, email)
+	return r.ID, r.GoogleSub.String, r.EmailVerifiedAt.Valid, notFound(err)
 }
 
 // linkGoogle links a Google ID to an account that has none yet, which
@@ -86,114 +94,83 @@ func (s *Store) googleSubByEmail(ctx context.Context, email string) (id int64, g
 // password never proved they own the address, so the password and every
 // session are dropped: only the Google account gets in from now on.
 func (s *Store) linkGoogle(ctx context.Context, userID int64, googleSub string, verified bool) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `
-		UPDATE users SET google_sub = $2, email_verified_at = coalesce(email_verified_at, now()),
-			password_hash = CASE WHEN $3 THEN password_hash ELSE '' END
-		WHERE id = $1 AND google_sub IS NULL`, userID, googleSub, verified)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return errOtherGoogle // linked by a concurrent sign-in
-	}
-	if !verified {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+	return s.inTx(ctx, func(q *Queries) error {
+		n, err := q.LinkGoogle(ctx, LinkGoogleParams{
+			GoogleSub: sql.NullString{String: googleSub, Valid: true}, Now: nullTime(db.Now()),
+			KeepPassword: verified, ID: userID,
+		})
+		if err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		if n != 1 {
+			return errOtherGoogle // linked by a concurrent sign-in
+		}
+		if !verified {
+			return q.DeleteUserSessions(ctx, userID)
+		}
+		return nil
+	})
 }
 
 // passwordHash returns the account's password hash ("" if it has none).
 func (s *Store) passwordHash(ctx context.Context, userID int64) (string, error) {
-	var hash string
-	err := s.db.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id = $1`, userID).Scan(&hash)
-	return hash, err
+	return s.q.PasswordHash(ctx, userID)
 }
 
 // deleteUser deletes the account and, through ON DELETE CASCADE, everything
 // it owns.
 func (s *Store) deleteUser(ctx context.Context, userID int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, userID)
-	return err
+	return s.q.DeleteUser(ctx, userID)
 }
 
 // createEmailToken stores a confirmation link's token hash, replacing any
 // earlier ones, so only the newest link works.
 func (s *Store) createEmailToken(ctx context.Context, userID int64, email string, tokenHash []byte, expires time.Time) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM email_tokens WHERE user_id = $1`, userID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO email_tokens (token_hash, user_id, email, expires_at) VALUES ($1, $2, $3, $4)`,
-		tokenHash, userID, email, expires); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(q *Queries) error {
+		if err := q.DeleteEmailTokens(ctx, userID); err != nil {
+			return err
+		}
+		return q.CreateEmailToken(ctx, CreateEmailTokenParams{
+			TokenHash: tokenHash, UserID: userID, Email: email, ExpiresAt: expires.UTC(), Now: db.Now(),
+		})
+	})
 }
 
 // verifyEmail uses up a confirmation token and marks its address confirmed,
 // if the token is unexpired and the account still has that address.
 func (s *Store) verifyEmail(ctx context.Context, tokenHash []byte) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var userID int64
-	err = tx.QueryRowContext(ctx, `
-		DELETE FROM email_tokens t USING users u
-		WHERE t.token_hash = $1 AND t.user_id = u.id AND t.email = u.email AND t.expires_at > now()
-		RETURNING t.user_id`, tokenHash).Scan(&userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return db.ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1`, userID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.inTx(ctx, func(q *Queries) error {
+		now := db.Now()
+		userID, err := q.UseEmailToken(ctx, UseEmailTokenParams{TokenHash: tokenHash, Now: now})
+		if err != nil {
+			return notFound(err)
+		}
+		return q.ConfirmEmail(ctx, ConfirmEmailParams{Now: nullTime(now), ID: userID})
+	})
 }
 
 func (s *Store) createSession(ctx context.Context, userID int64, tokenHash []byte, expires time.Time) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)`,
-		tokenHash, userID, expires)
-	return err
+	return s.q.CreateSession(ctx, CreateSessionParams{
+		TokenHash: tokenHash, UserID: userID, ExpiresAt: expires.UTC(), Now: db.Now(),
+	})
 }
 
 // userBySession returns the user that owns an unexpired session.
 func (s *Store) userBySession(ctx context.Context, tokenHash []byte) (User, error) {
-	var u User
-	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.email, u.email_verified_at IS NOT NULL, u.password_hash <> '', u.demo_expires_at IS NOT NULL
-		FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = $1 AND s.expires_at > now()`, tokenHash).Scan(&u.ID, &u.Email, &u.EmailVerified, &u.HasPassword, &u.Demo)
-	if errors.Is(err, sql.ErrNoRows) {
-		return u, db.ErrNotFound
+	r, err := s.q.UserBySession(ctx, UserBySessionParams{TokenHash: tokenHash, Now: db.Now()})
+	if err != nil {
+		return User{}, notFound(err)
 	}
-	return u, err
+	return User{
+		ID: r.ID, Email: r.Email, EmailVerified: r.EmailVerifiedAt.Valid,
+		HasPassword: r.PasswordHash != "", Demo: r.DemoExpiresAt.Valid,
+	}, nil
 }
 
 func (s *Store) deleteSession(ctx context.Context, tokenHash []byte) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = $1`, tokenHash)
-	return err
+	return s.q.DeleteSession(ctx, tokenHash)
 }
 
 func (s *Store) deleteExpiredSessions(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= now()`)
-	return err
+	return s.q.DeleteExpiredSessions(ctx, db.Now())
 }

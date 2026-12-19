@@ -233,12 +233,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # The instance runs exactly the Compose files of this commit.
+      # The instance runs exactly the Compose files of this commit. It also
+      # gets deploy/pg2sqlite.sql, which rudnam-pg2sqlite runs when it copies
+      # the data over from PostgreSQL (it fills transaction_tags).
       - name: Upload Compose files
         run: |
           dest="s3://${{ vars.DEPLOY_BUCKET }}/apps/$APP/$SHA"
           aws s3 cp docker-compose.yml "$dest/docker-compose.yml"
           aws s3 cp deploy/aws.yml "$dest/deploy/aws.yml"
+          aws s3 cp deploy/pg2sqlite.sql "$dest/deploy/pg2sqlite.sql"
 
       - name: Deploy on the instance
         run: |

@@ -106,7 +106,7 @@ func (s *Store) SetAccountOrder(ctx context.Context, userID int64, ids []int64) 
 	defer tx.Rollback()
 	// Listed ones take 1..n; the rest move behind them, keeping their order.
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE wallet_accounts a SET position = COALESCE(a.position, a.id) + $2 WHERE a.user_id = $1`,
+		`UPDATE wallet_accounts AS a SET position = COALESCE(a.position, a.id) + $2 WHERE a.user_id = $1`,
 		userID, int64(len(ids))+1); err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func (s *Store) SetBalance(ctx context.Context, userID, id, balance int64) (Acco
 		return Account{}, invalid("that balance is too large")
 	}
 	if err := rowsChanged(s.db.ExecContext(ctx,
-		`UPDATE wallet_accounts a SET initial_balance = $3 - (`+balanceSQL+` - a.initial_balance)
+		`UPDATE wallet_accounts AS a SET initial_balance = $3 - (`+balanceSQL+` - a.initial_balance)
 		 WHERE a.user_id = $1 AND a.id = $2`,
 		userID, id, balance)); err != nil {
 		return Account{}, err
@@ -264,18 +264,12 @@ func (s *Store) UpdateCategory(ctx context.Context, userID int64, c Category, mo
 	return s.category(ctx, userID, c.ID)
 }
 
-// lockCategories begins a transaction that holds the user's settings row,
-// so two changes can't together nest categories two levels deep.
+// lockCategories begins a transaction in which two changes can't together
+// nest categories two levels deep: SQLite has one writer at a time, and
+// every transaction takes the write lock as it begins (BEGIN IMMEDIATE,
+// internal/db).
 func (s *Store) lockCategories(ctx context.Context, userID int64) (*sql.Tx, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM user_settings WHERE user_id = $1 FOR UPDATE`, userID); err != nil {
-		tx.Rollback()
-		return nil, err
-	}
-	return tx, nil
+	return s.db.BeginTx(ctx, nil)
 }
 
 // checkParent checks that category id (0 for a new one) of the kind can go
