@@ -317,8 +317,8 @@ func (s *Store) importBank(ctx context.Context, userID int64, file bankFile, row
 	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO import_formats (user_id, signature, format) VALUES ($1, $2, $3)
-		 ON CONFLICT (user_id, signature) DO UPDATE SET format = EXCLUDED.format, updated_at = now()`,
-		userID, file.sig, raw); err != nil {
+		 ON CONFLICT (user_id, signature) DO UPDATE SET format = EXCLUDED.format, updated_at = $4`,
+		userID, file.sig, string(raw), db.Now()); err != nil {
 		return res, err
 	}
 

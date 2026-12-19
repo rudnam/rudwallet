@@ -9,7 +9,6 @@ package account
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -133,31 +132,27 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
 // createPasswordToken stores a reset link's token hash, replacing any
 // earlier ones so only the newest link works. It stores nothing, and
 // returns false, if a link was made for the account in the last resetGap.
+// The write transaction makes two requests at once take turns.
 func (s *Store) createPasswordToken(ctx context.Context, userID int64, email string, tokenHash []byte, expires time.Time) (bool, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback()
-	// Locking the user's row makes two requests at once take turns.
-	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
-		return false, err
-	}
-	var recent bool
-	if err := tx.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM password_tokens WHERE user_id = $1 AND created_at > now() - make_interval(secs => $2))`,
-		userID, resetGap.Seconds()).Scan(&recent); err != nil || recent {
-		return false, err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM password_tokens WHERE user_id = $1`, userID); err != nil {
-		return false, err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO password_tokens (token_hash, user_id, email, expires_at) VALUES ($1, $2, $3, $4)`,
-		tokenHash, userID, email, expires); err != nil {
-		return false, err
-	}
-	return true, tx.Commit()
+	created := false
+	err := s.inTx(ctx, func(q *Queries) error {
+		now := db.Now()
+		recent, err := q.PasswordTokenSince(ctx, PasswordTokenSinceParams{UserID: userID, Since: now.Add(-resetGap)})
+		if err != nil || recent != 0 {
+			return err
+		}
+		if err := q.DeletePasswordTokens(ctx, userID); err != nil {
+			return err
+		}
+		if err := q.CreatePasswordToken(ctx, CreatePasswordTokenParams{
+			TokenHash: tokenHash, UserID: userID, Email: email, ExpiresAt: expires.UTC(), Now: now,
+		}); err != nil {
+			return err
+		}
+		created = true
+		return nil
+	})
+	return created && err == nil, err
 }
 
 // resetPassword uses up a reset token, if it is unexpired and the account
@@ -165,31 +160,20 @@ func (s *Store) createPasswordToken(ctx context.Context, userID int64, email str
 // email, and ends every session.
 func (s *Store) resetPassword(ctx context.Context, tokenHash []byte, passwordHash string) (User, error) {
 	u := User{EmailVerified: true, HasPassword: true}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return u, err
-	}
-	defer tx.Rollback()
-	err = tx.QueryRowContext(ctx, `
-		DELETE FROM password_tokens t USING users u
-		WHERE t.token_hash = $1 AND t.user_id = u.id AND t.email = u.email AND t.expires_at > now()
-		RETURNING u.id, u.email`, tokenHash).Scan(&u.ID, &u.Email)
-	if errors.Is(err, sql.ErrNoRows) {
-		return u, db.ErrNotFound
-	}
-	if err != nil {
-		return u, err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE users SET password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1`,
-		u.ID, passwordHash); err != nil {
-		return u, err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, u.ID); err != nil {
-		return u, err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM password_tokens WHERE user_id = $1`, u.ID); err != nil {
-		return u, err
-	}
-	return u, tx.Commit()
+	err := s.inTx(ctx, func(q *Queries) error {
+		now := db.Now()
+		r, err := q.UsePasswordToken(ctx, UsePasswordTokenParams{TokenHash: tokenHash, Now: now})
+		if err != nil {
+			return notFound(err)
+		}
+		u.ID, u.Email = r.UserID, r.Email
+		if err := q.SetPassword(ctx, SetPasswordParams{PasswordHash: passwordHash, Now: nullTime(now), ID: u.ID}); err != nil {
+			return err
+		}
+		if err := q.DeleteUserSessions(ctx, u.ID); err != nil {
+			return err
+		}
+		return q.DeletePasswordTokens(ctx, u.ID)
+	})
+	return u, err
 }

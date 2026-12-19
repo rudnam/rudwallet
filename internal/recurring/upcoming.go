@@ -21,8 +21,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lib/pq"
-
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
 	"github.com/rudnam/wallet-app/internal/wallet"
@@ -109,10 +107,14 @@ const oneOffColumns = `id, name, kind, amount, due_date, account_id, to_account_
 
 func scanOneOff(row interface{ Scan(...any) error }) (OneOff, error) {
 	var o OneOff
-	var due time.Time
+	var due string
 	var to, cat, tx sql.NullInt64
 	err := row.Scan(&o.ID, &o.Name, &o.Kind, &o.Amount, &due, &o.AccountID, &to, &cat, &o.Note, &tx)
-	o.DueDate, o.ToAccountID, o.CategoryID, o.TransactionID = dateOf(due), ptr(to), ptr(cat), ptr(tx)
+	if err != nil {
+		return o, err
+	}
+	o.ToAccountID, o.CategoryID, o.TransactionID = ptr(to), ptr(cat), ptr(tx)
+	o.DueDate, err = parseDate(due)
 	return o, err
 }
 
@@ -121,7 +123,7 @@ func scanOneOff(row interface{ Scan(...any) error }) (OneOff, error) {
 func (s *Store) OneOffs(ctx context.Context, userID int64, since Date) ([]OneOff, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+oneOffColumns+` FROM upcoming_payments
 		WHERE user_id = $1 AND (transaction_id IS NULL OR due_date >= $2)
-		ORDER BY due_date, id`, userID, since.Time)
+		ORDER BY due_date, id`, userID, db.Day(since.Time))
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +160,7 @@ func (s *Store) CreateOneOff(ctx context.Context, userID int64, o OneOff) (OneOf
 	err := s.db.QueryRowContext(ctx, `
 		INSERT INTO upcoming_payments (user_id, name, kind, amount, due_date, account_id, to_account_id, category_id, note)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-		userID, o.Name, o.Kind, o.Amount, o.DueDate.Time, o.AccountID, o.ToAccountID, o.CategoryID, o.Note).Scan(&o.ID)
+		userID, o.Name, o.Kind, o.Amount, db.Day(o.DueDate.Time), o.AccountID, o.ToAccountID, o.CategoryID, o.Note).Scan(&o.ID)
 	return o, err
 }
 
@@ -169,7 +171,7 @@ func (s *Store) UpdateOneOff(ctx context.Context, userID int64, o OneOff) error 
 		UPDATE upcoming_payments SET name = $3, kind = $4, amount = $5, due_date = $6, account_id = $7,
 			to_account_id = $8, category_id = $9, note = $10, transaction_id = NULL
 		WHERE user_id = $1 AND id = $2`,
-		userID, o.ID, o.Name, o.Kind, o.Amount, o.DueDate.Time, o.AccountID, o.ToAccountID, o.CategoryID, o.Note))
+		userID, o.ID, o.Name, o.Kind, o.Amount, db.Day(o.DueDate.Time), o.AccountID, o.ToAccountID, o.CategoryID, o.Note))
 }
 
 func (s *Store) DeleteOneOff(ctx context.Context, userID, id int64) error {
@@ -189,10 +191,10 @@ func (s *Store) matchPaid(ctx context.Context, userID int64, list []OneOff, zone
 		err := s.db.QueryRowContext(ctx, `
 			SELECT t.id FROM transactions t
 			WHERE t.user_id = $1 AND t.kind = $2 AND t.amount = $3 AND t.account_id = $4
-			  AND t.to_account_id IS NOT DISTINCT FROM $5
+			  AND t.to_account_id IS $5
 			  AND t.occurred_at >= $6 AND t.occurred_at < $7
 			  AND NOT EXISTS (SELECT 1 FROM upcoming_payments u WHERE u.transaction_id = t.id)
-			ORDER BY abs(extract(epoch FROM t.occurred_at - $8)), t.id LIMIT 1`,
+			ORDER BY abs(julianday(t.occurred_at) - julianday($8)), t.id LIMIT 1`,
 			userID, o.Kind, o.Amount, o.AccountID, o.ToAccountID,
 			day.AddDate(0, 0, -matchDays), day.AddDate(0, 0, matchDays+1), day.Add(12*time.Hour)).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -204,8 +206,7 @@ func (s *Store) matchPaid(ctx context.Context, userID int64, list []OneOff, zone
 		_, err = s.db.ExecContext(ctx,
 			`UPDATE upcoming_payments SET transaction_id = $3 WHERE user_id = $1 AND id = $2 AND transaction_id IS NULL`,
 			userID, o.ID, id)
-		var pqErr *pq.Error
-		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		if db.IsUniqueViolation(err) {
 			continue // another request took it first
 		}
 		if err != nil {

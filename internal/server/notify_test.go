@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/notify"
 	"github.com/rudnam/wallet-app/internal/wallet"
 )
@@ -601,7 +602,7 @@ func TestUnfinishedNotificationRetried(t *testing.T) {
 	first := post(t, c, alert)[0]
 	// As if recording it had failed: back to how it was claimed, without its record.
 	if _, err := conn.Exec(`UPDATE payment_notifications SET status = 'unparsed', detail = 'Could not be processed.',
-		transaction_id = NULL, created_at = now() - interval '5 minutes' WHERE id = $1`, first.ID); err != nil {
+		transaction_id = NULL, created_at = $2 WHERE id = $1`, first.ID, db.Now().Add(-5*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := conn.Exec(`DELETE FROM transactions WHERE id = $1`, *first.TransactionID); err != nil {

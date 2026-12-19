@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
 )
 
@@ -76,16 +77,13 @@ func (h *Handler) startDemo(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Store) createDemoUser(ctx context.Context, email string, expires time.Time) (int64, error) {
-	var id int64
-	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO users (email, password_hash, email_verified_at, demo_expires_at) VALUES ($1, '', now(), $2) RETURNING id`,
-		email, expires).Scan(&id)
-	return id, err
+	return s.q.CreateDemoUser(ctx, CreateDemoUserParams{
+		Email: email, Now: nullTime(db.Now()), Expires: nullTime(expires.UTC()),
+	})
 }
 
 // deleteExpiredDemos deletes demo accounts whose time is up, and through ON
 // DELETE CASCADE everything in them.
 func (s *Store) deleteExpiredDemos(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE demo_expires_at <= now()`)
-	return err
+	return s.q.DeleteExpiredDemos(ctx, nullTime(db.Now()))
 }

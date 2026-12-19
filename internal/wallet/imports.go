@@ -226,17 +226,27 @@ func (s *Store) UndoImport(ctx context.Context, userID, batchID int64) ([]int64,
 	}
 	// The balance is put back once, however often the import is undone
 	// and its records restored.
-	if _, err := s.db.ExecContext(ctx,
-		`WITH b AS (
-			UPDATE import_batches SET undone_at = now(), adjusted_amount = 0
-			WHERE user_id = $1 AND id = $2 RETURNING adjusted_account_id, $3::bigint AS amount
-		)
-		UPDATE wallet_accounts a SET initial_balance = a.initial_balance - b.amount
-		FROM b WHERE a.user_id = $1 AND a.id = b.adjusted_account_id`,
-		userID, batchID, adjusted); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return nil, err
 	}
-	return ids, nil
+	defer tx.Rollback()
+	var account sql.NullInt64
+	err = tx.QueryRowContext(ctx,
+		`UPDATE import_batches SET undone_at = $3, adjusted_amount = 0
+		 WHERE user_id = $1 AND id = $2 RETURNING adjusted_account_id`,
+		userID, batchID, db.Now()).Scan(&account)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	if account.Valid {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE wallet_accounts SET initial_balance = initial_balance - $3 WHERE user_id = $1 AND id = $2`,
+			userID, account.Int64, adjusted); err != nil {
+			return nil, err
+		}
+	}
+	return ids, tx.Commit()
 }
 
 // listImports answers {"imports": [ImportBatch]}.

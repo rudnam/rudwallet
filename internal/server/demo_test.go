@@ -2,8 +2,10 @@ package server_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/rudnam/wallet-app/internal/config"
+	"github.com/rudnam/wallet-app/internal/db"
 )
 
 func withDemo(c *config.Config) {
@@ -110,7 +112,7 @@ func TestDemoIsDeleted(t *testing.T) {
 
 	// One whose day is up goes when the next demo starts.
 	startDemo(t, newClient(t, ts), "en")
-	if _, err := conn.Exec(`UPDATE users SET demo_expires_at = now() - interval '1 minute'`); err != nil {
+	if _, err := conn.Exec(`UPDATE users SET demo_expires_at = $1`, db.Now().Add(-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	startDemo(t, newClient(t, ts), "en")
