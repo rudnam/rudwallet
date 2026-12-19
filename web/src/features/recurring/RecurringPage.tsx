@@ -265,8 +265,16 @@ function Group({ title, items, onOpen }: { title: string; items: Recurring[]; on
   );
 }
 
+/** A day near today (within about half a year) without its year: "Jan 9", not "Jan 9, 2027". */
+function nearDate(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const away = Math.abs(new Date(y, m - 1, d).getTime() - Date.now());
+  return away < 180 * 864e5 ? shortDate(day) : formatDate(day);
+}
+
 /** When it was paid and when it's next due, in a line. */
 function status(r: Recurring): string {
+  const formatDate = nearDate;
   if (!r.active) return r.last_paid ? t('Last paid {date}', { date: formatDate(r.last_paid.date) }) : t('Stopped');
   if (!r.next_due) return '';
   if (r.late) return t('Was due {date}', { date: formatDate(r.next_due) });
