@@ -91,10 +91,9 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
   const pay = { kind: 'income', amount: 50000, account_id: bank.id, payee: 'Salary', occurred_at: new Date().toISOString() };
   expect((await api.post('/api/transactions', { data: pay })).status()).toBe(201);
 
-  // Nothing is due: Wallet doesn't mention it.
+  // Nothing is due: Wallet still has the line, the way to Upcoming.
   await page.goto('/app/');
-  await expect(page.getByRole('heading', { name: 'Wallet' })).toBeVisible();
-  await expect(page.locator('.coming-up')).toHaveCount(0);
+  await expect(page.locator('.coming-up')).toHaveText('Upcoming payments');
 
   // The card's bill, paid from the bank in a few days.
   const due = new Date(Date.now() + 3 * 864e5);

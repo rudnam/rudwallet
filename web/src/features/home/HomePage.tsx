@@ -1,7 +1,7 @@
 // The overview: balances, this month's spending, budgets, latest records.
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
 import { withSubcategories } from '../../categories';
-import { api, errorMessage, type Account, type Budget, type Category, type Transaction, type Upcoming, type UpcomingSoon } from '../../api';
+import { api, errorMessage, type Account, type Budget, type Category, type Transaction, type Upcoming } from '../../api';
 import type { BarItem } from '../../components/charts';
 import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionList } from '../../components/TransactionList';
@@ -70,7 +70,7 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
         <CardStack accounts={accounts} />
       </section>
 
-      {upcoming && <ComingUpLine soon={upcoming.soon} />}
+      {upcoming && <ComingUpLine upcoming={upcoming} />}
 
       <section className="stack tight" aria-label={month.toLocaleDateString(locale(), { month: 'long' })}>
         <div className="section-head">
@@ -115,17 +115,22 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
 }
 
 /**
- * One line, only when something goes out in the next two weeks: how many,
- * how much and by when, or a warning when an account won't cover it. The
- * whole list is on Upcoming.
+ * Always one line, the way to Upcoming: a warning when an account won't
+ * cover what's coming, what goes out in the next two weeks, or else what's
+ * next. The whole list is on Upcoming.
  */
-function ComingUpLine({ soon }: { soon: UpcomingSoon }) {
+function ComingUpLine({ upcoming }: { upcoming: Upcoming }) {
   const w = useWallet();
-  if (soon.count === 0 && !soon.short) return null;
+  const soon = upcoming.soon;
+  const next = upcoming.upcoming.find((it) => it.status !== 'paid');
   const account = w.accounts.find((a) => a.id === soon.short_account_id)?.name;
   const text = soon.short
     ? t('{account} won’t cover what’s coming up', { account: account ?? t('An account') })
-    : tn(soon.count, 'Coming up: {n} payment · {amount} by {date}', 'Coming up: {n} payments · {amount} by {date}', {
+    : soon.count === 0
+      ? next
+        ? t('Next: {name} · {date}', { name: next.name, date: formatDate(next.due_date) })
+        : t('Upcoming payments')
+      : tn(soon.count, 'Coming up: {n} payment · {amount} by {date}', 'Coming up: {n} payments · {amount} by {date}', {
         amount: w.money(soon.total),
         date: soon.until ? formatDate(soon.until) : '',
       });

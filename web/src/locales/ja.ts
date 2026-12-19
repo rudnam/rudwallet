@@ -983,6 +983,8 @@ export const ja = {
 
   // Upcoming: one-offs and recurring payments by date, and Wallet's line about them
   'Upcoming': '予定',
+  'Upcoming payments': '予定の支払い',
+  'Next: {name} · {date}': '次: {name} · {date}',
   'Coming up': 'これからの支払い',
   'Coming up: {n} payment · {amount} by {date}': 'これから: {n}件 · {date}までに{amount}',
   'Coming up: {n} payments · {amount} by {date}': 'これから: {n}件 · {date}までに{amount}',
