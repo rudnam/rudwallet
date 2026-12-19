@@ -122,14 +122,6 @@ func (r *reader) str(key, def string) string {
 	return def
 }
 
-func (r *reader) required(key string) string {
-	v := r.str(key, "")
-	if v == "" {
-		r.errs = append(r.errs, fmt.Errorf("%s is required", key))
-	}
-	return v
-}
-
 func (r *reader) bool(key string, def bool) bool {
 	v := r.str(key, "")
 	if v == "" {

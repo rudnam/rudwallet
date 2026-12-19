@@ -65,4 +65,3 @@ func TestTimesAreStoredAsUTC(t *testing.T) {
 		t.Errorf("stored %q, read back %v; want 2026-12-19 00:30:00+00:00, %v", text, back.Time, jst)
 	}
 }
-
