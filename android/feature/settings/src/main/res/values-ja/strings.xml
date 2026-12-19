@@ -95,6 +95,7 @@
     <string name="feature_settings_offline">サーバーに接続できません。変更には接続が必要です。</string>
     <string name="feature_settings_glyph_food">食事</string>
     <string name="feature_settings_glyph_grocery">食料品</string>
+    <string name="feature_settings_glyph_store">コンビニ</string>
     <string name="feature_settings_glyph_shopping">買い物</string>
     <string name="feature_settings_glyph_transit">交通</string>
     <string name="feature_settings_glyph_home">ホーム</string>

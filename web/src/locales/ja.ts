@@ -122,6 +122,7 @@ export const ja = {
   // Category icons
   Food: '食事',
   Groceries: '食料品',
+  'Convenience store': 'コンビニ',
   Shopping: '買い物',
   Transport: '交通',
   Bills: '光熱費',
