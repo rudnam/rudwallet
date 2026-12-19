@@ -890,3 +890,63 @@ func TestTeachingAnApp(t *testing.T) {
 		t.Errorf("delete: %d", code)
 	}
 }
+
+// Someone who pays with PayPay Card through the PayPay app has "PayPay"
+// learned as PayPay Card. Withdrawals and charges are still the balance's:
+// they come from and go to PayPay Balance, and confirming one doesn't move
+// where PayPay payments go.
+func TestPayPayBalanceApartFromPayments(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	mufg := newAccount(t, c, "MUFG", "bank")
+	payPayBank := newAccount(t, c, "PayPay Bank", "bank")
+	card := newAccount(t, c, "PayPay Card", "credit_card")
+	balance := newAccount(t, c, "PayPay Balance", "e_money")
+	notified := func(when time.Time, text string) wallet.Transaction {
+		t.Helper()
+		n := post(t, c, notify.Incoming{Package: payPay, When: when.UnixMilli(), Title: "PayPay", Text: text})[0]
+		if n.Status != "payment" || n.TransactionID == nil {
+			t.Fatalf("notification %+v", n)
+		}
+		for _, r := range records(t, c) {
+			if r.ID == *n.TransactionID {
+				return r
+			}
+		}
+		t.Fatalf("no record %d", *n.TransactionID)
+		return wallet.Transaction{}
+	}
+	confirm := func(r wallet.Transaction, from int64, to *int64) {
+		t.Helper()
+		body := map[string]any{"kind": r.Kind, "amount": r.Amount, "account_id": from,
+			"occurred_at": r.OccurredAt, "payee": r.Payee, "status": "confirmed"}
+		if to != nil {
+			body["to_account_id"] = *to
+		}
+		if code := c.do("PUT", fmt.Sprintf("/api/transactions/%d", r.ID), body, nil); code != 200 {
+			t.Fatalf("confirm %d: %d", r.ID, code)
+		}
+	}
+	t0 := time.Date(2026, 12, 17, 21, 0, 0, 0, time.UTC)
+	paid := notified(t0, "取引が完了しました。\n金額：220円\n取引番号：1\n店舗名：ブルボン")
+	confirm(paid, card, nil)
+
+	charge := notified(t0.Add(20*time.Minute), "PayPay残高を300,000円チャージしました（取引番号：2）")
+	if charge.Kind != "transfer" || charge.ToAccountID == nil || *charge.ToAccountID != balance || charge.AccountID != mufg {
+		t.Errorf("charge %+v, want %d -> %d", charge, mufg, balance)
+	}
+	out := notified(t0.Add(40*time.Minute), "*****45の 50,000円の出金を受け付けました。\n2026-12-18に処理されます。\n取引番号：3")
+	if out.Kind != "transfer" || out.AccountID != balance || out.ToAccountID == nil {
+		t.Fatalf("withdrawal %+v, want from %d", out, balance)
+	}
+	confirm(out, balance, &payPayBank)
+	next := notified(t0.Add(41*time.Minute), "*****45の 250,000円の出金を受け付けました。\n2026-12-18に処理されます。\n取引番号：4")
+	if next.AccountID != balance || next.ToAccountID == nil || *next.ToAccountID != payPayBank {
+		t.Errorf("next withdrawal %+v, want %d -> %d", next, balance, payPayBank)
+	}
+	again := notified(t0.Add(2*time.Hour), "取引が完了しました。\n金額：180円\n取引番号：5\n店舗名：ローソン")
+	if again.AccountID != card {
+		t.Errorf("payment after a withdrawal went to %d, want PayPay Card %d", again.AccountID, card)
+	}
+}

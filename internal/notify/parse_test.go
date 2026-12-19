@@ -66,7 +66,7 @@ func TestParse(t *testing.T) {
 		{name: "paypay without the amount", pkg: pp, title: "PayPay", text: "取引が完了しました。",
 			status: "unparsed"},
 		{name: "paypay withdrawal", pkg: pp, title: "PayPay", text: "*****45の 2,000円の出金を受け付けました。\n2026-12-16に処理されます。\n取引番号：02428007234321375236",
-			status: "payment", amount: 2000, currency: "JPY", merchant: "", source: "PayPay"},
+			status: "payment", amount: 2000, currency: "JPY", merchant: "", source: "PayPay balance"},
 		{name: "paypay charge", pkg: pp, title: "PayPay", text: "PayPay残高を50,000円チャージしました（取引番号：02429040354345066500）",
 			status: "payment", amount: 50000, currency: "JPY", merchant: "", source: "PayPay charge"},
 
@@ -114,7 +114,7 @@ func TestParsePayPayWithdrawal(t *testing.T) {
 // A PayPay charge is a transfer into the PayPay balance from a funding account.
 func TestParsePayPayCharge(t *testing.T) {
 	r := Parse(pp, "PayPay", "PayPay残高を　５０，０００円チャージしました（取引番号：02429040354345066500）", "JPY")
-	if p := r.Payment; r.Status != "payment" || !p.Transfer || p.Source != "PayPay charge" || p.ToSource != "PayPay" || p.To != "" || p.Amount != 50000 || p.Refund {
+	if p := r.Payment; r.Status != "payment" || !p.Transfer || p.Source != "PayPay charge" || p.ToSource != "PayPay balance" || p.To != "" || p.Amount != 50000 || p.Refund {
 		t.Errorf("charge %+v", r)
 	}
 }
