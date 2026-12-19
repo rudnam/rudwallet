@@ -369,7 +369,7 @@ test('import PayPay transaction history', async ({ page }) => {
   await expect(page.getByLabel(/^PayPayカード/)).toHaveValue(String(card.id));
   await expect(page.getByLabel(/^PayPay残高/).locator('option:checked')).toHaveText('New account: PayPay');
   await expect(page.getByLabel(/^PayPay銀行/).locator('option:checked')).toHaveText('New account: PayPay銀行');
-  await expect(page.getByLabel('Category for ローソン')).toHaveText('Food & Drinks');
+  await expect(page.getByLabel('Category for ローソン')).toHaveText('Convenience stores');
   // Before anything is recorded: what's new, and what's already there.
   await expect(page.getByText('2 new records to add')).toBeVisible();
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
@@ -574,7 +574,7 @@ test('import a Vpass statement', async ({ page }) => {
   await expect(page.getByLabel(/^Amazonマスター/)).toHaveValue(String(amazon));
   await expect(page.getByText('2 new records to add')).toBeVisible();
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
-  await expect(page.getByLabel('Category for ローソン')).toHaveText('Food & Drinks');
+  await expect(page.getByLabel('Category for ローソン')).toHaveText('Convenience stores');
   // The statement gives days, not times: a row shows its day only.
   await expect(page.getByText('· Nov 9 · Amazon Mastercard')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('vpass-review.png'), fullPage: true });
