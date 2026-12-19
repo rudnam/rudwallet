@@ -27,7 +27,7 @@ test('payments arrive as notifications and become records, and the story follows
     await page.screenshot({ path: test.info().outputPath(`${name}-hero.png`) });
 
     // Category tiles hold their icon in the middle.
-    for (const tile of await page.locator('.feed .tile').all()) {
+    for (const tile of await page.locator('.feed .cat-tile').all()) {
       const box = await tile.boundingBox();
       const icon = await tile.locator('svg').boundingBox();
       expect(Math.abs(icon.x + icon.width / 2 - (box.x + box.width / 2))).toBeLessThanOrEqual(1);

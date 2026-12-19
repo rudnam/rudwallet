@@ -73,15 +73,15 @@ html:has(body.landing) { scrollbar-gutter: stable; scroll-padding-top: 72px; }
 .attention { color: var(--attention); }
 
 /* Category tiles, as on a record: the icon in its colour on a tint of it. */
-.tile {
+.cat-tile {
   flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
   background: color-mix(in srgb, var(--cc) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--cc) 26%, transparent);
   color: color-mix(in srgb, var(--cc) 72%, var(--text));
 }
-.tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.tile.food { --cc: #d9534f; }
-.tile.books { --cc: #5b4a8a; }
-.tile.question { background: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); }
+.cat-tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cat-tile.food { --cc: #d9534f; }
+.cat-tile.books { --cc: #5b4a8a; }
+.cat-tile.question { background: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); }
 
 /* Notifications as Android draws them: the app's icon, its name and when,
    then the title and text under the name. */
