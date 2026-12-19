@@ -5,7 +5,9 @@ Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScr
 ## Before making changes
 
 - **State your plan and confirm first.** Before editing files, running state-changing commands (git, PRs, deploys, browser actions), or installing tools, briefly explain what you plan to do and wait for the user to confirm—unless the user explicitly tells you to go ahead without asking.
-- **Preview UI changes before implementing.** For any visible UI change (web or Android), render a visual preview/mockup of what it will look like first (e.g., an inline interactive HTML mockup or rendered preview) and get the user's sign-off before changing the actual UI code.
+- **Always render UI for the user, before and after.** Whenever a change touches anything the user sees (web or Android: a new screen, a moved control, new text, a changed layout), show it to them rendered, never only described:
+  - **Before implementing:** render a mockup of what it will look like (an inline interactive HTML mockup, at phone width first) and get the user's sign-off before changing the actual UI code. Choosing between options in a question isn't a substitute: render the chosen design. When the request is a choice of layouts, render each option.
+  - **After implementing:** once CI has screenshots, send the user the screenshots of what changed (web at phone and desktop width, and Android) in the chat with SendUserFile, along with the PR link. Don't make them open the PR to see it. If CI's screenshots can't be had, render the finished screens inline instead and say they're a rendering, not a screenshot.
 
 ## Verify your work before calling it done
 
@@ -46,7 +48,8 @@ The user reviews changes in the pull request—not by deploying them, and not in
 - When you change anything visible:
   1. Extend a browser test in `e2e/tests/` (one file per feature; import `{ test, expect }` from `./fixtures`, which fails on any console error or CSP violation). For new screens, add a step to `e2e/tests/screens.spec.js`, which saves phone and desktop screenshots.
   2. Verify on CI, then **Read the screenshots** from CI's `e2e-results` artifact (or `e2e/test-results/` after a local run) and check the change looks right at both widths. On pull requests, CI also publishes `web-screenshots` (and `web-screenshots-2`, etc. if over 50 images) and `android-screenshots` to the PR's **Artifacts** tab alongside the `e2e-results` and `native-screenshots` workflow artifacts.
-  3. **Do not run `./preview.sh` unless the user explicitly asks for it.** Only when the user asks for a local preview, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. When started, it stops by itself after two hours (`PREVIEW_MINUTES`) and when the branch's pull request is merged or closed (or run `./preview.sh down`).
+  3. **Show them in the chat** (see "Always render UI for the user" above): send the screenshots of each changed screen with SendUserFile, phone width first.
+  4. **Do not run `./preview.sh` unless the user explicitly asks for it.** Only when the user asks for a local preview, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. When started, it stops by itself after two hours (`PREVIEW_MINUTES`) and when the branch's pull request is merged or closed (or run `./preview.sh down`).
 
 ## Rules
 
