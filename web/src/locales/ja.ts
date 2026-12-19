@@ -981,6 +981,33 @@ export const ja = {
   'Money received': '受け取った金額',
   'No, show RudWallet': 'いいえ、教える',
   'Yes, that’s right': 'はい、合っています',
+
+  // Upcoming: one-offs and recurring payments by date, and Wallet's line about them
+  'Upcoming': '予定',
+  'Upcoming payments': '予定の支払い',
+  'Show less': '閉じる',
+  'Next: {name} · {date}': '次: {name} · {date}',
+  'Coming up': 'これからの支払い',
+  '{n} payment by {date}': '{date}までに{n}件',
+  '{n} payments by {date}': '{date}までに{n}件',
+  '{account} won’t cover what’s coming up': '{account}の残高が予定の支払いに足りません',
+  'An account': '口座',
+  'Nothing coming up yet': '予定の支払いはまだありません',
+  'Add a card’s bill, a transfer you plan, or what repeats (subscriptions, bills, salary) to see what’s due and what each account has left after it.':
+    'カードの請求や予定の振替、繰り返す支払い（サブスク、公共料金、給料）を追加すると、期日と支払い後の各口座の残高がわかります。',
+  'Add a payment': '支払いを追加',
+  'New upcoming payment': '予定の支払いを追加',
+  'Edit upcoming payment': '予定の支払いを編集',
+  'Once': '1回',
+  'Repeats': '繰り返し',
+  'Bill or transfer': '請求・振替',
+  'Due': '期日',
+  'Into': '入金先',
+  'Choose an account': '口座を選択',
+  'Choose an account.': '口座を選んでください。',
+  'Paid · was due {date}': '支払い済み · 期日 {date}',
+  'Paid: a record for it turned up.': '支払い済み: 対応する記録が見つかりました。',
+  '{account} would be short': '{account}の残高が不足',
 } as const satisfies Record<string, string>;
 
 /**

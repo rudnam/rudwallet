@@ -90,6 +90,11 @@ class OfflineFirstWalletRepositoryTest {
         override suspend fun updateRecurring(id: Long, input: com.rudnam.wallet.core.network.model.NetworkRecurringInput) = Unit
         override suspend fun deleteRecurring(id: Long) = Unit
         override suspend fun dismissRecurring(key: String) = Unit
+        var upcoming = com.rudnam.wallet.core.network.model.NetworkUpcoming()
+        override suspend fun upcoming(zone: String) = failure?.let { throw it } ?: upcoming
+        override suspend fun createOneOff(input: com.rudnam.wallet.core.network.model.NetworkOneOffInput) = Unit
+        override suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.network.model.NetworkOneOffInput) = Unit
+        override suspend fun deleteOneOff(id: Long) = Unit
 
         override suspend fun downloads(since: Int?) = NetworkDownloads(NetworkApk("/download/wallet.apk", 5))
 

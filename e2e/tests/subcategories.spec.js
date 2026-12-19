@@ -228,6 +228,7 @@ test('the category picker works consistently across filters, recurring payments,
   // 2. Recurring payment form: No category extra and Food & Drinks (general).
   await page.goto('/app/#/recurring');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New upcoming payment' }).getByText('Repeats', { exact: true }).click();
   const recDialog = page.getByRole('dialog', { name: 'New recurring payment' });
   await recDialog.getByLabel('Category').click();
   picker = page.getByRole('dialog', { name: 'Category' });

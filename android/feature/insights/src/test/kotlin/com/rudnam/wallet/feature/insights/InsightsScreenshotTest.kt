@@ -223,6 +223,23 @@ class InsightsScreenshotTest {
     private fun pay(id: Long, date: String, amount: Long, label: String) = RecurringPayment(id, LocalDate.parse(date), amount, label, true)
 
     /** Two subscriptions and a bill tracked, one late; one found in the records. */
+    // The card's bill from the bank, beside the recurring payments' next ones.
+    private val upcoming = com.rudnam.wallet.core.model.Upcoming(
+        items = listOf(
+            com.rudnam.wallet.core.model.UpcomingItem(
+                9, oneOff = true, name = "PayPay Card", kind = com.rudnam.wallet.core.model.UpcomingKind.Transfer, months = 0, amount = 46_770,
+                dueDate = LocalDate.of(2026, 11, 27), accountId = 2, toAccountId = 5, categoryId = null, note = "",
+                status = com.rudnam.wallet.core.model.UpcomingStatus.Due, balanceAfter = 955_010, short = false,
+            ),
+            com.rudnam.wallet.core.model.UpcomingItem(
+                1, oneOff = false, name = "Netflix", kind = com.rudnam.wallet.core.model.UpcomingKind.Expense, months = 1, amount = 1_590,
+                dueDate = LocalDate.of(2026, 12, 2), accountId = null, toAccountId = null, categoryId = 13, note = "",
+                status = com.rudnam.wallet.core.model.UpcomingStatus.Due, balanceAfter = null, short = false,
+            ),
+        ),
+        soon = com.rudnam.wallet.core.model.UpcomingSoon(2, 48_360, LocalDate.of(2026, 12, 2), short = false, shortAccountId = null),
+    )
+
     private val recurring = RecurringOverview(
         recurring = listOf(
             Recurring(
@@ -252,7 +269,7 @@ class InsightsScreenshotTest {
     )
 
     private fun recurringShot(name: String, editor: RecurringEditor? = null, dark: Boolean = false) {
-        val state = RecurringUiState.Ready(SampleWallet.wallet, recurring, today, refreshing = false, problem = null)
+        val state = RecurringUiState.Ready(SampleWallet.wallet, recurring, upcoming, today, refreshing = false, problem = null)
         compose.setContent { WalletTheme(darkTheme = dark) { RecurringScreen(state, editor, recurringActions, navigation) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/recurring-$name.png")
     }

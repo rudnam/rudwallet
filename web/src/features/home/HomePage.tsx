@@ -1,7 +1,7 @@
 // The overview: balances, this month's spending, budgets, latest records.
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
 import { withSubcategories } from '../../categories';
-import { api, errorMessage, type Account, type Budget, type Category, type Transaction } from '../../api';
+import { api, errorMessage, type Account, type Budget, type Category, type Transaction, type Upcoming } from '../../api';
 import type { BarItem } from '../../components/charts';
 import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionList } from '../../components/TransactionList';
@@ -13,7 +13,8 @@ import { Figure } from '../../components/Figure';
 import { AccountForm, accountKinds } from '../settings/SettingsPage';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
-import { t, tx } from '../../i18n';
+import { t, tn, tx } from '../../i18n';
+import { shortDate } from '../recurring/RecurringPage';
 import { locale } from '../../language';
 
 export function HomePage({ onAdd }: { onAdd: () => void }) {
@@ -22,9 +23,11 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
   const { records, reload } = useRecords({ from: month, to: addMonths(month, 1) });
   const [budgets, setBudgets] = useState<Budget[] | null>(() => api.seen.budgets() ?? null);
   const [open, setOpen] = useState<Transaction | null>(null);
+  const [upcoming, setUpcoming] = useState<Upcoming | null>(() => api.seen.upcoming() ?? null);
 
   useEffect(() => {
     api.budgets().then(setBudgets, () => setBudgets([]));
+    api.upcoming().then(setUpcoming, () => setUpcoming(null));
   }, []);
 
   const confirmed = (records ?? []).filter((t) => t.status === 'confirmed');
@@ -67,6 +70,8 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
         <CardStack accounts={accounts} />
       </section>
 
+      {upcoming && <ComingUpLine upcoming={upcoming} />}
+
       <section className="stack tight" aria-label={month.toLocaleDateString(locale(), { month: 'long' })}>
         <div className="section-head">
           <h2 className="section-label">{month.toLocaleDateString(locale(), { month: 'long' })}</h2>
@@ -106,6 +111,42 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
 
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
     </section>
+  );
+}
+
+/**
+ * Always one line, the way to Upcoming: a warning when an account won't
+ * cover what's coming, what goes out in the next two weeks, or else what's
+ * next. The whole list is on Upcoming.
+ */
+function ComingUpLine({ upcoming }: { upcoming: Upcoming }) {
+  const w = useWallet();
+  const soon = upcoming.soon;
+  const next = upcoming.upcoming.find((it) => it.status !== 'paid');
+  const account = w.accounts.find((a) => a.id === soon.short_account_id)?.name;
+  // What's due soon: "Coming up" and how many by when, the total on the right.
+  const due = !soon.short && soon.count > 0;
+  const text = soon.short
+    ? t('{account} won’t cover what’s coming up', { account: account ?? t('An account') })
+    : due
+      ? t('Coming up')
+      : next
+        ? t('Next: {name} · {date}', { name: next.name, date: shortDate(next.due_date) })
+        : t('Upcoming payments');
+  return (
+    <a className={soon.short ? 'card coming-up short' : 'card coming-up'} href={href('upcoming')}>
+      <Icon d={soon.short ? icons.warning : icons.repeat} />
+      <span className="grow small">
+        <span className="block ellipsis">{text}</span>
+        {due && (
+          <span className="block muted">
+            {tn(soon.count, '{n} payment by {date}', '{n} payments by {date}', { date: soon.until ? shortDate(soon.until) : '' })}
+          </span>
+        )}
+      </span>
+      {due && <strong className="coming-up-total">{w.money(soon.total)}</strong>}
+      <Icon d={icons.chevron} className="chevron" />
+    </a>
   );
 }
 

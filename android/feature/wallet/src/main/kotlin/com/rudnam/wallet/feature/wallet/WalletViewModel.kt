@@ -37,6 +37,7 @@ class WalletViewModel @Inject constructor(
     private val users: UserRepository,
     private val auth: AuthRepository,
     private val clock: Clock,
+    private val recurring: com.rudnam.wallet.core.data.repository.RecurringRepository,
 ) : ViewModel() {
     private val month: YearMonth = YearMonth.now(clock)
     private val from = month.atDay(1).atStartOfDay(clock.zone).toInstant()
@@ -74,11 +75,11 @@ class WalletViewModel @Inject constructor(
     )
 
     val uiState: StateFlow<WalletUiState> = combine(
-        wallet.wallet,
+        combine(wallet.wallet, recurring.upcoming, ::Pair),
         wallet.transactions(from, to),
         wallet.budgets,
         extras,
-    ) { w, records, budgets, x ->
+    ) { (w, upcoming), records, budgets, x ->
         when {
             w != null -> WalletUiState.Ready(
                 wallet = w,
@@ -95,6 +96,7 @@ class WalletViewModel @Inject constructor(
                 confirmation = x.confirmation,
                 // Only for someone whose notifications reached the server before: who never turned it on has the checklist.
                 notificationAccessLost = x.notificationAccess == false && x.notificationsSent == true && x.me?.demo != true,
+                upcoming = upcoming,
             )
             x.sync.last == null || x.sync.refreshing -> WalletUiState.Loading
             else -> WalletUiState.Unavailable
@@ -145,6 +147,8 @@ class WalletViewModel @Inject constructor(
         if (refreshing?.isActive == true) return
         refreshing = viewModelScope.launch {
             sync.update { it.copy(refreshing = userAsked) }
+            // What's coming up, beside the wallet: its own answer, kept on the phone.
+            launch { recurring.refreshUpcoming(clock.zone) }
             val result = wallet.refresh(from, to)
             sync.value = SyncState(refreshing = false, last = result)
             if (result == SyncResult.Done && notificationsSent.value != true) notificationsSent.value = wallet.hasSentNotifications()

@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -263,6 +264,11 @@ private fun Wallet(
                 CardStack(state.accounts, format, onOpen = { navigation.openPage("account?id=${it.id}") }, onReorder = onReorder)
             }
         }
+        state.upcoming?.let { upcoming ->
+            item(key = "coming-up", contentType = "coming-up") {
+                Box(Modifier.animateItem()) { ComingUpLine(upcoming, state.wallet, format) { navigation.openPage("recurring") } }
+            }
+        }
         item(key = "month", contentType = "month") {
             Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeader(format.monthName(state.month))
@@ -457,5 +463,50 @@ private fun WalletScreenPreview() {
             onDismissSetup = {},
             onUpdateLater = {},
         )
+    }
+}
+
+/**
+ * Always one line, the way to Upcoming: a warning when an account won't cover
+ * what's coming, what goes out in the next two weeks, or else what's next.
+ */
+@Composable
+private fun ComingUpLine(upcoming: com.rudnam.wallet.core.model.Upcoming, wallet: com.rudnam.wallet.core.model.Wallet, format: MoneyFormat, onOpen: () -> Unit) {
+    val colors = WalletTheme.colors
+    val soon = upcoming.soon
+    val next = upcoming.items.firstOrNull { it.status != com.rudnam.wallet.core.model.UpcomingStatus.Paid }
+    // What's due soon: "Coming up" and how many by when, the total on the right.
+    val due = !soon.short && soon.count > 0
+    val text = when {
+        soon.short -> stringResource(
+            R.string.feature_wallet_upcoming_short,
+            wallet.account(soon.shortAccountId)?.name ?: stringResource(R.string.feature_wallet_an_account),
+        )
+        due -> stringResource(R.string.feature_wallet_coming_up_title)
+        next != null -> stringResource(R.string.feature_wallet_upcoming_next, next.name, format.date(next.dueDate, "MMMd"))
+        else -> stringResource(R.string.feature_wallet_upcoming_payments)
+    }
+    val tint = if (soon.short) colors.danger else colors.muted
+    WalletPanel(Modifier.fillMaxWidth(), onClick = onOpen) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LineIcon(if (soon.short) WalletIcons.warning else WalletIcons.repeat, contentDescription = null, tint = tint, size = 18.dp)
+            Column(Modifier.weight(1f)) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = if (soon.short) colors.danger else colors.text)
+                if (due) {
+                    Text(
+                        pluralStringResource(R.plurals.feature_wallet_coming_up, soon.count, soon.count, soon.until?.let { format.date(it, "MMMd") }.orEmpty()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (due) Text(format.money(soon.total), style = MaterialTheme.typography.titleMedium.figures(), maxLines = 1)
+            LineIcon(WalletIcons.chevron, contentDescription = null, tint = colors.muted, size = 16.dp)
+        }
     }
 }
