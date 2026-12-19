@@ -224,6 +224,7 @@ def stage_and_publish(
     artifact_name: str,
     pr: str | None,
     sha: str | None,
+    repo: str | None,
     dry_run: bool,
 ) -> None:
     """Stage chunk files into a temp dir and invoke gh pr-artifact publish."""
@@ -239,7 +240,7 @@ def stage_and_publish(
                 os.link(src, dst)
             except OSError:
                 shutil.copy2(src, dst)
-            attach_args.extend(["--attach", f"./{flat}"])
+            attach_args.extend(["--attach", f"./{flat}" if repo else str(dst)])
 
         cmd = [
             "gh",
@@ -249,19 +250,26 @@ def stage_and_publish(
             "--name",
             artifact_name,
             "--body-file",
-            "report.md",
+            "report.md" if repo else str(report_path),
         ]
+        if repo:
+            cmd.extend(["--repo", repo])
         if sha:
             cmd.extend(["--commit", sha])
         cmd.extend(attach_args)
 
         if dry_run:
             print(f"=== DRY RUN: {artifact_name} ({len(chunk.files)} attachments) ===")
-            print("CMD:", " ".join(cmd[:8]), f"... ({len(chunk.files)} --attach flags)")
+            print("CMD:", " ".join(cmd[:10]), f"... ({len(chunk.files)} --attach flags)")
             print(chunk.markdown)
             return
 
-        result = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
+        result = subprocess.run(
+            cmd,
+            cwd=tmp_path if repo else None,
+            capture_output=True,
+            text=True,
+        )
         if result.stdout:
             print(result.stdout, end="")
         if result.stderr:
@@ -276,6 +284,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pr", help="Pull request number or URL")
     parser.add_argument("--sha", help="Commit SHA to associate with the artifact")
+    parser.add_argument(
+        "--repo",
+        default=os.environ.get("GITHUB_REPOSITORY"),
+        help="Target repository in OWNER/REPO format (defaults to GITHUB_REPOSITORY)",
+    )
     parser.add_argument("--name", required=True, help="Base artifact name")
     parser.add_argument("--title", required=True, help="Markdown document heading")
     parser.add_argument("--mode", choices=("web", "android"), required=True)
@@ -297,7 +310,7 @@ def main() -> int:
 
     for idx, chunk in enumerate(chunks, start=1):
         chunk_name = args.name if idx == 1 else f"{args.name}-{idx}"
-        stage_and_publish(chunk, chunk_name, args.pr, args.sha, args.dry_run)
+        stage_and_publish(chunk, chunk_name, args.pr, args.sha, args.repo, args.dry_run)
 
     return 0
 
