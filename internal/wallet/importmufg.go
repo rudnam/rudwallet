@@ -85,8 +85,8 @@ const mufgKeyPrefix = "mufg:"
 const (
 	MUFGBank       = "bank"
 	MUFGCash       = "cash"        // ATM withdrawals and deposits
-	MUFGPayPayCard = "paypay-card" // PayPayカード's monthly debit
-	MUFGSMBCCard   = "smbc-card"   // 三井住友カード's monthly debit
+	MUFGPayPayCard = "paypay-card" // PayPayカード's payments, and money back from it
+	MUFGSMBCCard   = "smbc-card"   // 三井住友カード's payments, and money back from it
 	MUFGPayPay     = "paypay"      // charges to, and withdrawals from, the PayPay balance
 )
 
@@ -157,17 +157,20 @@ func classifyMUFG(r mufgRow) mufgRecord {
 		}
 		return rec
 	}
+	// Between accounts, not a デビット purchase from a shop with such a name.
+	direct := strings.Contains(s, "口座振替") || strings.Contains(s, "振込")
 	switch {
 	// カード: MUFG's own ATMs; カードC1 and the like: convenience-store ATMs.
 	case strings.HasPrefix(s, "カード"), strings.HasPrefix(s, "ゆうちょ"):
 		return mufgRecord{kind: "transfer", role: MUFGCash, rule: true}
 	case strings.Contains(s, "手数料"):
 		return expenseOrIncome(true, "fee")
-	// A card's bill: its monthly 口座振替, or money sent to the card company
-	// by 振込 to pay early (臨時のお支払い).
-	case out && strings.Contains(d, "PAYPAYカード"):
+	// A card: its monthly 口座振替, or a 振込 to the card company to pay early
+	// (臨時のお支払い). Money back is a transfer from the card, whose own
+	// statement has the refund (importvpass.go).
+	case direct && strings.Contains(d, "PAYPAYカード"):
 		return mufgRecord{kind: "transfer", role: MUFGPayPayCard, rule: true}
-	case out && strings.Contains(d, "ミツイスミトモカード"):
+	case direct && strings.Contains(d, "ミツイスミトモカード"):
 		return mufgRecord{kind: "transfer", role: MUFGSMBCCard, rule: true}
 	case strings.Contains(s, "口座振替") && strings.Contains(d, "ペイペイ"):
 		return mufgRecord{kind: "transfer", role: MUFGPayPay, rule: true}
