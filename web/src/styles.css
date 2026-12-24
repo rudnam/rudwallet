@@ -1288,3 +1288,12 @@ button.unstyled:active:not(:disabled) { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .step-in-right, .step-in-left, .step-in-fade, .panel-reveal, .bar-fill, .pace .spent, .pace .area { animation: none; }
 }
+
+/* Wallet's one line about what's coming up (Upcoming has the list). */
+.coming-up { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: var(--text); text-decoration: none; }
+.coming-up:hover { background: var(--sunken); }
+.coming-up > svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.coming-up.short, .coming-up.short > svg { color: var(--status-critical); }
+.coming-up .chevron { color: var(--muted); }
+.coming-up .grow { min-width: 0; }
+.coming-up-total { white-space: nowrap; font-variant-numeric: tabular-nums; }

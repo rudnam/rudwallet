@@ -34,6 +34,8 @@ sealed interface WalletUiState {
         val confirmation: Confirmation = Confirmation.Idle,
         /** Notifications were read before, and Android's notification access is now off: payments aren't being recorded. */
         val notificationAccessLost: Boolean = false,
+        /** What's expected (one-offs and recurring payments), for the line that opens Upcoming; null until the server answers. */
+        val upcoming: com.rudnam.wallet.core.model.Upcoming? = null,
     ) : WalletUiState
 }
 

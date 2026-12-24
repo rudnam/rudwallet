@@ -145,6 +145,18 @@ internal interface WalletApi {
     @POST("api/recurring/dismiss")
     suspend fun dismissRecurring(@Body body: com.rudnam.wallet.core.network.model.NetworkRecurringDismiss): Response<Unit>
 
+    @GET("api/upcoming")
+    suspend fun upcoming(@Query("tz") zone: String): com.rudnam.wallet.core.network.model.NetworkUpcoming
+
+    @POST("api/upcoming")
+    suspend fun createOneOff(@Body input: com.rudnam.wallet.core.network.model.NetworkOneOffInput): Response<Unit>
+
+    @PUT("api/upcoming/{id}")
+    suspend fun updateOneOff(@Path("id") id: Long, @Body input: com.rudnam.wallet.core.network.model.NetworkOneOffInput): Response<Unit>
+
+    @DELETE("api/upcoming/{id}")
+    suspend fun deleteOneOff(@Path("id") id: Long): Response<Unit>
+
     @GET("api/notifications")
     suspend fun notifications(): NetworkNotifications
 
@@ -334,6 +346,14 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
 
     override suspend fun dismissRecurring(key: String) =
         call { api.dismissRecurring(com.rudnam.wallet.core.network.model.NetworkRecurringDismiss(key)).orThrow() }
+
+    override suspend fun upcoming(zone: String) = call { api.upcoming(zone) }
+
+    override suspend fun createOneOff(input: com.rudnam.wallet.core.network.model.NetworkOneOffInput) = call { api.createOneOff(input).orThrow() }
+
+    override suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.network.model.NetworkOneOffInput) = call { api.updateOneOff(id, input).orThrow() }
+
+    override suspend fun deleteOneOff(id: Long) = call { api.deleteOneOff(id).orThrow() }
 
     override suspend fun notifications() = call { api.notifications() }
 

@@ -90,6 +90,7 @@ import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 /** Each glyph a category can wear, and its name for TalkBack. */
 private val glyphNames = mapOf(
     "food" to R.string.feature_settings_glyph_food, "grocery" to R.string.feature_settings_glyph_grocery,
+    "store" to R.string.feature_settings_glyph_store,
     "shopping" to R.string.feature_settings_glyph_shopping, "transit" to R.string.feature_settings_glyph_transit,
     "home" to R.string.feature_settings_glyph_home, "bills" to R.string.feature_settings_glyph_bills,
     "health" to R.string.feature_settings_glyph_health, "fun" to R.string.feature_settings_glyph_fun,

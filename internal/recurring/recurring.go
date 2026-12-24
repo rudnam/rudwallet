@@ -23,8 +23,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lib/pq"
-
 	"github.com/rudnam/wallet-app/internal/account"
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
@@ -92,12 +90,14 @@ func (s *Store) List(ctx context.Context, userID int64) ([]Recurring, error) {
 	out := []Recurring{}
 	for rows.Next() {
 		var r Recurring
-		var start time.Time
+		var start string
 		var cat, acc sql.NullInt64
-		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, pq.Array(&r.Matches), &r.Amount, &r.Months, &start, &cat, &acc, &r.Active); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, db.ScanJSON(&r.Matches), &r.Amount, &r.Months, &start, &cat, &acc, &r.Active); err != nil {
 			return nil, err
 		}
-		r.StartDate = dateOf(start)
+		if r.StartDate, err = parseDate(start); err != nil {
+			return nil, err
+		}
 		r.CategoryID, r.AccountID = ptr(cat), ptr(acc)
 		if r.Matches == nil {
 			r.Matches = []string{}
@@ -125,7 +125,7 @@ func (s *Store) Create(ctx context.Context, userID int64, r Recurring) (Recurrin
 	err := s.db.QueryRowContext(ctx, `
 		INSERT INTO recurring_payments (user_id, name, kind, matches, amount, months, start_date, category_id, account_id, active)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-		userID, r.Name, r.Kind, pq.Array(r.Matches), r.Amount, r.Months, r.StartDate.Time, r.CategoryID, r.AccountID, r.Active).Scan(&r.ID)
+		userID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active).Scan(&r.ID)
 	return r, err
 }
 
@@ -134,7 +134,7 @@ func (s *Store) Update(ctx context.Context, userID int64, r Recurring) error {
 		UPDATE recurring_payments SET name = $3, kind = $4, matches = $5, amount = $6, months = $7,
 			start_date = $8, category_id = $9, account_id = $10, active = $11
 		WHERE user_id = $1 AND id = $2`,
-		userID, r.ID, r.Name, r.Kind, pq.Array(r.Matches), r.Amount, r.Months, r.StartDate.Time, r.CategoryID, r.AccountID, r.Active))
+		userID, r.ID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active))
 }
 
 // exists reports whether the user has the recurring payment.
@@ -224,6 +224,9 @@ type Handler struct {
 
 func NewHandler(st *Store, ws *wallet.Store) *Handler { return &Handler{store: st, wallet: ws} }
 
+// Store is where the handler keeps recurring and one-off payments.
+func (h *Handler) Store() *Store { return h.store }
+
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
 	route := func(pattern string, fn httpx.HandlerFunc) { mux.Handle(pattern, requireUser(fn)) }
 	route("GET /api/recurring", h.list)
@@ -231,6 +234,10 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("POST /api/recurring/dismiss", h.dismiss)
 	route("PUT /api/recurring/{id}", h.update)
 	route("DELETE /api/recurring/{id}", h.delete)
+	route("GET /api/upcoming", h.upcoming)
+	route("POST /api/upcoming", h.createOneOff)
+	route("PUT /api/upcoming/{id}", h.updateOneOff)
+	route("DELETE /api/upcoming/{id}", h.deleteOneOff)
 }
 
 func userID(r *http.Request) int64 { return account.UserFrom(r).ID }
@@ -283,8 +290,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// input is a recurring payment as sent: Active and StartDate may be left out.
-type input struct {
+// Input is a recurring payment as sent: Active and StartDate may be left out.
+type Input struct {
 	Name       string   `json:"name"`
 	Kind       string   `json:"kind"`
 	Matches    []string `json:"matches"`
@@ -298,10 +305,16 @@ type input struct {
 
 // read checks a recurring payment sent by the user.
 func (h *Handler) read(w http.ResponseWriter, r *http.Request) (Recurring, error) {
-	var in input
+	var in Input
 	if err := httpx.ReadJSON(w, r, 64<<10, &in); err != nil {
 		return Recurring{}, err
 	}
+	return h.Check(r.Context(), userID(r), in)
+}
+
+// Check checks a recurring payment sent by the user against their
+// accounts and categories.
+func (h *Handler) Check(ctx context.Context, uid int64, in Input) (Recurring, error) {
 	bad := func(msg string) (Recurring, error) {
 		return Recurring{}, httpx.Errorf(http.StatusBadRequest, "%s", msg)
 	}
@@ -347,7 +360,7 @@ func (h *Handler) read(w http.ResponseWriter, r *http.Request) (Recurring, error
 		}
 	}
 
-	o, err := h.wallet.Overview(r.Context(), userID(r))
+	o, err := h.wallet.Overview(ctx, uid)
 	if err != nil {
 		return rec, err
 	}

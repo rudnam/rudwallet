@@ -83,6 +83,10 @@ class OfflineFirstRecordRepositoryTest {
         override suspend fun updateRecurring(id: Long, input: com.rudnam.wallet.core.network.model.NetworkRecurringInput) = Unit
         override suspend fun deleteRecurring(id: Long) = Unit
         override suspend fun dismissRecurring(key: String) = Unit
+        override suspend fun upcoming(zone: String) = error("not used")
+        override suspend fun createOneOff(input: com.rudnam.wallet.core.network.model.NetworkOneOffInput) = Unit
+        override suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.network.model.NetworkOneOffInput) = Unit
+        override suspend fun deleteOneOff(id: Long) = Unit
         override suspend fun downloads(since: Int?) = NetworkDownloads()
         override suspend fun confirmedSince(from: Instant) = emptyList<NetworkTransaction>()
         override suspend fun search(

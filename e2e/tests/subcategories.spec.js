@@ -57,13 +57,13 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   await rec.getByRole('group', { name: 'Category' }).getByRole('button').click();
   const picker = page.getByRole('dialog', { name: 'Choose a category' });
   const foodRow = picker.getByRole('button', { name: /^Food & Drinks/ });
-  await expect(foodRow).toContainText('Groceries · Eating out · Delivery · Bakeries');
+  await expect(foodRow).toContainText('Groceries · Eating out · Convenience stores · Delivery · Bakeries');
   await page.screenshot({ path: test.info().outputPath('picker-list.png'), fullPage: true });
   // A row without subcategories picks; Food & Drinks, with a chevron, opens its own page:
   // it in general first, then its subcategories, every row the same shape.
   await foodRow.click();
   const page1 = picker.getByRole('list', { name: 'Food & Drinks' });
-  await expect(page1.getByRole('button')).toHaveText(['Food & Drinks (general)', 'Groceries', 'Eating out', 'Delivery', 'Bakeries']);
+  await expect(page1.getByRole('button')).toHaveText(['Food & Drinks (general)', 'Groceries', 'Eating out', 'Convenience stores', 'Delivery', 'Bakeries']);
   await page.screenshot({ path: test.info().outputPath('picker-open.png'), fullPage: true });
   // Back, and Escape, return to the main categories without closing the picker.
   await picker.getByRole('button', { name: 'Back' }).click();
@@ -228,6 +228,7 @@ test('the category picker works consistently across filters, recurring payments,
   // 2. Recurring payment form: No category extra and Food & Drinks (general).
   await page.goto('/app/#/recurring');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New upcoming payment' }).getByText('Repeats', { exact: true }).click();
   const recDialog = page.getByRole('dialog', { name: 'New recurring payment' });
   await recDialog.getByLabel('Category').click();
   picker = page.getByRole('dialog', { name: 'Category' });

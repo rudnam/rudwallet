@@ -4,8 +4,6 @@ import (
 	"context"
 	"sort"
 
-	"github.com/lib/pq"
-
 	"github.com/rudnam/wallet-app/internal/db"
 )
 
@@ -126,8 +124,7 @@ func (s *Store) Categorize(ctx context.Context, userID int64, items []PayeeCateg
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, kind, payee, note FROM transactions
-		 WHERE user_id = $1 AND category_id IS NULL AND kind <> 'transfer' AND status = 'confirmed'
-		 FOR UPDATE`, userID)
+		 WHERE user_id = $1 AND category_id IS NULL AND kind <> 'transfer' AND status = 'confirmed'`, userID)
 	if err != nil {
 		return 0, err
 	}
@@ -156,8 +153,8 @@ func (s *Store) Categorize(ctx context.Context, userID int64, items []PayeeCateg
 	changed := 0
 	for cat, list := range ids {
 		res, err := tx.ExecContext(ctx,
-			`UPDATE transactions SET category_id = $3 WHERE user_id = $1 AND id = ANY($2)`,
-			userID, pq.Array(list), cat)
+			`UPDATE transactions SET category_id = $3 WHERE user_id = $1 AND id IN (SELECT value FROM json_each($2))`,
+			userID, db.JSONList(list), cat)
 		if err != nil {
 			return 0, err
 		}

@@ -7,12 +7,18 @@ import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.RecordEvents
 import com.rudnam.wallet.core.data.repository.RecurringRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
+import com.rudnam.wallet.core.model.OneOffInput
 import com.rudnam.wallet.core.model.Recurring
 import com.rudnam.wallet.core.model.RecurringInput
 import com.rudnam.wallet.core.model.RecurringKind
 import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.RecurringPayment
 import com.rudnam.wallet.core.model.RecurringSuggestion
+import com.rudnam.wallet.core.model.AccountKind
+import com.rudnam.wallet.core.model.Upcoming
+import com.rudnam.wallet.core.model.UpcomingItem
+import com.rudnam.wallet.core.model.UpcomingKind
+import com.rudnam.wallet.core.model.UpcomingStatus
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.amountInput
 import com.rudnam.wallet.core.model.parseAmount
@@ -36,6 +42,8 @@ sealed interface RecurringUiState {
         val wallet: Wallet,
         /** Null until the server has answered once. */
         val overview: RecurringOverview?,
+        /** One-offs and recurring payments by date; null until the server has answered once. */
+        val upcoming: Upcoming?,
         val today: LocalDate,
         val refreshing: Boolean,
         val problem: InsightsProblem?,
@@ -69,6 +77,45 @@ data class RecurringEditor(
     val busy: Boolean = false,
     val confirmingDelete: Boolean = false,
 )
+
+/** A one-off payment being added or changed: [id] null for a new one. */
+data class OneOffEditor(
+    val id: Long?,
+    val kind: UpcomingKind,
+    val name: String,
+    val amount: String,
+    val dueDate: LocalDate,
+    val accountId: Long?,
+    val toAccountId: Long?,
+    val categoryId: Long?,
+    val note: String,
+    val paid: Boolean = false,
+    val invalidAmount: Boolean = false,
+    val invalidAccount: Boolean = false,
+    val refused: String? = null,
+    val busy: Boolean = false,
+    val confirmingDelete: Boolean = false,
+)
+
+/** What the upcoming list and the one-off sheet do. */
+interface UpcomingActions {
+    /** Opens what an upcoming payment is: a one-off's sheet, or its recurring payment's. */
+    fun open(item: UpcomingItem)
+    /** While adding: whether it repeats (a recurring payment) or comes once (a one-off). */
+    fun setRepeats(repeats: Boolean)
+    fun setOneOffKind(kind: UpcomingKind)
+    fun setOneOffName(text: String)
+    fun setOneOffAmount(text: String)
+    fun setOneOffDate(date: LocalDate)
+    fun setOneOffFrom(accountId: Long)
+    fun setOneOffTo(accountId: Long)
+    fun setOneOffCategory(categoryId: Long?)
+    fun setOneOffNote(text: String)
+    fun saveOneOff()
+    fun askDeleteOneOff(asking: Boolean)
+    fun deleteOneOff()
+    fun closeOneOff()
+}
 
 sealed interface RecurringMessage {
     data object Offline : RecurringMessage
@@ -110,17 +157,20 @@ class RecurringViewModel @Inject constructor(
     private val recurring: RecurringRepository,
     recordEvents: RecordEvents,
     private val clock: Clock,
-) : ViewModel(), RecurringActions {
+) : ViewModel(), RecurringActions, UpcomingActions {
     private val status = MutableStateFlow(Status(refreshing = false, problem = null))
 
     private data class Status(val refreshing: Boolean, val problem: InsightsProblem?)
 
-    val uiState: StateFlow<RecurringUiState> = combine(wallet.wallet, recurring.overview, status) { w, o, s ->
-        if (w == null) RecurringUiState.Loading else RecurringUiState.Ready(w, o, LocalDate.now(clock), s.refreshing, s.problem)
+    val uiState: StateFlow<RecurringUiState> = combine(wallet.wallet, recurring.overview, recurring.upcoming, status) { w, o, u, s ->
+        if (w == null) RecurringUiState.Loading else RecurringUiState.Ready(w, o, u, LocalDate.now(clock), s.refreshing, s.problem)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecurringUiState.Loading)
 
     private val _editor = MutableStateFlow<RecurringEditor?>(null)
     val editor: StateFlow<RecurringEditor?> = _editor.asStateFlow()
+
+    private val _oneOff = MutableStateFlow<OneOffEditor?>(null)
+    val oneOff: StateFlow<OneOffEditor?> = _oneOff.asStateFlow()
 
     private val _messages = MutableStateFlow<List<RecurringMessage>>(emptyList())
     val messages: StateFlow<List<RecurringMessage>> = _messages.asStateFlow()
@@ -133,10 +183,12 @@ class RecurringViewModel @Inject constructor(
 
     private suspend fun load(userAsked: Boolean) {
         if (userAsked) status.update { it.copy(refreshing = true) }
-        val problem = when (val r = recurring.refresh(clock.zone)) {
-            is Fetched.Done, Fetched.SignedOut -> null
-            Fetched.Offline -> InsightsProblem.Offline
-            is Fetched.Failed -> InsightsProblem.Failed(r.message)
+        val problem = listOf(recurring.refresh(clock.zone), recurring.refreshUpcoming(clock.zone)).firstNotNullOfOrNull { r ->
+            when (r) {
+                is Fetched.Done, Fetched.SignedOut -> null
+                Fetched.Offline -> InsightsProblem.Offline
+                is Fetched.Failed -> InsightsProblem.Failed(r.message)
+            }
         }
         status.value = Status(refreshing = false, problem = problem)
     }
@@ -200,12 +252,136 @@ class RecurringViewModel @Inject constructor(
         )
     }
 
-    override fun create() = open(
+    /** Adding starts with a one-off (a card's bill, say); [setRepeats] switches to a recurring payment. */
+    override fun create() {
+        _editor.value = null
+        _oneOff.value = newOneOff()
+    }
+
+    private fun newRecurring() = open(
         null,
         null,
         RecurringInput("", RecurringKind.Subscription, emptyList(), 0, 1, LocalDate.now(clock), null, null, active = true),
         emptyList(),
     )
+
+    /** A card's bill from the bank, if there are both: what's added most. */
+    private fun newOneOff(): OneOffEditor {
+        val accounts = (uiState.value as? RecurringUiState.Ready)?.wallet?.activeAccounts.orEmpty()
+        val from = accounts.firstOrNull { it.kind == AccountKind.Bank } ?: accounts.firstOrNull()
+        val to = accounts.firstOrNull { it.kind == AccountKind.CreditCard && it.id != from?.id }
+        return OneOffEditor(
+            id = null,
+            kind = if (to != null) UpcomingKind.Transfer else UpcomingKind.Expense,
+            name = "",
+            amount = "",
+            dueDate = LocalDate.now(clock),
+            accountId = from?.id,
+            toAccountId = to?.id,
+            categoryId = null,
+            note = "",
+        )
+    }
+
+    override fun setRepeats(repeats: Boolean) {
+        if (repeats) {
+            _oneOff.value = null
+            newRecurring()
+        } else {
+            _editor.value = null
+            _oneOff.value = newOneOff()
+        }
+    }
+
+    override fun open(item: UpcomingItem) {
+        if (!item.oneOff) {
+            val r = (uiState.value as? RecurringUiState.Ready)?.overview?.recurring?.firstOrNull { it.id == item.id } ?: return
+            return edit(r)
+        }
+        _oneOff.value = OneOffEditor(
+            id = item.id,
+            kind = item.kind,
+            name = item.name,
+            amount = amountInput(item.amount, exponent),
+            dueDate = item.dueDate,
+            accountId = item.accountId,
+            toAccountId = item.toAccountId,
+            categoryId = item.categoryId,
+            note = item.note,
+            paid = item.status == UpcomingStatus.Paid,
+        )
+    }
+
+    override fun setOneOffKind(kind: UpcomingKind) = _oneOff.update { e ->
+        // A category of the other kind doesn't fit any more; a transfer has none.
+        e?.copy(kind = kind, categoryId = e.categoryId.takeIf { kind == e.kind }, refused = null)
+    }
+
+    override fun setOneOffName(text: String) = _oneOff.update { it?.copy(name = text.take(60), refused = null) }
+
+    override fun setOneOffAmount(text: String) = _oneOff.update { it?.copy(amount = text, invalidAmount = false, refused = null) }
+
+    override fun setOneOffDate(date: LocalDate) = _oneOff.update { it?.copy(dueDate = date, refused = null) }
+
+    override fun setOneOffFrom(accountId: Long) = _oneOff.update { e ->
+        e?.copy(accountId = accountId, toAccountId = e.toAccountId.takeIf { it != accountId }, invalidAccount = false, refused = null)
+    }
+
+    override fun setOneOffTo(accountId: Long) = _oneOff.update { it?.copy(toAccountId = accountId, invalidAccount = false, refused = null) }
+
+    override fun setOneOffCategory(categoryId: Long?) = _oneOff.update { it?.copy(categoryId = categoryId, refused = null) }
+
+    override fun setOneOffNote(text: String) = _oneOff.update { it?.copy(note = text.take(200), refused = null) }
+
+    override fun saveOneOff() {
+        val e = _oneOff.value ?: return
+        if (e.busy) return
+        val minor = parseAmount(e.amount, exponent)?.takeIf { it > 0 }
+        val from = e.accountId
+        val noAccount = from == null || (e.kind == UpcomingKind.Transfer && e.toAccountId == null)
+        if (minor == null || noAccount) {
+            _oneOff.value = e.copy(invalidAmount = minor == null, invalidAccount = noAccount)
+            return
+        }
+        val input = OneOffInput(e.name.trim(), e.kind, minor, e.dueDate, from!!, e.toAccountId, e.categoryId, e.note.trim())
+        _oneOff.value = e.copy(busy = true)
+        viewModelScope.launch {
+            val result = if (e.id == null) recurring.createOneOff(input) else recurring.updateOneOff(e.id, input)
+            finishOneOff(result)
+            if (result == ChangeResult.Saved) load(userAsked = false)
+        }
+    }
+
+    override fun askDeleteOneOff(asking: Boolean) = _oneOff.update { it?.copy(confirmingDelete = asking) }
+
+    override fun deleteOneOff() {
+        val e = _oneOff.value ?: return
+        val id = e.id ?: return
+        _oneOff.value = e.copy(busy = true, confirmingDelete = false)
+        viewModelScope.launch {
+            val result = recurring.deleteOneOff(id)
+            finishOneOff(result)
+            if (result == ChangeResult.Saved) {
+                post(RecurringMessage.Deleted(e.name))
+                load(userAsked = false)
+            }
+        }
+    }
+
+    private fun finishOneOff(result: ChangeResult) {
+        when (result) {
+            ChangeResult.Saved, ChangeResult.SignedOut -> _oneOff.value = null
+            ChangeResult.Offline -> {
+                _oneOff.update { it?.copy(busy = false) }
+                post(RecurringMessage.Offline)
+            }
+            is ChangeResult.Refused -> _oneOff.update { it?.copy(busy = false, refused = result.message) }
+        }
+    }
+
+    override fun closeOneOff() {
+        _oneOff.value = null
+    }
 
     override fun review(suggestion: RecurringSuggestion) = open(null, suggestion.key, suggestion.input, suggestion.payments)
 

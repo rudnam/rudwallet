@@ -674,8 +674,8 @@ func TestImportPayPayCategories(t *testing.T) {
 	if len(p.Categories) != 4 {
 		t.Errorf("want 4 groups: %+v", p.Categories)
 	}
-	if g := groups["ローソン 渋谷店"]; g.Count != 2 || g.Total != 1500 || g.CategoryID == nil || *g.CategoryID != categoryID(t, o, "Food & Drinks") {
-		t.Errorf("a konbini is suggested Food & Drinks: %+v", g)
+	if g := groups["ローソン 渋谷店"]; g.Count != 2 || g.Total != 1500 || g.CategoryID == nil || *g.CategoryID != categoryID(t, o, "Convenience stores") {
+		t.Errorf("a konbini is suggested Convenience stores: %+v", g)
 	}
 	if g := groups["JR東日本"]; g.CategoryID == nil || *g.CategoryID != categoryID(t, o, "Public transport") {
 		t.Errorf("JR is suggested Public transport: %+v", g)

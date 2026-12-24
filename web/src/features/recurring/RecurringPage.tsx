@@ -1,8 +1,11 @@
-// Recurring payments: subscriptions, bills and income that come back every
-// month or few. The server finds them in the records and suggests them; once
-// added, each shows its last payment and when the next is due, and Insights
-// counts what's still to come in the month's estimate.
-import { useCallback, useEffect, useId, useState, type CSSProperties, type FormEvent } from 'react';
+// Upcoming: everything the user expects to pay or be paid, by date, with each
+// account's balance after it. A payment that repeats is a recurring payment
+// (subscriptions, bills and income that come back every month or few; the
+// server finds them in the records and suggests them, and Insights counts
+// what's still to come in the month's estimate); one that doesn't is a
+// one-off, such as this month's card bill, paid by the record that turns up
+// for it.
+import { useCallback, useEffect, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { categoryPath } from '../../categories';
 import {
   api,
@@ -12,6 +15,10 @@ import {
   type RecurringKind,
   type RecurringOverview,
   type RecurringSuggestion,
+  type OneOffInput,
+  type Upcoming,
+  type UpcomingItem,
+  type UpcomingKind,
 } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { Dialog } from '../../components/Dialog';
@@ -44,21 +51,44 @@ export function formatDate(day: string): string {
   return date.toLocaleDateString(locale(), { year, month: 'short', day: 'numeric' });
 }
 
+/** A YYYY-MM-DD day as "Jan 1", without the year: upcoming days are at most two months away. */
+export function shortDate(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
+}
+
 export function RecurringPage() {
   const w = useWallet();
   const [data, setData] = useState<RecurringOverview | null>(() => api.seen.recurring() ?? null);
+  const [up, setUp] = useState<Upcoming | null>(() => api.seen.upcoming() ?? null);
   const [editing, setEditing] = useState<Recurring | RecurringSuggestion | 'new' | null>(null);
+  const [oneOff, setOneOff] = useState<UpcomingItem | 'new' | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
-    api.recurring().then(
-      (d) => {
+    Promise.all([api.recurring(), api.upcoming()]).then(
+      ([d, u]) => {
         setData(d);
+        setUp(u);
         setError('');
       },
       (err) => setError(errorMessage(err)),
     );
   }, []);
+  // Adding asks whether it repeats: a one-off's form or a recurring payment's.
+  const switcher = (repeats: boolean) => (
+    <Repeats
+      repeats={repeats}
+      onChange={(r) => {
+        setOneOff(r ? null : 'new');
+        setEditing(r ? 'new' : null);
+      }}
+    />
+  );
+  const open = (it: UpcomingItem) => {
+    if (it.type === 'one_off') setOneOff(it);
+    else setEditing(data?.recurring.find((r) => r.id === it.id) ?? null);
+  };
   useEffect(load, [load]);
 
   async function act(fn: () => Promise<unknown>) {
@@ -78,15 +108,15 @@ export function RecurringPage() {
 
   return (
     <section className="stack">
-      <a className="back" href={href('stats')}>
+      <a className="back" href={href('home')}>
         <Icon d={icons.back} />
-        {t('Insights')}
+        {t('Wallet')}
       </a>
       <header className="page-head">
         <div>
-          <h1>{t('Recurring payments')}</h1>
+          <h1>{t('Upcoming')}</h1>
         </div>
-        <button type="button" className="secondary" onClick={() => setEditing('new')}>
+        <button type="button" className="secondary" onClick={() => setOneOff('new')}>
           {t('Add')}
         </button>
       </header>
@@ -99,7 +129,7 @@ export function RecurringPage() {
         <p className="muted">{t('Loading…')}</p>
       ) : (
         <>
-          {data.recurring.length > 0 && <ThisMonth data={data} />}
+          {up && up.upcoming.length > 0 && <ComingUp items={up.upcoming} onOpen={open} />}
 
           {suggestions.length > 0 && (
             <div className="card stack" aria-label={t('Found in your records')}>
@@ -147,17 +177,17 @@ export function RecurringPage() {
             </div>
           )}
 
-          {data.recurring.length === 0 && suggestions.length === 0 && (
+          {data.recurring.length === 0 && suggestions.length === 0 && (up?.upcoming.length ?? 0) === 0 && (
             <div className="card stack empty">
               <span className="empty-mark" aria-hidden="true">
                 <Icon d={icons.repeat} className="glyph" />
               </span>
-              <h2>{t('No recurring payments yet')}</h2>
+              <h2>{t('Nothing coming up yet')}</h2>
               <p className="muted small">
-                {t('Subscriptions and bills you add here are expected every month, so Insights can tell where the month is heading.')}
+                {t('Add a card’s bill, a transfer you plan, or what repeats (subscriptions, bills, salary) to see what’s due and what each account has left after it.')}
               </p>
-              <button type="button" onClick={() => setEditing('new')}>
-                {t('Add a recurring payment')}
+              <button type="button" onClick={() => setOneOff('new')}>
+                {t('Add a payment')}
               </button>
             </div>
           )}
@@ -169,8 +199,20 @@ export function RecurringPage() {
           {stopped.length > 0 && <Group title={t('Stopped')} items={stopped} onOpen={setEditing} />}
         </>
       )}
+      {oneOff && (
+        <OneOffForm
+          item={oneOff === 'new' ? undefined : oneOff}
+          switcher={oneOff === 'new' ? switcher(false) : undefined}
+          onClose={() => setOneOff(null)}
+          onSaved={() => {
+            setOneOff(null);
+            load();
+          }}
+        />
+      )}
       {editing && (
         <RecurringForm
+          switcher={editing === 'new' ? switcher(true) : undefined}
           recurring={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -185,40 +227,6 @@ export function RecurringPage() {
 
 function kindLabel(kind: RecurringKind): Key {
   return kinds.find((k) => k.kind === kind)!.label;
-}
-
-/** This month's: what's been paid, and what's still to come. */
-function ThisMonth({ data }: { data: RecurringOverview }) {
-  const w = useWallet();
-  const m = data.month;
-  return (
-    <div className="card stack" aria-label={t('This month')}>
-      <h2>{t('This month')}</h2>
-      <div className="row">
-        <span className="grow">
-          <span className="muted small block">{t('Paid this month')}</span>
-          <strong className="figure-small">{w.money(m.paid)}</strong>
-        </span>
-        <span className="grow">
-          <span className="muted small block">{t('Still to come')}</span>
-          <strong className="figure-small">{w.money(m.upcoming)}</strong>
-        </span>
-      </div>
-      {m.due.length > 0 && (
-        <ul className="list rows" aria-label={t('Still to come')}>
-          {m.due.map((d, i) => (
-            <li key={`${d.id}-${d.date}-${i}`} className="row">
-              <span className="grow ellipsis">{d.name}</span>
-              <span className={d.late ? 'small late' : 'small muted'}>
-                {d.late ? t('Was due {date}', { date: formatDate(d.date) }) : formatDate(d.date)}
-              </span>
-              <strong>{w.money(d.amount)}</strong>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
 }
 
 function Group({ title, items, onOpen }: { title: string; items: Recurring[]; onOpen: (r: Recurring) => void }) {
@@ -257,8 +265,16 @@ function Group({ title, items, onOpen }: { title: string; items: Recurring[]; on
   );
 }
 
+/** A day near today (within about half a year) without its year: "Jan 9", not "Jan 9, 2027". */
+function nearDate(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const away = Math.abs(new Date(y, m - 1, d).getTime() - Date.now());
+  return away < 180 * 864e5 ? shortDate(day) : formatDate(day);
+}
+
 /** When it was paid and when it's next due, in a line. */
 function status(r: Recurring): string {
+  const formatDate = nearDate;
   if (!r.active) return r.last_paid ? t('Last paid {date}', { date: formatDate(r.last_paid.date) }) : t('Stopped');
   if (!r.next_due) return '';
   if (r.late) return t('Was due {date}', { date: formatDate(r.next_due) });
@@ -268,10 +284,12 @@ function status(r: Recurring): string {
 
 function RecurringForm({
   recurring,
+  switcher,
   onClose,
   onSaved,
 }: {
   recurring?: Recurring | RecurringSuggestion;
+  switcher?: ReactNode;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -338,6 +356,7 @@ function RecurringForm({
     <>
       <Dialog title={saved ? t('Edit recurring payment') : t('New recurring payment')} onClose={onClose}>
         <form className="stack" onSubmit={save}>
+          {switcher}
           <div
             className="segmented"
             role="radiogroup"
@@ -462,5 +481,296 @@ function Payments({ recurring }: { recurring: Recurring }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Whether a new payment repeats: a one-off's form, or a recurring payment's. */
+function Repeats({ repeats, onChange }: { repeats: boolean; onChange: (repeats: boolean) => void }) {
+  const options: { value: boolean; label: Key }[] = [
+    { value: false, label: 'Once' },
+    { value: true, label: 'Repeats' },
+  ];
+  return (
+    <div
+      className="segmented"
+      role="radiogroup"
+      aria-label={t('Repeats')}
+      style={{ '--seg-index': repeats ? 1 : 0, '--seg-count': 2 } as CSSProperties}
+    >
+      {options.map((o) => (
+        <label key={String(o.value)} className={repeats === o.value ? 'on' : ''}>
+          <input type="radio" name="repeats" checked={repeats === o.value} onChange={() => onChange(o.value)} />
+          {t(o.label)}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Everything due, by date, with the account's balance after each. */
+function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: UpcomingItem) => void }) {
+  const w = useWallet();
+  const [all, setAll] = useState(false);
+  const name = (id: number | null) => w.accounts.find((a) => a.id === id)?.name;
+  // The next two weeks (and anything late); the rest on asking, since the
+  // recurring ones are listed again below. At least the next three.
+  const soon = dayKey(new Date(Date.now() + 14 * 864e5));
+  const near = items.filter((it) => it.due_date <= soon || it.status === 'late');
+  const shown = all ? items : near.length >= 3 ? near : items.slice(0, 3);
+  const more = items.length - shown.length;
+  return (
+    <div className="stack tight">
+      <div className="section-head">
+        <h2>{t('Coming up')}</h2>
+        {(more > 0 || all) && items.length > 3 && (
+          <button type="button" className="link" onClick={() => setAll(!all)}>
+            {all ? t('Show less') : t('Show all {n}', { n: items.length })}
+          </button>
+        )}
+      </div>
+      <ul className="list card flush" aria-label={t('Coming up')}>
+        {shown.map((it) => {
+          const c = w.category(it.category_id);
+          const from = name(it.account_id);
+          const to = name(it.to_account_id);
+          const when =
+            it.status === 'paid'
+              ? t('Paid · was due {date}', { date: shortDate(it.due_date) })
+              : it.status === 'late'
+                ? t('Was due {date}', { date: shortDate(it.due_date) })
+                : shortDate(it.due_date);
+          return (
+            <li key={`${it.type}-${it.id}`}>
+              <button type="button" className="record" aria-label={t('Edit {name}', { name: it.name })} onClick={() => onOpen(it)}>
+                {it.kind === 'transfer' ? (
+                  <span className="cat-icon" aria-hidden="true">
+                    <Icon d={icons.transfer} className="glyph" />
+                  </span>
+                ) : (
+                  <CategoryIcon icon={c?.icon} name={c?.name ?? it.name} color={c?.color} />
+                )}
+                <span className="grow">
+                  <strong className="block ellipsis">{it.name}</strong>
+                  <span className={it.status === 'late' ? 'small late block' : 'muted small block'}>
+                    {when}
+                    {it.months > 0 && ` · ${t(every[it.months])}`}
+                  </span>
+                  {from && it.status !== 'paid' && (
+                    <span className={it.short ? 'small late block ellipsis' : 'muted small block ellipsis'}>
+                      {it.short ? t('{account} would be short', { account: from }) : to ? `${from} → ${to}` : from}
+                    </span>
+                  )}
+                </span>
+                {/* The amount, and under it what the account has left once it's paid. */}
+                <span className="recurring-figures">
+                  <strong className={it.kind === 'income' ? 'block income' : 'block'}>
+                    {it.kind === 'income' ? '+' : ''}
+                    {it.type === 'recurring' && it.kind !== 'income' && it.months > 0 ? '≈ ' : ''}
+                    {w.money(it.amount)}
+                  </strong>
+                  {it.balance_after !== null && it.status !== 'paid' && (
+                    <span className={it.short ? 'small late' : 'muted small'}>{t('{amount} left', { amount: w.money(it.balance_after) })}</span>
+                  )}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const oneOffKinds: { kind: UpcomingKind; label: Key }[] = [
+  { kind: 'transfer', label: 'Bill or transfer' },
+  { kind: 'expense', label: 'Payment' },
+  { kind: 'income', label: 'Income' },
+];
+
+/** A one-off: a card's bill (a transfer from the bank to the card), a payment, or income. */
+function OneOffForm({
+  item,
+  switcher,
+  onClose,
+  onSaved,
+}: {
+  item?: UpcomingItem;
+  switcher?: ReactNode;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const w = useWallet();
+  const exp = w.settings.currency_exponent;
+  const accounts = w.accounts.filter((a) => !a.archived || a.id === item?.account_id || a.id === item?.to_account_id);
+  const [kind, setKind] = useState<UpcomingKind>(item?.kind ?? 'transfer');
+  const [name, setName] = useState(item?.name ?? '');
+  const [amount, setAmount] = useState(item ? amountInput(item.amount, exp) : '');
+  const [due, setDue] = useState(item?.due_date ?? dayKey(new Date()));
+  const [from, setFrom] = useState<number | null>(item?.account_id ?? accounts.find((a) => a.kind === 'bank')?.id ?? accounts[0]?.id ?? null);
+  const [to, setTo] = useState<number | null>(item?.to_account_id ?? accounts.find((a) => a.kind === 'credit_card')?.id ?? null);
+  const [categoryId, setCategoryId] = useState<number | null>(item?.category_id ?? null);
+  const [note, setNote] = useState(item?.note ?? '');
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState('');
+  const catId = useId();
+  const rawChosen = w.category(categoryId);
+  const chosen = kind !== 'transfer' && rawChosen?.kind === kind ? rawChosen : undefined;
+  const toName = accounts.find((a) => a.id === to)?.name ?? '';
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const minor = parseAmount(amount, exp);
+    if (!minor) {
+      setError(t('Enter an amount.'));
+      return;
+    }
+    if (from === null) {
+      setError(t('Choose an account.'));
+      return;
+    }
+    const input: OneOffInput = {
+      name: name.trim(),
+      kind,
+      amount: minor,
+      due_date: due,
+      account_id: from,
+      to_account_id: kind === 'transfer' ? to : null,
+      category_id: chosen?.id ?? null,
+      note: note.trim(),
+    };
+    try {
+      if (item) await api.updateUpcoming(item.id, input);
+      else await api.createUpcoming(input);
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function remove() {
+    if (!item || !confirm(t('Delete "{name}"? Its records stay.', { name: item.name }))) return;
+    try {
+      await api.deleteUpcoming(item.id);
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <>
+      <Dialog title={item ? t('Edit upcoming payment') : t('New upcoming payment')} onClose={onClose}>
+        <form className="stack" onSubmit={save}>
+          {switcher}
+          <div
+            className="segmented"
+            role="radiogroup"
+            aria-label={t('Type')}
+            style={{ '--seg-index': Math.max(0, oneOffKinds.findIndex((k) => k.kind === kind)), '--seg-count': oneOffKinds.length } as CSSProperties}
+          >
+            {oneOffKinds.map((k) => (
+              <label key={k.kind} className={kind === k.kind ? 'on' : ''}>
+                <input type="radio" name="one-off-kind" value={k.kind} checked={kind === k.kind} onChange={() => setKind(k.kind)} />
+                {t(k.label)}
+              </label>
+            ))}
+          </div>
+          <label className="field">
+            {t('Amount ({currency})', { currency: w.settings.currency })}
+            <input inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+          </label>
+          <label className="field">
+            {t('Due')}
+            <input type="date" required value={due} onChange={(e) => setDue(e.target.value)} />
+          </label>
+          <label className="field">
+            {kind === 'income' ? t('Into') : t('From')}
+            <select required value={from ?? ''} onChange={(e) => setFrom(e.target.value ? Number(e.target.value) : null)}>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {kind === 'transfer' && (
+            <label className="field">
+              {t('To')}
+              <select required value={to ?? ''} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : null)}>
+                <option value="" disabled>
+                  {t('Choose an account')}
+                </option>
+                {accounts
+                  .filter((a) => a.id !== from)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          <label className="field">
+            {t('Name')}
+            <input
+              required={kind !== 'transfer'}
+              maxLength={60}
+              value={name}
+              placeholder={kind === 'transfer' ? toName : ''}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          {kind !== 'transfer' && (
+            <div className="field">
+              <label htmlFor={catId}>{t('Category')}</label>
+              <button
+                id={catId}
+                type="button"
+                className={chosen ? 'picker-trigger' : 'picker-trigger placeholder'}
+                aria-haspopup="dialog"
+                aria-describedby={`${catId}-val`}
+                onClick={() => setPicking(true)}
+              >
+                {chosen && <CategoryIcon icon={chosen.icon} name={chosen.name} color={chosen.color} size="small" />}
+                <span id={`${catId}-val`} className="ellipsis grow">
+                  {chosen ? (categoryPath(chosen.id, w.categories) ?? chosen.name) : t('No category')}
+                </span>
+                <Icon d={icons.expand} className="picker-caret" />
+              </button>
+            </div>
+          )}
+          <label className="field">
+            {t('Note')}
+            <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          {item?.status === 'paid' && <p className="muted small">{t('Paid: a record for it turned up.')}</p>}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <div className="row end">
+            {item && (
+              <button type="button" className="link danger" onClick={remove}>
+                {t('Delete')}
+              </button>
+            )}
+            <span className="grow" />
+            <button type="submit">{item ? t('Save') : t('Add')}</button>
+          </div>
+        </form>
+      </Dialog>
+      {picking && kind !== 'transfer' && (
+        <CategoryPicker
+          categories={w.categories}
+          kind={kind}
+          selected={chosen?.id ?? null}
+          title={t('Category')}
+          extras={[{ label: t('No category'), selected: !chosen, onPick: () => setCategoryId(null) }]}
+          onPick={(c) => setCategoryId(c.id)}
+          onClose={() => setPicking(false)}
+        />
+      )}
+    </>
   );
 }

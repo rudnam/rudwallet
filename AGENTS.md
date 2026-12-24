@@ -1,11 +1,14 @@
 # Notes for AI agents
 
-Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScript frontend (`web/src/`, built by Vite into `web/dist/` and embedded in the binary). The Android app (`android/`) is a native app (Kotlin, Compose, Hilt, Room; Android's recommended architecture), with no web view and nothing of `web/` inside it; Android work follows `android/README.md`, "Native app". README.md explains the layout, the API and how to add a feature; follow `internal/wallet` or `internal/notify`. Deploys and migrations: README.md, "Production". The Android app, and its reader for payment notifications: `android/README.md`.
+Go API (`internal/`, one package per feature), SQLite (README.md, "Writing SQL"), and a React + TypeScript frontend (`web/src/`, built by Vite into `web/dist/` and embedded in the binary). The Android app (`android/`) is a native app (Kotlin, Compose, Hilt, Room; Android's recommended architecture), with no web view and nothing of `web/` inside it; Android work follows `android/README.md`, "Native app". README.md explains the layout, the API and how to add a feature; follow `internal/wallet` or `internal/notify`. Deploys and migrations: README.md, "Production". The Android app, and its reader for payment notifications: `android/README.md`.
 
 ## Before making changes
 
 - **State your plan and confirm first.** Before editing files, running state-changing commands (git, PRs, deploys, browser actions), or installing tools, briefly explain what you plan to do and wait for the user to confirm—unless the user explicitly tells you to go ahead without asking.
-- **Preview UI changes before implementing.** For any visible UI change (web or Android), render a visual preview/mockup of what it will look like first (e.g., an inline interactive HTML mockup or rendered preview) and get the user's sign-off before changing the actual UI code.
+- **Always render UI for the user, before and after.** Whenever a change touches anything the user sees (web or Android: a new screen, a moved control, new text, a changed layout), show it to them rendered, never only described:
+  - **Send renders as image files, not inline widgets.** The user often follows along on their phone over Remote Control, where inline drawings (show_widget) don't appear. Write the mockup as an HTML file, take a PNG screenshot of it (or use CI's screenshots), and send it with SendUserFile.
+  - **Before implementing:** render a mockup of what it will look like (at phone width first) and get the user's sign-off before changing the actual UI code. Choosing between options in a question isn't a substitute: render the chosen design. When the request is a choice of layouts, render each option.
+  - **After implementing:** once CI has screenshots, send the user the screenshots of what changed (web at phone and desktop width, and Android) in the chat with SendUserFile, along with the PR link. Don't make them open the PR to see it. If CI's screenshots can't be had, render the finished screens inline instead and say they're a rendering, not a screenshot.
 
 ## Verify your work before calling it done
 
@@ -18,9 +21,9 @@ Go API (`internal/`, one package per feature), PostgreSQL, and a React + TypeScr
 
 ### Targeted local checks (fast host checks only)
 
-Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh`, DB integration tests, and browser tests:
+Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh` and the browser tests:
 
-- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Plain `go test` on the host **skips** the integration tests (they need `TEST_DATABASE_URL`); API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). Let CI run them.
+- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Every test, integration tests included, runs with plain `go test` (each makes its own SQLite file). API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). After changing `internal/account/queries.sql` or an `api.go`, run `scripts/gen.sh` and commit what it writes.
 - **Web:** `cd web && npm run typecheck` (run `npm install` first if needed; the Docker build type-checks the frontend, so a TypeScript error fails `./verify.sh`).
 - **Android:** `cd android && ./gradlew :<module>:testDebugUnitTest --tests '*<TestName>'` (and `./gradlew lintNative` when checking lint). `./verify.sh` tests the server and the website, not `android/`; let CI's `android` job run the full test suite, lint, and release build.
 
@@ -45,8 +48,9 @@ The user reviews changes in the pull request—not by deploying them, and not in
 - **Present changes in the PR first, chat second.** Put the full summary of what changed, why, verification results, and any visual walkthroughs/reports in the **PR description** and **PR Artifacts tab** (`gh pr-artifact publish` for custom reports/walkthroughs, plus the CI-published `web-screenshots` / `android-screenshots`). Keep the chat reply brief: link to the PR (and its Artifacts tab when relevant), highlight only key decisions or open questions, and avoid repeating the full PR write-up in chat.
 - When you change anything visible:
   1. Extend a browser test in `e2e/tests/` (one file per feature; import `{ test, expect }` from `./fixtures`, which fails on any console error or CSP violation). For new screens, add a step to `e2e/tests/screens.spec.js`, which saves phone and desktop screenshots.
-  2. Verify on CI, then **Read the screenshots** from CI's `e2e-results` artifact (or `e2e/test-results/` after a local run) and check the change looks right at both widths. On pull requests, CI also publishes `web-screenshots` (and `web-screenshots-2`, etc. if over 50 images) and `android-screenshots` to the PR's **Artifacts** tab alongside the `e2e-results` and `native-screenshots` workflow artifacts.
-  3. **Do not run `./preview.sh` unless the user explicitly asks for it.** Only when the user asks for a local preview, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. When started, it stops by itself after two hours (`PREVIEW_MINUTES`) and when the branch's pull request is merged or closed (or run `./preview.sh down`).
+  2. Verify on CI, then **Read the screenshots** from CI's `e2e-results` artifact (or `e2e/test-results/` after a local run) and check the change looks right at both widths: no text wrapping onto a line of its own, nothing cut off or overlapping. Look at the Android screenshots (`native-screenshots`) the same way. On pull requests, CI also publishes `web-screenshots` (and `web-screenshots-2`, etc. if over 50 images) and `android-screenshots` to the PR's **Artifacts** tab alongside the `e2e-results` and `native-screenshots` workflow artifacts.
+  3. **Show them in the chat** (see "Always render UI for the user" above): send the screenshots of each changed screen with SendUserFile, phone width first.
+  4. **Do not run `./preview.sh` unless the user explicitly asks for it.** Only when the user asks for a local preview, run `./preview.sh` and tell the user: "Preview at http://localhost:8081, sign in as preview@example.com / preview-password", plus what to click to see the change. When started, it stops by itself after two hours (`PREVIEW_MINUTES`) and when the branch's pull request is merged or closed (or run `./preview.sh down`).
 
 ## Rules
 

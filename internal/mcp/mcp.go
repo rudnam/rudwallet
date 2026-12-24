@@ -25,6 +25,7 @@ import (
 	"github.com/rudnam/wallet-app/internal/account"
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
+	"github.com/rudnam/wallet-app/internal/recurring"
 	"github.com/rudnam/wallet-app/internal/wallet"
 )
 
@@ -43,13 +44,15 @@ type Handler struct {
 	cfg    Config
 	store  *Store
 	wallet *wallet.Store
+	// upcoming keeps recurring and one-off payments.
+	upcoming *recurring.Handler
 	// limit caps how often one IP address can register clients.
 	limit *httpx.RateLimiter
 }
 
 // NewHandler serves /mcp, the sign-in for MCP clients, and the token settings.
-func NewHandler(st *Store, w *wallet.Store, cfg Config) *Handler {
-	return &Handler{cfg: cfg, store: st, wallet: w, limit: httpx.NewRateLimiter(10, time.Minute)}
+func NewHandler(st *Store, w *wallet.Store, up *recurring.Handler, cfg Config) *Handler {
+	return &Handler{cfg: cfg, store: st, wallet: w, upcoming: up, limit: httpx.NewRateLimiter(10, time.Minute)}
 }
 
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
