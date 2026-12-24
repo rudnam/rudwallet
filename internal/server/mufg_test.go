@@ -233,6 +233,41 @@ func TestImportMUFG(t *testing.T) {
 	}
 }
 
+// Paying a card early by 振込 and a refund from its company move money
+// between the bank and the card, once each: a payment already recorded by
+// hand is matched, and importing the statement again adds nothing.
+func TestImportMUFGCardCompany(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	var bank, card wallet.Account
+	c.do("POST", "/api/accounts", map[string]any{"name": "MUFG", "kind": "bank"}, &bank)
+	c.do("POST", "/api/accounts", map[string]any{"name": "SMBC Card", "kind": "credit_card"}, &card)
+	if code := c.do("POST", "/api/transactions", map[string]any{"kind": "transfer", "amount": 5000, "account_id": bank.ID,
+		"to_account_id": card.ID, "occurred_at": time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)}, nil); code != 201 {
+		t.Fatalf("record a payment by hand: %d", code)
+	}
+	csv := strings.Join([]string{
+		`日付,摘要,摘要内容,支払い金額,預かり金額,差引残高,メモ,未資金化区分,入払区分`,
+		`"2026/12/19","振込ＩＢ２","ミツイスミトモカ－ド　（カ","27,200","","100,000","","",""`,
+		`"2026/12/21","振込ＩＢ２","ミツイスミトモカ－ド　（カ","5,000","","95,000","","",""`,
+		`"2026/12/24","振込１","ミツイスミトモカ－ド　（カ","","1,200","96,200","","",""`,
+	}, "\n")
+	for i, want := range []struct{ imported, duplicates int }{{2, 0}, {0, 2}} {
+		var res wallet.MUFGResult
+		if code := c.do("POST", "/api/import/mufg", map[string]any{"csv": csv}, &res); code != 200 {
+			t.Fatalf("import %d: %d", i+1, code)
+		}
+		if res.Imported != want.imported || res.Duplicates != want.duplicates || res.Matched != 1 {
+			t.Errorf("import %d: %+v", i+1, res.ImportResult)
+		}
+		// 27,200 + 5,000 paid, 1,200 back.
+		if b, d := accountByID(t, c, bank.ID).Balance, accountByID(t, c, card.ID).Balance; b != -31000 || d != 31000 {
+			t.Errorf("import %d: bank %d, card %d; want -31000, 31000", i+1, b, d)
+		}
+	}
+}
+
 func accountByID(t *testing.T, c *client, id int64) wallet.Account {
 	t.Helper()
 	for _, a := range overview(t, c).Accounts {
