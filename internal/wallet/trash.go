@@ -115,10 +115,15 @@ func (s *Store) Restore(ctx context.Context, userID int64, ids []int64) (int, er
 			detail = CASE WHEN d.set_aside THEN '` + broughtBack + `' ELSE p.detail END
 		 FROM deleted_transactions d
 		 WHERE d.user_id = $1 AND d.id IN (SELECT value FROM json_each($2)) AND p.user_id = $1 AND p.id IN (SELECT value FROM json_each(d.notification_ids)) AND p.transaction_id IS NULL`,
-		// A record still to review was flagged as a duplicate of this one.
-		// An import undone has its records back: it's no longer undone.
+		// An import undone has its records back: it's no longer undone, and
+		// the starting balance it set (match_balance) is set again.
+		`UPDATE wallet_accounts AS a SET initial_balance = a.initial_balance + b.adjusted_amount FROM import_batches AS b
+		 WHERE a.user_id = $1 AND b.user_id = $1 AND b.adjusted_account_id = a.id AND b.undone_at IS NOT NULL
+		   AND b.id IN (SELECT d.import_batch_id FROM deleted_transactions d
+			WHERE d.user_id = $1 AND d.id IN (SELECT value FROM json_each($2)))`,
 		`UPDATE import_batches AS b SET undone_at = NULL FROM deleted_transactions AS d
 		 WHERE d.user_id = $1 AND d.id IN (SELECT value FROM json_each($2)) AND b.user_id = $1 AND b.id = d.import_batch_id`,
+		// A record still to review was flagged as a duplicate of this one.
 		`UPDATE transactions AS t SET duplicate_of_id = d.id FROM deleted_transactions AS d
 		 WHERE d.user_id = $1 AND d.id IN (SELECT value FROM json_each($2)) AND t.user_id = $1
 		   AND t.id IN (SELECT value FROM json_each(d.duplicate_ids))
