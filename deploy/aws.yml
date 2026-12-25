@@ -13,6 +13,10 @@
 services:
   app:
     mem_limit: 128m
+    environment:
+      # Go collects garbage before the limit above rather than being killed at
+      # it. The rest is for what Go doesn't count.
+      GOMEMLIMIT: 100MiB
     networks:
       default:
       edge:

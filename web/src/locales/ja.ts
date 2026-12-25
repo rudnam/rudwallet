@@ -1058,6 +1058,7 @@ export const jaServer: Record<string, string> = {
   'choose a period of 20 years or less': '期間は20年以内にしてください',
   'choose 1 to {max} records': '記録は1〜{max}件選んでください',
   'the file is over {size} MB': 'ファイルが{size}MBを超えています',
+  'another file is being imported; try again in a moment': '別のファイルを読み込んでいます。少し待ってからもう一度お試しください',
   'the email is over {size} MB': 'メールが{size}MBを超えています',
   "that isn't an email. In Gmail, open the email, choose ⋮ → Show original, and copy everything":
     'メールの形式ではありません。Gmailでメールを開き、⋮ → メッセージのソースを表示 を選んで全文をコピーしてください',
