@@ -26,7 +26,7 @@ func (s *Store) RefreshOffer(ctx context.Context, userID int64) ([]Category, err
 // Refresh makes the changes RefreshOffer lists, those of ids only (ids it no
 // longer lists are skipped), and returns the categories it changed.
 func (s *Store) Refresh(ctx context.Context, userID int64, ids []int64) ([]Category, error) {
-	tx, err := s.lockCategories(ctx, userID)
+	tx, err := s.lockCategories(ctx)
 	if err != nil {
 		return nil, err
 	}

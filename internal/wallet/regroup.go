@@ -31,7 +31,7 @@ func (s *Store) RegroupOffer(ctx context.Context, userID int64, withMain bool) (
 // that become main categories, then those that go under one, so a category
 // can go under one that just became a main category.
 func (s *Store) Regroup(ctx context.Context, userID int64, ids []int64) ([]Category, error) {
-	tx, err := s.lockCategories(ctx, userID)
+	tx, err := s.lockCategories(ctx)
 	if err != nil {
 		return nil, err
 	}

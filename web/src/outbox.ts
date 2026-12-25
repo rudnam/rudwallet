@@ -2,7 +2,7 @@
 // this device, shown in the lists and balances as if saved, and sent when
 // the server answers again (api.sendUnsent). Each is named with a client_id,
 // so sending one again after an answer was lost finds the record already
-// saved instead of adding it twice (internal/db/migrations/016_client_id.sql).
+// saved instead of adding it twice (Create in internal/wallet).
 import { useMemo, useSyncExternalStore } from 'react';
 import type { Transaction, TransactionFilter, TransactionInput } from './api';
 

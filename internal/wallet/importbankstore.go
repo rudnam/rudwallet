@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strconv"
 	"time"
 
@@ -147,35 +146,9 @@ func (s *Store) PreviewBank(ctx context.Context, userID int64, data []byte, form
 		return p, err
 	}
 	p.New, p.Duplicates, p.Matched, p.Rows = dry.Imported, dry.Duplicates, dry.Matched, dry.Rows
-	index := map[string]int{}
-	for i, r := range rows {
-		if !dry.added[i] || PayeeKey(r.payee) == "" {
-			continue
-		}
-		k := groupKey(r.kind, r.payee)
-		if _, ok := index[k]; !ok {
-			g := ImportCategory{Name: r.payee, Kind: r.kind}
-			if id := rules.match(r.payee); id != nil && kindOf(cats, *id) == r.kind {
-				g.CategoryID, g.Learned = id, true
-			} else if d := guessCategory(r.kind, r.payee, ""); d != "" {
-				suggestNamed(cats, &g, d)
-			}
-			index[k] = len(p.Categories)
-			p.Categories = append(p.Categories, g)
-		}
-		g := &p.Categories[index[k]]
-		g.Count++
-		g.Total += r.amount
-	}
-	sortGroups(p.Categories)
-	slices.SortStableFunc(p.Categories, func(a, b ImportCategory) int {
-		switch {
-		case a.Learned == b.Learned:
-			return 0
-		case b.Learned:
-			return -1
-		}
-		return 1
+	p.Categories = shopGroups(cats, rules, len(rows), func(i int) (shopRecord, bool) {
+		r := rows[i]
+		return shopRecord{r.kind, r.payee, r.payee, "", r.amount}, dry.added[i]
 	})
 	p.NewCategories = missingDefaults(cats)
 	return p, nil
@@ -322,44 +295,9 @@ func (s *Store) importBank(ctx context.Context, userID int64, file bankFile, row
 		return res, err
 	}
 
-	ic, err := newImportCategories(ctx, tx, s, userID)
+	shops, err := newShopChooser(ctx, tx, s, userID, categories)
 	if err != nil {
 		return res, err
-	}
-	chosen := map[string]CategoryChoice{}
-	for _, ch := range categories {
-		chosen[groupKey(ch.Kind, ch.Name)] = ch
-	}
-	resolved := map[string]*int64{}
-	learned := map[string]bool{}
-	category := func(r bankRow) (*int64, error) {
-		k := groupKey(r.kind, r.payee)
-		ch, ok := chosen[k]
-		if !ok {
-			if r.kind != "expense" {
-				return nil, nil
-			}
-			return s.ruleCategory(ctx, userID, r.payee)
-		}
-		id, done := resolved[k]
-		if !done {
-			ch.Kind = r.kind
-			var err error
-			if id, err = ic.choose(ch); err != nil {
-				return nil, err
-			}
-			resolved[k] = id
-		}
-		if key := PayeeKey(r.payee); id != nil && r.kind == "expense" && key != "" && !learned[key] {
-			learned[key] = true
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO payee_rules (user_id, payee_key, category_id) VALUES ($1, $2, $3)
-				 ON CONFLICT (user_id, payee_key) DO UPDATE SET category_id = EXCLUDED.category_id`,
-				userID, key, *id); err != nil {
-				return nil, err
-			}
-		}
-		return id, nil
 	}
 
 	keys := make([]string, len(rows))
@@ -389,27 +327,15 @@ func (s *Store) importBank(ctx context.Context, userID int64, file bankFile, row
 			return res, err
 		}
 		if status == "" {
-			if t.CategoryID, err = category(r); err != nil {
+			if t.CategoryID, err = shops.of(r.kind, r.payee, r.payee); err != nil {
 				return res, err
-			}
-			if id, err = run.add(t, r.key); err != nil {
-				return res, err
-			}
-			status = "new"
-			res.Imported++
-			res.added[i] = true
-		} else {
-			row.MatchedID = &id
-			if status == "imported" {
-				res.Duplicates++
-			} else {
-				res.Matched++
 			}
 		}
-		row.Status = status
-		res.Rows = append(res.Rows, row)
+		if err := run.settle(&res, i, row, t, r.key, status, id); err != nil {
+			return res, err
+		}
 	}
-	res.CategoriesCreated = ic.created
+	res.CategoriesCreated = shops.created
 	if err := run.finish(&res, 0, 0); err != nil {
 		return res, err
 	}
