@@ -63,6 +63,7 @@ func run() error {
 	}
 
 	app := server.New(cfg, conn, web.Static(), version)
+	go app.CleanUp(ctx)
 	srv := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           app,

@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -29,6 +30,8 @@ const (
 	// takes many times its size in memory, which the server has little of
 	// (deploy/aws.yml), so files are also read one at a time.
 	maxImport = 2 << 20
+	// maxImportLines bounds the records in it: many short ones take the most memory.
+	maxImportLines = 40_000
 	// importWait is how long an import waits for the one before it.
 	importWait = 10 * time.Second
 )
@@ -907,8 +910,8 @@ func (h *Handler) importBank(w http.ResponseWriter, r *http.Request) error {
 		if err := httpx.ReadJSON(w, r, 2*maxImport, &in); err != nil {
 			return err
 		}
-		if len(in.CSV) > maxImport {
-			return httpx.Errorf(http.StatusRequestEntityTooLarge, "the file is over %d MB", maxImport>>20)
+		if err := checkImportSize([]byte(in.CSV)); err != nil {
+			return err
 		}
 		data, format, choices = []byte(in.CSV), in.Format, in.ImportChoices
 	} else {
@@ -1017,8 +1020,8 @@ func readImport(w http.ResponseWriter, r *http.Request) ([]byte, *ImportChoices,
 	if err := httpx.ReadJSON(w, r, 2*maxImport, &in); err != nil {
 		return nil, nil, err
 	}
-	if len(in.CSV) > maxImport {
-		return nil, nil, httpx.Errorf(http.StatusRequestEntityTooLarge, "the file is over %d MB", maxImport>>20)
+	if err := checkImportSize([]byte(in.CSV)); err != nil {
+		return nil, nil, err
 	}
 	return []byte(in.CSV), &in.ImportChoices, nil
 }
@@ -1034,5 +1037,19 @@ func readCSV(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 	if errors.As(err, &tooBig) {
 		return nil, httpx.Errorf(http.StatusRequestEntityTooLarge, "the file is over %d MB", maxImport>>20)
 	}
-	return data, err
+	if err != nil {
+		return nil, err
+	}
+	return data, checkImportSize(data)
+}
+
+// checkImportSize refuses a file too large to import.
+func checkImportSize(data []byte) error {
+	if len(data) > maxImport {
+		return httpx.Errorf(http.StatusRequestEntityTooLarge, "the file is over %d MB", maxImport>>20)
+	}
+	if bytes.Count(data, []byte("\n")) > maxImportLines {
+		return httpx.Errorf(http.StatusRequestEntityTooLarge, "the file has over %d lines; import it in parts", maxImportLines)
+	}
+	return nil
 }

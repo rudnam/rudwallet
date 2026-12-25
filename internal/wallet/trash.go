@@ -135,6 +135,13 @@ func (s *Store) Restore(ctx context.Context, userID int64, ids []int64) (int, er
 	return len(restored), tx.Commit()
 }
 
+// EmptyTrash deletes for good every user's deleted records and duplicates
+// set aside that aren't kept any more.
+func (s *Store) EmptyTrash(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM deleted_transactions AS d WHERE NOT (`+kept+`)`)
+	return err
+}
+
 type restoreInput struct {
 	IDs []int64 `json:"ids"`
 }

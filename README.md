@@ -147,7 +147,7 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 
 Follow `internal/wallet` or `internal/notify`; a feature is about five files:
 
-1. `internal/db/migrations/00N_<name>.sql`: the tables, numbered one above the highest. Never edit a migration that has been deployed, and never reuse a number: a database that ran it would skip the new file. Give an `id INTEGER PRIMARY KEY` `AUTOINCREMENT` (a test checks), or SQLite gives a deleted row's id to the next one.
+1. `internal/db/migrations/00N_<name>.sql`: the tables, numbered one above the highest. Never edit a migration that has been deployed, and never reuse a number: a database that ran it would skip the new file (`002`–`027` were PostgreSQL's). Give an `id INTEGER PRIMARY KEY` `AUTOINCREMENT` (a test checks), or SQLite gives a deleted row's id to the next one.
 2. `internal/<name>/<name>.go`: a `Store` (all the SQL, every query scoped by user, written as in [Writing SQL](#writing-sql)) and a `Handler` with `Register(mux, requireUser)`. Handlers return errors: `httpx.Errorf(404, "...")` reaches the user, and anything else becomes a logged 500.
 3. One line in `internal/server/server.go` to register it.
 4. `internal/server/<name>_test.go`: API tests against the real database.

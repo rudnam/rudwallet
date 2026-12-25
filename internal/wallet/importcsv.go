@@ -571,14 +571,21 @@ func readBudgetBakers(data []byte, currency string, zone *time.Location, res *Im
 // pairTransfers joins the two rows Wallet exports for each transfer: the
 // same amount out of one account and into another at the same moment.
 func pairTransfers(rows []csvRow) {
+	type moment struct{ amount, when int64 }
+	at := func(r csvRow) moment { return moment{r.amount, r.when.UnixNano()} }
+	alike := map[moment][]int{}
+	for i, r := range rows {
+		if r.transfer {
+			alike[at(r)] = append(alike[at(r)], i)
+		}
+	}
 	for i := range rows {
 		if !rows[i].transfer || rows[i].matchedTo >= 0 {
 			continue
 		}
-		for j := i + 1; j < len(rows); j++ {
+		for _, j := range alike[at(rows[i])] {
 			o := rows[j]
-			if o.transfer && o.matchedTo < 0 && o.kind != rows[i].kind && o.amount == rows[i].amount &&
-				o.account != rows[i].account && o.when.Equal(rows[i].when) {
+			if j > i && o.matchedTo < 0 && o.kind != rows[i].kind && o.account != rows[i].account {
 				rows[i].matchedTo, rows[j].matchedTo = j, i
 				break
 			}

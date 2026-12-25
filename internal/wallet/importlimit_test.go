@@ -59,4 +59,10 @@ func TestImportSizeLimit(t *testing.T) {
 			t.Errorf("%d bytes: %v", size, err)
 		}
 	}
+	if err := checkImportSize([]byte(strings.Repeat("a\n", maxImportLines))); err != nil {
+		t.Errorf("as many lines as fit: %v", err)
+	}
+	if err := checkImportSize([]byte(strings.Repeat("a\n", maxImportLines+1))); err == nil {
+		t.Error("too many lines: accepted")
+	}
 }

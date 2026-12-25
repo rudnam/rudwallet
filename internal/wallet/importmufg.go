@@ -600,46 +600,42 @@ func (m *mufgMatcher) status(out *MUFGRow, r mufgRow, rec mufgRecord, bank int64
 		}
 	}
 	out.Status = "new"
-	q := `SELECT id, account_id FROM transactions
+	q := `SELECT id FROM transactions
 		WHERE user_id = $1 AND kind = $2 AND amount = $3
-		  AND occurred_at >= $4 AND occurred_at < $8
-		  AND (import_key IS NULL OR import_key NOT LIKE $5 || '%')
-		  AND NOT (id IN (SELECT value FROM json_each($6)))`
-	args := []any{m.userID, rec.kind, r.out + r.in, r.day.Add(-24 * time.Hour), m.prefix, m.takenArray(), r.at,
-		r.day.Add(48 * time.Hour)}
+		  AND occurred_at >= $4 AND occurred_at < $6
+		  AND (import_key IS NULL OR import_key NOT LIKE $5 || '%')`
+	args := []any{m.userID, rec.kind, r.out + r.in, r.day.Add(-24 * time.Hour), m.prefix,
+		r.day.Add(48 * time.Hour), r.at}
 	switch {
 	case rec.kind != "transfer":
 		if bank == 0 {
 			return nil
 		}
-		q += ` AND account_id = $9`
+		q += ` AND account_id = $8`
 		args = append(args, bank)
 	case other == nil:
 		return nil
 	case r.out > 0:
-		q += ` AND to_account_id = $9`
+		q += ` AND to_account_id = $8`
 		args = append(args, *other)
 	default:
-		q += ` AND account_id = $9`
+		q += ` AND account_id = $8`
 		args = append(args, *other)
 	}
-	q += ` ORDER BY abs(julianday(occurred_at) - julianday($7)), id LIMIT 1`
-	var id, acct int64
-	err := m.tx.QueryRowContext(m.ctx, q, args...).Scan(&id, &acct)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+	q += ` ORDER BY abs(julianday(occurred_at) - julianday($7)), id`
+	id, ok, err := m.find(q, args...)
+	if err != nil || !ok {
 		return err
 	}
-	m.take(id)
 	out.Status, out.MatchedID = "matched", &id
+	side := "account_id"
 	if r.in > 0 && rec.kind == "transfer" {
-		// The bank's side of an incoming transfer is where it goes.
-		if err := m.tx.QueryRowContext(m.ctx,
-			`SELECT to_account_id FROM transactions WHERE user_id = $1 AND id = $2`, m.userID, id).Scan(&acct); err != nil {
-			return err
-		}
+		side = "to_account_id" // the bank's side of an incoming transfer is where it goes
+	}
+	var acct int64
+	if err := m.tx.QueryRowContext(m.ctx,
+		`SELECT `+side+` FROM transactions WHERE user_id = $1 AND id = $2`, m.userID, id).Scan(&acct); err != nil {
+		return err
 	}
 	out.MatchedAccountID = &acct
 	return nil

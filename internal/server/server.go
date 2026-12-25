@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"io/fs"
+	"log/slog"
 	"mime"
 	"net/http"
 	"path"
@@ -34,6 +35,27 @@ func init() {
 type App struct {
 	http.Handler
 	accounts *account.Handler
+	cleanUp  []func(context.Context) error
+}
+
+// CleanUp deletes what is only kept for a while (expired demos, the trash,
+// the text of notifications that weren't payments), now and then every hour,
+// until ctx ends: it goes on time, whether or not anyone uses the app.
+func (a *App) CleanUp(ctx context.Context) {
+	hourly := time.NewTicker(time.Hour)
+	defer hourly.Stop()
+	for {
+		for _, f := range a.cleanUp {
+			if err := f(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("clean up", "err", err)
+			}
+		}
+		select {
+		case <-hourly.C:
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // Wait blocks until the work requests left running in the background (such
@@ -73,6 +95,7 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	if cfg.Demo {
 		demoFiller = demo.Filler(walletStore)
 	}
+	accountStore := account.NewStore(conn)
 	accounts := account.NewHandler(account.Config{
 		SecureCookies:     cfg.SecureCookies,
 		TrustProxy:        cfg.TrustProxy,
@@ -83,7 +106,7 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 		PublicOrigin:      cfg.PublicOrigin,
 		AppScheme:         cfg.AndroidPackage,
 		Demo:              demoFiller,
-	}, account.NewStore(conn))
+	}, accountStore)
 	accounts.Register(mux)
 	wallet.NewHandler(walletStore).Register(mux, accounts.RequireUser)
 	legacy(mux, accounts.RequireUser)
@@ -100,7 +123,11 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	}))
 	mux.Handle("/", webApp(static))
 
-	return &App{accounts: accounts, Handler: httpx.Chain(mux,
+	return &App{accounts: accounts, cleanUp: []func(context.Context) error{
+		accountStore.DeleteExpiredDemos,
+		walletStore.EmptyTrash,
+		func(ctx context.Context) error { return notifyStore.ForgetUnread(ctx, time.Now()) },
+	}, Handler: httpx.Chain(mux,
 		httpx.LogRequests,
 		httpx.Recover,
 		httpx.SecurityHeaders,

@@ -326,6 +326,13 @@ func (s *Store) setUp(ctx context.Context, userID int64) error {
 // or "ja"), in currency (empty for the table's default), for when the app
 // opens the wallet for the first time, or a demo starts.
 func (s *Store) SetUp(ctx context.Context, userID int64, lang, currency string) error {
+	// Read first: a write transaction would wait for any other to end, on
+	// every page the app opens.
+	var done bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM user_settings WHERE user_id = $1)`, userID).Scan(&done); err != nil || done {
+		return err
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -337,7 +344,7 @@ func (s *Store) SetUp(ctx context.Context, userID int64, lang, currency string) 
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return nil // already set up
+		return nil // set up by another request meanwhile
 	}
 	ids := map[string]int64{} // by English name
 	for _, c := range defaultCategories {
