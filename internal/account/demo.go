@@ -5,7 +5,8 @@ package account
 // so they can see the app in use without making an account. It has no
 // password, so nobody can sign in to it again; its session ends after
 // Config.DemoTTL, and expired demos are deleted, with everything in them,
-// whenever a new one starts or the visitor ends theirs. Demos can't reach
+// every hour (server.App.CleanUp), whenever a new one starts, or when the
+// visitor ends theirs. Demos can't reach
 // outside the app: features that would (access tokens) refuse them through
 // NotInDemo.
 
@@ -50,7 +51,7 @@ func (h *Handler) startDemo(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || in.TZ == "" {
 		zone = time.UTC
 	}
-	if err := h.store.deleteExpiredDemos(r.Context()); err != nil {
+	if err := h.store.DeleteExpiredDemos(r.Context()); err != nil {
 		slog.WarnContext(r.Context(), "delete expired demos", "err", err) // housekeeping; carry on
 	}
 	random := make([]byte, 8)
@@ -82,8 +83,8 @@ func (s *Store) createDemoUser(ctx context.Context, email string, expires time.T
 	})
 }
 
-// deleteExpiredDemos deletes demo accounts whose time is up, and through ON
+// DeleteExpiredDemos deletes demo accounts whose time is up, and through ON
 // DELETE CASCADE everything in them.
-func (s *Store) deleteExpiredDemos(ctx context.Context) error {
+func (s *Store) DeleteExpiredDemos(ctx context.Context) error {
 	return s.q.DeleteExpiredDemos(ctx, nullTime(db.Now()))
 }

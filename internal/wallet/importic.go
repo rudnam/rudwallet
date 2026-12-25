@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -496,9 +495,9 @@ func (m *icMatcher) status(out *ICRow, r icRow, rec icRecord, card int64) error 
 		if _, ok, err := m.find(
 			`SELECT id FROM transactions
 			 WHERE user_id = $1 AND kind = 'transfer' AND amount = $2 AND to_account_id = $3 AND occurred_at = $4
-			   AND import_key LIKE $5 || '%' AND NOT (id IN (SELECT value FROM json_each($6)))
-			 ORDER BY id LIMIT 1`,
-			m.userID, rec.amount, card, r.when, m.prefix, m.takenArray()); err != nil || ok {
+			   AND import_key LIKE $5 || '%'
+			 ORDER BY id`,
+			m.userID, rec.amount, card, r.when, m.prefix); err != nil || ok {
 			if ok {
 				out.Status = "imported"
 			}
@@ -513,23 +512,17 @@ func (m *icMatcher) status(out *ICRow, r icRow, rec icRecord, card int64) error 
 	if rec.kind == "transfer" {
 		side = "to_account_id"
 	}
-	var id int64
-	err := m.tx.QueryRowContext(m.ctx,
+	id, ok, err := m.find(
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND `+side+` = $4
-		   AND occurred_at >= $7 AND occurred_at <= $8
+		   AND occurred_at >= $6 AND occurred_at <= $7
 		   AND (import_key IS NULL OR import_key NOT LIKE 'ic:%')
-		   AND NOT (id IN (SELECT value FROM json_each($6)))
-		 ORDER BY abs(julianday(occurred_at) - julianday($5)), id LIMIT 1`,
-		m.userID, rec.kind, rec.amount, card, r.when, m.takenArray(),
-		r.when.Add(-24*time.Hour), r.when.Add(24*time.Hour)).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+		 ORDER BY abs(julianday(occurred_at) - julianday($5)), id`,
+		m.userID, rec.kind, rec.amount, card, r.when,
+		r.when.Add(-24*time.Hour), r.when.Add(24*time.Hour))
+	if err != nil || !ok {
 		return err
 	}
-	m.take(id)
 	out.Status, out.MatchedID = "matched", &id
 	return nil
 }

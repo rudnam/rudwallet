@@ -498,10 +498,9 @@ func (s *Store) importVpass(ctx context.Context, userID int64, data []byte, acco
 				`SELECT id FROM transactions
 				 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND to_account_id IS NULL
 				   AND source = 'notification' AND source_label = $4
-				   AND occurred_at >= $7 AND occurred_at <= $8
-				   AND NOT (id IN (SELECT value FROM json_each($6)))
-				 ORDER BY abs(julianday(occurred_at) - julianday($5)), id LIMIT 1`,
-				userID, t.Kind, t.Amount, vpassNotifySource(r.card), t.OccurredAt, run.takenArray(),
+				   AND occurred_at >= $6 AND occurred_at <= $7
+				 ORDER BY abs(julianday(occurred_at) - julianday($5)), id`,
+				userID, t.Kind, t.Amount, vpassNotifySource(r.card), t.OccurredAt,
 				t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour)); err != nil {
 				return res, err
 			} else if ok {

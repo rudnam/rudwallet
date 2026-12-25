@@ -176,17 +176,17 @@ func (s *Store) finish(ctx context.Context, userID int64, n Notification) (Notif
 // messaging app) may send things that aren't payments at all.
 const keepUnread = 3 * 24 * time.Hour
 
-// forgetUnread blanks the text of the user's notifications from apps they
+// ForgetUnread blanks the text of every user's notifications from apps they
 // picked that weren't read as payments, once kept keepUnread.
-func (s *Store) forgetUnread(ctx context.Context, userID int64, now time.Time) error {
+func (s *Store) ForgetUnread(ctx context.Context, now time.Time) error {
 	builtIn := make([]string, 0, len(apps))
 	for pkg := range apps {
 		builtIn = append(builtIn, pkg)
 	}
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE payment_notifications SET title = '', body = ''
-		 WHERE user_id = $1 AND status = 'ignored' AND package NOT IN (SELECT value FROM json_each($2)) AND created_at < $3 AND (title <> '' OR body <> '')`,
-		userID, db.JSONList(builtIn), now.Add(-keepUnread))
+		 WHERE status = 'ignored' AND package NOT IN (SELECT value FROM json_each($1)) AND created_at < $2 AND (title <> '' OR body <> '')`,
+		db.JSONList(builtIn), now.UTC().Add(-keepUnread))
 	return err
 }
 
@@ -386,9 +386,6 @@ func (h *Handler) receive(w http.ResponseWriter, r *http.Request) error {
 	}
 	// The phone is online and sending: a good moment to try again any that an error left unfinished.
 	h.service.RetryStuck(r.Context(), userID, time.Now())
-	if err := h.store.forgetUnread(r.Context(), userID, time.Now()); err != nil {
-		slog.Error("payment notifications: forgetting unread ones", "user_id", userID, "err", err)
-	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil
 }

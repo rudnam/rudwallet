@@ -3,7 +3,6 @@ package wallet
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"time"
 
 	"github.com/rudnam/wallet-app/internal/db"
@@ -33,14 +32,11 @@ type importDedup struct {
 	userID int64
 	prefix string // the source's import_key prefix, e.g. "pp:"
 	keys   map[string]int64
-	taken  []int64 // never nil: pq sends a nil slice as NULL, which matches nothing
+	taken  map[int64]bool
 }
 
 func newImportDedup(ctx context.Context, tx *sql.Tx, userID int64, prefix string, keys []string) (*importDedup, error) {
-	d := &importDedup{ctx: ctx, tx: tx, userID: userID, prefix: prefix, keys: map[string]int64{}, taken: []int64{}}
-	if keys == nil {
-		keys = []string{}
-	}
+	d := &importDedup{ctx: ctx, tx: tx, userID: userID, prefix: prefix, keys: map[string]int64{}, taken: map[int64]bool{}}
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, import_key FROM transactions WHERE user_id = $1 AND import_key IN (SELECT value FROM json_each($2))`,
 		userID, db.JSONList(keys))
@@ -55,7 +51,7 @@ func newImportDedup(ctx context.Context, tx *sql.Tx, userID int64, prefix string
 			return nil, err
 		}
 		d.keys[key] = id
-		d.taken = append(d.taken, id)
+		d.take(id)
 	}
 	return d, rows.Err()
 }
@@ -78,9 +74,8 @@ func (d *importDedup) sameRow(t Transaction) (int64, bool, error) {
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND account_id = $4
 		   AND to_account_id IS NOT DISTINCT FROM $5 AND occurred_at = $6
 		   AND import_key LIKE $7 || '%'
-		   AND NOT (id IN (SELECT value FROM json_each($8)))
-		 ORDER BY id LIMIT 1`,
-		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, d.prefix, db.JSONList(d.taken))
+		 ORDER BY id`,
+		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, d.prefix)
 }
 
 // recorded finds a record made another way (not by this source's imports)
@@ -94,11 +89,10 @@ func (d *importDedup) recorded(t Transaction, window time.Duration) (int64, bool
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND account_id = $4
 		   AND to_account_id IS NOT DISTINCT FROM $5
-		   AND occurred_at >= $7 AND occurred_at <= $10
+		   AND occurred_at >= $7 AND occurred_at <= $9
 		   AND (import_key IS NULL OR import_key NOT LIKE $8 || '%')
-		   AND NOT (id IN (SELECT value FROM json_each($9)))
-		 ORDER BY abs(julianday(occurred_at) - julianday($6)), id LIMIT 1`,
-		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, t.OccurredAt.Add(-window), d.prefix, db.JSONList(d.taken),
+		 ORDER BY abs(julianday(occurred_at) - julianday($6)), id`,
+		d.userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.OccurredAt, t.OccurredAt.Add(-window), d.prefix,
 		t.OccurredAt.Add(window))
 }
 
@@ -137,11 +131,10 @@ func (d *importDedup) recordedNear(t Transaction, window time.Duration, slack fl
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND account_id = $3 AND to_account_id IS NULL
 		   AND amount >= $4 - $5 AND amount <= $4 + $5
-		   AND occurred_at >= $7 AND occurred_at <= $10
+		   AND occurred_at >= $7 AND occurred_at <= $9
 		   AND (import_key IS NULL OR import_key NOT LIKE $8 || '%')
-		   AND NOT (id IN (SELECT value FROM json_each($9)))
-		 ORDER BY abs(julianday(occurred_at) - julianday($6)), abs(amount - $4), id LIMIT 1`,
-		d.userID, t.Kind, t.AccountID, t.Amount, diff, t.OccurredAt, t.OccurredAt.Add(-window), d.prefix, db.JSONList(d.taken),
+		 ORDER BY abs(julianday(occurred_at) - julianday($6)), abs(amount - $4), id`,
+		d.userID, t.Kind, t.AccountID, t.Amount, diff, t.OccurredAt, t.OccurredAt.Add(-window), d.prefix,
 		t.OccurredAt.Add(window))
 }
 
@@ -165,10 +158,9 @@ func (d *importDedup) notified(t Transaction, total int64, window time.Duration)
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND to_account_id IS NULL AND source = 'notification'
 		   AND (amount = $3 OR amount = $4)
-		   AND occurred_at >= $6 AND occurred_at <= $8
-		   AND NOT (id IN (SELECT value FROM json_each($7)))
-		 ORDER BY abs(julianday(occurred_at) - julianday($5)), (amount = $3) DESC, id LIMIT 1`,
-		d.userID, t.Kind, t.Amount, total, t.OccurredAt, t.OccurredAt.Add(-window), db.JSONList(d.taken), t.OccurredAt.Add(window))
+		   AND occurred_at >= $6 AND occurred_at <= $7
+		 ORDER BY abs(julianday(occurred_at) - julianday($5)), (amount = $3) DESC, id`,
+		d.userID, t.Kind, t.Amount, total, t.OccurredAt, t.OccurredAt.Add(-window), t.OccurredAt.Add(window))
 }
 
 // correctNotified puts a notification's record found by notified in the
@@ -190,22 +182,27 @@ func (d *importDedup) correctNotified(id int64, t Transaction) error {
 	return err
 }
 
-// find runs a query for one record's id and takes it.
+// find runs a query for records' ids, the best match first, and takes the
+// first not taken yet. The query doesn't leave the taken ones out itself:
+// sending it a growing list with every row made a long import very slow.
 func (d *importDedup) find(q string, args ...any) (int64, bool, error) {
-	var id int64
-	err := d.tx.QueryRowContext(d.ctx, q, args...).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
-	}
+	rows, err := d.tx.QueryContext(d.ctx, q, args...)
 	if err != nil {
 		return 0, false, err
 	}
-	d.take(id)
-	return id, true, nil
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return 0, false, err
+		}
+		if !d.taken[id] {
+			d.take(id)
+			return id, true, nil
+		}
+	}
+	return 0, false, rows.Err()
 }
 
 // take marks a record as matched to a row, or added by the import.
-func (d *importDedup) take(id int64) { d.taken = append(d.taken, id) }
-
-// takenArray is the taken records, for an importer's own query.
-func (d *importDedup) takenArray() any { return db.JSONList(d.taken) }
+func (d *importDedup) take(id int64) { d.taken[id] = true }
