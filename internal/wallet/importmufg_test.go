@@ -249,3 +249,21 @@ func TestClassifyMUFGCardCompany(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatMinor(t *testing.T) {
+	for _, c := range []struct {
+		amount   int64
+		currency string
+		want     string
+	}{
+		{1250, "USD", "12.50"}, {-1250, "USD", "-12.50"}, {-50, "USD", "-0.50"}, {-1250, "JPY", "-1250"}, {-1005, "BHD", "-1.005"}, {0, "USD", "0.00"},
+	} {
+		got := FormatMinor(c.amount, c.currency)
+		if got != c.want {
+			t.Errorf("FormatMinor(%d, %s) = %q, want %q", c.amount, c.currency, got, c.want)
+		}
+		if back, ok := ParseMinor(got, c.currency); !ok || back != c.amount {
+			t.Errorf("ParseMinor(%q) = %d, %v; want %d", got, back, ok, c.amount)
+		}
+	}
+}

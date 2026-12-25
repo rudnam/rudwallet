@@ -736,9 +736,13 @@ func FormatMinor(amount int64, currency string) string {
 	if exp == 0 {
 		return fmt.Sprint(amount)
 	}
+	sign := ""
+	if amount < 0 {
+		sign, amount = "-", -amount
+	}
 	div := int64(1)
 	for range exp {
 		div *= 10
 	}
-	return fmt.Sprintf("%d.%0*d", amount/div, exp, amount%div)
+	return fmt.Sprintf("%s%d.%0*d", sign, amount/div, exp, amount%div)
 }

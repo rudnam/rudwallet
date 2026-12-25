@@ -119,6 +119,12 @@ func TestImportICCard(t *testing.T) {
 		t.Errorf("a shop payment keeps its time: %+v", r)
 	}
 
+	// What the import remembers isn't among the shops and cards payments taught.
+	var rules wallet.Rules
+	if c.do("GET", "/api/rules", nil, &rules); len(rules.Payees) != 0 || len(rules.Cards) != 0 {
+		t.Errorf("rules after an import: %+v", rules)
+	}
+
 	// Another user can't import into this account.
 	if code := other.do("POST", "/api/import/ic-card", map[string]any{"idm": icIDm, "history": history,
 		"accounts": []map[string]any{{"name": wallet.ICCard, "account_id": card}}}, nil); code != 404 {
