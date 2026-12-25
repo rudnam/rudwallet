@@ -502,7 +502,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
 function AskDeleteAccount({ account, onClose, onArchive, onDelete }: { account: Account; onClose: () => void; onArchive: () => void; onDelete: () => void }) {
   return (
     <Dialog title={t('Delete “{name}”?', { name: account.name })} onClose={onClose}>
-      <div className="stack">
+      <div className="stack ask-delete">
         <p>
           {t(
             'Every record in it goes too, and so do transfers to and from it, which changes the balance of the accounts on their other side. This can’t be undone.',

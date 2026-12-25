@@ -218,7 +218,7 @@ test('a comma can be the decimal mark', async ({ page }) => {
     await page.getByRole('button', { name: 'Add account' }).click();
     const acct = page.getByRole('dialog', { name: 'New account' });
     await acct.getByRole('radio', { name: 'Cash' }).check();
-    await acct.getByLabel('Name').fill(name);
+    await acct.getByLabel('Name', { exact: true }).fill(name);
     await acct.getByLabel('Balance today (EUR)').fill(typed);
     await acct.getByRole('button', { name: 'Add account' }).click();
     await expect(acct).toBeHidden();

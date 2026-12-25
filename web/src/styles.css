@@ -120,6 +120,7 @@ code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
 .stack { display: flex; flex-direction: column; gap: var(--space); }
 .stack.loose { gap: calc(var(--space) * 1.5); }
 .stack.tight { gap: 6px; }
+.ask-delete p { margin: 0; }
 .row { display: flex; align-items: center; gap: 12px; }
 .row.end { justify-content: flex-end; }
 .row.wrap { flex-wrap: wrap; }
