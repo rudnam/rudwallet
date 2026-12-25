@@ -25,13 +25,39 @@ const (
 	maxClientID = 64
 	// maxAmount keeps sums far from overflowing (a trillion yen).
 	maxAmount = 1_000_000_000_000
-	// maxImport is the largest CSV accepted; years of records are a few MB.
-	maxImport = 20 << 20
+	// maxImport is the largest CSV accepted, some 20,000 records. Reading one
+	// takes many times its size in memory, which the server has little of
+	// (deploy/aws.yml), so files are also read one at a time.
+	maxImport = 2 << 20
+	// importWait is how long an import waits for the one before it.
+	importWait = 10 * time.Second
 )
 
-type Handler struct{ store *Store }
+type Handler struct {
+	store *Store
+	// importing holds a place for the one file being imported or previewed.
+	importing chan struct{}
+}
 
-func NewHandler(st *Store) *Handler { return &Handler{store: st} }
+func NewHandler(st *Store) *Handler { return &Handler{store: st, importing: make(chan struct{}, 1)} }
+
+// oneAtATime runs a file's import, or its preview, once no other is
+// running, from before the file is read into memory until it's answered.
+func (h *Handler) oneAtATime(fn httpx.HandlerFunc) httpx.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		wait := time.NewTimer(importWait)
+		defer wait.Stop()
+		select {
+		case h.importing <- struct{}{}:
+			defer func() { <-h.importing }()
+			return fn(w, r)
+		case <-wait.C:
+			return httpx.Errorf(http.StatusServiceUnavailable, "another file is being imported; try again in a moment")
+		case <-r.Context().Done():
+			return r.Context().Err()
+		}
+	}
+}
 
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
 	route := func(pattern string, fn httpx.HandlerFunc) { mux.Handle(pattern, requireUser(fn)) }
@@ -74,13 +100,13 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("PUT /api/budgets/{id}", h.updateBudget)
 	route("DELETE /api/budgets/{id}", h.deleteBudget)
 
-	route("POST /api/import/budgetbakers", h.importBudgetBakers)
-	route("POST /api/import/paypay", h.importPayPay)
-	route("POST /api/import/mufg", h.importStatement(statementMUFG))
-	route("POST /api/import/paypaybank", h.importStatement(statementPayPayBank))
+	route("POST /api/import/budgetbakers", h.oneAtATime(h.importBudgetBakers))
+	route("POST /api/import/paypay", h.oneAtATime(h.importPayPay))
+	route("POST /api/import/mufg", h.oneAtATime(h.importStatement(statementMUFG)))
+	route("POST /api/import/paypaybank", h.oneAtATime(h.importStatement(statementPayPayBank)))
 	route("POST /api/import/ic-card", h.importICCard)
-	route("POST /api/import/vpass", h.importVpass)
-	route("POST /api/import/bank", h.importBank)
+	route("POST /api/import/vpass", h.oneAtATime(h.importVpass))
+	route("POST /api/import/bank", h.oneAtATime(h.importBank))
 	route("GET /api/imports", h.listImports)
 	route("POST /api/imports/{id}/undo", h.undoImport)
 }
