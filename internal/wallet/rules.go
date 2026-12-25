@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -15,9 +16,13 @@ import (
 
 // What the app has learned from confirmed payments, shown so the user can
 // check and correct it: each shop's category (payee_rules) and each card's
-// account (source_rules). The imports' own choices (payPayRulePrefix,
-// mufgRulePrefix, payPayBankRulePrefix, bbRulePrefix, vpassRulePrefix) belong to the imports and
-// are left out.
+// account (source_rules). The imports' own choices (importRulePrefixes)
+// belong to the imports and are left out.
+
+// importRulePrefixes start the rules the imports keep for themselves.
+var importRulePrefixes = []string{
+	payPayRulePrefix, mufgRulePrefix, payPayBankRulePrefix, bbRulePrefix, vpassRulePrefix, icRulePrefix, bankRulePrefix,
+}
 
 // PayeeRule gives records from a shop a category.
 type PayeeRule struct {
@@ -47,8 +52,7 @@ type Rules struct {
 func (s *Store) Rules(ctx context.Context, userID int64) (Rules, error) {
 	out := Rules{Payees: []PayeeRule{}, Cards: []CardRule{}}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT payee_key, category_id FROM payee_rules WHERE user_id = $1 AND payee_key NOT LIKE $2 || '%' AND payee_key NOT LIKE $3 || '%'`,
-		userID, mufgRulePrefix, payPayBankRulePrefix)
+		`SELECT payee_key, category_id FROM payee_rules WHERE user_id = $1`, userID)
 	if err != nil {
 		return out, err
 	}
@@ -58,6 +62,9 @@ func (s *Store) Rules(ctx context.Context, userID int64) (Rules, error) {
 		if err := rows.Scan(&r.Key, &r.CategoryID); err != nil {
 			rows.Close()
 			return out, err
+		}
+		if importRule(r.Key) {
+			continue
 		}
 		r.Payee = r.Key
 		byKey[r.Key] = len(out.Payees)
@@ -109,10 +116,9 @@ func (s *Store) Rules(ctx context.Context, userID int64) (Rules, error) {
 	rows, err = s.db.QueryContext(ctx,
 		`SELECT r.source, r.account_id,
 			(SELECT count(*) FROM transactions t WHERE t.user_id = r.user_id AND t.source_label = r.source)
-		 FROM source_rules r WHERE r.user_id = $1 AND r.source NOT LIKE $2 || '%' AND r.source NOT LIKE $3 || '%'
-		   AND r.source NOT LIKE $4 || '%' AND r.source NOT LIKE $5 || '%' AND r.source NOT LIKE $6 || '%'
+		 FROM source_rules r WHERE r.user_id = $1
 		 ORDER BY r.source`,
-		userID, payPayRulePrefix, mufgRulePrefix, bbRulePrefix, vpassRulePrefix, payPayBankRulePrefix)
+		userID)
 	if err != nil {
 		return out, err
 	}
@@ -122,7 +128,9 @@ func (s *Store) Rules(ctx context.Context, userID int64) (Rules, error) {
 		if err := rows.Scan(&c.Source, &c.AccountID, &c.Records); err != nil {
 			return out, err
 		}
-		out.Cards = append(out.Cards, c)
+		if !importRule(c.Source) {
+			out.Cards = append(out.Cards, c)
+		}
 	}
 	return out, rows.Err()
 }
@@ -192,10 +200,9 @@ func (s *Store) DeleteCardRule(ctx context.Context, userID int64, source string)
 		`DELETE FROM source_rules WHERE user_id = $1 AND source = $2`, userID, source))
 }
 
-// importRule is a source_rules entry an import keeps for itself.
-func importRule(source string) bool {
-	return strings.HasPrefix(source, payPayRulePrefix) || strings.HasPrefix(source, mufgRulePrefix) || strings.HasPrefix(source, payPayBankRulePrefix) ||
-		strings.HasPrefix(source, bbRulePrefix) || strings.HasPrefix(source, vpassRulePrefix)
+// importRule is a rule an import keeps for itself.
+func importRule(key string) bool {
+	return slices.ContainsFunc(importRulePrefixes, func(p string) bool { return strings.HasPrefix(key, p) })
 }
 
 // learnIfNew remembers a confirmed record's shop and card, but only where
