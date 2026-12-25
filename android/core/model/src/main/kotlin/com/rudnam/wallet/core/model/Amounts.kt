@@ -6,10 +6,15 @@ import java.text.Normalizer
 /**
  * What the user typed ("26,450", "12.50", full-width "２６４５０円") in
  * minor units of a currency with [exponent] decimal places, or null if it
- * isn't an amount (or has more decimals than the currency).
+ * isn't an amount (or has more decimals than the currency). In a currency
+ * with decimals, a comma before the last one or two digits is the decimal
+ * mark, as much of the world types it ("12,50", "1.234,5"); before three, it
+ * marks thousands ("1,250"). As parseAmount in the website's money.ts.
  */
 fun parseAmount(text: String, exponent: Int): Long? {
-    val cleaned = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(Regex("[,\\s¥$€£円]"), "")
+    var cleaned = Normalizer.normalize(text, Normalizer.Form.NFKC).replace(Regex("[\\s¥$€£円]"), "")
+    if (exponent > 0 && Regex("^(\\d+|\\d{1,3}(\\.\\d{3})+),\\d{1,2}$").matches(cleaned)) cleaned = cleaned.replace(".", "").replace(',', '.')
+    cleaned = cleaned.replace(",", "")
     if (!Regex("^\\d+(\\.\\d+)?$").matches(cleaned)) return null
     val value = cleaned.toBigDecimal()
     if (value.scale() > exponent) return null

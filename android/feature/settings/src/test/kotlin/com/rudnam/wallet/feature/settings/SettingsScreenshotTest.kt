@@ -1,6 +1,7 @@
 package com.rudnam.wallet.feature.settings
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -63,6 +64,7 @@ class SettingsScreenshotTest {
         override fun save(defaultName: String, defaultColor: String) {}
         override fun askDelete(asking: Boolean) {}
         override fun delete() {}
+        override fun archive() {}
         override fun close() {}
     }
     private val categories = object : CategoriesActions {
@@ -159,6 +161,18 @@ class SettingsScreenshotTest {
     @Test
     fun newAccount() = shot("account-new") {
         AccountsScreen(SampleWallet.wallet, AccountEditor(null, AccountKind.EMoney, "", "", "", false), accounts, navigation)
+    }
+
+    @Test
+    fun deleteAccount() = deleteAccountShot("account-delete", "PayPay Card")
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun deleteAccountJapanese() = deleteAccountShot("account-delete-ja", "PayPayカード")
+
+    private fun deleteAccountShot(name: String, account: String) {
+        compose.setContent { WalletTheme { DeleteAccountDialog(account, archived = false, onArchive = {}, onDelete = {}, onCancel = {}) } }
+        compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/settings-$name.png")
     }
 
     @Test

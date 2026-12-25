@@ -86,6 +86,8 @@ object ServerText {
         "choose a period of 20 years or less" to "期間は20年以内にしてください",
         "choose 1 to {max} records" to "記録は1〜{max}件選んでください",
         "the file is over {size} MB" to "ファイルが{size}MBを超えています",
+        "the file has over {n} lines; import it in parts" to "ファイルが{n}行を超えています。分けて読み込んでください",
+        "another file is being imported; try again in a moment" to "別のファイルを読み込んでいます。少し待ってからもう一度お試しください",
         "the email is over {size} MB" to "メールが{size}MBを超えています",
         "that isn't an email. In Gmail, open the email, choose ⋮ → Show original, and copy everything" to "メールの形式ではありません。Gmailでメールを開き、⋮ → メッセージのソースを表示 を選んで全文をコピーしてください",
         "you have {n} tokens already; remove one first" to "トークンはすでに{n}個あります。先に1つ削除してください",

@@ -13,3 +13,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     testImplementation(project(":core:testing"))
 }
+
+// ServerTextTest reads the website's table, so a change to it must run the test again.
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("../web/src/locales/ja.ts")).withPathSensitivity(PathSensitivity.NONE)
+}

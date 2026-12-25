@@ -48,7 +48,10 @@
     <string name="feature_settings_balance_today_detail">Records you add from now on change it.</string>
     <string name="feature_settings_colour">Colour</string>
     <string name="feature_settings_archived_detail">Archived (hidden from the overview and new records)</string>
-    <string name="feature_settings_delete_account_question">Delete “%s” and every record in it? This can’t be undone.</string>
+    <string name="feature_settings_delete_account_question">Delete “%s”?</string>
+    <string name="feature_settings_delete_account_effect">Every record in it goes too, and so do transfers to and from it, which changes the balance of the accounts on their other side. This can’t be undone.</string>
+    <string name="feature_settings_archive_instead_detail">Archive it instead to hide it and keep its records.</string>
+    <string name="feature_settings_archive_instead">Archive instead</string>
     <string name="feature_settings_enter_balance">Enter the balance as a number, like 12000.</string>
     <string name="feature_settings_saved">Saved</string>
     <string name="feature_settings_added">Added %s</string>

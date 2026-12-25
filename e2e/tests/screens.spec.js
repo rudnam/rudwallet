@@ -244,6 +244,11 @@ for (const [name, viewport] of [
     await page.getByRole('button', { name: 'Edit account PayPay Card' }).click();
     await expect(page.getByRole('dialog', { name: 'Edit account' })).toBeVisible();
     await shot('9-edit-account');
+    await page.getByRole('dialog', { name: 'Edit account' }).getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('dialog', { name: 'Delete “PayPay Card”?' })).toBeVisible();
+    await shot('9-delete-account');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Delete “PayPay Card”?' })).toBeHidden();
     await page.keyboard.press('Escape');
 
     await page.goto('/app/#/settings?section=import');

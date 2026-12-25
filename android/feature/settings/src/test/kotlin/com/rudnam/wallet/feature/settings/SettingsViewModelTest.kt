@@ -98,6 +98,16 @@ class SettingsViewModelTest {
         vm.save("PayPay Card", "#c8463d")
         assertEquals(5L to AccountInput("PayPay Card", AccountKind.CreditCard, -46_770, "#c8463d", true), settings.accounts.last())
 
+        // Archiving instead of deleting keeps it as it was, whatever is typed.
+        val kept = SampleWallet.wallet.account(5)!!
+        vm.edit(kept)
+        vm.setName("Something else")
+        vm.askDelete(true)
+        vm.archive()
+        assertEquals(5L to AccountInput(kept.name, kept.kind, kept.initialBalance, kept.color, true), settings.accounts.last())
+        assertNull(vm.editor.value)
+        assertTrue(settings.deletedAccounts.isEmpty())
+
         vm.edit(SampleWallet.wallet.account(1)!!)
         vm.askDelete(true)
         vm.delete()

@@ -63,6 +63,8 @@ interface AccountsActions {
     fun save(defaultName: String, defaultColor: String)
     fun askDelete(asking: Boolean)
     fun delete()
+    /** Hides it rather than deleting it; anything typed in the editor isn't saved. */
+    fun archive()
     fun close()
 }
 
@@ -128,6 +130,14 @@ class AccountsViewModel @Inject constructor(
         val id = e.id ?: return
         _editor.value = e.copy(busy = true, confirmingDelete = false)
         viewModelScope.launch { finish(settings.deleteAccount(id), ChangeMessage.Deleted) }
+    }
+
+    override fun archive() {
+        val e = _editor.value ?: return
+        val account = e.id?.let { wallet.value?.account(it) } ?: return
+        val input = AccountInput(account.name, account.kind, account.initialBalance, account.color, archived = true)
+        _editor.value = e.copy(busy = true, confirmingDelete = false)
+        viewModelScope.launch { finish(settings.saveAccount(account.id, input), ChangeMessage.Saved) }
     }
 
     override fun close() {

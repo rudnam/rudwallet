@@ -177,6 +177,56 @@ test('Stats says where the month is heading, and what budgets leave per day', as
   await expect(page.locator('.balance')).not.toContainText('pace');
 });
 
+test('deleting an account says what goes with it, and offers to archive it', async ({ page }) => {
+  await signUp(page);
+  const api = page.request;
+  const cash = (await (await api.get('/api/wallet')).json()).accounts[0].id;
+  const card = await (await api.post('/api/accounts', { data: { name: 'Old card', kind: 'credit_card' } })).json();
+  await api.post('/api/transactions', {
+    data: { kind: 'transfer', amount: 3000, account_id: cash, to_account_id: card.id, occurred_at: new Date().toISOString() },
+  });
+  await page.goto('/app/#/settings?section=accounts');
+  const edit = page.getByRole('dialog', { name: 'Edit account' });
+  const ask = page.getByRole('dialog', { name: 'Delete “Old card”?' });
+  const open = page.getByRole('button', { name: 'Edit account Old card' });
+
+  // Archiving keeps its records, and the other account's balance.
+  await open.click();
+  await edit.getByRole('button', { name: 'Delete' }).click();
+  await expect(ask).toContainText('transfers to and from it');
+  await ask.getByRole('button', { name: 'Archive instead' }).click();
+  await expect(edit).toBeHidden();
+  const wallet = async () => (await (await api.get('/api/wallet')).json()).accounts;
+  expect((await wallet()).map((a) => [a.name, a.balance, a.archived])).toEqual([['Cash', -3000, false], ['Old card', 3000, true]]);
+
+  // One archived already is only deleted, or kept.
+  await open.click();
+  await edit.getByRole('button', { name: 'Delete' }).click();
+  await expect(ask.getByRole('button', { name: 'Archive instead' })).toHaveCount(0);
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toBeHidden();
+  await edit.getByRole('button', { name: 'Delete' }).click();
+  await ask.getByRole('button', { name: 'Delete' }).click();
+  await expect(edit).toBeHidden();
+  expect((await wallet()).map((a) => [a.name, a.balance])).toEqual([['Cash', 0]]);
+});
+
+test('a comma can be the decimal mark', async ({ page }) => {
+  await signUp(page, { currency: 'EUR' });
+  await page.goto('/app/#/settings?section=accounts');
+  for (const [name, typed, minor] of [['A', '12,50', 1250], ['B', '1.234,5', 123450], ['C', '1,250', 125000], ['D', '1,234.56', 123456]]) {
+    await page.getByRole('button', { name: 'Add account' }).click();
+    const acct = page.getByRole('dialog', { name: 'New account' });
+    await acct.getByRole('radio', { name: 'Cash' }).check();
+    await acct.getByLabel('Name', { exact: true }).fill(name);
+    await acct.getByLabel('Balance today (EUR)').fill(typed);
+    await acct.getByRole('button', { name: 'Add account' }).click();
+    await expect(acct).toBeHidden();
+    const { accounts } = await (await page.request.get('/api/wallet')).json();
+    expect(accounts.find((a) => a.name === name).balance, typed).toBe(minor);
+  }
+});
+
 test('the currency can change until there are records', async ({ page }) => {
   await signUp(page);
   await page.goto('/app/#/settings?section=general');
