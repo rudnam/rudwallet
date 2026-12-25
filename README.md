@@ -95,7 +95,7 @@ All settings are environment variables (read in `internal/config`).
 | `PUBLIC_ORIGIN` | empty | The site's public address, e.g. `https://app.example.com`. Accepted by the CSRF check even if a proxy changes `Host`, and named as the issuer when MCP clients sign in. |
 | `ALLOW_SIGNUP` | `true` | Set `false` to stop new accounts being created. |
 | `DEMO` | as `ALLOW_SIGNUP` | Offer "Try the demo": each visitor gets a throwaway account with six months of sample data in their language, without signing up. It has no password, can't make access tokens, and is deleted when they end it or after a day. |
-| `AUTH_RATE_LIMIT` | `10` | Sign-in and sign-up attempts per minute per client IP. |
+| `AUTH_RATE_LIMIT` | `10` | Sign-in and sign-up attempts per minute per client: an IPv4 address, or an IPv6 /64, since one connection usually has all of it. |
 | `ANDROID_PACKAGE`, `ANDROID_CERT_FINGERPRINTS` | empty | The Android app's package, which Sign in with Google in the app returns to, and its signing keys, published in `/.well-known/assetlinks.json`. See [android/README.md](android/README.md). |
 | `ANDROID_APK` | empty | Path of the Android app's APK. While the file exists, the server offers it at `/download/wallet.apk` (and in `GET /api/downloads`), where copies of the app installed from it get their updates; the introduction page links to Google Play instead. `docker-compose.yml` sets `/downloads/wallet.apk`, mounted from `downloads/`, which `./android/build.sh` fills. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Show "Continue with Google" on the sign-in page. Needs `PUBLIC_ORIGIN`. See [Sign in with Google](#sign-in-with-google). |

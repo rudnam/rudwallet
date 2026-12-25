@@ -144,3 +144,20 @@ func TestLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestClientKey(t *testing.T) {
+	for _, c := range []struct{ ip, want string }{
+		{"1.2.3.4", "1.2.3.4"},
+		{"::ffff:1.2.3.4", "1.2.3.4"},
+		{"2001:db8:1:2::9", "2001:db8:1:2::/64"},
+		{"2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"},
+		{"2001:db8:1:3::9", "2001:db8:1:3::/64"},
+		{"not an address", "not an address"},
+	} {
+		r := httptest.NewRequest("POST", "/", nil)
+		r.Header.Set("X-Forwarded-For", "6.6.6.6, "+c.ip)
+		if got := ClientKey(r, true); got != c.want {
+			t.Errorf("%s: %s, want %s", c.ip, got, c.want)
+		}
+	}
+}

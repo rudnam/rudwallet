@@ -129,7 +129,7 @@ func (h *Handler) googleSignIn(w http.ResponseWriter, r *http.Request) (reason, 
 	if len(parts) == 4 && parts[3] != "" {
 		challenge, app = appChallenge(parts[3]), true
 	}
-	if !h.limit.Allow(httpx.ClientIP(r, h.cfg.TrustProxy), h.now()) {
+	if !h.limit.Allow(httpx.ClientKey(r, h.cfg.TrustProxy), h.now()) {
 		return "busy", "", app, nil
 	}
 	if q.Get("error") == "access_denied" {

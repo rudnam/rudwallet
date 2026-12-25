@@ -67,3 +67,24 @@ func TestAuthIsRateLimited(t *testing.T) {
 		}
 	}
 }
+
+// An IPv6 connection has a whole /64 to itself, so its addresses share a limit.
+func TestAuthLimitCountsAnIPv6NetworkOnce(t *testing.T) {
+	ts := newTestServer(t, func(c *config.Config) { c.AuthRateLimit, c.TrustProxy = 2, true })
+	c := newClient(t, ts)
+	bad := []byte(`{"email":"a@example.com","password":"wrong password!"}`)
+	for _, a := range []struct {
+		ip   string
+		want int
+	}{
+		{"2001:db8:1:2::1", 401},
+		{"2001:db8:1:2::2", 401},
+		{"2001:db8:1:2:ffff::3", 429},
+		{"2001:db8:1:3::1", 401},
+		{"203.0.113.7", 401},
+	} {
+		if code := c.send("/api/login", "application/json", bad, map[string]string{"X-Forwarded-For": a.ip}, nil); code != a.want {
+			t.Errorf("from %s: %d, want %d", a.ip, code, a.want)
+		}
+	}
+}

@@ -3,6 +3,7 @@ package httpx
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,22 @@ func ClientIP(r *http.Request, trustProxy bool) string {
 		return r.RemoteAddr
 	}
 	return host
+}
+
+// ClientKey is the caller's key for a RateLimiter: its IPv4 address, or the /64
+// its IPv6 address is in. One IPv6 connection usually has a whole /64 to
+// itself, so counting single addresses would let it try without limit.
+func ClientKey(r *http.Request, trustProxy bool) string {
+	ip := ClientIP(r, trustProxy)
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr, 64).Masked().String()
 }
 
 // RateLimiter is a per-key token bucket held in memory. Each app instance
