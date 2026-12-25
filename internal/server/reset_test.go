@@ -50,6 +50,12 @@ func TestPasswordReset(t *testing.T) {
 		t.Fatalf("login: %d", code)
 	}
 
+	// And an AI assistant connected.
+	var assistant mcpToken
+	if code := ada.do("POST", "/api/mcp/tokens", map[string]string{"name": "Claude"}, &assistant); code != 201 {
+		t.Fatalf("create token: %d", code)
+	}
+
 	var opts struct{ Reset bool }
 	if newClient(t, ts).do("GET", "/api/auth/options", nil, &opts); !opts.Reset {
 		t.Error("reset not offered though the server sends email")
@@ -100,6 +106,9 @@ func TestPasswordReset(t *testing.T) {
 			t.Errorf("%s still signed in after reset: %d", name, code)
 		}
 	}
+	if code, _ := mcpCall(t, ts.URL, assistant.Token, "tools/list", nil); code != 401 {
+		t.Errorf("assistant still connected after reset: %d", code)
+	}
 	if code := newClient(t, ts).do("POST", "/api/login", map[string]string{"email": "ada@example.com", "password": password}, nil); code != 401 {
 		t.Errorf("old password: %d", code)
 	}
@@ -144,5 +153,35 @@ func TestNoPasswordResetWithoutMail(t *testing.T) {
 	}
 	if code := c.do("POST", "/api/password/forgot", map[string]string{"email": "ada@example.com"}, nil); code != 404 {
 		t.Errorf("forgot: %d, want 404", code)
+	}
+}
+
+// Codes handed out but not yet traded for a session or a token are access too.
+func TestPasswordResetRevokesCodes(t *testing.T) {
+	f := &fakeMail{}
+	ts, conn := newTestServerDB(t, withMail(f))
+	newClient(t, ts).signup("ada@example.com")
+	soon := db.Now().Add(time.Minute)
+	for _, q := range []string{
+		`INSERT INTO app_codes (code_hash, user_id, challenge, expires_at) SELECT x'01', id, x'02', $1 FROM users`,
+		`INSERT INTO mcp_clients (client_id, name, redirect_uris, created_at) VALUES ('client', 'Claude', '[]', $1)`,
+		`INSERT INTO mcp_auth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, expires_at)
+		 SELECT x'01', 'client', id, '', '', $1 FROM users`,
+	} {
+		if _, err := conn.Exec(q, soon); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := newClient(t, ts)
+	c.do("POST", "/api/password/forgot", map[string]string{"email": "ada@example.com"}, nil)
+	token := f.waitResetToken(t, "ada@example.com", 1)
+	if code := c.do("POST", "/api/password/reset", map[string]string{"token": token, "password": "a brand new password"}, nil); code != 200 {
+		t.Fatalf("reset: %d", code)
+	}
+	for _, table := range []string{"app_codes", "mcp_auth_codes"} {
+		var n int
+		if err := conn.QueryRow(`SELECT count(*) FROM ` + table).Scan(&n); err != nil || n != 0 {
+			t.Errorf("%s after reset: %d left (%v), want none", table, n, err)
+		}
 	}
 }

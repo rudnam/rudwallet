@@ -107,13 +107,13 @@ All settings are environment variables (read in `internal/config`).
 2. Add the authorized redirect URI `https://<your domain>/api/auth/google/callback`, the same origin as `PUBLIC_ORIGIN`.
 3. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and redeploy.
 
-A Google sign-in uses the account with the same email if there is one. If that account's email was never confirmed, its password stops working and its other sessions end, because whoever set the password never proved they own the address.
+A Google sign-in uses the account with the same email if there is one. If that account's email was never confirmed, its password stops working, its other sessions end and its AI assistants (MCP) are disconnected, because whoever set the password never proved they own the address.
 
 ### Confirming email addresses
 
 With the `SMTP_*` settings, new accounts get an email with a link, and the app shows a reminder until it's opened. People can keep using the app meanwhile. Signing in with Google counts as confirmed. Any SMTP provider works (Resend, Amazon SES, Postmark, or a Gmail account with an app password). The email is in Japanese for someone using the app in Japanese.
 
-The same settings turn on **Forgot your password?** on the sign-in page: it emails a link that works once, for an hour, to choose a new password, which signs out every other session.
+The same settings turn on **Forgot your password?** on the sign-in page: it emails a link that works once, for an hour, to choose a new password, which signs out every other session and disconnects AI assistants (MCP), to be connected again.
 
 ## How the code is organized
 
@@ -179,7 +179,7 @@ Queries stay in SQL that SQLite and PostgreSQL share, as far as they can, so if 
 | GET | `/api/verify-email?token=` | – | The link in a confirmation email; redirects to the app |
 | POST | `/api/verify-email` | user | `204`. Sends the confirmation email again. |
 | POST | `/api/password/forgot` | – | Body `{email}`. `204` whether or not an account uses it; if one does, a link to `/app/#/reset?token=…` is emailed (at most one a minute). `404` without the `SMTP_*` settings. Rate-limited like sign-in. |
-| POST | `/api/password/reset` | – | Body `{token, password}`, the token from that link (single use, an hour). Sets the password, confirms the email, ends every other session and signs in: returns `/api/me`'s answer, like sign-in. `400` if the link expired or was used. |
+| POST | `/api/password/reset` | – | Body `{token, password}`, the token from that link (single use, an hour). Sets the password, confirms the email, ends every other session, deletes every MCP token and signs in: returns `/api/me`'s answer, like sign-in. `400` if the link expired or was used. |
 | GET | `/api/wallet` | user | `{settings, accounts, categories, review_count, set_aside_count}` (`set_aside_count`: possible duplicates set aside, below). Creates default categories and a Cash account on first call, named in Japanese when `Accept-Language` prefers `ja`, in the currency of the country `Accept-Language` names (`en-PH` is PHP; a language spoken in one currency's country decides without one; else USD; with no header, JPY). `settings.currency_chosen` is false until the user chooses it (or adds a record): the apps ask then. |
 | PUT | `/api/settings` | user | `{currency, auto_confirm, default_account_id}`. The currency is fixed once records exist (`409`). Saving sets `currency_chosen`. |
 | POST, PUT, DELETE | `/api/accounts[/{id}]` | user | Accounts: `{name, kind, initial_balance, color, archived}` |
