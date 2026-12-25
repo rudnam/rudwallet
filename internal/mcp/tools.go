@@ -98,6 +98,11 @@ var (
 	dateArg  = func(desc string) map[string]any {
 		return map[string]any{"type": "string", "description": desc + " A date (2026-10-01, midnight UTC) or an RFC 3339 time with an offset (2026-10-01T00:00:00+09:00)."}
 	}
+	// periodArg is dateArg for a tool with a time_zone.
+	periodArg = func(desc string) map[string]any {
+		return map[string]any{"type": "string", "description": desc + " A date (2026-10-01, midnight in time_zone) or an RFC 3339 time with an offset (2026-10-01T00:00:00+09:00)."}
+	}
+	timeZoneArg  = map[string]any{"type": "string", "description": "IANA zone dates are in, e.g. Asia/Manila: give the user's. Default: UTC."}
 	kindArg      = map[string]any{"type": "string", "enum": []string{"expense", "income"}}
 	recordIDsArg = map[string]any{"type": "array", "items": map[string]any{"type": "integer"},
 		"minItems": 1, "maxItems": maxRecordIDs, "description": fmt.Sprintf("1 to %d record IDs.", maxRecordIDs)}
@@ -116,14 +121,25 @@ func recordIDs(ids []int64) ([]int64, error) {
 	return ids, nil
 }
 
-func parseTime(s, name string) (time.Time, error) {
+// zoneArg is the time_zone a tool counts days in, and reads plain dates in.
+func zoneArg(name string) (*time.Location, error) {
+	z, err := time.LoadLocation(name) // "" is UTC
+	if err != nil || name == "Local" {
+		return nil, toolErrorf("time_zone must be an IANA zone such as Asia/Manila")
+	}
+	return z, nil
+}
+
+// parseTime reads a time argument: an RFC 3339 time, or a date, which is
+// that day's midnight in zone.
+func parseTime(s, name string, zone *time.Location) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, nil
 	}
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
 		return t, nil
 	}
-	if t, err := time.Parse(time.DateOnly, s); err == nil {
+	if t, err := time.ParseInLocation(time.DateOnly, s, zone); err == nil {
 		return t, nil
 	}
 	return time.Time{}, toolErrorf("%s must be a date like 2026-10-01 or an RFC 3339 time", name)
@@ -146,8 +162,9 @@ var baseTools = []*tool{
 		Title:       "List records",
 		Description: "Records (expenses, income, transfers), newest first, optionally filtered.",
 		InputSchema: object(map[string]any{
-			"from":          dateArg("Only records at or after this time."),
-			"to":            dateArg("Only records before this time."),
+			"from":          periodArg("Only records at or after this time."),
+			"to":            periodArg("Only records before this time."),
+			"time_zone":     timeZoneArg,
 			"account_id":    map[string]any{"type": "integer"},
 			"category_id":   map[string]any{"type": "integer"},
 			"uncategorized": map[string]any{"type": "boolean", "description": "Only records without a category."},
@@ -205,9 +222,9 @@ var baseTools = []*tool{
 		Description: "Confirmed income and expenses in a period (transfers count as neither): the totals, what's left (income minus spending), " +
 			"and the totals per day. For spending per category, use spending_by_category.",
 		InputSchema: object(map[string]any{
-			"from":       dateArg("Start of the period."),
-			"to":         dateArg("End of the period (not included)."),
-			"time_zone":  map[string]any{"type": "string", "description": "IANA zone days are counted in, e.g. Asia/Manila. Default: UTC."},
+			"from":       periodArg("Start of the period."),
+			"to":         periodArg("End of the period (not included)."),
+			"time_zone":  timeZoneArg,
 			"account_id": map[string]any{"type": "integer", "description": "Only this account. Default: all."},
 		}, "from", "to"),
 		Annotations: readOnly,
@@ -396,8 +413,9 @@ var baseTools = []*tool{
 		Description: "Confirmed expenses in a period, summed by category, largest first. " +
 			"A subcategory's row names its main category; a main category's own row leaves its subcategories out.",
 		InputSchema: object(map[string]any{
-			"from": dateArg("Start of the period."),
-			"to":   dateArg("End of the period (not included)."),
+			"from":      periodArg("Start of the period."),
+			"to":        periodArg("End of the period (not included)."),
+			"time_zone": timeZoneArg,
 		}, "from", "to"),
 		Annotations: readOnly,
 		run:         spending,
@@ -545,8 +563,9 @@ type outRecord struct {
 func listRecords(c *call, args json.RawMessage) (any, error) {
 	var in struct {
 		From, To      string
-		AccountID     int64 `json:"account_id"`
-		CategoryID    int64 `json:"category_id"`
+		TimeZone      string `json:"time_zone"`
+		AccountID     int64  `json:"account_id"`
+		CategoryID    int64  `json:"category_id"`
 		Uncategorized bool
 		Query         string
 		Limit         int
@@ -554,12 +573,15 @@ func listRecords(c *call, args json.RawMessage) (any, error) {
 	if err := decode(args, &in); err != nil {
 		return nil, err
 	}
-	f := wallet.Filter{AccountID: in.AccountID, CategoryID: in.CategoryID, Uncategorized: in.Uncategorized, Query: in.Query}
-	var err error
-	if f.From, err = parseTime(in.From, "from"); err != nil {
+	zone, err := zoneArg(in.TimeZone)
+	if err != nil {
 		return nil, err
 	}
-	if f.To, err = parseTime(in.To, "to"); err != nil {
+	f := wallet.Filter{AccountID: in.AccountID, CategoryID: in.CategoryID, Uncategorized: in.Uncategorized, Query: in.Query}
+	if f.From, err = parseTime(in.From, "from", zone); err != nil {
+		return nil, err
+	}
+	if f.To, err = parseTime(in.To, "to", zone); err != nil {
 		return nil, err
 	}
 	ctx := c.r.Context()
@@ -707,7 +729,7 @@ func createRecord(c *call, args json.RawMessage) (any, error) {
 	if !ok {
 		return nil, toolErrorf("amount must be a decimal amount in %s, e.g. 1200", c.currency)
 	}
-	at, err := parseTime(in.OccurredAt, "occurred_at")
+	at, err := parseTime(in.OccurredAt, "occurred_at", time.UTC)
 	if err != nil {
 		return nil, err
 	}
@@ -792,7 +814,7 @@ func updateRecord(c *call, args json.RawMessage) (any, error) {
 		t.CategoryID = id
 	}
 	if in.OccurredAt != nil {
-		if t.OccurredAt, err = parseTime(*in.OccurredAt, "occurred_at"); err != nil {
+		if t.OccurredAt, err = parseTime(*in.OccurredAt, "occurred_at", time.UTC); err != nil {
 			return nil, err
 		}
 	}
@@ -837,11 +859,15 @@ func incomeAndSpending(c *call, args json.RawMessage) (any, error) {
 	if err := decode(args, &in); err != nil {
 		return nil, err
 	}
-	from, err := parseTime(in.From, "from")
+	zone, err := zoneArg(in.TimeZone)
 	if err != nil {
 		return nil, err
 	}
-	to, err := parseTime(in.To, "to")
+	from, err := parseTime(in.From, "from", zone)
+	if err != nil {
+		return nil, err
+	}
+	to, err := parseTime(in.To, "to", zone)
 	if err != nil {
 		return nil, err
 	}
@@ -851,14 +877,7 @@ func incomeAndSpending(c *call, args json.RawMessage) (any, error) {
 	if to.Sub(from) > 20*366*24*time.Hour {
 		return nil, toolErrorf("the period can be at most 20 years")
 	}
-	tz := "UTC"
-	if in.TimeZone != "" {
-		if _, err := time.LoadLocation(in.TimeZone); err != nil {
-			return nil, toolErrorf("time_zone must be an IANA zone such as Asia/Manila")
-		}
-		tz = in.TimeZone
-	}
-	st, err := c.h.wallet.Stats(c.r.Context(), c.userID, from, to, tz, in.AccountID)
+	st, err := c.h.wallet.Stats(c.r.Context(), c.userID, from, to, zone.String(), in.AccountID)
 	if err != nil {
 		return nil, walletErr(err, "account")
 	}
@@ -1172,15 +1191,22 @@ func updateAccount(c *call, args json.RawMessage) (any, error) {
 }
 
 func spending(c *call, args json.RawMessage) (any, error) {
-	var in struct{ From, To string }
+	var in struct {
+		From, To string
+		TimeZone string `json:"time_zone"`
+	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
 	}
-	from, err := parseTime(in.From, "from")
+	zone, err := zoneArg(in.TimeZone)
 	if err != nil {
 		return nil, err
 	}
-	to, err := parseTime(in.To, "to")
+	from, err := parseTime(in.From, "from", zone)
+	if err != nil {
+		return nil, err
+	}
+	to, err := parseTime(in.To, "to", zone)
 	if err != nil {
 		return nil, err
 	}

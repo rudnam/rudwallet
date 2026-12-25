@@ -103,6 +103,23 @@ func TestMCPRecordTools(t *testing.T) {
 	if st["spent"] != "1500" || st["income"] != "300000" || st["left"] != "298500" || len(st["days"].([]any)) != 2 {
 		t.Errorf("income and spending %v %q", st, msg)
 	}
+	// Plain dates are the time zone's: 07:30 on the 1st in Tokyo is still the
+	// 30th in UTC.
+	early, _ := call("create_record", map[string]any{"kind": "expense", "amount": "70", "account_id": cash, "occurred_at": "2026-12-01T07:30:00+09:00", "category_id": health})
+	december := map[string]any{"from": "2026-12-01", "to": "2027-01-01"}
+	for zone, want := range map[string]string{"": "0", "Asia/Tokyo": "70"} {
+		december["time_zone"] = zone
+		if st, msg := call("income_and_spending", december); st["spent"] != want {
+			t.Errorf("December in %q: spent %v %q, want %s", zone, st["spent"], msg, want)
+		}
+		if st, msg := call("spending_by_category", december); st["total"] != want {
+			t.Errorf("December by category in %q: %v %q, want %s", zone, st["total"], msg, want)
+		}
+		if st, msg := call("list_records", december); (len(st["records"].([]any)) == 1) != (want == "70") {
+			t.Errorf("December's records in %q: %v %q", zone, st["records"], msg)
+		}
+	}
+	call("delete_records", map[string]any{"record_ids": []any{early["id"]}})
 	if _, msg := call("income_and_spending", map[string]any{"from": "2026-10-01", "to": "2026-11-01", "time_zone": "Mars/Olympus"}); !strings.Contains(msg, "time_zone") {
 		t.Errorf("bad zone: %q", msg)
 	}
