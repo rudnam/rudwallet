@@ -4,8 +4,8 @@ package account
 // email a link to /app/#/reset?token=…, and the page there sets a new
 // password. The token is after the #, so browsers never send it to the
 // server or its proxies' logs. Setting the password signs out every other
-// session and confirms the email, since the link proves the person gets
-// mail there. Only offered when the server sends email.
+// session, disconnects AI assistants (MCP), and confirms the email, since
+// the link proves the person gets mail there. Only offered when the server sends email.
 
 import (
 	"context"
@@ -157,7 +157,7 @@ func (s *Store) createPasswordToken(ctx context.Context, userID int64, email str
 
 // resetPassword uses up a reset token, if it is unexpired and the account
 // still has the address it went to: it sets the password, confirms the
-// email, and ends every session.
+// email, and revokes everything else that could get in (revokeAccess).
 func (s *Store) resetPassword(ctx context.Context, tokenHash []byte, passwordHash string) (User, error) {
 	u := User{EmailVerified: true, HasPassword: true}
 	err := s.inTx(ctx, func(q *Queries) error {
@@ -170,7 +170,7 @@ func (s *Store) resetPassword(ctx context.Context, tokenHash []byte, passwordHas
 		if err := q.SetPassword(ctx, SetPasswordParams{PasswordHash: passwordHash, Now: nullTime(now), ID: u.ID}); err != nil {
 			return err
 		}
-		if err := q.DeleteUserSessions(ctx, u.ID); err != nil {
+		if err := revokeAccess(ctx, q, u.ID); err != nil {
 			return err
 		}
 		return q.DeletePasswordTokens(ctx, u.ID)
