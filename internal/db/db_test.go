@@ -57,11 +57,17 @@ func TestTimesAreStoredAsUTC(t *testing.T) {
 	defer conn.Close()
 	jst := time.Date(2026, 12, 19, 9, 30, 0, 0, time.FixedZone("JST", 9*3600))
 	var text string
-	var back NullTime
-	if err := conn.QueryRow(`SELECT $1, $1`, jst).Scan(&text, &back); err != nil {
+	var back time.Time
+	if _, err := conn.Exec(`CREATE TABLE times (at DATETIME)`); err != nil {
 		t.Fatal(err)
 	}
-	if text != "2026-12-19 00:30:00+00:00" || !back.Valid || !back.Time.Equal(jst) {
-		t.Errorf("stored %q, read back %v; want 2026-12-19 00:30:00+00:00, %v", text, back.Time, jst)
+	if _, err := conn.Exec(`INSERT INTO times VALUES ($1)`, jst); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.QueryRow(`SELECT CAST(at AS TEXT), at FROM times`).Scan(&text, &back); err != nil {
+		t.Fatal(err)
+	}
+	if text != "2026-12-19 00:30:00+00:00" || !back.Equal(jst) {
+		t.Errorf("stored %q, read back %v; want 2026-12-19 00:30:00+00:00, %v", text, back, jst)
 	}
 }

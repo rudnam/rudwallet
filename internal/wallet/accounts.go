@@ -205,7 +205,7 @@ func (s *Store) category(ctx context.Context, userID, id int64) (Category, error
 // CreateCategory adds a main category, or a subcategory when c.ParentID is
 // set (see checkParent).
 func (s *Store) CreateCategory(ctx context.Context, userID int64, c Category) (Category, error) {
-	tx, err := s.lockCategories(ctx, userID)
+	tx, err := s.lockCategories(ctx)
 	if err != nil {
 		return c, err
 	}
@@ -230,7 +230,7 @@ func (s *Store) CreateCategory(ctx context.Context, userID int64, c Category) (C
 // c.ParentID (nil: it becomes a main one). Without move it stays where it
 // is, for apps that don't know subcategories.
 func (s *Store) UpdateCategory(ctx context.Context, userID int64, c Category, move bool) (Category, error) {
-	tx, err := s.lockCategories(ctx, userID)
+	tx, err := s.lockCategories(ctx)
 	if err != nil {
 		return c, err
 	}
@@ -268,7 +268,7 @@ func (s *Store) UpdateCategory(ctx context.Context, userID int64, c Category, mo
 // nest categories two levels deep: SQLite has one writer at a time, and
 // every transaction takes the write lock as it begins (BEGIN IMMEDIATE,
 // internal/db).
-func (s *Store) lockCategories(ctx context.Context, userID int64) (*sql.Tx, error) {
+func (s *Store) lockCategories(ctx context.Context) (*sql.Tx, error) {
 	return s.db.BeginTx(ctx, nil)
 }
 

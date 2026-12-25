@@ -180,53 +180,6 @@ func In[T any](first int, vals []T) (string, []any) {
 // correctly with the dates in the database (a time.Time would not).
 func Day(t time.Time) string { return t.Format("2006-01-02") }
 
-// TimeSQL is t as an SQL literal, stored the way the driver stores times:
-// for a time in a piece of SQL shared by several queries, whose parameter
-// numbers differ. Never use it for anything but times.
-func TimeSQL(t time.Time) string {
-	return "'" + t.UTC().Format("2006-01-02 15:04:05.999999999-07:00") + "'"
-}
-
-// NullTime scans a time that may be NULL, also from a computed column (such
-// as max(created_at)), which SQLite returns as text rather than a time.
-type NullTime struct {
-	Time  time.Time
-	Valid bool
-}
-
-func (n *NullTime) Scan(v any) error {
-	switch v := v.(type) {
-	case nil:
-		*n = NullTime{}
-		return nil
-	case time.Time:
-		*n = NullTime{Time: v, Valid: true}
-		return nil
-	case string:
-		return n.parse(v)
-	case []byte:
-		return n.parse(string(v))
-	}
-	return fmt.Errorf("db.NullTime: cannot scan %T", v)
-}
-
-func (n *NullTime) parse(s string) error {
-	t, err := time.Parse("2006-01-02 15:04:05.999999999-07:00", s)
-	if err != nil {
-		return fmt.Errorf("db.NullTime: %w", err)
-	}
-	*n = NullTime{Time: t.UTC(), Valid: true}
-	return nil
-}
-
-// Ptr is the time, or nil when it's NULL.
-func (n NullTime) Ptr() *time.Time {
-	if !n.Valid {
-		return nil
-	}
-	return &n.Time
-}
-
 // JSONList passes a list to a query as one parameter, a JSON array, which
 // the query reads with json_each: `id IN (SELECT value FROM json_each($2))`.
 // An empty or nil list is [], which matches nothing (and NOT IN, everything).

@@ -105,16 +105,6 @@ func (s *Store) Stats(ctx context.Context, userID int64, from, to time.Time, tz 
 	return st, rows.Err()
 }
 
-// knownTimeZone reports whether tz is an IANA zone name (the server
-// carries the zone database: time/tzdata in cmd/server). "Local" is not one.
-func (s *Store) knownTimeZone(ctx context.Context, tz string) (bool, error) {
-	if tz == "Local" {
-		return false, nil
-	}
-	_, err := time.LoadLocation(tz)
-	return err == nil, nil
-}
-
 func (h *Handler) stats(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	from, err1 := time.Parse(time.RFC3339, q.Get("from"))
@@ -128,9 +118,7 @@ func (h *Handler) stats(w http.ResponseWriter, r *http.Request) error {
 	tz := q.Get("tz")
 	if tz == "" {
 		tz = "UTC"
-	} else if ok, err := h.store.knownTimeZone(r.Context(), tz); err != nil {
-		return err
-	} else if !ok {
+	} else if _, err := time.LoadLocation(tz); err != nil || tz == "Local" {
 		return httpx.Errorf(http.StatusBadRequest, "unknown time zone")
 	}
 	var accountID int64

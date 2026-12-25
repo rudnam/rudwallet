@@ -123,7 +123,7 @@ The code is split by **feature**: each one owns its SQL, HTTP handlers and page.
 |---|---|
 | `cmd/server/` | Entry point: loads config, connects, migrates, serves, and shuts down cleanly on `SIGTERM`. |
 | `internal/config/` | Reads and validates every setting from the environment. |
-| `internal/db/` | Opens the SQLite database, migrations (`migrations/*.sql`, embedded), shared errors, and helpers for SQL that SQLite and PostgreSQL share: `db.Now()` (timestamps are stored as UTC), `db.Day()`, `db.In()`, `db.JSONList()`/`db.ScanJSON()` and `db.NullTime` (see [Writing SQL](#writing-sql)). |
+| `internal/db/` | Opens the SQLite database, migrations (`migrations/*.sql`, embedded), shared errors, and helpers for SQL that SQLite and PostgreSQL share: `db.Now()` (timestamps are stored as UTC), `db.Day()`, `db.In()`, and `db.JSONList()`/`db.ScanJSON()` (see [Writing SQL](#writing-sql)). |
 | `internal/httpx/` | HTTP plumbing every feature shares: handlers that return errors, JSON in and out, middleware (security headers, CSRF origin check, logging, panic recovery), rate limiting. |
 | `internal/account/` | Feature: sign-up, sign-in (password or Google), sessions, email confirmation, password reset, account deletion, and the `RequireUser` middleware. |
 | `internal/mailer/` | Sends the app's own emails over SMTP. |
@@ -159,7 +159,7 @@ Follow `internal/wallet` or `internal/notify`; a feature is about five files:
 Queries stay in SQL that SQLite and PostgreSQL share, as far as they can, so if the app ever outgrows one server it moves to PostgreSQL with new migrations and a data copy, not new queries:
 
 - **Parameters are numbered**, `$1`, `$2`, in the stores, and `sqlc.arg(name)` in `queries.sql`. A list is one parameter, `IN (SELECT value FROM json_each($1))` with `db.JSONList(values)`, never `= ANY($1)`.
-- **Times come from Go.** Pass `db.Now()` (UTC) or a time computed from it, instead of `now()`, intervals or time-zone math in SQL. Every time is stored as UTC text (the driver converts), so they sort and compare correctly. A recurring payment's `start_date` is `YYYY-MM-DD` text: write it with `db.Day(t)`. A time that SQL computes (`max(at)`) comes back as text; scan it into `db.NullTime`. To find the record nearest a time, order by `abs(julianday(at) - julianday($n))`.
+- **Times come from Go.** Pass `db.Now()` (UTC) or a time computed from it, instead of `now()`, intervals or time-zone math in SQL. Every time is stored as UTC text (the driver converts), so they sort and compare correctly. A recurring payment's `start_date` is `YYYY-MM-DD` text: write it with `db.Day(t)`. To find the record nearest a time, order by `abs(julianday(at) - julianday($n))`.
 - **Lists a query filters on get their own table**, not a JSON or array column: SQLite can't index inside JSON. A record's tags are rows of `transaction_tags`, in order by `position`; read them with `withTags` and write them with `setTags` (`internal/wallet/tags.go`). JSON text (`json_each` in SQL, `db.ScanJSON` in Go) is fine for lists read whole: a deleted record's tags and ids, a recurring payment's `matches`, `mcp_clients.redirect_uris`.
 - **Text search** is `lower(x) LIKE lower($n) ESCAPE '\'`, with `%`, `_` and `\` escaped in the pattern. `lower()` is Go's `strings.ToLower` (internal/db): SQLite's own changes only A–Z.
 - **No data-modifying `WITH`, `FOR UPDATE` or `::` casts.** Use two statements in one transaction, or `RETURNING`. An updated or deleted table's alias needs `AS` (`UPDATE wallet_accounts AS a … FROM …`).
