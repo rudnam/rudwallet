@@ -138,7 +138,7 @@ func validRedirectURI(raw string) bool {
 }
 
 func (h *Handler) registerClient(w http.ResponseWriter, r *http.Request) {
-	if !h.limit.Allow(httpx.ClientIP(r, h.cfg.TrustProxy), time.Now()) {
+	if !h.limit.Allow(httpx.ClientKey(r, h.cfg.TrustProxy), time.Now()) {
 		oauthError(w, http.StatusTooManyRequests, "slow_down", "too many registrations; wait a minute and try again")
 		return
 	}

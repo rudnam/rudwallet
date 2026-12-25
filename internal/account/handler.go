@@ -29,7 +29,8 @@ type Config struct {
 	SecureCookies bool
 	TrustProxy    bool
 	AllowSignup   bool
-	// AttemptsPerMinute limits sign-in and sign-up attempts per client IP.
+	// AttemptsPerMinute limits sign-in and sign-up attempts per client: an IPv4
+	// address or an IPv6 /64.
 	AttemptsPerMinute int
 	SessionTTL        time.Duration
 	// Google, if set, turns on Sign in with Google.
@@ -164,7 +165,7 @@ func (h *Handler) meFor(u User) Me {
 
 func (h *Handler) rateLimited(fn httpx.HandlerFunc) httpx.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		if !h.limit.Allow(httpx.ClientIP(r, h.cfg.TrustProxy), h.now()) {
+		if !h.limit.Allow(httpx.ClientKey(r, h.cfg.TrustProxy), h.now()) {
 			return httpx.Errorf(http.StatusTooManyRequests, "too many attempts; wait a minute and try again")
 		}
 		return fn(w, r)
