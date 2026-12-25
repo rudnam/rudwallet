@@ -193,10 +193,9 @@ func (s *Store) ImportBatches(ctx context.Context, userID int64) ([]ImportBatch,
 // to the trash, and puts back a starting balance it changed. It returns
 // their ids, which Restore brings back (within the trash's day).
 func (s *Store) UndoImport(ctx context.Context, userID, batchID int64) ([]int64, error) {
-	var adjusted int64
+	var exists bool
 	err := s.db.QueryRowContext(ctx,
-		`SELECT adjusted_amount FROM import_batches WHERE user_id = $1 AND id = $2`,
-		userID, batchID).Scan(&adjusted)
+		`SELECT true FROM import_batches WHERE user_id = $1 AND id = $2`, userID, batchID).Scan(&exists)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, db.ErrNotFound
 	}
@@ -224,18 +223,19 @@ func (s *Store) UndoImport(ctx context.Context, userID, batchID int64) ([]int64,
 	if _, err := s.trash(ctx, userID, ids, false); err != nil {
 		return nil, err
 	}
-	// The balance is put back once, however often the import is undone
-	// and its records restored.
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
+	// The balance is put back only by the undo that marks the import undone;
+	// Restore, which clears the mark, changes it again.
 	var account sql.NullInt64
+	var adjusted int64
 	err = tx.QueryRowContext(ctx,
-		`UPDATE import_batches SET undone_at = $3, adjusted_amount = 0
-		 WHERE user_id = $1 AND id = $2 RETURNING adjusted_account_id`,
-		userID, batchID, db.Now()).Scan(&account)
+		`UPDATE import_batches SET undone_at = $3
+		 WHERE user_id = $1 AND id = $2 AND undone_at IS NULL RETURNING adjusted_account_id, adjusted_amount`,
+		userID, batchID, db.Now()).Scan(&account, &adjusted)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}

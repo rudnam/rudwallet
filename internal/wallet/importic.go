@@ -355,7 +355,7 @@ func (s *Store) PreviewICCard(ctx context.Context, userID int64, read ICCardRead
 	if p.Gap, err = icGap(ctx, tx, userID, idm, p.Rows); err != nil {
 		return p, err
 	}
-	p.Balance, err = icBalance(ctx, tx, userID, account[ICCard], rows, added)
+	p.Balance, err = icBalance(ctx, tx, userID, account[ICCard], rows, p.Rows, added)
 	return p, err
 }
 
@@ -541,10 +541,18 @@ func icGap(ctx context.Context, tx *sql.Tx, userID int64, idm string, rows []ICR
 }
 
 // icBalance compares the card's account (nil if new) with the card: its
-// balance now, plus added, what the import still adds (0 after it).
-func icBalance(ctx context.Context, tx *sql.Tx, userID int64, card *int64, rows []icRow, added int64) (ICBalance, error) {
+// balance now, plus added, what the import still adds (0 after it). The
+// records described were matched to count even if still to review, as in
+// mufgBalance.
+func icBalance(ctx context.Context, tx *sql.Tx, userID int64, card *int64, rows []icRow, described []ICRow, added int64) (ICBalance, error) {
 	b := ICBalance{AccountID: card, Card: rows[len(rows)-1].balance}
 	if card != nil {
+		var matched []int64
+		for _, r := range described {
+			if r.MatchedID != nil {
+				matched = append(matched, *r.MatchedID)
+			}
+		}
 		err := tx.QueryRowContext(ctx,
 			`SELECT a.initial_balance, a.initial_balance + COALESCE((
 				SELECT sum(CASE
@@ -553,9 +561,10 @@ func icBalance(ctx context.Context, tx *sql.Tx, userID int64, card *int64, rows 
 					WHEN t.kind = 'transfer' AND t.account_id = a.id THEN -t.amount
 					ELSE t.amount END)
 				FROM transactions t
-				WHERE t.user_id = a.user_id AND t.status = 'confirmed' AND (t.account_id = a.id OR t.to_account_id = a.id)), 0)
+				WHERE t.user_id = a.user_id AND (t.account_id = a.id OR t.to_account_id = a.id)
+				  AND (t.status = 'confirmed' OR t.id IN (SELECT value FROM json_each($3)))), 0)
 			 FROM wallet_accounts a WHERE a.user_id = $1 AND a.id = $2`,
-			userID, *card).Scan(&b.InitialBalance, &b.App)
+			userID, *card, db.JSONList(matched)).Scan(&b.InitialBalance, &b.App)
 		if err != nil {
 			return b, err
 		}
@@ -834,7 +843,7 @@ func (s *Store) ImportICCard(ctx context.Context, userID int64, read ICCardRead,
 		res.Imported++
 	}
 	card := account[ICCard]
-	if res.Balance, err = icBalance(ctx, tx, userID, &card, rows, 0); err != nil {
+	if res.Balance, err = icBalance(ctx, tx, userID, &card, rows, res.Rows, 0); err != nil {
 		return res, err
 	}
 	if adjust := res.Balance.Difference; matchBalance && adjust != 0 {
