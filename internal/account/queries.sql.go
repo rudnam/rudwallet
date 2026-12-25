@@ -245,6 +245,33 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteUserAppCodes = `-- name: DeleteUserAppCodes :exec
+DELETE FROM app_codes WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserAppCodes(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUserAppCodes, userID)
+	return err
+}
+
+const deleteUserMCPCodes = `-- name: DeleteUserMCPCodes :exec
+DELETE FROM mcp_auth_codes WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserMCPCodes(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUserMCPCodes, userID)
+	return err
+}
+
+const deleteUserMCPTokens = `-- name: DeleteUserMCPTokens :exec
+DELETE FROM mcp_tokens WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserMCPTokens(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUserMCPTokens, userID)
+	return err
+}
+
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
 DELETE FROM sessions WHERE user_id = ?1
 `

@@ -42,6 +42,20 @@ func (s *Store) inTx(ctx context.Context, fn func(q *Queries) error) error {
 	return tx.Commit()
 }
 
+// revokeAccess ends every way into the account but its password and Google:
+// sessions, the MCP connections (internal/mcp) that a session made, and the
+// one-time codes that would become either.
+func revokeAccess(ctx context.Context, q *Queries, userID int64) error {
+	for _, revoke := range []func(context.Context, int64) error{
+		q.DeleteUserSessions, q.DeleteUserAppCodes, q.DeleteUserMCPTokens, q.DeleteUserMCPCodes,
+	} {
+		if err := revoke(ctx, userID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // notFound maps "no row" to db.ErrNotFound.
 func notFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
@@ -91,8 +105,8 @@ func (s *Store) googleSubByEmail(ctx context.Context, email string) (id int64, g
 
 // linkGoogle links a Google ID to an account that has none yet, which
 // confirms its email. If the email was not confirmed before, whoever set the
-// password never proved they own the address, so the password and every
-// session are dropped: only the Google account gets in from now on.
+// password never proved they own the address, so the password is dropped and
+// everything else revoked: only the Google account gets in from now on.
 func (s *Store) linkGoogle(ctx context.Context, userID int64, googleSub string, verified bool) error {
 	return s.inTx(ctx, func(q *Queries) error {
 		n, err := q.LinkGoogle(ctx, LinkGoogleParams{
@@ -106,7 +120,7 @@ func (s *Store) linkGoogle(ctx context.Context, userID int64, googleSub string, 
 			return errOtherGoogle // linked by a concurrent sign-in
 		}
 		if !verified {
-			return q.DeleteUserSessions(ctx, userID)
+			return revokeAccess(ctx, q, userID)
 		}
 		return nil
 	})

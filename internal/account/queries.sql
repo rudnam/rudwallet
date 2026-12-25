@@ -63,6 +63,15 @@ DELETE FROM sessions WHERE token_hash = sqlc.arg(token_hash);
 -- name: DeleteUserSessions :exec
 DELETE FROM sessions WHERE user_id = sqlc.arg(user_id);
 
+-- name: DeleteUserAppCodes :exec
+DELETE FROM app_codes WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserMCPTokens :exec
+DELETE FROM mcp_tokens WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserMCPCodes :exec
+DELETE FROM mcp_auth_codes WHERE user_id = sqlc.arg(user_id);
+
 -- name: DeleteExpiredSessions :exec
 DELETE FROM sessions WHERE expires_at <= sqlc.arg(now);
 
