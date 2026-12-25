@@ -649,7 +649,9 @@ type mufgAdded struct {
 // mufgBalance compares the bank's account with the statement: its balance
 // at the end of the last day, plus the rows still to add (none after an
 // import), against the last row's 差引残高. described are the rows as
-// mufgMatcher left them, to find those matched in another account.
+// mufgMatcher left them: one matched in another account is Misplaced, and
+// one still to review counts already, or the starting balance would be
+// changed to make up for it and be wrong once it's confirmed.
 func mufgBalance(ctx context.Context, tx *sql.Tx, userID int64, bank *int64, rows []mufgRow, added []mufgAdded, described []MUFGRow) (MUFGBalance, error) {
 	first, last := rows[0], rows[len(rows)-1]
 	b := MUFGBalance{
@@ -661,6 +663,12 @@ func mufgBalance(ctx context.Context, tx *sql.Tx, userID int64, bank *int64, row
 		b.SuggestedInitialBalance = b.Closing
 		return b, nil
 	}
+	var matched []int64
+	for _, r := range described {
+		if r.MatchedID != nil {
+			matched = append(matched, *r.MatchedID)
+		}
+	}
 	err := tx.QueryRowContext(ctx,
 		`SELECT a.initial_balance, a.initial_balance + COALESCE((
 			SELECT sum(CASE
@@ -669,10 +677,11 @@ func mufgBalance(ctx context.Context, tx *sql.Tx, userID int64, bank *int64, row
 				WHEN t.kind = 'transfer' AND t.account_id = a.id THEN -t.amount
 				ELSE t.amount END)
 			FROM transactions t
-			WHERE t.user_id = a.user_id AND t.status = 'confirmed' AND (t.account_id = a.id OR t.to_account_id = a.id)
+			WHERE t.user_id = a.user_id AND (t.account_id = a.id OR t.to_account_id = a.id)
+			  AND (t.status = 'confirmed' OR t.id IN (SELECT value FROM json_each($4)))
 			  AND t.occurred_at < $3), 0)
 		 FROM wallet_accounts a WHERE a.user_id = $1 AND a.id = $2`,
-		userID, *bank, last.day.Add(24*time.Hour)).Scan(&b.InitialBalance, &b.App)
+		userID, *bank, last.day.Add(24*time.Hour), db.JSONList(matched)).Scan(&b.InitialBalance, &b.App)
 	if err != nil {
 		return b, err
 	}

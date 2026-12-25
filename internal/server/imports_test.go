@@ -242,7 +242,8 @@ func TestImportUndoPutsBackTheBalance(t *testing.T) {
 	if a := accountByID(t, c, mufg); a.InitialBalance != res.Balance.Adjusted || a.Balance != 134409 {
 		t.Errorf("MUFG after the import: %+v", a)
 	}
-	if code := c.do("POST", fmt.Sprintf("/api/imports/%d/undo", *res.BatchID), nil, nil); code != 200 {
+	var undone struct{ IDs []int64 }
+	if code := c.do("POST", fmt.Sprintf("/api/imports/%d/undo", *res.BatchID), nil, &undone); code != 200 {
 		t.Fatalf("undo: %d", code)
 	}
 	if a := accountByID(t, c, mufg); a.InitialBalance != 0 || a.Balance != 0 {
@@ -252,6 +253,57 @@ func TestImportUndoPutsBackTheBalance(t *testing.T) {
 	c.do("POST", fmt.Sprintf("/api/imports/%d/undo", *res.BatchID), nil, nil)
 	if a := accountByID(t, c, mufg); a.InitialBalance != 0 {
 		t.Errorf("MUFG after a second undo: %+v", a)
+	}
+	// Bringing its records back sets the balance again, and undoing that
+	// takes it away again.
+	if code := c.do("POST", "/api/transactions/restore", map[string]any{"ids": undone.IDs}, nil); code != 200 {
+		t.Fatalf("restore: %d", code)
+	}
+	if a := accountByID(t, c, mufg); a.Balance != 134409 {
+		t.Errorf("MUFG with the import brought back: %+v, want the statement's balance", a)
+	}
+	c.do("POST", fmt.Sprintf("/api/imports/%d/undo", *res.BatchID), nil, nil)
+	if a := accountByID(t, c, mufg); a.InitialBalance != 0 || a.Balance != 0 {
+		t.Errorf("MUFG after undoing it again: %+v", a)
+	}
+}
+
+// A payment matched while it waits for review counts towards the balance the
+// import matches, so confirming it afterwards leaves the account right.
+func TestMatchBalanceCountsRecordsToReview(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	c.do("PUT", "/api/settings", map[string]any{"currency": "JPY"}, nil)
+	mufg := newAccount(t, c, "MUFG", "bank")
+	newAccount(t, c, "PayPay", "e_money")
+	at := time.Date(2026, 10, 14, 3, 0, 0, 0, time.UTC)
+	if code := c.do("POST", "/api/notifications", map[string]any{"notifications": []map[string]any{{
+		"package": "jp.ne.paypay.android.app", "when": at.UnixMilli(), "title": "PayPay",
+		"text": "PayPay残高を3,000円チャージしました(取引番号:0242)"}}}, nil); code != 200 {
+		t.Fatalf("notification: %d", code)
+	}
+	csv := "日付,摘要,摘要内容,支払い金額,預かり金額,差引残高,メモ,未資金化区分,入払区分\r\n" +
+		`"2026/10/14","口座振替３","ＲＴＫ　ペイペイ","3,000","","7,000","","",""` + "\r\n"
+	var p wallet.MUFGPreview
+	if code := c.send("/api/import/mufg?preview=1", "text/csv", []byte(csv), nil, &p); code != 200 || p.Balance.SuggestedInitialBalance != 10000 {
+		t.Fatalf("preview: %d %+v", code, p.Balance)
+	}
+	var res wallet.MUFGResult
+	if code := c.do("POST", "/api/import/mufg", map[string]any{"csv": csv, "match_balance": true}, &res); code != 200 || res.Matched != 1 {
+		t.Fatalf("import: %d %+v", code, res)
+	}
+	for _, r := range records(t, c) {
+		if r.Status != "review" {
+			t.Fatalf("record %+v, want it still to review", r)
+		}
+		if code := c.do("PUT", fmt.Sprintf("/api/transactions/%d", r.ID), map[string]any{"kind": r.Kind, "amount": r.Amount,
+			"account_id": r.AccountID, "to_account_id": r.ToAccountID, "occurred_at": r.OccurredAt, "payee": r.Payee, "status": "confirmed"}, nil); code != 200 {
+			t.Fatalf("confirm: %d", code)
+		}
+	}
+	if a := accountByID(t, c, mufg); a.Balance != 7000 {
+		t.Errorf("MUFG once confirmed: %+v, want the statement's 7000", a)
 	}
 }
 
