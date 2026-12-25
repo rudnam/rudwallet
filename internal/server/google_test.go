@@ -116,6 +116,10 @@ func TestGoogleSignIn(t *testing.T) {
 	pw := newClient(t, ts)
 	pw.signup("ada@gmail.com")
 	pw.open(f.lastLink(t, "ada@gmail.com"))
+	var assistant mcpToken
+	if code := pw.do("POST", "/api/mcp/tokens", map[string]string{"name": "Claude"}, &assistant); code != 201 {
+		t.Fatalf("create token: %d", code)
+	}
 	viaGoogle := newClient(t, ts)
 	if to := googleSignIn(t, viaGoogle, g, "sub-2", "ada@gmail.com"); to != "/app/" {
 		t.Fatalf("linking landed on %q", to)
@@ -126,6 +130,9 @@ func TestGoogleSignIn(t *testing.T) {
 	if code := newClient(t, ts).do("POST", "/api/login", map[string]string{"email": "ada@gmail.com", "password": password}, nil); code != 200 {
 		t.Errorf("password after linking: %d", code)
 	}
+	if code, _ := mcpCall(t, ts.URL, assistant.Token, "tools/list", nil); code != 200 {
+		t.Errorf("assistant after linking a confirmed account: %d, want it still connected", code)
+	}
 	// ...but a different Google account with that email can't take it over.
 	if to := googleSignIn(t, newClient(t, ts), g, "sub-3", "ada@gmail.com"); to != "/app/?signin_error=linked" {
 		t.Errorf("second Google account landed on %q", to)
@@ -135,10 +142,17 @@ func TestGoogleSignIn(t *testing.T) {
 	// confirmed it loses the account when its owner signs in with Google.
 	squatter := newClient(t, ts)
 	squatter.signup("victim@gmail.com")
+	var kept mcpToken
+	if code := squatter.do("POST", "/api/mcp/tokens", map[string]string{"name": "kept"}, &kept); code != 201 {
+		t.Fatalf("create token: %d", code)
+	}
 	owner := newClient(t, ts)
 	googleSignIn(t, owner, g, "sub-4", "victim@gmail.com")
 	if code := squatter.do("GET", "/api/me", nil, nil); code != 401 {
 		t.Errorf("squatter's session after the owner signed in: %d, want 401", code)
+	}
+	if code, _ := mcpCall(t, ts.URL, kept.Token, "tools/list", nil); code != 401 {
+		t.Errorf("squatter's access token after the owner signed in: %d, want 401", code)
 	}
 	if code := newClient(t, ts).do("POST", "/api/login", map[string]string{"email": "victim@gmail.com", "password": password}, nil); code != 401 {
 		t.Errorf("squatter's password after the owner signed in: %d, want 401", code)
