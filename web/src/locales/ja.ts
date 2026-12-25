@@ -563,7 +563,11 @@ export const ja = {
   'Pick what kind of account it is.': '口座の種類を選んでください。',
   'Enter the balance as a number, like 12000.': '残高を数字で入力してください（例: 12000）。',
   'Added {name}': '{name}を追加しました',
-  'Delete "{name}" and every record in it? This can\'t be undone.': '「{name}」とその中のすべての記録を削除しますか？元に戻せません。',
+  'Delete “{name}”?': '「{name}」を削除しますか？',
+  'Every record in it goes too, and so do transfers to and from it, which changes the balance of the accounts on their other side. This can’t be undone.':
+    '中のすべての記録が削除されます。ほかの口座との振替も消えるため、相手の口座の残高も変わります。元に戻せません。',
+  'Archive it instead to hide it and keep its records.': 'アーカイブすれば、記録を残したまま非表示にできます。',
+  'Archive instead': 'アーカイブする',
   'Owed at the start ({currency})': '開始時点の未払い額（{currency}）',
   'Starting balance ({currency})': '開始時点の残高（{currency}）',
   'Owed today ({currency})': '現在の未払い額（{currency}）',

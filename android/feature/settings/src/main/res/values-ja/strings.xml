@@ -47,7 +47,10 @@
     <string name="feature_settings_balance_today_detail">これから追加する記録で変わっていきます。</string>
     <string name="feature_settings_colour">色</string>
     <string name="feature_settings_archived_detail">アーカイブ（ホームや新しい記録に表示しない）</string>
-    <string name="feature_settings_delete_account_question">「%s」とその中のすべての記録を削除しますか？元に戻せません。</string>
+    <string name="feature_settings_delete_account_question">「%s」を削除しますか？</string>
+    <string name="feature_settings_delete_account_effect">中のすべての記録が削除されます。ほかの口座との振替も消えるため、相手の口座の残高も変わります。元に戻せません。</string>
+    <string name="feature_settings_archive_instead_detail">アーカイブすれば、記録を残したまま非表示にできます。</string>
+    <string name="feature_settings_archive_instead">アーカイブする</string>
     <string name="feature_settings_enter_balance">残高を数字で入力してください（例: 12000）。</string>
     <string name="feature_settings_saved">保存しました</string>
     <string name="feature_settings_added">%sを追加しました</string>

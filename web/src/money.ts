@@ -47,9 +47,16 @@ export function formatCompact(amount: number, s: Pick<Settings, 'currency' | 'cu
   }).format(amount / 10 ** s.currency_exponent)));
 }
 
-/** Parses what the user typed ("1,200", "12.50", full-width "１２００円") into minor units, or null. */
+/**
+ * Parses what the user typed ("1,200", "12.50", full-width "１２００円") into
+ * minor units, or null. In a currency with decimals, a comma before the last
+ * one or two digits is the decimal mark, as much of the world types it
+ * ("12,50", "1.234,5"); before three, it marks thousands ("1,250").
+ */
 export function parseAmount(text: string, exponent: number): number | null {
-  const cleaned = text.normalize('NFKC').replace(/[,\s¥$€£円]/g, '');
+  let cleaned = text.normalize('NFKC').replace(/[\s¥$€£円]/g, '');
+  if (exponent > 0 && /^(\d+|\d{1,3}(\.\d{3})+),\d{1,2}$/.test(cleaned)) cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+  cleaned = cleaned.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(cleaned)) return null;
   const [whole, frac = ''] = cleaned.split('.');
   if (frac.length > exponent) return null;

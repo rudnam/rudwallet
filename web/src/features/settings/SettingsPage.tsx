@@ -346,6 +346,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
   const [balance, setBalance] = useState(account ? (shown < 0 ? '-' : '') + amountInput(Math.abs(shown), exp) : '');
   const [color, setColor] = useState(account?.color ?? '');
   const [archived, setArchived] = useState(account?.archived ?? false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
   const meta = kind ? accountKinds[kind] : null;
 
@@ -374,12 +375,13 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
     }
   }
 
-  async function remove() {
-    if (!account || !confirm(t("Delete \"{name}\" and every record in it? This can't be undone.", { name: account.name }))) return;
+  /** The two ways out of the question Delete asks. */
+  async function leave(what: () => Promise<unknown>, done: string) {
+    setDeleting(false);
     try {
-      await api.deleteAccount(account.id);
+      await what();
       await w.refresh();
-      toast(t('Deleted'));
+      toast(done);
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -473,7 +475,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
         )}
         <div className="row end">
           {account && (
-            <button type="button" className="link danger" onClick={remove}>
+            <button type="button" className="link danger" onClick={() => setDeleting(true)}>
               {t('Delete')}
             </button>
           )}
@@ -484,6 +486,45 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
         </div>
       </form>
       {account && !account.archived && <ReconcileForm account={account} onDone={onClose} />}
+      {account && deleting && (
+        <AskDeleteAccount
+          account={account}
+          onClose={() => setDeleting(false)}
+          onArchive={() => leave(() => api.updateAccount(account.id, { name: account.name, kind: account.kind, initial_balance: account.initial_balance, color: account.color, archived: true }), t('Saved'))}
+          onDelete={() => leave(() => api.deleteAccount(account.id), t('Deleted'))}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+/** Asks before deleting an account: what goes with it, and archiving it instead. */
+function AskDeleteAccount({ account, onClose, onArchive, onDelete }: { account: Account; onClose: () => void; onArchive: () => void; onDelete: () => void }) {
+  return (
+    <Dialog title={t('Delete “{name}”?', { name: account.name })} onClose={onClose}>
+      <div className="stack">
+        <p>
+          {t(
+            'Every record in it goes too, and so do transfers to and from it, which changes the balance of the accounts on their other side. This can’t be undone.',
+          )}
+        </p>
+        {!account.archived && <p className="muted">{t('Archive it instead to hide it and keep its records.')}</p>}
+        <div className="row end">
+          <button type="button" className="link danger" onClick={onDelete}>
+            {t('Delete')}
+          </button>
+          <span className="grow" />
+          {account.archived ? (
+            <button type="button" className="secondary" onClick={onClose}>
+              {t('Cancel')}
+            </button>
+          ) : (
+            <button type="button" onClick={onArchive}>
+              {t('Archive instead')}
+            </button>
+          )}
+        </div>
+      </div>
     </Dialog>
   );
 }

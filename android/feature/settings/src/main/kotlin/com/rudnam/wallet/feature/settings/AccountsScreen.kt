@@ -294,7 +294,14 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
         }
     }
     if (editor.confirmingDelete) {
-        ConfirmDelete(stringResource(R.string.feature_settings_delete_account_question, editor.name), onConfirm = actions::delete, onCancel = { actions.askDelete(false) })
+        val account = editor.id?.let(wallet::account)
+        DeleteAccountDialog(
+            name = account?.name ?: editor.name,
+            archived = account?.archived == true,
+            onArchive = actions::archive,
+            onDelete = actions::delete,
+            onCancel = { actions.askDelete(false) },
+        )
     }
 }
 
@@ -314,6 +321,28 @@ internal fun SheetButtons(deletable: Boolean, busy: Boolean, saveLabel: String, 
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = WalletTheme.colors.onAction) else Text(saveLabel)
         }
     }
+}
+
+/** Asks before deleting an account: what goes with it, and archiving it instead. */
+@Composable
+internal fun DeleteAccountDialog(name: String, archived: Boolean, onArchive: () -> Unit, onDelete: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.feature_settings_delete_account_question, name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.feature_settings_delete_account_effect), color = WalletTheme.colors.text)
+                if (!archived) Text(stringResource(R.string.feature_settings_archive_instead_detail), color = WalletTheme.colors.muted)
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                if (!archived) TextButton(onClick = onArchive) { Text(stringResource(R.string.feature_settings_archive_instead)) }
+                TextButton(onClick = onDelete) { Text(stringResource(DesignSystemR.string.designsystem_delete), color = WalletTheme.colors.danger) }
+                TextButton(onClick = onCancel) { Text(stringResource(DesignSystemR.string.designsystem_cancel), color = WalletTheme.colors.muted) }
+            }
+        },
+    )
 }
 
 @Composable
