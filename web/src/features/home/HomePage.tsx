@@ -44,7 +44,7 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
 
       <header className="page-head">
         <div>
-          <h1>{t('Wallet')}</h1>
+          <h1>{t('Home')}</h1>
         </div>
         <div className="row tight">
           <button

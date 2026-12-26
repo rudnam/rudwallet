@@ -771,7 +771,7 @@ test('a page seen before shows at once while it reloads, unless something change
   await nav.getByRole('link', { name: 'Activity' }).click();
   await expect(page.getByRole('button', { name: /Ramen Taro/ })).toBeVisible();
   hold();
-  await nav.getByRole('link', { name: 'Wallet', exact: true }).last().click();
+  await nav.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(latest).toContainText('−¥1,200');
   release();
 
@@ -779,7 +779,7 @@ test('a page seen before shows at once while it reloads, unless something change
   // the new amount instead of showing the old one.
   await page.goto('/app/#/records?q=ramen');
   await expect(page.getByRole('button', { name: /Ramen Taro, −¥1,200/ })).toBeVisible();
-  await nav.getByRole('link', { name: 'Wallet', exact: true }).last().click();
+  await nav.getByRole('link', { name: 'Home', exact: true }).click();
   await latest.getByRole('button', { name: /Ramen Taro/ }).click();
   const edit = page.getByRole('dialog', { name: 'Edit record' });
   await edit.getByLabel('Amount (JPY)').fill('980');
@@ -1089,7 +1089,7 @@ test('a card on Wallet opens its account, and cash can be counted', async ({ pag
   await expect(page.locator('.wallet-card-big')).toHaveText('¥5,000');
   await expect(page.getByRole('list', { name: 'Records' })).toContainText('¥5,000');
   // Back to Wallet.
-  await page.getByRole('link', { name: 'Wallet' }).first().click();
+  await page.getByRole('link', { name: 'Home' }).first().click();
   await expect(page.locator('.hero-figure')).toHaveText('¥5,000');
 });
 
@@ -1119,7 +1119,7 @@ test('moving between pages slides the new page in quickly, and a card grows into
   };
   const nav = page.getByRole('navigation', { name: 'Main' });
   await moved(() => nav.getByRole('link', { name: 'Activity' }).click(), 'next');
-  await moved(() => nav.getByRole('link', { name: 'Wallet' }).first().click(), 'prev');
+  await moved(() => nav.getByRole('link', { name: 'Home' }).first().click(), 'prev');
   await expect(page.locator('.hero-figure')).toBeVisible();
   await moved(() => page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').first().click(), 'card');
   await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
@@ -1128,7 +1128,7 @@ test('moving between pages slides the new page in quickly, and a card grows into
   await expect(page.locator('.hero-figure')).toBeVisible();
   await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
-  await moved(() => page.getByRole('link', { name: 'Wallet' }).first().click(), 'card-back');
+  await moved(() => page.getByRole('link', { name: 'Home' }).first().click(), 'card-back');
   await expect(page.locator('.hero-figure')).toBeVisible();
   await moved(() => nav.getByRole('link', { name: 'Settings' }).click(), 'next');
   await moved(() => page.goto('/app/#/settings?section=accounts'), 'forward');
@@ -1329,7 +1329,7 @@ test('opening an account card from Wallet does not flash Loading or shift layout
 
   // An empty account (shorter than the viewport) also keeps the same horizontal position and clientWidth.
   await page.unroute('**/api/transactions*account_id=*');
-  await page.getByRole('link', { name: 'Wallet' }).first().click();
+  await page.getByRole('link', { name: 'Home' }).first().click();
   await expect(page.getByRole('list', { name: 'Latest records' })).toBeVisible();
   await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Bank' }).click({ position: { x: 40, y: 20 } });
   await expect(page.getByRole('heading', { level: 1, name: 'Bank' })).toBeVisible();

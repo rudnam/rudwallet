@@ -52,7 +52,6 @@ export const ja = {
   Review: '確認',
   Budgets: '予算',
   Settings: '設定',
-  Wallet: 'ウォレット',
   'Add a note or tags': 'メモやタグを追加',
   '{where}: Settings › Connectors › Add custom connector, paste this address, then allow it here.': '{where}: 設定 › コネクタ › カスタムコネクタを追加 で、このアドレスを貼り付けて、ここで許可してください。',
   'Any AI assistant that supports MCP (Claude, ChatGPT, Cursor and others) can sort records with no category, fix mistakes and answer questions about your spending.':

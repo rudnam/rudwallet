@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The four tabs, worded as the website words them. -->
 <resources>
-    <string name="tab_wallet">Wallet</string>
+    <string name="tab_wallet">Home</string>
     <string name="tab_activity">Activity</string>
     <string name="tab_add">Add record</string>
     <string name="tab_insights">Insights</string>

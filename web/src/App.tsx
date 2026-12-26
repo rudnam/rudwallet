@@ -213,7 +213,7 @@ let noticeShown = false;
 // The tabs. Their pages keep the names they had (records, stats), so links,
 // widgets (android/…/widget) and bookmarks still open them.
 const pages: { page: string; label: Key; icon: string }[] = [
-  { page: 'home', label: 'Wallet', icon: icons.wallet },
+  { page: 'home', label: 'Home', icon: icons.home },
   { page: 'records', label: 'Activity', icon: icons.records },
   { page: 'stats', label: 'Insights', icon: icons.stats },
   { page: 'settings', label: 'Settings', icon: icons.settings },

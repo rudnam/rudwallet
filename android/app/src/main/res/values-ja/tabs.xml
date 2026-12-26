@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tab_wallet">ウォレット</string>
+    <string name="tab_wallet">ホーム</string>
     <string name="tab_activity">明細</string>
     <string name="tab_add">記録を追加</string>
     <string name="tab_insights">分析</string>

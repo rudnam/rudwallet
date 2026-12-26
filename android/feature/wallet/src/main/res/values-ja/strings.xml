@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_wallet_title">ウォレット</string>
+    <string name="feature_wallet_title">ホーム</string>
     <string name="feature_wallet_search">記録を検索</string>
     <string name="feature_wallet_hide_amounts">金額を隠す</string>
     <string name="feature_wallet_show_amounts">金額を表示</string>

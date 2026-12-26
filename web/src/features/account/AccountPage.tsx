@@ -33,7 +33,7 @@ export function AccountPage({ route }: { route: Route }) {
       <section className="stack">
         <a className="back" href={href('home')}>
           <Icon d={icons.back} />
-          {t('Wallet')}
+          {t('Home')}
         </a>
         <p className="muted">{t('This account no longer exists.')}</p>
       </section>
@@ -53,7 +53,7 @@ export function AccountPage({ route }: { route: Route }) {
       <header className="wallet-head">
         <a className="back" href={href('home')}>
           <Icon d={icons.back} />
-          {t('Wallet')}
+          {t('Home')}
         </a>
         <a className="icon-button" href={href('settings', { section: 'accounts' })} aria-label={t('Edit {name}', { name: account.name })}>
           <Icon d={icons.edit} />

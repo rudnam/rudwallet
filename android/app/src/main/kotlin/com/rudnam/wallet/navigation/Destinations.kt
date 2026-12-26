@@ -10,7 +10,7 @@ import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 
 /** The four tabs (docs/design). [page]: the website's page each one is. */
 enum class TopLevelDestination(@StringRes val label: Int, val icon: String, val page: String, val route: Any) {
-    Wallet(R.string.tab_wallet, WalletIcons.wallet, "home", WalletRoute),
+    Wallet(R.string.tab_wallet, WalletIcons.home, "home", WalletRoute),
     Activity(R.string.tab_activity, WalletIcons.records, "records", ActivityRoute()),
     Insights(R.string.tab_insights, WalletIcons.stats, "stats", InsightsRoute()),
     Settings(R.string.tab_settings, WalletIcons.settings, "settings", SettingsRoute),
