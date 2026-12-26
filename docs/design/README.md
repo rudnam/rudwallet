@@ -7,7 +7,7 @@ come from Google Fonts. These are drawings, not the app: the app itself is in
 
 | Screen | Image | Source |
 |---|---|---|
-| Wallet (home) | `wallet.png` | `wallet.html` |
+| Home | `wallet.png` | `wallet.html` |
 | Activity | `activity.png` | `activity.html` |
 | Account (opened from the card stack) | `account.png` | `account.html` |
 | Add a record | `add.png` | `add.html` |
@@ -33,7 +33,7 @@ its own).
   that account.
 - **Lists are thin outlined panels**; one accent of white for the main
   action (the plus, Save). Orange only for something that needs a look.
-- **Four tabs**: Wallet, Activity, Insights, Settings, plus a floating add
+- **Four tabs**: Home, Activity, Insights, Settings, plus a floating add
   button. Review lives at the top of Activity as "to check", shown only when
   something is waiting (most payments confirm themselves with auto-confirm).
 - **The app never asks on a schedule.** It shows the state and offers the

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_wallet_title">ウォレット</string>
+    <string name="feature_wallet_title">ホーム</string>
     <string name="feature_wallet_search">記録を検索</string>
     <string name="feature_wallet_hide_amounts">金額を隠す</string>
     <string name="feature_wallet_show_amounts">金額を表示</string>
@@ -19,8 +19,8 @@
     <string name="feature_wallet_unavailable">データを読み込めませんでした。</string>
     <string name="feature_wallet_offline">サーバーに接続できません。保存済みの内容を表示しています。</string>
     <string name="feature_wallet_failed">ウォレットを更新できませんでした。</string>
-    <string name="feature_wallet_update">RudWallet %s が利用できます。</string>
-    <string name="feature_wallet_update_unnamed">RudWallet の新しいバージョンが利用できます。</string>
+    <string name="feature_wallet_update">バージョン%sが利用できます。</string>
+    <string name="feature_wallet_update_unnamed">新しいバージョンが利用できます。</string>
     <string name="feature_wallet_update_install">アップデート</string>
     <string name="feature_wallet_update_later">あとで</string>
     <string name="feature_wallet_setup_title">はじめの準備</string>

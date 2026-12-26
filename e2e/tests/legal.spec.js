@@ -10,7 +10,7 @@ test('the introduction links to the privacy policy and to deleting an account', 
   await expect(page.getByRole('heading', { name: 'What it collects' })).toBeVisible();
   await page.getByRole('link', { name: 'Deleting your account' }).last().click();
   await expect(page).toHaveURL(/\/delete-account$/);
-  await expect(page.getByRole('heading', { name: 'Deleting your RudWallet account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Deleting your Wallet account' })).toBeVisible();
   await expect(page.getByRole('heading', { name: "What's deleted" })).toBeVisible();
   // The data safety form links to deleting data alone.
   await page.goto('/delete-account#data');
@@ -28,7 +28,7 @@ test('both pages read in Japanese, at phone and desktop widths', async ({ page }
     }
   }
   await page.getByRole('button', { name: '日本語' }).click();
-  await expect(page.getByRole('heading', { name: 'RudWalletのアカウントを削除する' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Walletのアカウントを削除する' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   await page.screenshot({ path: test.info().outputPath('desktop-delete-account-ja.png'), fullPage: true });
   await page.goto('/privacy');

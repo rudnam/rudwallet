@@ -71,7 +71,7 @@ test('Japanese can be picked on the sign-in screen, and the introduction page fo
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /払うだけ。\s*記録は、ひとりでに。/ })).toBeVisible();
-  // BudgetBakers' app is called Wallet; only our own name became RudWallet.
+  // BudgetBakers' app is called Wallet; so is ours, so it's named with its maker.
   await expect(page.getByText(/BudgetBakersのWalletから/)).toHaveCount(1);
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: /You pay\.\s*It's written down\./ })).toBeVisible();

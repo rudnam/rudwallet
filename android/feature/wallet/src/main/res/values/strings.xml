@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Worded as the website words them; web/src/locales/ja.ts has the Japanese. -->
 <resources>
-    <string name="feature_wallet_title">Wallet</string>
+    <string name="feature_wallet_title">Home</string>
     <string name="feature_wallet_search">Search records</string>
     <string name="feature_wallet_hide_amounts">Hide amounts</string>
     <string name="feature_wallet_show_amounts">Show amounts</string>
@@ -20,8 +20,8 @@
     <string name="feature_wallet_unavailable">Couldn’t load your wallet.</string>
     <string name="feature_wallet_offline">Can’t reach the server. Showing what was saved.</string>
     <string name="feature_wallet_failed">Couldn’t refresh your wallet.</string>
-    <string name="feature_wallet_update">RudWallet %s is available.</string>
-    <string name="feature_wallet_update_unnamed">A new version of RudWallet is available.</string>
+    <string name="feature_wallet_update">Version %s is available.</string>
+    <string name="feature_wallet_update_unnamed">A new version is available.</string>
     <string name="feature_wallet_update_install">Update</string>
     <string name="feature_wallet_update_later">Later</string>
     <string name="feature_wallet_setup_title">Get set up</string>

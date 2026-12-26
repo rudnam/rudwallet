@@ -30,7 +30,6 @@ object WalletIcons {
     }
 
     const val home = "M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"
-    const val wallet = "M5.5 6h13A2.5 2.5 0 0 1 21 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 15.5v-7A2.5 2.5 0 0 1 5.5 6zM3 10h18"
     const val search = "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M20 20l-4.4-4.4"
     const val filter = "M4 8h16M8 5v6M4 16h16M16 13v6"
     const val question = "M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"

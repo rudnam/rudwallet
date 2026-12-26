@@ -11,7 +11,7 @@ test('sign up, sign out and sign in again', async ({ page }) => {
 
   // A new wallet is asked its currency, starting on the one for the browser's
   // language and region (en-US here); after that it isn't asked again.
-  const welcome = page.getByRole('dialog', { name: 'Welcome to RudWallet' });
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Wallet' });
   await expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText('US Dollar');
   await expect(welcome.locator('.welcome-cards')).toContainText('$182,400.00');
   await chooseCurrency(page, 'EUR');
@@ -30,7 +30,7 @@ test('sign up, sign out and sign in again', async ({ page }) => {
 
   await page.reload(); // the session survives a reload
   await expect(page.getByText('Total balance')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Welcome to RudWallet' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Welcome to Wallet' })).toHaveCount(0);
 });
 
 test('a wrong password shows an error', async ({ page }) => {

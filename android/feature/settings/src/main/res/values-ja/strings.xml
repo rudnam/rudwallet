@@ -212,7 +212,7 @@
     <string name="feature_settings_new_record">新しい記録</string>
     <string name="feature_settings_new_record_detail">ワンタップで記録を追加。</string>
     <string name="feature_settings_widgets_intro">今月の様子をホーム画面からいつでも確認できます。</string>
-    <string name="feature_settings_widgets_how">「ホーム画面に追加」をタップするか、ホーム画面の何もないところを長押しして「ウィジェット」をタップし、RudWalletを探してください。</string>
+    <string name="feature_settings_widgets_how">「ホーム画面に追加」をタップするか、ホーム画面の何もないところを長押しして「ウィジェット」をタップし、Walletを探してください。</string>
     <string name="feature_settings_widgets_note">このアプリでログインしているアカウントの内容を表示し、30分ごとと、アプリを離れたときに更新されます。</string>
     <string name="feature_settings_add_to_home">ホーム画面に追加</string>
     <string name="feature_settings_status_payment">記録済み</string>
@@ -221,12 +221,12 @@
     <string name="feature_settings_status_unparsed">要確認</string>
     <string name="feature_settings_notifications_intro">PayPay、Googleウォレット、三井住友カード（Vpass）で支払うと、すぐに明細に届きます。</string>
     <string name="feature_settings_access_on">オン。下のアプリの通知から支払いを読み取ります。</string>
-    <string name="feature_settings_access_off">オフ。読み取るには、RudWalletに通知へのアクセスを許可してください。</string>
+    <string name="feature_settings_access_off">オフ。読み取るには、Walletに通知へのアクセスを許可してください。</string>
     <string name="feature_settings_alerts_help">通知を許可すると、これがオフになったときにお知らせします。</string>
     <string name="feature_settings_allow_alerts">通知を許可</string>
     <string name="feature_settings_turn_off">オフにする</string>
     <string name="feature_settings_allow_access">アクセスを許可</string>
-    <string name="feature_settings_access_help">アプリの一覧が表示されたらRudWalletをオンにします。スイッチがグレーで押せない場合は、RudWalletのアプリ情報 › ⋮ › 制限付き設定を許可を開いてからもう一度お試しください。</string>
+    <string name="feature_settings_access_help">アプリの一覧が表示されたらWalletをオンにします。スイッチがグレーで押せない場合は、Walletのアプリ情報 › ⋮ › 制限付き設定を許可を開いてからもう一度お試しください。</string>
     <string name="feature_settings_confirm_known">知っているお店は自動で確定</string>
     <string name="feature_settings_confirm_known_detail">カテゴリが決まっているお店は確認なしで記録</string>
     <string name="feature_settings_payments_go_to">支払いの記録先</string>
@@ -262,7 +262,7 @@
     <plurals name="feature_settings_defaults_count">
         <item quantity="other">%d件の提案</item>
     </plurals>
-    <string name="feature_settings_welcome_title">RudWalletへようこそ</string>
+    <string name="feature_settings_welcome_title">Walletへようこそ</string>
     <string name="feature_settings_welcome_question">どの通貨を使いますか？</string>
     <string name="feature_settings_welcome_continue">続ける</string>
     <string name="feature_settings_find_currency">通貨を検索</string>

@@ -11,7 +11,7 @@ export function ICCardImport() {
           "Hold a Suica, PASMO, ICOCA or other transit IC card to the back of the phone to import its train and bus fares, shop payments and top-ups. The card keeps only its last 20 entries, so read it every week or two. Mobile Suica on this phone can't be read this way.",
         )}
       </p>
-      <p className="muted">{t('This works in the RudWallet app on an Android phone with NFC.')}</p>
+      <p className="muted">{t('This works in the Android app, on a phone with NFC.')}</p>
     </div>
   );
 }

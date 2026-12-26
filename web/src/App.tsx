@@ -23,7 +23,7 @@ import { ToastProvider, useToast } from './toast';
 import { useWallet, WalletProvider } from './wallet';
 
 /** The app's name, shown in the sidebar and on the sign-in screen. Also in index.html and the manifest. */
-export const appName = 'RudWallet';
+export const appName = 'Wallet';
 
 /**
  * The introduction page's "Try the demo" opens /app/?demo. Read once when
@@ -213,7 +213,7 @@ let noticeShown = false;
 // The tabs. Their pages keep the names they had (records, stats), so links,
 // widgets (android/…/widget) and bookmarks still open them.
 const pages: { page: string; label: Key; icon: string }[] = [
-  { page: 'home', label: 'Wallet', icon: icons.wallet },
+  { page: 'home', label: 'Home', icon: icons.home },
   { page: 'records', label: 'Activity', icon: icons.records },
   { page: 'stats', label: 'Insights', icon: icons.stats },
   { page: 'settings', label: 'Settings', icon: icons.settings },

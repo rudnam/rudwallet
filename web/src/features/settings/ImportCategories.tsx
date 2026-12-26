@@ -382,18 +382,18 @@ export function ImportOutlookCard({ outlook, from, to, checking }: { outlook: Im
       </p>
       {from && to && <p className="small muted">{shortDate(from) === shortDate(to) ? shortDate(from) : `${shortDate(from)} – ${shortDate(to)}`}</p>}
       <ul className="import-outlook-lines">
-        {outlook.duplicates > 0 && <li className="done">{tn(outlook.duplicates, '{n} is already in RudWallet from an earlier import', '{n} are already in RudWallet from an earlier import')}</li>}
+        {outlook.duplicates > 0 && <li className="done">{tn(outlook.duplicates, '{n} is already here from an earlier import', '{n} are already here from an earlier import')}</li>}
         {outlook.matched > 0 && <li className="done">{tn(outlook.matched, '{n} is already recorded another way (a notification, by hand, or another import)', '{n} are already recorded another way (a notification, by hand, or another import)')}</li>}
         {skipped > 0 && <li className="out">{tn(skipped, '{n} is paid in a way you’re not importing', '{n} are paid in ways you’re not importing')}</li>}
       </ul>
-      <p className="small muted">{t('What’s already in RudWallet is never added again, and you can undo the import afterwards.')}</p>
+      <p className="small muted">{t('Anything already recorded is never added again, and you can undo the import afterwards.')}</p>
     </div>
   );
 }
 
 const rowGroups: { status: ImportFileRow['status']; label: (n: number) => string; open: boolean }[] = [
   { status: 'new', label: (n) => t('To add · {n}', { n }), open: true },
-  { status: 'imported', label: (n) => t('Already in RudWallet · {n}', { n }), open: false },
+  { status: 'imported', label: (n) => t('Already imported · {n}', { n }), open: false },
   { status: 'matched', label: (n) => t('Already recorded another way · {n}', { n }), open: false },
   { status: 'skipped', label: (n) => t('Not imported · {n}', { n }), open: false },
 ];

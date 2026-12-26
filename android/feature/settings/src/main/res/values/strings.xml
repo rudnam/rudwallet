@@ -215,7 +215,7 @@
     <string name="feature_settings_new_record">New record</string>
     <string name="feature_settings_new_record_detail">One tap to add a record.</string>
     <string name="feature_settings_widgets_intro">Keep this month in view from your home screen.</string>
-    <string name="feature_settings_widgets_how">Tap Add to home screen, or touch and hold an empty part of the home screen, tap Widgets, and find RudWallet.</string>
+    <string name="feature_settings_widgets_how">Tap Add to home screen, or touch and hold an empty part of the home screen, tap Widgets, and find Wallet.</string>
     <string name="feature_settings_widgets_note">They show what this app is signed in to, and update about every half hour and whenever you leave the app.</string>
     <string name="feature_settings_add_to_home">Add to home screen</string>
     <string name="feature_settings_status_payment">Recorded</string>
@@ -223,13 +223,13 @@
     <string name="feature_settings_status_ignored">Not a payment</string>
     <string name="feature_settings_status_unparsed">Needs you</string>
     <string name="feature_settings_notifications_intro">Pay with PayPay, Google Wallet or a 三井住友カード card (Vpass), and the payment appears in Activity moments later.</string>
-    <string name="feature_settings_access_on">On. RudWallet reads the payments in the notifications of the apps below.</string>
-    <string name="feature_settings_access_off">Off. RudWallet needs notification access to read them.</string>
-    <string name="feature_settings_alerts_help">Allow notifications, and RudWallet tells you if this turns off.</string>
+    <string name="feature_settings_access_on">On. Payments are read from the notifications of the apps below.</string>
+    <string name="feature_settings_access_off">Off. Reading them needs notification access.</string>
+    <string name="feature_settings_alerts_help">Allow notifications, and the app tells you if this turns off.</string>
     <string name="feature_settings_allow_alerts">Allow notifications</string>
     <string name="feature_settings_turn_off">Turn off</string>
     <string name="feature_settings_allow_access">Allow access</string>
-    <string name="feature_settings_access_help">Android shows a list of apps: turn on RudWallet. If the switch is greyed out, open App info › ⋮ › Allow restricted settings for RudWallet, then try again.</string>
+    <string name="feature_settings_access_help">Android shows a list of apps: turn on Wallet. If the switch is greyed out, open App info › ⋮ › Allow restricted settings for Wallet, then try again.</string>
     <string name="feature_settings_confirm_known">Confirm known shops</string>
     <string name="feature_settings_confirm_known_detail">No check when the shop already has a category</string>
     <string name="feature_settings_payments_go_to">Payments go to</string>
@@ -267,7 +267,7 @@
         <item quantity="one">%d suggestion</item>
         <item quantity="other">%d suggestions</item>
     </plurals>
-    <string name="feature_settings_welcome_title">Welcome to RudWallet</string>
+    <string name="feature_settings_welcome_title">Welcome to Wallet</string>
     <string name="feature_settings_welcome_question">Which currency do you use?</string>
     <string name="feature_settings_welcome_continue">Continue</string>
     <string name="feature_settings_find_currency">Search currencies</string>
@@ -291,11 +291,11 @@
     <string name="feature_settings_app_built_in">Built in</string>
     <string name="feature_settings_app_learned">Learned</string>
     <string name="feature_settings_app_learning">Learning: payments wait for you to check</string>
-    <string name="feature_settings_app_learning_help">RudWallet guesses what %1$s’s notifications say, so each payment waits for you to check it. Teach it once, from one of the app’s notifications under Recent notifications, and it reads them like PayPay’s.</string>
-    <string name="feature_settings_app_learned_help">RudWallet knows how %1$s words its payments, so they’re recorded like PayPay’s. If it reads one wrong, teach it again from that notification.</string>
+    <string name="feature_settings_app_learning_help">The app guesses what %1$s’s notifications say, so each payment waits for you to check it. Teach it once, from one of the app’s notifications under Recent notifications, and it reads them like PayPay’s.</string>
+    <string name="feature_settings_app_learned_help">The app knows how %1$s words its payments, so they’re recorded like PayPay’s. If it reads one wrong, teach it again from that notification.</string>
     <string name="feature_settings_app_forget">Forget what it learned</string>
     <string name="feature_settings_app_remove">Stop reading %1$s</string>
-    <string name="feature_settings_teach">Teach RudWallet this</string>
+    <string name="feature_settings_teach">Teach the app this</string>
     <string name="feature_settings_teach_step">%1$d of 3</string>
     <string name="feature_settings_teach_amount">Tap the amount</string>
     <string name="feature_settings_teach_shop">Tap the shop’s name</string>

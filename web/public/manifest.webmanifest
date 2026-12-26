@@ -1,6 +1,6 @@
 {
-  "name": "RudWallet",
-  "short_name": "RudWallet",
+  "name": "Wallet",
+  "short_name": "Wallet",
   "id": "/",
   "start_url": "/app/",
   "scope": "/",

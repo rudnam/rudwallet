@@ -18,8 +18,8 @@
     <string name="widget_left">残り%1$s</string>
     <string name="widget_over">%1$s超過</string>
     <string name="widget_to_check">確認待ち%1$d件</string>
-    <string name="widget_sign_in">RudWalletにログインすると今月の様子が表示されます</string>
-    <string name="widget_offline">今はRudWalletに接続できません</string>
+    <string name="widget_sign_in">Walletにログインすると今月の様子が表示されます</string>
+    <string name="widget_offline">今は接続できません</string>
     <string name="widget_no_budgets">予算はまだありません。タップして設定。</string>
 
     <string name="widget_preview_spent">¥84,320</string>

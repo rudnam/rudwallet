@@ -110,7 +110,7 @@ export function RecurringPage() {
     <section className="stack">
       <a className="back" href={href('home')}>
         <Icon d={icons.back} />
-        {t('Wallet')}
+        {t('Home')}
       </a>
       <header className="page-head">
         <div>

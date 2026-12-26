@@ -158,7 +158,7 @@
     </plurals>
     <string name="feature_imports_nothing_new">追加する新しい記録はありません</string>
     <plurals name="feature_imports_summary_imported">
-        <item quantity="other">%d件は以前のインポートでRudWalletにあります</item>
+        <item quantity="other">%d件は以前のインポートで取り込み済みです</item>
     </plurals>
     <plurals name="feature_imports_summary_matched">
         <item quantity="other">%d件は別の方法で記録済みです（通知、手入力、他のインポート）</item>
@@ -166,10 +166,10 @@
     <plurals name="feature_imports_summary_skipped">
         <item quantity="other">%d件は取り込まない支払い方法です</item>
     </plurals>
-    <string name="feature_imports_summary_safe">RudWalletにすでにある記録は二度と追加されず、インポートは後から取り消せます。</string>
+    <string name="feature_imports_summary_safe">すでにある記録は二度と追加されず、インポートは後から取り消せます。</string>
     <string name="feature_imports_where_they_go">記録先</string>
     <string name="feature_imports_group_new">追加 · %d</string>
-    <string name="feature_imports_group_imported">RudWalletにあり · %d</string>
+    <string name="feature_imports_group_imported">取り込み済み · %d</string>
     <string name="feature_imports_group_matched">別の方法で記録済み · %d</string>
     <string name="feature_imports_group_skipped">取り込まない · %d</string>
     <string name="feature_imports_group_other">記録なし · %d</string>
@@ -185,7 +185,7 @@
     </plurals>
     <string name="feature_imports_restore">元に戻す</string>
     <string name="feature_imports_undo_failed">インポートを取り消せませんでした: %s</string>
-    <string name="feature_imports_sources_intro">ファイルやカードから取り込みます。RudWalletにすでにある記録は飛ばし、どのインポートも取り消せます。</string>
+    <string name="feature_imports_sources_intro">ファイルやカードから取り込みます。すでにある記録は飛ばし、どのインポートも取り消せます。</string>
     <string name="feature_imports_paypay_hint">PayPayアプリの取引履歴CSV</string>
     <string name="feature_imports_mufg_hint">三菱UFJダイレクトの入出金明細CSV</string>
     <string name="feature_imports_paypaybank">PayPay銀行</string>
@@ -214,9 +214,9 @@
     <string name="feature_imports_japan_only">PayPay・MUFG・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。</string>
     <string name="feature_imports_bank">ほかの銀行・カード</string>
     <string name="feature_imports_bank_hint">どの銀行やカードのCSVファイルでも</string>
-    <string name="feature_imports_bank_how">銀行やカードのウェブサイトで、明細をCSVファイルでダウンロードしてください。RudWalletが読み取って数件を確認のために表示し、次回のために読み方を覚えます。</string>
+    <string name="feature_imports_bank_how">銀行やカードのウェブサイトで、明細をCSVファイルでダウンロードしてください。アプリが読み取って数件を確認のために表示し、次回のために読み方を覚えます。</string>
     <string name="feature_imports_bank_categories">お店や相手ごとのカテゴリも選んでください。覚えておくので、次からの記録も分類されます。</string>
-    <string name="feature_imports_bank_check">RudWalletはファイルを正しく読み取れていますか？</string>
+    <string name="feature_imports_bank_check">ファイルの内容と合っていますか？</string>
     <string name="feature_imports_bank_none_read">ファイルに記録が見つかりませんでした。日付と金額の列を確認してください。</string>
     <string name="feature_imports_bank_which_date">最初の日付はどちらですか？</string>
     <string name="feature_imports_bank_amounts_are">このファイルの金額は</string>
@@ -237,7 +237,7 @@
     <string name="feature_imports_bank_role_in">入金</string>
     <string name="feature_imports_bank_account">このファイルの口座</string>
     <string name="feature_imports_any_file">どの明細でも</string>
-    <string name="feature_imports_any_file_hint">PayPay、MUFG、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。ファイルをRudWalletに共有することもできます。</string>
+    <string name="feature_imports_any_file_hint">PayPay、MUFG、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。ファイルをアプリに共有することもできます。</string>
     <string name="feature_imports_choose_any_file">ファイルを選ぶ</string>
     <string name="feature_imports_paste">貼り付け</string>
     <string name="feature_imports_nothing_to_paste">貼り付けるものがありません。先にファイルの行をコピーしてください。</string>
