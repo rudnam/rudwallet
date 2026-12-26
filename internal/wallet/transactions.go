@@ -399,7 +399,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		t.Amount = 0
 	}
 
-	learned, err := s.learnedAccount(ctx, userID, p.Source)
+	learned, err := s.LearnedAccount(ctx, userID, p.Source)
 	if err != nil {
 		return t, false, err
 	}
@@ -415,7 +415,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	guessed := false
 	switch {
 	case t.Kind == "transfer" && p.ToSource != "":
-		learnedTo, err := s.learnedAccount(ctx, userID, p.ToSource)
+		learnedTo, err := s.LearnedAccount(ctx, userID, p.ToSource)
 		if err != nil {
 			return t, false, err
 		}
@@ -564,7 +564,7 @@ func transferRule(t Transaction) string {
 // transferTarget is where a notified transfer goes: the account the user
 // chose for this destination before (learned), else another account.
 func (s *Store) transferTarget(ctx context.Context, userID int64, t Transaction) (id int64, learned bool, err error) {
-	rule, err := s.learnedAccount(ctx, userID, transferRule(t))
+	rule, err := s.LearnedAccount(ctx, userID, transferRule(t))
 	if err != nil {
 		return 0, false, err
 	}
@@ -589,8 +589,8 @@ func (s *Store) otherAccount(ctx context.Context, userID, excludeID int64) (int6
 	return id, err
 }
 
-// learnedAccount is the account the user chose for a card before, or nil.
-func (s *Store) learnedAccount(ctx context.Context, userID int64, source string) (*int64, error) {
+// LearnedAccount is the account the user chose for a card before, or nil.
+func (s *Store) LearnedAccount(ctx context.Context, userID int64, source string) (*int64, error) {
 	if source == "" {
 		return nil, nil
 	}

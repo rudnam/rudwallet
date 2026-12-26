@@ -951,3 +951,56 @@ func TestPayPayBalanceApartFromPayments(t *testing.T) {
 		t.Errorf("payment after a withdrawal went to %d, want PayPay Card %d", again.AccountID, card)
 	}
 }
+
+// A PayPay Card charge reported only as Visa国内加盟店 is the recurring
+// payment due that week on the card with exactly its amount: it's recorded
+// under that payment's name and the shop's category. Other placeholder
+// charges, and a second one of that amount, stay as reported.
+func TestPlaceholderChargeNamedByRecurringPayment(t *testing.T) {
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+	o := overview(t, c)
+	sport := categoryID(t, o, "Sport & Fitness")
+	var card wallet.Account
+	c.do("POST", "/api/accounts", map[string]any{"name": "PayPay Card", "kind": "credit_card"}, &card)
+	charge := func(shop, amount, at string, when time.Time) wallet.Transaction {
+		t.Helper()
+		n := post(t, c, notify.Incoming{Package: payPay, When: when.UnixMilli(),
+			Title: "支払いを受け付けました", Text: "お店：" + shop + "\n金額：" + amount + "\n日時：" + at})[0]
+		for _, r := range records(t, c) {
+			if r.ID == *n.TransactionID {
+				return r
+			}
+		}
+		t.Fatalf("no record for %+v", n)
+		return wallet.Transaction{}
+	}
+
+	// November's payment, confirmed: the card's account and the gym's category are learned.
+	nov := charge("フィットイージー", "7,128円", "2026年11月15日 09:28", time.Date(2026, 11, 15, 0, 28, 0, 0, time.UTC))
+	if code := c.do("PUT", fmt.Sprintf("/api/transactions/%d", nov.ID), map[string]any{
+		"kind": "expense", "amount": nov.Amount, "account_id": card.ID, "category_id": sport,
+		"occurred_at": nov.OccurredAt, "payee": nov.Payee, "status": "confirmed",
+	}, nil); code != 200 {
+		t.Fatalf("confirm: %d", code)
+	}
+	if code := c.do("POST", "/api/recurring", map[string]any{"name": "フィットイージー", "kind": "subscription",
+		"amount": 7128, "months": 1, "account_id": card.ID}, nil); code != 201 {
+		t.Fatalf("add recurring: %d", code)
+	}
+
+	small := charge("Visa国内加盟店", "225円", "2026年12月7日 19:55", time.Date(2026, 12, 7, 10, 55, 0, 0, time.UTC))
+	if small.Payee != "Visa国内加盟店" || small.Note != "" {
+		t.Errorf("a charge no recurring payment fits: %+v", small)
+	}
+	gym := charge("Visa国内加盟店", "7,128円", "2026年12月11日 18:16", time.Date(2026, 12, 11, 9, 16, 0, 0, time.UTC))
+	if gym.Payee != "フィットイージー" || gym.CategoryID == nil || *gym.CategoryID != sport ||
+		gym.AccountID != card.ID || gym.Note != "Reported as Visa国内加盟店." {
+		t.Errorf("the gym's charge: %+v", gym)
+	}
+	again := charge("Visa国内加盟店", "7,128円", "2026年12月13日 12:00", time.Date(2026, 12, 13, 3, 0, 0, 0, time.UTC))
+	if again.Payee != "Visa国内加盟店" {
+		t.Errorf("a second charge of the amount that week: %+v", again)
+	}
+}

@@ -263,3 +263,16 @@ func TestMinorUnits(t *testing.T) {
 		}
 	}
 }
+
+func TestPlaceholder(t *testing.T) {
+	for _, m := range []string{"Visa国内加盟店", "Visa海外加盟店", "Mastercard加盟店", "ＶＩＳＡ国内加盟店", "加盟店", "JCB 国内加盟店"} {
+		if !placeholder(m) {
+			t.Errorf("%q is a placeholder", m)
+		}
+	}
+	for _, m := range []string{"フィットイージー", "ベルマート豊橋店", "Visa国内加盟店 ローソン", "セブン加盟店", ""} {
+		if placeholder(m) {
+			t.Errorf("%q is a shop", m)
+		}
+	}
+}
