@@ -1028,7 +1028,7 @@ function Import() {
 
   return (
     <div className="stack step-in-left">
-      <p className="muted">{t('Import from a file or a card. What’s already in RudWallet is skipped, and you can undo any import.')}</p>
+      <p className="muted">{t('Import from a file or a card. Anything already recorded is skipped, and you can undo any import.')}</p>
       <AnyStatement onText={(text) => open('bank', text)} />
       <div className="card flush import-sources">
         <div className="import-search">
@@ -1138,7 +1138,7 @@ function AnyStatement({ onText }: { onText: (text: string) => void }) {
   return (
     <div className="card stack">
       <h2>{t('Any statement')}</h2>
-      <p className="small muted">{t('Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.')}</p>
+      <p className="small muted">{t('Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: the app tells whose it is.')}</p>
       <div className="row wrap">
         <input
           type="file"

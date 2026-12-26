@@ -301,7 +301,7 @@ test('import records exported from Wallet by BudgetBakers', async ({ page }) => 
   // The same file again adds nothing, and says so before anything is imported.
   await page.getByLabel('CSV file', { exact: true }).setInputFiles(file);
   await expect(page.getByText('Nothing new to add')).toBeVisible();
-  await expect(page.getByText('4 are already in RudWallet from an earlier import')).toBeVisible();
+  await expect(page.getByText('4 are already here from an earlier import')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nothing to import' })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
@@ -516,7 +516,7 @@ function payPayCsv(day) {
   ].join('\n');
 }
 
-test('paste or choose any statement, and RudWallet tells whose it is', async ({ page }) => {
+test('paste or choose any statement, and the app tells whose it is', async ({ page }) => {
   await signUp(page);
   const now = new Date();
   const p = (n) => String(n).padStart(2, '0');
@@ -660,7 +660,7 @@ test('import a file from any bank, set up once', async ({ page }) => {
   await page.getByLabel('CSV file').setInputFiles({ name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(bankStatement) });
 
   // It reads the file by itself, and asks only what the file can't say.
-  await expect(page.getByText('Does RudWallet read your file right?')).toBeVisible();
+  await expect(page.getByText('Does this match your file?')).toBeVisible();
   await expect(page.locator('.bank-read')).toContainText('CORNER BAKERY');
   // 03/11/2026: the day first is the guess; the other way round reads it again.
   await page.getByRole('radio', { name: 'March 11, 2026' }).check();
@@ -670,7 +670,7 @@ test('import a file from any bank, set up once', async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath('bank-check.png'), fullPage: true });
 
   // Showing it where things are: one column at a time.
-  await page.getByRole('button', { name: 'No, show RudWallet' }).click();
+  await page.getByRole('button', { name: 'No, correct it' }).click();
   await expect(page.getByText('Tap the column with the dates.')).toBeVisible();
   await page.getByRole('button', { name: 'Booking date', exact: true }).click();
   await page.getByRole('button', { name: 'Money out and money in are in separate columns' }).click();

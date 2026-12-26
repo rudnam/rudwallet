@@ -145,7 +145,7 @@ function ComingUpLine({ upcoming }: { upcoming: Upcoming }) {
         )}
       </span>
       {due && <strong className="coming-up-total">{w.money(soon.total)}</strong>}
-      <Icon d={icons.chevron} className="chevron" />
+      <Icon d={icons.chevron} className="nav-icon chevron" />
     </a>
   );
 }
@@ -214,12 +214,12 @@ function WelcomeCurrency() {
     }
   }
   return (
-    <Dialog title={t('Welcome to RudWallet')} className="welcome" onClose={() => setClosed(true)}>
+    <Dialog title={t('Welcome to Balance')} className="welcome" onClose={() => setClosed(true)}>
       <form className="stack" onSubmit={submit}>
         <div className="welcome-hero">
           <Logo />
           <p className="welcome-title" aria-hidden="true">
-            {t('Welcome to RudWallet')}
+            {t('Welcome to Balance')}
           </p>
           <p className="muted">{t('One quick question, and your wallet is ready.')}</p>
         </div>

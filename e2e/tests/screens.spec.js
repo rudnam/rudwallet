@@ -112,7 +112,7 @@ for (const [name, viewport] of [
 
     // A new wallet's first question, on the guess from the browser (en-US).
     await signUp(page, { currency: null });
-    const welcome = page.getByRole('dialog', { name: 'Welcome to RudWallet' });
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Balance' });
     await expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText('US Dollar');
     await shot('2-currency');
     await welcome.getByRole('button', { name: 'Change' }).click();

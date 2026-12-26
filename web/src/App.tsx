@@ -23,7 +23,7 @@ import { ToastProvider, useToast } from './toast';
 import { useWallet, WalletProvider } from './wallet';
 
 /** The app's name, shown in the sidebar and on the sign-in screen. Also in index.html and the manifest. */
-export const appName = 'RudWallet';
+export const appName = 'Balance';
 
 /**
  * The introduction page's "Try the demo" opens /app/?demo. Read once when

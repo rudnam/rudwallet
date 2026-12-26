@@ -635,7 +635,7 @@ export const ja = {
   'Google Wallet payments become records by themselves.': 'Googleウォレットでの支払いが自動で記録になります。',
   'PayPay, MUFG, PayPay Bank, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.':
     'PayPay・MUFG・PayPay銀行・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。',
-  'Welcome to RudWallet': 'RudWalletへようこそ',
+  'Welcome to Balance': 'Balanceへようこそ',
   'Which currency do you use?': 'どの通貨を使いますか？',
   'One quick question, and your wallet is ready.': 'ひとつだけ質問です。すぐにウォレットの準備ができます。',
   "From your browser's language": 'ブラウザの言語から',
@@ -687,14 +687,14 @@ export const ja = {
   'Import the rest': '残りを取り込む',
   // What an import does, undoing it, and the recent imports
   'Any statement': 'どの明細でも',
-  'Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is.': 'PayPay、MUFG、PayPay銀行、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。',
+  'Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: the app tells whose it is.': 'PayPay、MUFG、PayPay銀行、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。',
   'Choose a file': 'ファイルを選ぶ',
   'Paste': '貼り付け',
   'The file’s rows': 'ファイルの行',
   'Paste the file’s rows, with its header row': '見出しの行も含めて、ファイルの行を貼り付けてください',
   'Read': '読み取る',
-  'Import from a file or a card. What’s already in RudWallet is skipped, and you can undo any import.':
-    'ファイルやカードから取り込みます。RudWalletにすでにある記録は飛ばし、どのインポートも取り消せます。',
+  'Import from a file or a card. Anything already recorded is skipped, and you can undo any import.':
+    'ファイルやカードから取り込みます。すでにある記録は飛ばし、どのインポートも取り消せます。',
   'Undone: {n} record moved to the trash.': '取り消しました。{n}件をゴミ箱に移しました。',
   'Undone: {n} records moved to the trash.': '取り消しました。{n}件をゴミ箱に移しました。',
   'Undoing…': '取り消し中…',
@@ -704,16 +704,16 @@ export const ja = {
   '{n} new records to add': '追加する新しい記録 {n}件',
   'Nothing new to add': '追加する新しい記録はありません',
   'Counting again for your choices…': '選択に合わせて数え直しています…',
-  '{n} is already in RudWallet from an earlier import': '{n}件は以前のインポートでRudWalletにあります',
-  '{n} are already in RudWallet from an earlier import': '{n}件は以前のインポートでRudWalletにあります',
+  '{n} is already here from an earlier import': '{n}件は以前のインポートで取り込み済みです',
+  '{n} are already here from an earlier import': '{n}件は以前のインポートで取り込み済みです',
   '{n} is already recorded another way (a notification, by hand, or another import)': '{n}件は別の方法で記録済みです（通知、手入力、他のインポート）',
   '{n} are already recorded another way (a notification, by hand, or another import)': '{n}件は別の方法で記録済みです（通知、手入力、他のインポート）',
   '{n} is paid in a way you’re not importing': '{n}件は取り込まない支払い方法です',
   '{n} are paid in ways you’re not importing': '{n}件は取り込まない支払い方法です',
-  'What’s already in RudWallet is never added again, and you can undo the import afterwards.':
-    'RudWalletにすでにある記録は二度と追加されず、インポートは後から取り消せます。',
+  'Anything already recorded is never added again, and you can undo the import afterwards.':
+    'すでにある記録は二度と追加されず、インポートは後から取り消せます。',
   'To add · {n}': '追加 · {n}',
-  'Already in RudWallet · {n}': 'RudWalletにあり · {n}',
+  'Already imported · {n}': '取り込み済み · {n}',
   'Already recorded another way · {n}': '別の方法で記録済み · {n}',
   'Not imported · {n}': '取り込まない · {n}',
   'In the file': 'ファイルの内容',
@@ -786,7 +786,7 @@ export const ja = {
   'IC card': '交通系ICカード',
   "Hold a Suica, PASMO, ICOCA or other transit IC card to the back of the phone to import its train and bus fares, shop payments and top-ups. The card keeps only its last 20 entries, so read it every week or two. Mobile Suica on this phone can't be read this way.":
     'Suica・PASMO・ICOCAなどの交通系ICカードをスマホの背面にかざすと、電車やバスの運賃、買い物、チャージを取り込めます。カードには直近20件しか残らないので、1〜2週間ごとに読み取ってください。このスマホのモバイルSuicaは、この方法では読み取れません。',
-  'This works in the RudWallet app on an Android phone with NFC.': 'NFC対応のAndroidスマホで、RudWalletアプリから使えます。',
+  'This works in the Balance app on an Android phone with NFC.': 'NFC対応のAndroidスマホで、Balanceアプリから使えます。',
   Entry: '内容',
   Balance: '残高',
   // The card screen (a tapped IC card)
@@ -851,8 +851,8 @@ export const ja = {
   // Settings › Payment notifications
   'Pay with PayPay or Google Wallet and the payment waits under {review} moments later, with the shop, amount and card filled in.':
     'PayPayやGoogleウォレットで支払うと、すぐにお店・金額・カードが入った状態で{review}に届きます。',
-  "This works in the RudWallet app for Android, which reads your phone's payment notifications. Open {where} there to switch it on.":
-    'これはAndroid版のRudWalletアプリで使えます。アプリがスマホの決済通知を読み取ります。アプリで{where}を開いてオンにしてください。',
+  "This works in the Balance app for Android, which reads your phone's payment notifications. Open {where} there to switch it on.":
+    'これはAndroid版のBalanceアプリで使えます。アプリがスマホの決済通知を読み取ります。アプリで{where}を開いてオンにしてください。',
   'Settings › Payment notifications': '設定 › 決済通知',
   "Only PayPay's and Google Wallet's notifications are read; everything else stays on your phone. Each payment is recorded once: if you already added it, the two are matched instead of counted twice. Notifications that arrive while you're offline are sent later.":
     '読み取るのはPayPayとGoogleウォレットの通知だけで、それ以外はスマホから出ません。支払いは1回だけ記録されます。すでに追加済みの場合は、二重に数えずに照合します。オフラインの間に届いた通知はあとで送信されます。',
@@ -867,7 +867,7 @@ export const ja = {
   Connected: '接続済み',
   Open: '開く',
   'Disconnect "{name}"? It can no longer reach your wallet.': '「{name}」の接続を解除しますか？あなたのデータにアクセスできなくなります。',
-  'Connect Claude to your wallet': 'ClaudeとRudWalletをつなぐ',
+  'Connect Claude to your wallet': 'ClaudeとBalanceをつなぐ',
   'MCP server address': 'MCPサーバーのアドレス',
   "Copy this token now. It won't be shown again.": 'このトークンを今コピーしてください。二度と表示されません。',
   'New connection': '新しい接続',
@@ -916,9 +916,9 @@ export const ja = {
     '{where}（claude.ai、デスクトップ、モバイル）で 設定 → コネクタ を開き、下のアドレスでカスタムコネクタを追加して「連携」を押し、ここで許可してください。OAuthの欄は空のままにします。',
   'How to connect with a token': 'トークンで接続する方法',
   'Connected {day}': '{day}に接続',
-  'Sign in to connect an app such as Claude to your wallet.': 'ClaudeなどのアプリをRudWalletにつなぐには、ログインしてください。',
+  'Sign in to connect an app such as Claude to your wallet.': 'ClaudeなどのアプリをBalanceにつなぐには、ログインしてください。',
   'Connect {app}': '{app}と接続',
-  '{app} is asking to reach your wallet, signed in as {email}. It will be able to:': '{app}が、{email} でログイン中のRudWalletへのアクセスを求めています。次のことができるようになります:',
+  '{app} is asking to reach your wallet, signed in as {email}. It will be able to:': '{app}が、{email} でログイン中のBalanceへのアクセスを求めています。次のことができるようになります:',
   'see your accounts, records, categories and budgets': '口座、記録、カテゴリ、予算を見る',
   "It's read-only: it can't change anything in your wallet, or see your password or API key. You can disconnect it at any time in Settings → AI assistants.":
     '読み取り専用です。ウォレットの内容を変更したり、パスワードやAPIキーを見たりすることはできません。設定 → AIアシスタント からいつでも接続を解除できます。',
@@ -930,7 +930,7 @@ export const ja = {
   "You'll go back to {host}.": '{host} に戻ります。',
   Deny: '拒否',
   Allow: '許可',
-  'Go to your wallet': 'RudWalletを開く',
+  'Go to your wallet': 'Balanceを開く',
 
   // To review: confirming many at once
   'Confirmed {n} payment': '{n}件の支払いを確定しました',
@@ -942,7 +942,7 @@ export const ja = {
   'Remember for this shop': '今後もこのお店に使う',
 
   // Settings › Home screen widgets
-  'The RudWallet app for Android keeps this month in view from your home screen.': 'Android版のRudWalletアプリなら、今月の様子をホーム画面からいつでも確認できます。',
+  'The Balance app for Android keeps this month in view from your home screen.': 'Android版のBalanceアプリなら、今月の様子をホーム画面からいつでも確認できます。',
   'Touch and hold an empty part of the home screen, tap {widgets}, and find {wallet}:':
     'ホーム画面の何もないところを長押しして{widgets}をタップし、{wallet}を探してください:',
   Widgets: 'ウィジェット',
@@ -967,7 +967,7 @@ export const ja = {
   'Another bank or card': 'ほかの銀行・カード',
   'A CSV file from any bank or card': 'どの銀行やカードのCSVファイルでも',
   'Bank or card file': '銀行・カードのファイル',
-  "On your bank's or card's website, download your transactions as a CSV file. RudWallet reads it, shows you a few rows to check, and remembers how for next time.": '銀行やカードのウェブサイトで、明細をCSVファイルでダウンロードしてください。RudWalletが読み取って数件を確認のために表示し、次回のために読み方を覚えます。',
+  "On your bank's or card's website, download your transactions as a CSV file. The app reads it, shows you a few rows to check, and remembers how for next time.": '銀行やカードのウェブサイトで、明細をCSVファイルでダウンロードしてください。アプリが読み取って数件を確認のために表示し、次回のために読み方を覚えます。',
   'Tap the column with the dates.': '日付の列をタップしてください。',
   'Tap the column with the amounts.': '金額の列をタップしてください。',
   'Tap the column with the money that went out.': '出金の列をタップしてください。',
@@ -977,13 +977,13 @@ export const ja = {
   'Money out': '出金',
   'Money in': '入金',
   'There isn’t one': 'ない',
-  'Does RudWallet read your file right?': 'RudWalletはファイルを正しく読み取れていますか？',
+  'Does this match your file?': 'ファイルの内容と合っていますか？',
   'No records were found in the file. Check the date’s and the amount’s columns.': 'ファイルに記録が見つかりませんでした。日付と金額の列を確認してください。',
   'Which date is the first one?': '最初の日付はどちらですか？',
   'The amounts in this file are': 'このファイルの金額は',
   'Money spent': '支払った金額',
   'Money received': '受け取った金額',
-  'No, show RudWallet': 'いいえ、教える',
+  'No, correct it': 'いいえ、教える',
   'Yes, that’s right': 'はい、合っています',
 
   // Upcoming: one-offs and recurring payments by date, and Wallet's line about them

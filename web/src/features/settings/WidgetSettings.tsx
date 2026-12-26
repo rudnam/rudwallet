@@ -12,10 +12,10 @@ export function WidgetSettings() {
   return (
     <>
       <p className="muted lede">
-        {t('The RudWallet app for Android keeps this month in view from your home screen.')}{' '}
+        {t('The Balance app for Android keeps this month in view from your home screen.')}{' '}
         {tx('Touch and hold an empty part of the home screen, tap {widgets}, and find {wallet}:', {
           widgets: <strong>{t('Widgets')}</strong>,
-          wallet: <strong>RudWallet</strong>,
+          wallet: <strong>Balance</strong>,
         })}
       </p>
       <ul className="list card flush" aria-label={t('Widgets')}>

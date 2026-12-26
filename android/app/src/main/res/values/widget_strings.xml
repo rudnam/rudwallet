@@ -18,8 +18,8 @@
     <string name="widget_left">%1$s left</string>
     <string name="widget_over">%1$s over</string>
     <string name="widget_to_check">%1$d to check</string>
-    <string name="widget_sign_in">Sign in to RudWallet to see this month</string>
-    <string name="widget_offline">Can’t reach RudWallet right now</string>
+    <string name="widget_sign_in">Sign in to Balance to see this month</string>
+    <string name="widget_offline">Can’t connect right now</string>
     <string name="widget_no_budgets">No budgets yet. Tap to set one.</string>
 
     <!-- Sample figures for the widget picker's previews. -->

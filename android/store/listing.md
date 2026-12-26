@@ -10,13 +10,13 @@ what the app doesn't do.
 
 ## en-US
 
-**App name** (9/30)
+**App name** (7/30)
 
 ```
-RudWallet
+Balance
 ```
 
-People search the store by what an app does, so a name that says it ("RudWallet: Budget & Expenses", 28/30) is found more often. Play allows that much; it refuses names stuffed with keywords or claims like "best" or "#1".
+People search the store by what an app does, so a name that says it ("Balance: Budget & Expenses", 26/30) is found more often. Play allows that much; it refuses names stuffed with keywords or claims like "best" or "#1".
 
 **Short description** (74/80)
 
@@ -27,7 +27,7 @@ Track spending, budgets and every account. Payments can record themselves.
 **Full description**
 
 ```
-RudWallet keeps all your money in one place: your bank, cards, e-wallets and cash, drawn as a stack of cards with what's in each, and what you spent this month under them.
+Balance keeps all your money in one place: your bank, cards, e-wallets and cash, drawn as a stack of cards with what's in each, and what you spent this month under them.
 
 PAYMENTS THAT RECORD THEMSELVES
 Pay with Google Wallet and the payment becomes a record by itself, in any currency, from the notification Google Wallet shows. Payments wait in "to check" until you've given them a category, and once you have, that shop is remembered. In Japan, PayPay and Vpass (SMBC cards) notifications work too.
@@ -57,7 +57,7 @@ No ads, and your data is never sold. Notifications from any app other than the o
 **アプリ名**
 
 ```
-RudWallet
+Balance
 ```
 
 **簡単な説明** (43/80)
@@ -69,7 +69,7 @@ RudWallet
 **詳しい説明**
 
 ```
-RudWalletは、銀行口座・クレジットカード・電子マネー・現金を、残高つきのカードの束としてひとつにまとめる家計簿アプリです。今月の支出もひと目でわかります。
+Balanceは、銀行口座・クレジットカード・電子マネー・現金を、残高つきのカードの束としてひとつにまとめる家計簿アプリです。今月の支出もひと目でわかります。
 
 支払いが自動で記録される
 PayPay、三井住友カード（Vpassのご利用通知）、Googleウォレットの通知から、支払いがそのまま記録になります。カテゴリが決まるまでは「確認待ち」に入り、一度選んだお店は覚えておきます。

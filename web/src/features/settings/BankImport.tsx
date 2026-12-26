@@ -226,7 +226,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
       <h2>{t('Another bank or card')}</h2>
       {stage === 'file' && (
         <>
-          <p className="small muted">{t("On your bank's or card's website, download your transactions as a CSV file. RudWallet reads it, shows you a few rows to check, and remembers how for next time.")}</p>
+          <p className="small muted">{t("On your bank's or card's website, download your transactions as a CSV file. The app reads it, shows you a few rows to check, and remembers how for next time.")}</p>
           <label className="field">
             {t('CSV file')}
             <input key={fileKey} type="file" accept=".csv,.txt,text/csv,text/plain" disabled={busy} onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
@@ -287,7 +287,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
 
       {stage === 'check' && preview && format && (
         <div className="stack">
-          <p className="bank-question">{t('Does RudWallet read your file right?')}</p>
+          <p className="bank-question">{t('Does this match your file?')}</p>
           {preview.records > 0 ? (
             <ul className="bank-read">
               {preview.file_rows.slice(0, 4).map((r, i) => (
@@ -339,7 +339,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
                 setStage('setup');
               }}
             >
-              {t('No, show RudWallet')}
+              {t('No, correct it')}
             </button>
             <button type="button" disabled={busy || preview.records === 0} onClick={() => setStage('review')}>
               {t('Yes, that’s right')}

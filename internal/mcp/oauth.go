@@ -87,7 +87,7 @@ func (h *Handler) resourceMetadata(w http.ResponseWriter, r *http.Request) {
 	o := h.origin(r)
 	writePublicJSON(w, map[string]any{
 		"resource":                 o + "/mcp",
-		"resource_name":            "RudWallet",
+		"resource_name":            "Balance",
 		"authorization_servers":    []string{o},
 		"bearer_methods_supported": []string{"header"},
 	})

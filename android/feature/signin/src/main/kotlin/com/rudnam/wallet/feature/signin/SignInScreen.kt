@@ -157,7 +157,7 @@ private fun Brand() {
             contentDescription = null,
             modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)),
         )
-        Text("RudWallet", style = MaterialTheme.typography.headlineSmall)
+        Text("Balance", style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.feature_signin_tagline), color = WalletTheme.colors.muted, textAlign = TextAlign.Center)
     }
 }

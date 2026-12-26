@@ -244,7 +244,7 @@ func (h *Handler) dispatch(r *http.Request, userID int64, readOnly bool, req rpc
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "wallet", "title": "RudWallet", "version": h.cfg.Version, "icons": serverIcons(h.origin(r))},
+			"serverInfo":      map[string]any{"name": "wallet", "title": "Balance", "version": h.cfg.Version, "icons": serverIcons(h.origin(r))},
 			"instructions":    instructions,
 		}, nil
 	case "ping":

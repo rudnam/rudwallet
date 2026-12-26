@@ -181,8 +181,8 @@
     </plurals>
     <string name="feature_imports_nothing_new">Nothing new to add</string>
     <plurals name="feature_imports_summary_imported">
-        <item quantity="one">%d is already in RudWallet from an earlier import</item>
-        <item quantity="other">%d are already in RudWallet from an earlier import</item>
+        <item quantity="one">%d is already here from an earlier import</item>
+        <item quantity="other">%d are already here from an earlier import</item>
     </plurals>
     <plurals name="feature_imports_summary_matched">
         <item quantity="one">%d is already recorded another way (a notification, by hand, or another import)</item>
@@ -192,10 +192,10 @@
         <item quantity="one">%d is paid in a way you’re not importing</item>
         <item quantity="other">%d are paid in ways you’re not importing</item>
     </plurals>
-    <string name="feature_imports_summary_safe">What’s already in RudWallet is never added again, and you can undo the import afterwards.</string>
+    <string name="feature_imports_summary_safe">Anything already recorded is never added again, and you can undo the import afterwards.</string>
     <string name="feature_imports_where_they_go">Where they go</string>
     <string name="feature_imports_group_new">To add · %d</string>
-    <string name="feature_imports_group_imported">Already in RudWallet · %d</string>
+    <string name="feature_imports_group_imported">Already imported · %d</string>
     <string name="feature_imports_group_matched">Already recorded another way · %d</string>
     <string name="feature_imports_group_skipped">Not imported · %d</string>
     <string name="feature_imports_group_other">Nothing to record · %d</string>
@@ -214,7 +214,7 @@
     <string name="feature_imports_restore">Bring them back</string>
     <string name="feature_imports_undo_failed">Couldn’t undo the import: %s</string>
     <!-- The import page: sources and recent imports. -->
-    <string name="feature_imports_sources_intro">Import from a file or a card. What’s already in RudWallet is skipped, and you can undo any import.</string>
+    <string name="feature_imports_sources_intro">Import from a file or a card. Anything already recorded is skipped, and you can undo any import.</string>
     <string name="feature_imports_paypay_hint">取引履歴 (transaction history) CSV from the PayPay app</string>
     <string name="feature_imports_mufg_hint">入出金明細 CSV from 三菱UFJダイレクト</string>
     <string name="feature_imports_paypaybank">PayPay Bank</string>
@@ -246,15 +246,15 @@
     <string name="feature_imports_japan_only">PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.</string>
     <string name="feature_imports_bank">Another bank or card</string>
     <string name="feature_imports_bank_hint">A CSV file from any bank or card</string>
-    <string name="feature_imports_bank_how">On your bank’s or card’s website, download your transactions as a CSV file. RudWallet reads it, shows you a few records to check, and remembers how for next time.</string>
+    <string name="feature_imports_bank_how">On your bank’s or card’s website, download your transactions as a CSV file. The app reads it, shows you a few records to check, and remembers how for next time.</string>
     <string name="feature_imports_bank_categories">And a category for each shop or payee. It’s remembered, so their next records are sorted too.</string>
-    <string name="feature_imports_bank_check">Does RudWallet read your file right?</string>
+    <string name="feature_imports_bank_check">Does this match your file?</string>
     <string name="feature_imports_bank_none_read">No records were found in the file. Check the date’s and the amount’s columns.</string>
     <string name="feature_imports_bank_which_date">Which date is the first one?</string>
     <string name="feature_imports_bank_amounts_are">The amounts in this file are</string>
     <string name="feature_imports_bank_money_spent">Money spent</string>
     <string name="feature_imports_bank_money_received">Money received</string>
-    <string name="feature_imports_bank_wrong">No, show RudWallet</string>
+    <string name="feature_imports_bank_wrong">No, correct it</string>
     <string name="feature_imports_bank_right">Yes, that’s right</string>
     <string name="feature_imports_bank_step_date">Tap the column with the dates.</string>
     <string name="feature_imports_bank_step_amount">Tap the column with the amounts.</string>
@@ -269,7 +269,7 @@
     <string name="feature_imports_bank_role_in">Money in</string>
     <string name="feature_imports_bank_account">This file’s account</string>
     <string name="feature_imports_any_file">Any statement</string>
-    <string name="feature_imports_any_file_hint">Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: RudWallet tells whose it is. You can also share a file to RudWallet.</string>
+    <string name="feature_imports_any_file_hint">Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: the app tells whose it is. You can also share a file to the app.</string>
     <string name="feature_imports_choose_any_file">Choose a file</string>
     <string name="feature_imports_paste">Paste</string>
     <string name="feature_imports_nothing_to_paste">Nothing to paste. Copy the file’s rows first.</string>
