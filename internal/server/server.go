@@ -110,10 +110,11 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	accounts.Register(mux)
 	wallet.NewHandler(walletStore).Register(mux, accounts.RequireUser)
 	legacy(mux, accounts.RequireUser)
+	recurringStore := recurring.NewStore(conn)
 	notifyStore := notify.NewStore(conn)
-	notify.NewHandler(notifyStore, notify.NewService(notifyStore, walletStore)).Register(mux, accounts.RequireUser)
+	notify.NewHandler(notifyStore, notify.NewService(notifyStore, walletStore, recurringStore)).Register(mux, accounts.RequireUser)
 	widget.NewHandler(walletStore).Register(mux, accounts.RequireUser)
-	recurringHandler := recurring.NewHandler(recurring.NewStore(conn), walletStore)
+	recurringHandler := recurring.NewHandler(recurringStore, walletStore)
 	recurringHandler.Register(mux, accounts.RequireUser)
 	mcp.NewHandler(mcp.NewStore(conn), walletStore, recurringHandler, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
 

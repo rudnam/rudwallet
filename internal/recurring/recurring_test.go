@@ -216,3 +216,67 @@ func TestSuggest(t *testing.T) {
 		t.Errorf("suggested again: %+v", got)
 	}
 }
+
+// Pay with a bonus is still pay, and the bonus doesn't raise the next estimate.
+func TestPayWithBonus(t *testing.T) {
+	income := func(id int64, date string, amount int64) Payment {
+		p := pay(id, date, amount, "給料")
+		p.kind = "income"
+		return p
+	}
+	r := Recurring{Kind: "income", Matches: []string{"給料"}, Amount: 199842, Months: 1, StartDate: day("2026-01-20"), Active: true}
+	r.status(newestFirst([]Payment{
+		income(1, "2026-09-18", 196957),
+		income(2, "2026-11-20", 199842),
+		income(3, "2026-12-18", 534149),
+		income(4, "2026-12-01", 90000), // far below: not pay
+	}), day("2026-12-26"))
+	if len(r.Payments) != 3 || r.LastPaid.TransactionID != 3 || r.Late || r.NextDue.String() != "2027-01-18" {
+		t.Errorf("payments %+v, next %s, late %v", r.Payments, r.NextDue, r.Late)
+	}
+	if r.Estimate != 199842 {
+		t.Errorf("estimate %d", r.Estimate)
+	}
+	// With two, the lower.
+	if got := estimate("income", 0, []Payment{income(1, "2026-12-18", 534149), income(2, "2026-11-20", 199842)}); got != 199842 {
+		t.Errorf("estimate of two %d", got)
+	}
+}
+
+func TestIdentify(t *testing.T) {
+	card := int64(1)
+	gym := Recurring{ID: 8, Name: "FIT-EASY", Kind: "subscription", Matches: []string{"フィットイージー"}, Amount: 7128,
+		Months: 1, StartDate: day("2026-01-15"), Active: true}
+	records := newestFirst([]Payment{
+		pay(1, "2026-10-15", 7128, "フィットイージー"),
+		pay(2, "2026-11-15", 7128, "フィットイージー"),
+		pay(3, "2026-12-07", 225, "Visa国内加盟店"),
+	})
+	cases := []struct {
+		name    string
+		list    []Recurring
+		records []Payment
+		account int64
+		amount  int64
+		day     string
+		want    string
+	}{
+		{"due in four days", []Recurring{gym}, records, card, 7128, "2026-12-11", "フィットイージー"},
+		{"seven days late", []Recurring{gym}, records, card, 7128, "2026-12-22", "フィットイージー"},
+		{"eight days early", []Recurring{gym}, records, card, 7128, "2026-12-07", ""},
+		{"a yen off", []Recurring{gym}, records, card, 7127, "2026-12-11", ""},
+		{"another card", []Recurring{gym}, records, 2, 7128, "2026-12-11", ""},
+		{"paid this month already", []Recurring{gym}, append([]Payment{pay(4, "2026-12-10", 7128, "フィットイージー")}, records...), card, 7128, "2026-12-11", ""},
+		{"read late, a payment after it", []Recurring{gym}, append([]Payment{pay(4, "2027-01-15", 7128, "フィットイージー")}, records...), card, 7128, "2026-12-11", "フィットイージー"},
+		{"stopped", []Recurring{{ID: 8, Name: "FIT-EASY", Kind: "subscription", Matches: []string{"フィットイージー"}, Amount: 7128, Months: 1, StartDate: day("2026-01-15")}}, records, card, 7128, "2026-12-11", ""},
+		{"two the same", []Recurring{gym, {ID: 9, Name: "Other gym", Kind: "subscription", Matches: []string{"other gym"}, Amount: 7128, Months: 1,
+			StartDate: day("2026-12-14"), AccountID: &card, Active: true}}, records, card, 7128, "2026-12-11", ""},
+		{"no payments yet: its name, on its account", []Recurring{{ID: 10, Name: "Google AI Pro", Kind: "subscription", Matches: []string{"google ai pro"},
+			Amount: 29000, Months: 12, StartDate: day("2027-11-27"), AccountID: &card, Active: true}}, records, card, 29000, "2027-11-26", "Google AI Pro"},
+	}
+	for _, c := range cases {
+		if got := identify(c.list, c.records, c.account, c.amount, day(c.day)); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
