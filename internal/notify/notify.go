@@ -18,12 +18,14 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/rudnam/wallet-app/internal/account"
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/httpx"
+	"github.com/rudnam/wallet-app/internal/recurring"
 	"github.com/rudnam/wallet-app/internal/wallet"
 )
 
@@ -200,11 +202,14 @@ func clip(s string, n int) string {
 // ---------- Processing ----------
 
 type Service struct {
-	store  *Store
-	wallet *wallet.Store
+	store     *Store
+	wallet    *wallet.Store
+	recurring *recurring.Store
 }
 
-func NewService(st *Store, w *wallet.Store) *Service { return &Service{store: st, wallet: w} }
+func NewService(st *Store, w *wallet.Store, rec *recurring.Store) *Service {
+	return &Service{store: st, wallet: w, recurring: rec}
+}
 
 // Receive processes one notification. Receiving it again returns the first
 // result, marked Duplicate.
@@ -278,6 +283,9 @@ func (s *Service) process(ctx context.Context, userID int64, n Notification, at 
 		case !p.Day.IsZero() && !at.Before(p.Day) && at.Before(p.Day.Add(24*time.Hour)):
 			p.OccurredAt = at // the notification came the day it was paid
 		}
+		if err := s.name(ctx, userID, &p, st.Currency); err != nil {
+			return n, err
+		}
 		t, matched, err := s.wallet.CreateFromNotification(ctx, userID, p)
 		if err != nil {
 			return n, err
@@ -303,6 +311,27 @@ func (s *Service) process(ctx context.Context, userID int64, n Notification, at 
 		}
 	}
 	return s.store.finish(ctx, userID, n)
+}
+
+// name gives a payment its card reported only as a placeholder (placeholder)
+// the name of the recurring payment it is, when exactly one fits
+// (recurring.Store.Identify), keeping the card's wording in the note. The
+// shop's learned category then follows as for any named payment.
+func (s *Service) name(ctx context.Context, userID int64, p *wallet.Payment, mine string) error {
+	if p.Refund || p.Transfer || !strings.EqualFold(p.Currency, mine) || !placeholder(p.Merchant) {
+		return nil
+	}
+	account, err := s.wallet.LearnedAccount(ctx, userID, p.Source)
+	if err != nil || account == nil {
+		return err
+	}
+	name, err := s.recurring.Identify(ctx, userID, *account, p.Amount, p.OccurredAt)
+	if err != nil || name == "" {
+		return err
+	}
+	p.Note = strings.TrimSpace("Reported as " + p.Merchant + ". " + p.Note)
+	p.Merchant = name
+	return nil
 }
 
 // read reads a notification: a built-in app's by its own code (Parse), an

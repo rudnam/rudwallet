@@ -78,14 +78,18 @@ func recordKind(kind string) string {
 // fits reports whether the record is one of r's payments: the same kind,
 // a text r matches in its label, and an amount near r's. A bill's amount
 // moves with the season, a subscription's hardly at all (a price change, or
-// one charged in another currency).
+// one charged in another currency). Pay has no ceiling: a month with a
+// bonus is still pay.
 func (r *Recurring) fits(p Payment) bool {
 	if p.kind != recordKind(r.Kind) || p.key == "" {
 		return false
 	}
 	lo, hi := r.Amount/2, r.Amount*2
-	if r.Kind == "bill" {
+	switch r.Kind {
+	case "bill":
 		lo, hi = r.Amount/5, r.Amount*5
+	case "income":
+		hi = maxAmount
 	}
 	if p.Amount < lo || p.Amount > hi {
 		return false
@@ -99,20 +103,30 @@ func (r *Recurring) fits(p Payment) bool {
 }
 
 // estimate is what the next payment should be: for a bill, the average of
-// its last three; else its last; with no payments, the amount given.
+// its last three; for pay, the middle of its last three (the lower of two),
+// so a month with a bonus doesn't raise it; else its last; with no
+// payments, the amount given.
 func estimate(kind string, amount int64, payments []Payment) int64 {
 	if len(payments) == 0 {
 		return amount
 	}
-	if kind != "bill" {
-		return payments[0].Amount
-	}
 	n := min(3, len(payments))
-	var sum int64
-	for _, p := range payments[:n] {
-		sum += p.Amount
+	switch kind {
+	case "bill":
+		var sum int64
+		for _, p := range payments[:n] {
+			sum += p.Amount
+		}
+		return (sum + int64(n)/2) / int64(n)
+	case "income":
+		last := make([]int64, n)
+		for i, p := range payments[:n] {
+			last[i] = p.Amount
+		}
+		slices.Sort(last)
+		return last[(n-1)/2]
 	}
-	return (sum + int64(n)/2) / int64(n)
+	return payments[0].Amount
 }
 
 // halfPeriod is how late a payment can be before it's taken as skipped.

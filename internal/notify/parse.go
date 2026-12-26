@@ -48,7 +48,15 @@ var (
 	refundRe = regexp.MustCompile(`(?i)refund|返金|返品|reembols|devoluci|estorno|rembours|erstatt|rückerstatt|gutschrift|` +
 		`rimbors|terugbetal|zwrot|\biade|pengembalian dana|hoàn tiền|คืนเงิน|환불|退款`)
 	atRe = regexp.MustCompile(`(?i)\b(?:at|@)\s+(.+)$`)
+	// What a card network reports in place of a shop whose name doesn't
+	// come through (PayPay Card's Visa国内加盟店 and Visa海外加盟店, Vpass's
+	// Mastercard加盟店), as wallet.PayeeKey writes it.
+	placeholderRe = regexp.MustCompile(`^(?:visa|mastercard|jcb|amex|american express|diners club)?\s*(?:国内|海外)?加盟店$`)
 )
+
+// placeholder reports whether a merchant is a card network's stand-in for
+// the shop rather than the shop.
+func placeholder(merchant string) bool { return placeholderRe.MatchString(wallet.PayeeKey(merchant)) }
 
 // Parse reads a payment app's notification for a wallet in currency mine.
 // Google Wallet's payment notifications name the shop in the title and the
