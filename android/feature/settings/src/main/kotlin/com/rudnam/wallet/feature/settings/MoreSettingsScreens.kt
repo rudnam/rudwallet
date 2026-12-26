@@ -626,7 +626,7 @@ internal fun WidgetsScreen(canPin: Boolean, onPin: (String) -> Unit, navigation:
 
 /** Copies [text]; a token is marked sensitive, so Android doesn't show it in its copy preview. */
 private fun copy(context: Context, text: String, sensitive: Boolean) {
-    val clip = ClipData.newPlainText("Balance", text)
+    val clip = ClipData.newPlainText("Wallet", text)
     if (sensitive) {
         clip.description.extras = PersistableBundle().apply {
             putBoolean(if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE", true)

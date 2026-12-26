@@ -48,7 +48,7 @@ async function signUp(page, { currency = 'JPY' } = {}) {
 
 /** Answers a new wallet's welcome dialog with currency. */
 async function chooseCurrency(page, currency) {
-  const welcome = page.getByRole('dialog', { name: 'Welcome to Balance' });
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Wallet' });
   await welcome.getByRole('button', { name: 'Change' }).click();
   await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill(currency);
   await welcome.getByRole('radio', { name: new RegExp(`\\b${currency}\\b`) }).click(); // choosing closes the list

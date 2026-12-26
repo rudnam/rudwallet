@@ -214,12 +214,12 @@ function WelcomeCurrency() {
     }
   }
   return (
-    <Dialog title={t('Welcome to Balance')} className="welcome" onClose={() => setClosed(true)}>
+    <Dialog title={t('Welcome to Wallet')} className="welcome" onClose={() => setClosed(true)}>
       <form className="stack" onSubmit={submit}>
         <div className="welcome-hero">
           <Logo />
           <p className="welcome-title" aria-hidden="true">
-            {t('Welcome to Balance')}
+            {t('Welcome to Wallet')}
           </p>
           <p className="muted">{t('One quick question, and your wallet is ready.')}</p>
         </div>

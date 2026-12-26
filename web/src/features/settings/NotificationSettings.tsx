@@ -47,7 +47,7 @@ export function NotificationSettings() {
       </p>
 
       <p className="notice small">
-        {tx("This works in the Balance app for Android, which reads your phone's payment notifications. Open {where} there to switch it on.", {
+        {tx("This works in the Android app, which reads your phone's payment notifications. Open {where} there to switch it on.", {
           where: <strong>{t('Settings › Payment notifications')}</strong>,
         })}
       </p>

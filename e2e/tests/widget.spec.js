@@ -18,5 +18,5 @@ test('Settings explains the widgets', async ({ page }) => {
   await page.goto('/app/#/settings?section=widgets');
   const list = page.getByRole('list', { name: 'Widgets' });
   for (const name of ['This month', 'Budgets', 'New record']) await expect(list).toContainText(name);
-  await expect(page.getByText('The Balance app for Android')).toBeVisible();
+  await expect(page.getByText('The Android app keeps')).toBeVisible();
 });

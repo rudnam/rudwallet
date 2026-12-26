@@ -1,6 +1,6 @@
 {
-  "name": "Balance",
-  "short_name": "Balance",
+  "name": "Wallet",
+  "short_name": "Wallet",
   "id": "/",
   "start_url": "/app/",
   "scope": "/",

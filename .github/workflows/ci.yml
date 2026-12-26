@@ -97,7 +97,7 @@ jobs:
           cache-read-only: false
       # One Gradle run for everything, so the build is set up once and its tasks can overlap:
       # - the preview build: the release build (R8, not debuggable, so it runs as fast as the
-      #   real app), installed beside it as "Balance Preview" and signed with the debug key;
+      #   real app), installed beside it as "Wallet Preview" and signed with the debug key;
       #   building it also checks R8's shrinking on every change;
       # - every module's tests (android/*/src/test), which also draw the native screens;
       # - Android Lint on the native modules.
@@ -123,13 +123,13 @@ jobs:
           tag="android-pr-$PR"
           cp android/app/build/outputs/apk/preview/app-preview.apk rudwallet-preview.apk
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/rudwallet-preview.apk"
-          notes="Balance Preview: the Android app as built from #$PR (a release build, installs beside Balance). Updated on every push to the pull request; deleted when it closes."
+          notes="Wallet Preview: the Android app as built from #$PR (a release build, installs beside Wallet). Updated on every push to the pull request; deleted when it closes."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" rudwallet-preview.apk --clobber
             gh release edit "$tag" --notes "$notes Last built from $SHA."
           else
             gh release create "$tag" rudwallet-preview.apk --prerelease --latest=false --target "$SHA" --title "Android preview for #$PR" --notes "$notes Last built from $SHA."
-            gh pr comment "$PR" --body "📱 **Android preview:** [rudwallet-preview.apk]($url). Open it on the phone to install \"Balance Preview\" beside the real app; it's rebuilt on every push. Google sign-in returns to the real app, so sign in with email and password."
+            gh pr comment "$PR" --body "📱 **Android preview:** [rudwallet-preview.apk]($url). Open it on the phone to install \"Wallet Preview\" beside the real app; it's rebuilt on every push. Google sign-in returns to the real app, so sign in with email and password."
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true

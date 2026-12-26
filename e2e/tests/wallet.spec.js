@@ -771,7 +771,7 @@ test('a page seen before shows at once while it reloads, unless something change
   await nav.getByRole('link', { name: 'Activity' }).click();
   await expect(page.getByRole('button', { name: /Ramen Taro/ })).toBeVisible();
   hold();
-  await nav.getByRole('link', { name: 'Wallet', exact: true }).click();
+  await nav.getByRole('link', { name: 'Wallet', exact: true }).last().click();
   await expect(latest).toContainText('−¥1,200');
   release();
 
@@ -779,7 +779,7 @@ test('a page seen before shows at once while it reloads, unless something change
   // the new amount instead of showing the old one.
   await page.goto('/app/#/records?q=ramen');
   await expect(page.getByRole('button', { name: /Ramen Taro, −¥1,200/ })).toBeVisible();
-  await nav.getByRole('link', { name: 'Wallet', exact: true }).click();
+  await nav.getByRole('link', { name: 'Wallet', exact: true }).last().click();
   await latest.getByRole('button', { name: /Ramen Taro/ }).click();
   const edit = page.getByRole('dialog', { name: 'Edit record' });
   await edit.getByLabel('Amount (JPY)').fill('980');

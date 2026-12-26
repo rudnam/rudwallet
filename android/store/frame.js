@@ -18,7 +18,7 @@ const android = path.resolve(__dirname, '..');
 const web = path.resolve(android, '../web');
 const shots = (module, name) => path.join(android, 'feature', module, 'build/outputs/roborazzi', `${name}.png`);
 
-// In the order the listing shows them: what Balance is, then what sets it apart.
+// In the order the listing shows them: what Wallet is, then what sets it apart.
 const slides = {
   'en-US': [
     { shot: shots('wallet', 'wallet-store'), title: 'All your money, one glance', sub: 'Bank, cards, e-wallets and cash, as a stack of cards' },
@@ -107,7 +107,7 @@ function graphicHtml(faces, { tagline, cards }) {
     .card:last-child { flex-direction: column; justify-content: space-between; box-shadow: 0 24px 50px rgb(17 18 20 / 0.28); }
     .card b { font-size: 46px; letter-spacing: -0.035em; }
   </style>
-  <div class="brand"><img src="${logo}"><h1>Balance</h1><p>${tagline}</p></div>
+  <div class="brand"><img src="${logo}"><h1>Wallet</h1><p>${tagline}</p></div>
   <div class="stack">${stack}</div>`;
 }
 

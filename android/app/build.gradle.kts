@@ -37,7 +37,7 @@ android {
     }
 
     buildTypes {
-        // A debug build installs beside the real app, as "Balance Preview" (src/debug), so it
+        // A debug build installs beside the real app, as "Wallet Preview" (src/debug), so it
         // can be tried without uninstalling anything. It talks to the same server.
         debug {
             applicationIdSuffix = ".preview"
@@ -51,7 +51,7 @@ android {
         }
         // What CI publishes for a pull request (android/README.md): the release build, so it runs
         // as fast as the real app (a debuggable Compose app is several times slower), installed
-        // beside it as "Balance Preview" like a debug build, and signed with the debug key.
+        // beside it as "Wallet Preview" like a debug build, and signed with the debug key.
         create("preview") {
             initWith(getByName("release"))
             applicationIdSuffix = ".preview"
