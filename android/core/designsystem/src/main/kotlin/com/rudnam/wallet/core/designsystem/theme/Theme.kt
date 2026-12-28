@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 
 /**
@@ -154,10 +156,12 @@ private val WalletShapes = Shapes(
 @Composable
 fun WalletTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colors = if (darkTheme) DarkWalletColors else LightWalletColors
+    val phoneLocales = LocalConfiguration.current.locales
+    val typography = remember(phoneLocales) { walletTypography(textLocales(phoneLocales)) }
     CompositionLocalProvider(LocalWalletColors provides colors) {
         MaterialTheme(
             colorScheme = colors.asColorScheme(),
-            typography = WalletTypography,
+            typography = typography,
             shapes = WalletShapes,
             content = content,
         )
