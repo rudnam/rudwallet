@@ -88,6 +88,7 @@ internal fun kindMeta(kind: AccountKind) = when (kind) {
     AccountKind.EMoney -> KindMeta("phone", "#d4553f", listOf(R.string.feature_settings_name_paypay, R.string.feature_settings_name_suica, R.string.feature_settings_name_pasmo, R.string.feature_settings_name_icoca, R.string.feature_settings_name_nanaco))
     AccountKind.Cash -> KindMeta("money", "#4f8a4c", listOf(R.string.feature_settings_name_cash))
     AccountKind.Savings -> KindMeta("savings", "#b08a3e", listOf(R.string.feature_settings_name_savings, R.string.feature_settings_name_emergency))
+    AccountKind.Investment -> KindMeta("growth", "#5b4a8a", listOf(R.string.feature_settings_name_paypay_securities, R.string.feature_settings_name_sbi_securities, R.string.feature_settings_name_rakuten_securities, R.string.feature_settings_name_nisa))
     AccountKind.Other -> KindMeta("other", "#6f6c63", emptyList())
 }
 
@@ -245,6 +246,8 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                     }
                 }
                 val balanceLabel = when {
+                    // What its funds are worth isn't typed here.
+                    kind == AccountKind.Investment -> R.string.feature_settings_cash_not_in_fund
                     editor.id != null && card -> R.string.feature_settings_owed_start
                     editor.id != null -> R.string.feature_settings_balance_start
                     card -> R.string.feature_settings_owed_today

@@ -39,6 +39,10 @@ class RecordSheetTest {
         override fun payee(payee: String) {}
         override fun account(id: Long) {}
         override fun toAccount(id: Long) {}
+        override fun fund(id: Long?) {}
+        override fun units(units: String) {}
+        override suspend fun searchFunds(query: String) = emptyList<com.rudnam.wallet.core.model.MarketFund>()
+        override suspend fun addFund(input: com.rudnam.wallet.core.model.FundInput) = com.rudnam.wallet.core.ui.FundSaved.Done
         override fun time(at: Instant) {}
         override fun note(note: String) {}
         override fun addTag(text: String) {}

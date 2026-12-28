@@ -37,7 +37,7 @@ func TestCleanUp(t *testing.T) {
 	app := server.New(config.Config{}, conn, fstest.MapFS{}, "test")
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { app.CleanUp(ctx); close(done) }()
+	go func() { app.RunHourly(ctx); close(done) }()
 	defer func() { stop(); <-done }()
 
 	for what, q := range map[string]string{

@@ -79,6 +79,7 @@ import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.RecordFilter
 import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.ui.PaceChart
 import com.rudnam.wallet.core.ui.AmountFigure
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.MoneyFormat
@@ -505,7 +506,9 @@ private fun OverTime(pace: Pace, state: InsightsUiState.Ready, format: MoneyForm
     val usually = stringResource(R.string.feature_insights_usually)
     val usuallyByThen = stringResource(R.string.feature_insights_usually_by_then)
     PaceChart(
-        pace = pace,
+        days = days.size,
+        now = pace.spent,
+        against = pace.usual,
         labelFor = { i -> format.date(days[i], if (days.size <= 62) "EEEMMMd" else "yMMMd") },
         tick = { i, dayDp ->
             val d = days[i]
@@ -520,12 +523,18 @@ private fun OverTime(pace: Pace, state: InsightsUiState.Ready, format: MoneyForm
                 else -> null
             }
         },
-        money = format::money,
+        tell = { day ->
+            val usual = pace.usual?.get(day)?.let { format.money(it) }
+            when {
+                day < pace.sofar && usual != null -> usually.format(format.money(pace.spent[day]), usual)
+                day < pace.sofar -> format.money(pace.spent[day])
+                usual != null -> usuallyByThen.format(usual)
+                else -> ""
+            }
+        },
         compact = format::compact,
-        spentKey = stringResource(if (state.ongoing) thisPeriod(period.span) else R.string.feature_insights_spent),
-        usualKey = stringResource(R.string.feature_insights_pace_usual, lastPeriods(period, pace.periods)),
-        byThen = { spent, usual -> usually.format(spent, usual) },
-        usuallyByThen = { usual -> usuallyByThen.format(usual) },
+        nowKey = stringResource(if (state.ongoing) thisPeriod(period.span) else R.string.feature_insights_spent),
+        againstKey = stringResource(R.string.feature_insights_pace_usual, lastPeriods(period, pace.periods)),
         description = stringResource(R.string.feature_insights_pace_chart),
         hint = stringResource(R.string.feature_insights_pace_hint),
         modifier = modifier,

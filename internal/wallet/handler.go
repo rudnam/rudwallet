@@ -72,6 +72,12 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("PUT /api/accounts/{id}", h.updateAccount)
 	route("DELETE /api/accounts/{id}", h.deleteAccount)
 	route("POST /api/accounts/{id}/reconcile", h.reconcileAccount)
+	route("GET /api/accounts/{id}/investments", h.investments)
+	route("POST /api/accounts/{id}/funds", h.createFund)
+	route("GET /api/funds/search", h.searchFunds)
+	route("PUT /api/funds/{id}", h.updateFund)
+	route("PUT /api/funds/{id}/value", h.setFundValue)
+	route("DELETE /api/funds/{id}", h.deleteFund)
 
 	route("GET /api/categories/missing", h.missingCategories)
 	route("GET /api/categories/regroup", h.regroupOffer)
@@ -539,6 +545,9 @@ type transactionInput struct {
 	Remember *bool `json:"remember"`
 	// Tags left out keep the record's tags (older apps don't send them).
 	Tags []string `json:"tags"`
+	// FundID (null for none) left out keeps the record's fund and units.
+	FundID json.RawMessage `json:"fund_id"`
+	Units  *int64          `json:"units"`
 	// ClientID names a new record, so sending it again (from a phone that
 	// was offline) doesn't add it twice. Ignored by updates.
 	ClientID string `json:"client_id"`
@@ -568,6 +577,12 @@ func (in transactionInput) transaction() (Transaction, error) {
 	} else if t.Status != "confirmed" && t.Status != "review" {
 		return t, httpx.Errorf(http.StatusBadRequest, "status must be confirmed or review")
 	}
+	if len(in.FundID) == 0 {
+		t.KeepFund = true
+	} else if json.Unmarshal(in.FundID, &t.FundID) != nil {
+		return t, httpx.Errorf(http.StatusBadRequest, "fund_id must be a fund's id, or null")
+	}
+	t.Units = in.Units
 	var err error
 	t.Tags, err = cleanTags(in.Tags)
 	return t, err
@@ -583,6 +598,7 @@ func CheckNew(t Transaction) (Transaction, error) {
 		Status: t.Status, Tags: t.Tags, ClientID: t.ClientID,
 	}
 	out, err := in.transaction()
+	out.FundID, out.Units, out.KeepFund = t.FundID, t.Units, t.KeepFund
 	var he *httpx.Error
 	if errors.As(err, &he) && he.Status == http.StatusBadRequest {
 		return out, &InvalidError{he.Message}

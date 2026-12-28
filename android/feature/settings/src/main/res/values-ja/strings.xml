@@ -243,9 +243,7 @@
     <string name="feature_settings_app_add">アプリを追加</string>
     <string name="feature_settings_app_find">アプリを検索</string>
     <string name="feature_settings_app_none">「%1$s」というアプリはありません</string>
-    <string name="feature_settings_app_built_in">標準対応</string>
-    <string name="feature_settings_app_learned">学習済み</string>
-    <string name="feature_settings_app_learning">学習中：支払いは確認待ちになります</string>
+    <string name="feature_settings_app_learning">学習中</string>
     <string name="feature_settings_app_learning_help">「最近の通知」からこのアプリの支払いを選んで教えてください。</string>
     <string name="feature_settings_app_forget">覚えた内容を消す</string>
     <string name="feature_settings_app_remove">%1$sの読み取りをやめる</string>
@@ -261,4 +259,13 @@
     <string name="feature_settings_teach_skip">スキップ</string>
     <string name="feature_settings_teach_save">保存</string>
     <string name="feature_settings_learned">覚えました。これからは%1$sのこのような支払いが記録されます。</string>
+    <string name="feature_settings_name_paypay_securities">PayPay証券</string>
+    <string name="feature_settings_name_sbi_securities">SBI証券</string>
+    <string name="feature_settings_name_rakuten_securities">楽天証券</string>
+    <string name="feature_settings_name_nisa">NISA</string>
+    <string name="feature_settings_cash_not_in_fund">現金（未投資分、%s）</string>
+    <string name="feature_settings_from_email">メールから記録</string>
+    <string name="feature_settings_from_email_how">Walletに接続済みで、メールを読めるアシスタントに貼り付けてください。</string>
+    <string name="feature_settings_email_prompt">私のWalletで、メールからの記録を設定して。Walletのメール記録ガイドを読んで、その手順に従って。</string>
+    <string name="feature_settings_copy_prompt">プロンプトをコピー</string>
 </resources>

@@ -28,6 +28,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
@@ -49,9 +52,15 @@ import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.AccountKind
+import com.rudnam.wallet.core.model.Fund
+import com.rudnam.wallet.core.model.FundInput
+import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.ui.AccountCard
+import com.rudnam.wallet.core.ui.AddFundSheet
 import com.rudnam.wallet.core.ui.AmountFigure
+import com.rudnam.wallet.core.ui.EditFundSheet
+import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.RecordDetail
 import com.rudnam.wallet.core.ui.ServerText
@@ -100,19 +109,27 @@ internal fun AccountDestination(navigation: AccountNavigation, snackbar: Snackba
             override fun type(text: String) = viewModel.typeCount(text)
             override fun save() = viewModel.saveCount()
             override fun cancel() = viewModel.cancelCounting()
+            override suspend fun searchFunds(query: String) = viewModel.searchFunds(query)
+            override suspend fun addFund(input: FundInput) = viewModel.addFund(input)
+            override suspend fun updateFund(fund: Fund, input: FundInput, value: Long?) = viewModel.updateFund(fund, input, value)
+            override suspend fun deleteFund(fund: Fund) = viewModel.deleteFund(fund)
         },
     )
 }
 
-/** What Count cash's controls do. */
+/** What Count cash's controls do, and an investment account's funds. */
 internal interface AccountActions {
     fun count()
     fun type(text: String)
     fun save()
     fun cancel()
+    suspend fun searchFunds(query: String): List<MarketFund>
+    suspend fun addFund(input: FundInput): FundSaved
+    suspend fun updateFund(fund: Fund, input: FundInput, value: Long?): FundSaved
+    suspend fun deleteFund(fund: Fund): FundSaved
 }
 
-/** One account (docs/design, "account"): its card in full, this month in and out, and its records. */
+/** One account (docs/design, "account"): its card in full, this month in and out (or an investment account's gain and funds), and its records. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AccountScreen(
@@ -164,13 +181,23 @@ internal fun AccountScreen(
 @Composable
 private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, actions: AccountActions, now: Instant, modifier: Modifier) {
     val format = rememberMoneyFormat(state.wallet.settings)
+    val invests = state.account.kind == AccountKind.Investment
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "card") { AccountCard(state.account, format, Modifier.sharedBounds(accountCardKey(state.account.id), MaterialTheme.shapes.medium)) }
-        item(key = "month") { InAndOut(state, format) }
+        if (invests) {
+            item(key = "gain") { GainAndPutIn(state, format) }
+            val history = state.investments?.history.orEmpty()
+            if (history.size > 1) item(key = "chart") { ValueOverTime(history, format) }
+            item(key = "funds") { Funds(state, format, onOpen = { editing = it.id }, onAdd = { adding = true }) }
+        } else {
+            item(key = "month") { InAndOut(state, format) }
+        }
         if (state.account.kind == AccountKind.Cash) {
             // Cash can't fill itself in: what's really there becomes the balance.
             item(key = "count") {
@@ -182,10 +209,19 @@ private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, 
             }
         }
         if (state.records.isEmpty()) {
-            item(key = "empty") { EmptyState(stringResource(R.string.feature_account_nothing)) }
+            if (!invests) item(key = "empty") { EmptyState(stringResource(R.string.feature_account_nothing)) }
         } else {
-            recordDays(state.records, state.wallet, format, navigation::openRecord, now, detail = RecordDetail.Time)
+            recordDays(state.records, state.wallet, format, navigation::openRecord, now, detail = if (invests) RecordDetail.Fund else RecordDetail.Time)
         }
+    }
+    if (adding) AddFundSheet(state.wallet.settings, actions::searchFunds, actions::addFund, onDismiss = { adding = false })
+    state.wallet.fund(editing)?.let { fund ->
+        EditFundSheet(
+            fund, state.wallet.settings,
+            onSave = { input, value -> actions.updateFund(fund, input, value) },
+            onDelete = { actions.deleteFund(fund) },
+            onDismiss = { editing = null },
+        )
     }
 }
 

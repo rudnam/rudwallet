@@ -113,5 +113,6 @@ fun kindName(kind: AccountKind): Int = when (kind) {
     AccountKind.EMoney -> R.string.core_ui_kind_e_money
     AccountKind.Cash -> R.string.core_ui_kind_cash
     AccountKind.Savings -> R.string.core_ui_kind_savings
+    AccountKind.Investment -> R.string.core_ui_kind_investment
     AccountKind.Other -> R.string.core_ui_kind_other
 }

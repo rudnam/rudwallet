@@ -21,6 +21,7 @@
     <string name="feature_imports_role_paypay_card">PayPay Card (monthly payment)</string>
     <string name="feature_imports_role_smbc_card">SMBC card (monthly payment)</string>
     <string name="feature_imports_role_paypay">PayPay balance (charges)</string>
+    <string name="feature_imports_role_paypay_securities">PayPay Securities (investing)</string>
     <string name="feature_imports_role_card">The card</string>
     <string name="feature_imports_role_top_up">Top-ups are paid from</string>
     <string name="feature_imports_also_looks">Also looks like this account: %s</string>

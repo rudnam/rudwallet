@@ -99,7 +99,7 @@ func scan(row interface{ Scan(...any) error }) (Notification, error) {
 // Recent returns the user's latest notifications, newest first.
 func (s *Store) Recent(ctx context.Context, userID int64, limit int) ([]Notification, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+columns+` FROM payment_notifications WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`, userID, limit)
+		`SELECT `+columns+` FROM payment_notifications WHERE user_id = $1 AND package <> 'email' ORDER BY created_at DESC, id DESC LIMIT $2`, userID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +147,7 @@ func (s *Store) claim(ctx context.Context, userID int64, key string, in Incoming
 func (s *Store) stuck(ctx context.Context, userID int64, now time.Time, limit int) ([]Notification, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+columns+` FROM payment_notifications
-		 WHERE user_id = $1 AND status = 'unparsed' AND detail = $2
+		 WHERE user_id = $1 AND status = 'unparsed' AND detail = $2 AND package <> 'email'
 		   AND created_at >= $3 AND created_at <= $5
 		 ORDER BY created_at LIMIT $4`, userID, unfinished, now.Add(-7*24*time.Hour), limit, now.Add(-time.Minute))
 	if err != nil {
@@ -275,39 +275,46 @@ func (s *Service) process(ctx context.Context, userID int64, n Notification, at 
 		return n, err
 	}
 	n.Status, n.Detail = r.Status, r.Detail
-	if r.Status == "payment" {
-		p := r.Payment
-		switch {
-		case p.OccurredAt.IsZero(): // the time the notification itself gives, if any, is better
-			p.OccurredAt = at
-		case !p.Day.IsZero() && !at.Before(p.Day) && at.Before(p.Day.Add(24*time.Hour)):
-			p.OccurredAt = at // the notification came the day it was paid
-		}
-		if err := s.name(ctx, userID, &p, st.Currency); err != nil {
+	if r.Status != "payment" {
+		return s.store.finish(ctx, userID, n)
+	}
+	p := r.Payment
+	switch {
+	case p.OccurredAt.IsZero(): // the time the notification itself gives, if any, is better
+		p.OccurredAt = at
+	case !p.Day.IsZero() && !at.Before(p.Day) && at.Before(p.Day.Add(24*time.Hour)):
+		p.OccurredAt = at // the notification came the day it was paid
+	}
+	if err := s.name(ctx, userID, &p, st.Currency); err != nil {
+		return n, err
+	}
+	return s.record(ctx, userID, n, p)
+}
+
+// record records the payment a claimed notification or email reports, or
+// links it to the record already there, and finishes it.
+func (s *Service) record(ctx context.Context, userID int64, n Notification, p wallet.Payment) (Notification, error) {
+	t, matched, err := s.wallet.CreateFromNotification(ctx, userID, p)
+	if err != nil {
+		return n, err
+	}
+	n.TransactionID = &t.ID
+	if matched {
+		n.Status, n.Detail = "matched", "Already recorded, so it wasn't added again."
+	}
+	if !matched && t.DuplicateOfID != nil {
+		// A possible duplicate is set aside rather than left to review.
+		// The notification is linked first, so bringing the record back
+		// links it again.
+		if n, err = s.store.finish(ctx, userID, n); err != nil {
 			return n, err
 		}
-		t, matched, err := s.wallet.CreateFromNotification(ctx, userID, p)
+		aside, err := s.wallet.SetAside(ctx, userID, t.ID)
 		if err != nil {
 			return n, err
 		}
-		n.TransactionID = &t.ID
-		if matched {
-			n.Status, n.Detail = "matched", "Already recorded, so it wasn't added again."
-		}
-		if !matched && t.DuplicateOfID != nil {
-			// A possible duplicate is set aside rather than left to review.
-			// The notification is linked first, so bringing the record back
-			// links it again.
-			if n, err = s.store.finish(ctx, userID, n); err != nil {
-				return n, err
-			}
-			aside, err := s.wallet.SetAside(ctx, userID, t.ID)
-			if err != nil {
-				return n, err
-			}
-			if aside {
-				n.Status, n.Detail, n.TransactionID = "matched", wallet.SetAsideDetail, nil
-			}
+		if aside {
+			n.Status, n.Detail, n.TransactionID = "matched", wallet.SetAsideDetail, nil
 		}
 	}
 	return s.store.finish(ctx, userID, n)

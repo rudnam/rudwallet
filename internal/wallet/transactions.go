@@ -35,14 +35,15 @@ const maxList = 2000
 // txColumns are a record's columns; its tags are rows of transaction_tags,
 // which withTags reads.
 const txColumns = `id, kind, amount, account_id, to_account_id, category_id, occurred_at, payee, note,
-	status, source, source_label, duplicate_of_id, created_at`
+	status, source, source_label, duplicate_of_id, created_at, fund_id, units`
 
 func scanTx(row interface{ Scan(...any) error }) (Transaction, error) {
 	var t Transaction
-	var to, cat, dup sql.NullInt64
+	var to, cat, dup, fund, units sql.NullInt64
 	err := row.Scan(&t.ID, &t.Kind, &t.Amount, &t.AccountID, &to, &cat, &t.OccurredAt, &t.Payee, &t.Note,
-		&t.Status, &t.Source, &t.SourceLabel, &dup, &t.CreatedAt)
+		&t.Status, &t.Source, &t.SourceLabel, &dup, &t.CreatedAt, &fund, &units)
 	t.ToAccountID, t.CategoryID, t.DuplicateOfID = ptr(to), ptr(cat), ptr(dup)
+	t.FundID, t.Units = ptr(fund), ptr(units)
 	t.Tags = []string{}
 	return t, err
 }
@@ -181,6 +182,9 @@ func (s *Store) Create(ctx context.Context, userID int64, t Transaction) (Transa
 	if err := s.checkRefs(ctx, userID, t); err != nil {
 		return t, err
 	}
+	if err := s.fitFund(ctx, userID, &t); err != nil {
+		return t, err
+	}
 	if t.Source == "" {
 		t.Source = "manual"
 	}
@@ -199,12 +203,12 @@ func (s *Store) Create(ctx context.Context, userID int64, t Transaction) (Transa
 	// A record sent again with the same ClientID is the one saved the first time.
 	created, err := scanTx(tx.QueryRowContext(ctx,
 		`INSERT INTO transactions (user_id, kind, amount, account_id, to_account_id, category_id, occurred_at,
-			payee, note, status, source, source_label, duplicate_of_id, client_id, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF($14, ''), $15)
+			payee, note, status, source, source_label, duplicate_of_id, client_id, created_at, fund_id, units)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF($14, ''), $15, $16, $17)
 		 ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO NOTHING
 		 RETURNING `+txColumns,
 		userID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.CategoryID, t.OccurredAt,
-		t.Payee, t.Note, t.Status, t.Source, t.SourceLabel, t.DuplicateOfID, t.ClientID, db.Now()))
+		t.Payee, t.Note, t.Status, t.Source, t.SourceLabel, t.DuplicateOfID, t.ClientID, db.Now(), t.FundID, t.Units))
 	if errors.Is(err, sql.ErrNoRows) {
 		return tagged(ctx, tx)(scanTx(tx.QueryRowContext(ctx,
 			`SELECT `+txColumns+` FROM transactions WHERE user_id = $1 AND client_id = $2`, userID, t.ClientID)))
@@ -231,6 +235,15 @@ func (s *Store) Update(ctx context.Context, userID int64, t Transaction, remembe
 	if err := s.checkRefs(ctx, userID, t); err != nil {
 		return t, err
 	}
+	if t.KeepFund {
+		t.FundID, t.Units = old.FundID, old.Units
+		if t.Amount != old.Amount {
+			t.Units = nil // how many the old amount bought
+		}
+	}
+	if err := s.fitFund(ctx, userID, &t); err != nil {
+		return t, err
+	}
 	if t.Status == "confirmed" {
 		t.DuplicateOfID = nil
 	} else {
@@ -249,10 +262,10 @@ func (s *Store) Update(ctx context.Context, userID int64, t Transaction, remembe
 	defer tx.Rollback()
 	updated, err := scanTx(tx.QueryRowContext(ctx,
 		`UPDATE transactions SET kind = $3, amount = $4, account_id = $5, to_account_id = $6, category_id = $7,
-			occurred_at = $8, payee = $9, note = $10, status = $11, duplicate_of_id = $12
+			occurred_at = $8, payee = $9, note = $10, status = $11, duplicate_of_id = $12, fund_id = $13, units = $14
 		 WHERE user_id = $1 AND id = $2 RETURNING `+txColumns,
 		userID, t.ID, t.Kind, t.Amount, t.AccountID, t.ToAccountID, t.CategoryID,
-		t.OccurredAt, t.Payee, t.Note, t.Status, t.DuplicateOfID))
+		t.OccurredAt, t.Payee, t.Note, t.Status, t.DuplicateOfID, t.FundID, t.Units))
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, db.ErrNotFound
 	}
@@ -283,10 +296,20 @@ func (s *Store) learn(ctx context.Context, userID int64, t Transaction, category
 			return err
 		}
 	}
-	if t.SourceLabel != "" {
+	if t.SourceLabel != "" && t.Source != "email" {
 		if _, err := s.db.ExecContext(ctx,
 			`INSERT INTO source_rules (user_id, source, account_id) VALUES ($1, $2, $3)
 			 ON CONFLICT (user_id, source) DO UPDATE SET account_id = EXCLUDED.account_id`,
+			userID, t.SourceLabel, t.AccountID); err != nil {
+			return err
+		}
+	}
+	if t.Source == "email" && t.Kind != "transfer" {
+		// The senders are the ones the user set up: a correction changes
+		// one's account, and nothing brings back one they removed. A
+		// transfer can be money into the sender's account, not from it.
+		if _, err := s.db.ExecContext(ctx,
+			`UPDATE source_rules SET account_id = $3 WHERE user_id = $1 AND source = $2`,
 			userID, t.SourceLabel, t.AccountID); err != nil {
 			return err
 		}
@@ -357,16 +380,42 @@ type Payment struct {
 	Transfer bool
 	To       string
 	ToSource string
+
+	// The rest is for a payment an assistant read from the user's mail
+	// (internal/notify/email.go). Email is set for one, and Source is then
+	// the address that sent it.
+	Email bool
+	// AccountID and ToAccountID are where the money moved, as the assistant
+	// read it: else the sender's account (learned), and a guess.
+	AccountID, ToAccountID *int64
+	// CategoryID is the assistant's suggestion, for a shop without a learned
+	// category. A suggestion waits for review.
+	CategoryID    *int64
+	FundID, Units *int64
+	// RecordID is a record this email also reports: it only fills in the
+	// record's fund and units.
+	RecordID *int64
+}
+
+// EmailPackage is the package payment_notifications keeps emails under.
+const EmailPackage = "email"
+
+// via is how the payment was reported, as transactions.source says it.
+func (p Payment) via() string {
+	if p.Email {
+		return "email"
+	}
+	return "notification"
 }
 
 // SameMoment is how far apart two reports of one payment can be: a record
 // typed in at the till and the phone's notification are minutes apart.
 const SameMoment = 15 * time.Minute
 
-// CreateFromNotification records a payment from a phone notification,
+// CreateFromNotification records a payment from a phone notification or an email,
 // unless it was already recorded another way (an import, or by hand): that
 // record is returned instead (matched). Each record matches at most one
-// notification, so two equal payments in a row stay two.
+// notification and one email, so two equal payments in a row stay two.
 //
 // A new record gets the account learned for the card (else the default
 // account, else a guess: see guessAccount) and the category learned for the
@@ -381,7 +430,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	}
 	t := Transaction{
 		Kind: "expense", Amount: p.Amount, OccurredAt: p.OccurredAt, Payee: p.Merchant, Note: p.Note,
-		Status: "review", Source: "notification", SourceLabel: p.Source,
+		Status: "review", Source: p.via(), SourceLabel: p.Source, FundID: p.FundID, Units: p.Units,
 	}
 	if p.Refund {
 		t.Kind = "income"
@@ -399,15 +448,28 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		t.Amount = 0
 	}
 
-	learned, err := s.LearnedAccount(ctx, userID, p.Source)
-	if err != nil {
-		return t, false, err
+	if p.RecordID != nil {
+		same, err := s.Get(ctx, userID, *p.RecordID)
+		if err != nil {
+			return t, false, err
+		}
+		same, err = s.fillFund(ctx, userID, same, p)
+		return same, true, err
+	}
+	learned := p.AccountID
+	if learned == nil {
+		if learned, err = s.LearnedAccount(ctx, userID, p.Source); err != nil {
+			return t, false, err
+		}
 	}
 	if same, ok, err := s.reportedBefore(ctx, userID, t, p.Day); err != nil || ok {
 		return same, ok, err
 	}
-	if same, ok, err := s.samePayment(ctx, userID, t, learned); err != nil || ok {
+	if same, ok, err := s.samePayment(ctx, userID, t, learned, p.Day); err != nil {
 		return same, ok, err
+	} else if ok {
+		same, err = s.fillFund(ctx, userID, same, p)
+		return same, true, err
 	}
 
 	// guessed: no rule for the card and no default account, so the account
@@ -451,7 +513,9 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		}
 		guessed = true
 	}
-	if t.Kind == "transfer" && p.ToSource == "" {
+	if t.Kind == "transfer" && p.ToAccountID != nil {
+		t.ToAccountID = p.ToAccountID
+	} else if t.Kind == "transfer" && p.ToSource == "" {
 		to, learnedTo, err := s.transferTarget(ctx, userID, t)
 		if err != nil {
 			return t, false, err
@@ -469,32 +533,38 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 			return t, false, err
 		}
 	}
+	suggested := t.CategoryID == nil && p.CategoryID != nil && t.Kind != "transfer"
+	if suggested {
+		t.CategoryID = p.CategoryID
+	}
 
 	var dup int64
 	err = s.db.QueryRowContext(ctx,
 		`SELECT id FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND amount > 0
 		   AND occurred_at >= $8 AND occurred_at <= $9
-		   -- Two notifications about the same card are two payments (the same
-		   -- one twice is caught before this): compare with other sources.
-		   AND NOT (source = 'notification' AND source_label = $5)
+		   -- Two notifications about the same card, or emails from the same
+		   -- sender, are two payments (the same one twice is caught before
+		   -- this): compare with other sources.
+		   AND NOT (source = $10 AND source_label = $5)
 		   -- Chained transfers (A -> B and B -> C) are not duplicates of each other.
 		   AND ($2 <> 'transfer' OR account_id = $6 OR to_account_id = $7)
 		   -- A record made another way that a notification already matched is
 		   -- explained by it: the same amount again is another payment (a
 		   -- second tap at the till), not this one reported twice.
-		   AND NOT (source <> 'notification'
-		     AND EXISTS (SELECT 1 FROM payment_notifications n WHERE n.user_id = $1 AND n.transaction_id = transactions.id))
+		   AND NOT (source <> $10
+		     AND EXISTS (SELECT 1 FROM payment_notifications n WHERE n.user_id = $1 AND n.transaction_id = transactions.id
+		       AND (n.package = 'email') = ($10 = 'email')))
 		 ORDER BY abs(julianday(occurred_at) - julianday($4)) LIMIT 1`,
 		userID, t.Kind, t.Amount, t.OccurredAt, t.SourceLabel, t.AccountID, t.ToAccountID,
-		t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour)).Scan(&dup)
+		t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour), t.Source).Scan(&dup)
 	switch {
 	case err == nil:
 		t.DuplicateOfID = &dup
 	case !errors.Is(err, sql.ErrNoRows):
 		return t, false, err
 	}
-	if st.AutoConfirm && !p.Unsure && !guessed && (t.CategoryID != nil || t.Kind == "transfer") && t.DuplicateOfID == nil && t.Amount > 0 {
+	if st.AutoConfirm && !p.Unsure && !guessed && !suggested && (t.CategoryID != nil || t.Kind == "transfer") && t.DuplicateOfID == nil && t.Amount > 0 {
 		t.Status = "confirmed"
 	}
 	t, err = s.Create(ctx, userID, t)
@@ -504,20 +574,26 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 // samePayment finds the record of this payment made another way: one no
 // notification has claimed, with the same amount, within SameMoment. A
 // record the user already confirmed must also be in the account learned for
-// this card, if there is one.
-func (s *Store) samePayment(ctx context.Context, userID int64, t Transaction, learned *int64) (Transaction, bool, error) {
+// this card, if there is one. Likewise for an email, which may give only
+// the day it was: then it's any record of that day.
+func (s *Store) samePayment(ctx context.Context, userID int64, t Transaction, learned *int64, day time.Time) (Transaction, bool, error) {
 	if t.Amount <= 0 {
 		return t, false, nil
+	}
+	from, to := t.OccurredAt.Add(-SameMoment), t.OccurredAt.Add(SameMoment)
+	if t.Source == "email" && !day.IsZero() {
+		from, to = day, day.AddDate(0, 0, 1).Add(-time.Millisecond)
 	}
 	same, err := tagged(ctx, s.db)(scanTx(s.db.QueryRowContext(ctx,
 		`SELECT `+txColumns+` FROM transactions
 		 WHERE user_id = $1 AND kind = $2 AND amount = $3
 		   AND occurred_at >= $5 AND occurred_at <= $7
 		   AND (status = 'review' OR $6 IS NULL OR account_id = $6)
-		   AND source <> 'notification'
-		   AND NOT EXISTS (SELECT 1 FROM payment_notifications n WHERE n.transaction_id = transactions.id)
+		   AND source <> $8
+		   AND NOT EXISTS (SELECT 1 FROM payment_notifications n WHERE n.transaction_id = transactions.id
+		     AND (n.package = 'email') = ($8 = 'email'))
 		 ORDER BY abs(julianday(occurred_at) - julianday($4)), id LIMIT 1`,
-		userID, t.Kind, t.Amount, t.OccurredAt, t.OccurredAt.Add(-SameMoment), learned, t.OccurredAt.Add(SameMoment))))
+		userID, t.Kind, t.Amount, t.OccurredAt, from, learned, to, t.Source)))
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, false, nil
 	}
@@ -527,12 +603,24 @@ func (s *Store) samePayment(ctx context.Context, userID int64, t Transaction, le
 	return same, true, nil
 }
 
+// fillFund adds what an email says was bought to a record that doesn't say.
+func (s *Store) fillFund(ctx context.Context, userID int64, t Transaction, p Payment) (Transaction, error) {
+	if p.FundID == nil || t.FundID != nil && (*t.FundID != *p.FundID || t.Units != nil || p.Units == nil) {
+		return t, nil
+	}
+	if t.Kind != "transfer" {
+		return t, invalid("only a transfer into or out of an investment account buys or sells a fund: change that record's kind first")
+	}
+	t.FundID, t.Units, t.Tags = p.FundID, p.Units, nil
+	return s.Update(ctx, userID, t, false)
+}
+
 // reportedBefore finds the record an earlier notification from the same
 // source made for this payment, when this notification gives only its day:
 // the same amount during that day, not already matched by another
 // notification.
 func (s *Store) reportedBefore(ctx context.Context, userID int64, t Transaction, day time.Time) (Transaction, bool, error) {
-	if day.IsZero() || t.Amount <= 0 {
+	if day.IsZero() || t.Amount <= 0 || t.Source != "notification" {
 		return t, false, nil
 	}
 	same, err := tagged(ctx, s.db)(scanTx(s.db.QueryRowContext(ctx,
@@ -577,11 +665,12 @@ func (s *Store) transferTarget(ctx context.Context, userID int64, t Transaction)
 
 // otherAccount picks another account for one side of a transfer: a bank
 // account first, else any other account that isn't cash, else any other;
-// 0 if excludeID is the only account.
+// 0 if excludeID is the only account. Never an investment account: what
+// goes there the user says.
 func (s *Store) otherAccount(ctx context.Context, userID, excludeID int64) (int64, error) {
 	var id int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT a.id FROM wallet_accounts a WHERE a.user_id = $1 AND a.id <> $2
+		`SELECT a.id FROM wallet_accounts a WHERE a.user_id = $1 AND a.id <> $2 AND NOT a.invests
 		 ORDER BY a.archived, a.kind = 'bank' DESC, a.kind = 'cash', `+accountOrder+` LIMIT 1`, userID, excludeID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
@@ -613,7 +702,7 @@ func (s *Store) defaultAccount(ctx context.Context, userID int64, st Settings) (
 	}
 	var id int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT a.id FROM wallet_accounts a WHERE a.user_id = $1 ORDER BY a.archived, `+accountOrder+` LIMIT 1`, userID).Scan(&id)
+		`SELECT a.id FROM wallet_accounts a WHERE a.user_id = $1 AND NOT a.invests ORDER BY a.archived, `+accountOrder+` LIMIT 1`, userID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		// Every account was deleted; make one so the payment isn't lost.
 		err = s.db.QueryRowContext(ctx,
@@ -634,7 +723,7 @@ var cardWords = regexp.MustCompile(`[a-z0-9]{3,}`)
 // is never a cash payment; else the first.
 func (s *Store) guessAccount(ctx context.Context, userID int64, source string) (int64, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT a.id, a.name, a.kind FROM wallet_accounts a WHERE a.user_id = $1 AND NOT a.archived ORDER BY `+accountOrder, userID)
+		`SELECT a.id, a.name, a.kind FROM wallet_accounts a WHERE a.user_id = $1 AND NOT a.archived AND NOT a.invests ORDER BY `+accountOrder, userID)
 	if err != nil {
 		return 0, err
 	}

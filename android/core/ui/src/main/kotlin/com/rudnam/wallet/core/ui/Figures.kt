@@ -13,11 +13,11 @@ import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 
-/** A small amount with what it is over it (Income, Net), read out as one; its digits turn when it changes. */
+/** A small amount with what it is over it (Income, Net), read out as one; its digits turn when it changes. Null: not known yet. */
 @Composable
 fun AmountFigure(
     label: String,
-    amount: Long,
+    amount: Long?,
     format: MoneyFormat,
     modifier: Modifier = Modifier,
     signed: Boolean = false,
@@ -25,6 +25,7 @@ fun AmountFigure(
 ) {
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1)
-        RollingAmount(amount, { format.money(it, signed) }, MaterialTheme.typography.titleSmall.figures(), color = color)
+        val style = MaterialTheme.typography.titleSmall.figures()
+        if (amount == null) Text("–", style = style, color = color) else RollingAmount(amount, { format.money(it, signed) }, style, color = color)
     }
 }

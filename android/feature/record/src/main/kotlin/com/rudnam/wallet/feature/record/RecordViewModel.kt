@@ -4,18 +4,25 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.rudnam.wallet.core.data.repository.Fetched
+import com.rudnam.wallet.core.data.repository.InvestmentRepository
 import com.rudnam.wallet.core.data.repository.RecordEvent
 import com.rudnam.wallet.core.data.repository.RecordEvents
 import com.rudnam.wallet.core.data.repository.RecordHabits
 import com.rudnam.wallet.core.data.repository.RecordRepository
 import com.rudnam.wallet.core.data.repository.SaveResult
 import com.rudnam.wallet.core.data.repository.WalletRepository
+import com.rudnam.wallet.core.model.Account
+import com.rudnam.wallet.core.model.Fund
+import com.rudnam.wallet.core.model.FundInput
+import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.model.Pending
 import com.rudnam.wallet.core.model.RecordInput
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.TransactionStatus
 import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +41,7 @@ import javax.inject.Inject
 internal const val FEW_PAYEES = 4
 
 /** Why the sheet can't do what was asked; each has words of its own. */
-enum class RecordProblem { NoAmount, Offline, SentMeanwhile, SignedOut }
+enum class RecordProblem { NoAmount, BadUnits, Offline, SentMeanwhile, SignedOut }
 
 sealed interface RecordUiState {
     data object Loading : RecordUiState
@@ -47,6 +54,9 @@ sealed interface RecordUiState {
         val form: RecordForm,
         /** The record being changed, or null for a new one. */
         val record: Transaction?,
+        /** The investment account a transfer is into or out of, and the fund it buys or sells there. */
+        val invested: Account? = null,
+        val fund: Fund? = null,
         /** The picker with every category is open. */
         val pickingCategory: Boolean = false,
         /** Recent payees, offered while a new record has none yet. */
@@ -72,6 +82,7 @@ class RecordViewModel @Inject constructor(
     savedState: SavedStateHandle,
     wallet: WalletRepository,
     private val records: RecordRepository,
+    private val investments: InvestmentRepository,
     private val events: RecordEvents,
     private val clock: Clock,
 ) : ViewModel() {
@@ -145,6 +156,8 @@ class RecordViewModel @Inject constructor(
             wallet = w,
             form = form,
             record = s.record,
+            invested = form.invested(w),
+            fund = form.fund(w, habits.funds),
             pickingCategory = s.pickingCategory,
             recentPayees = if (s.record == null && typed.isEmpty()) habits.payees.keys.take(FEW_PAYEES) else emptyList(),
             payeeSuggestions = if (typed.isEmpty()) emptyList() else habits.payees.keys.filter { it.contains(typed, ignoreCase = true) && it != typed }.take(5),
@@ -202,6 +215,23 @@ class RecordViewModel @Inject constructor(
 
     fun setToAccount(id: Long) = edit { it.copy(toAccountId = id) }
 
+    /** A fund chosen, or null for none. */
+    fun setFund(id: Long?) = edit { it.copy(fundId = id, fundChosen = true) }
+
+    fun setUnits(units: String) = edit { it.copy(units = units.take(20)) }
+
+    suspend fun searchFunds(query: String): List<MarketFund> = investments.search(query)
+
+    /** Adds a fund to the account the transfer invests in, and chooses it. */
+    suspend fun addFund(input: FundInput): FundSaved {
+        val account = (uiState.value as? RecordUiState.Ready)?.invested ?: return FundSaved.Offline
+        return when (val added = investments.create(account.id, input)) {
+            is Fetched.Done -> FundSaved.Done.also { setFund(added.value.id) }
+            Fetched.Offline, Fetched.SignedOut -> FundSaved.Offline
+            is Fetched.Failed -> FundSaved.Refused(added.message)
+        }
+    }
+
     fun setTime(at: java.time.Instant) = edit { it.copy(occurredAt = at) }
 
     fun setNote(note: String) = edit { it.copy(note = note.take(500)) }
@@ -213,9 +243,13 @@ class RecordViewModel @Inject constructor(
     /** Save (or Confirm). An edit first shows what it changes. */
     fun save(): Boolean {
         val state = uiState.value as? RecordUiState.Ready ?: return false
-        val input = state.form.toInput(state.wallet.settings.currencyExponent, state.record)
+        val input = state.form.toInput(state.wallet.settings.currencyExponent, state.record, state.fund)
         if (input == null) {
             sheet.update { it.copy(problem = RecordProblem.NoAmount) }
+            return false
+        }
+        if (state.form.badUnits(state.fund)) {
+            sheet.update { it.copy(problem = RecordProblem.BadUnits) }
             return false
         }
         val record = state.record
@@ -297,7 +331,7 @@ class RecordViewModel @Inject constructor(
 }
 
 private fun Transaction.toInputForUndo() = RecordInput(
-    kind, amount, accountId, toAccountId, categoryId, occurredAt, payee, note, status, tags, remember = false,
+    kind, amount, accountId, toAccountId, categoryId, occurredAt, payee, note, status, tags, remember = false, fundId = fundId, units = units,
 )
 
 /** Why a record from the outbox wasn't taken, if the server said. */

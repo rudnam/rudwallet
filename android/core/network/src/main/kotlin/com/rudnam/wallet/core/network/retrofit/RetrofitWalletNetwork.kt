@@ -3,6 +3,11 @@ package com.rudnam.wallet.core.network.retrofit
 import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkAccountInput
+import com.rudnam.wallet.core.network.model.NetworkFund
+import com.rudnam.wallet.core.network.model.NetworkFundInput
+import com.rudnam.wallet.core.network.model.NetworkFundValue
+import com.rudnam.wallet.core.network.model.NetworkInvestments
+import com.rudnam.wallet.core.network.model.NetworkMarketFund
 import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkCategory
 import com.rudnam.wallet.core.network.model.NetworkCategoryInput
@@ -85,6 +90,24 @@ internal interface WalletApi {
 
     @POST("api/transactions/bulk")
     suspend fun bulk(@Body change: NetworkBulkChange): NetworkBulkResult
+
+    @GET("api/accounts/{id}/investments")
+    suspend fun investments(@Path("id") accountId: Long, @Query("tz") zone: String): NetworkInvestments
+
+    @GET("api/funds/search")
+    suspend fun searchFunds(@Query("q") query: String): List<NetworkMarketFund>
+
+    @POST("api/accounts/{id}/funds")
+    suspend fun createFund(@Path("id") accountId: Long, @Body input: NetworkFundInput): NetworkFund
+
+    @PUT("api/funds/{id}")
+    suspend fun updateFund(@Path("id") id: Long, @Body input: NetworkFundInput): Response<Unit>
+
+    @PUT("api/funds/{id}/value")
+    suspend fun setFundValue(@Path("id") id: Long, @Body value: NetworkFundValue): Response<Unit>
+
+    @DELETE("api/funds/{id}")
+    suspend fun deleteFund(@Path("id") id: Long): Response<Unit>
 
     @POST("api/accounts/{id}/reconcile")
     suspend fun reconcile(@Path("id") id: Long, @Body body: NetworkReconcile): NetworkReconcileResult
@@ -319,6 +342,18 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
     ) = call { api.transactions(from?.let(::rfc3339), to?.let(::rfc3339), status, accountId, categoryId, query, tag, withSubcategories.takeIf { it }) }
 
     override suspend fun bulk(change: NetworkBulkChange) = call { api.bulk(change) }
+
+    override suspend fun investments(accountId: Long, zone: String) = call { api.investments(accountId, zone) }
+
+    override suspend fun searchFunds(query: String) = call { api.searchFunds(query) }
+
+    override suspend fun createFund(accountId: Long, input: NetworkFundInput) = call { api.createFund(accountId, input) }
+
+    override suspend fun updateFund(id: Long, input: NetworkFundInput) = call { api.updateFund(id, input).orThrow() }
+
+    override suspend fun setFundValue(id: Long, value: Long) = call { api.setFundValue(id, NetworkFundValue(value)).orThrow() }
+
+    override suspend fun deleteFund(id: Long) = call { api.deleteFund(id).orThrow() }
 
     override suspend fun reconcile(accountId: Long, balance: Long) = call { api.reconcile(accountId, NetworkReconcile(balance)) }
 

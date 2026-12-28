@@ -61,8 +61,15 @@ data class Transaction(
     val pending: Pending? = null,
     /** While it waits for a check without a category: one to offer, from similar shops or a well-known one. */
     val suggestedCategoryId: Long? = null,
+    /** The fund a transfer into an investment account bought, or one out of it sold. */
+    val fundId: Long? = null,
+    /** How many, once known; for a fund whose price is looked up. */
+    val units: Long? = null,
 ) {
     val confirmed: Boolean get() = status == TransactionStatus.Confirmed
+
+    /** [sourceLabel] where it names what paid: an email that didn't say leaves its sender's address. */
+    val paidWith: String? get() = sourceLabel.takeIf { it.isNotEmpty() && '@' !in it }
 
     /** The record's effect on the total: transfers move money between accounts and change nothing. */
     val signedAmount: Long
@@ -118,18 +125,21 @@ data class RecordInput(
     val tags: List<String>,
     /** false: confirm without changing what the shop's category was learned as. null: learn it. */
     val remember: Boolean? = null,
+    val fundId: Long? = null,
+    val units: Long? = null,
 ) {
     /** The record as it would read, for showing one that isn't on the server yet. */
     fun asTransaction(id: Long, createdAt: java.time.Instant, pending: Pending?) = Transaction(
         id = id, kind = kind, amount = amount, accountId = accountId, toAccountId = toAccountId, categoryId = categoryId,
         occurredAt = occurredAt, payee = payee, note = note, status = status, source = TransactionSource.Manual,
         sourceLabel = "", duplicateOfId = null, createdAt = createdAt, tags = tags, pending = pending,
+        fundId = fundId, units = units,
     )
 }
 
 /** The record as entered, to put it back (undo) or to start an edit from. */
 fun Transaction.asInput(remember: Boolean? = null) = RecordInput(
-    kind, amount, accountId, toAccountId, categoryId, occurredAt, payee, note, status, tags, remember,
+    kind, amount, accountId, toAccountId, categoryId, occurredAt, payee, note, status, tags, remember, fundId, units,
 )
 
 /** A tag in use, and on how many records (GET /api/tags). */

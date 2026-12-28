@@ -73,6 +73,12 @@ func main() {
 		c.must("POST", "/api/accounts", map[string]any{"name": a.Name, "kind": a.Kind, "initial_balance": a.Balance, "color": a.Color}, &created)
 		accounts[a.Key] = created.ID
 	}
+	funds := map[string]int64{}
+	for _, f := range s.Funds {
+		var created struct{ ID int64 }
+		c.must("POST", fmt.Sprintf("/api/accounts/%d/funds", accounts[f.Account]), map[string]any{"name": f.Name}, &created)
+		funds[f.Name] = created.ID
+	}
 	for _, r := range s.Records {
 		rec := map[string]any{"kind": r.Kind, "amount": r.Amount, "account_id": accounts[r.Account], "occurred_at": r.At, "payee": r.Payee}
 		if r.ToAccount != "" {
@@ -81,7 +87,15 @@ func main() {
 		if r.Category != "" {
 			rec["category_id"] = category(r.Category)
 		}
+		if id, ok := funds[r.Fund]; ok {
+			rec["fund_id"] = id
+		}
 		c.must("POST", "/api/transactions", rec, nil)
+	}
+	for _, f := range s.Funds {
+		for _, v := range f.Values {
+			c.must("PUT", fmt.Sprintf("/api/funds/%d/value", funds[f.Name]), map[string]any{"value": v.Value, "at": v.At}, nil)
+		}
 	}
 	for _, b := range s.Budgets {
 		var cat any

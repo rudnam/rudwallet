@@ -32,7 +32,12 @@ func scanAccount(row interface{ Scan(...any) error }) (Account, error) {
 // release before positions) sorts by its id, as before.
 const accountOrder = `COALESCE(a.position, a.id), a.id`
 
-const accountColumns = `a.id, a.name, a.kind, a.initial_balance, ` + balanceSQL + `, a.color, a.archived`
+// accountKind is an account's kind as the API names it (see storedKind).
+const accountKind = `CASE WHEN a.invests THEN 'investment' ELSE a.kind END`
+
+// accountColumns are an account's; an investment account's balance then
+// comes from valued.
+const accountColumns = `a.id, a.name, ` + accountKind + `, a.initial_balance, ` + balanceSQL + `, a.color, a.archived`
 
 func (s *Store) Accounts(ctx context.Context, userID int64) ([]Account, error) {
 	rows, err := s.db.QueryContext(ctx,
@@ -49,7 +54,11 @@ func (s *Store) Accounts(ctx context.Context, userID int64) ([]Account, error) {
 		}
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return out, s.valued(ctx, userID, out)
 }
 
 func (s *Store) account(ctx context.Context, userID, id int64) (Account, error) {
@@ -58,19 +67,25 @@ func (s *Store) account(ctx context.Context, userID, id int64) (Account, error) 
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, db.ErrNotFound
 	}
-	return a, err
+	if err != nil {
+		return a, err
+	}
+	one := []Account{a}
+	err = s.valued(ctx, userID, one)
+	return one[0], err
 }
 
 // ErrDuplicateName: the user already has one with that name.
 var ErrDuplicateName = errors.New("duplicate name")
 
 func (s *Store) CreateAccount(ctx context.Context, userID int64, a Account) (Account, error) {
+	kind, invests := storedKind(a.Kind)
 	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO wallet_accounts (user_id, name, kind, initial_balance, color, position)
-		 VALUES ($1, $2, $3, $4, $5,
+		`INSERT INTO wallet_accounts (user_id, name, kind, invests, initial_balance, color, position)
+		 VALUES ($1, $2, $3, $6, $4, $5,
 		   (SELECT COALESCE(max(COALESCE(a.position, a.id)), 0) + 1 FROM wallet_accounts a WHERE a.user_id = $1))
 		 RETURNING id`,
-		userID, a.Name, a.Kind, a.InitialBalance, a.Color).Scan(&a.ID)
+		userID, a.Name, kind, a.InitialBalance, a.Color, invests).Scan(&a.ID)
 	if db.IsUniqueViolation(err) {
 		return a, ErrDuplicateName
 	}
@@ -80,11 +95,15 @@ func (s *Store) CreateAccount(ctx context.Context, userID int64, a Account) (Acc
 	return s.account(ctx, userID, a.ID)
 }
 
+// UpdateAccount changes an account. An investment account stays one: apps
+// from before them send it back as "other", and its funds need one.
 func (s *Store) UpdateAccount(ctx context.Context, userID int64, a Account) (Account, error) {
+	kind, invests := storedKind(a.Kind)
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE wallet_accounts SET name = $3, kind = $4, initial_balance = $5, color = $6, archived = $7
+		`UPDATE wallet_accounts SET name = $3, kind = CASE WHEN invests THEN kind ELSE $4 END, initial_balance = $5, color = $6,
+			archived = $7, invests = invests OR $8
 		 WHERE user_id = $1 AND id = $2`,
-		userID, a.ID, a.Name, a.Kind, a.InitialBalance, a.Color, a.Archived)
+		userID, a.ID, a.Name, kind, a.InitialBalance, a.Color, a.Archived, invests)
 	if db.IsUniqueViolation(err) {
 		return a, ErrDuplicateName
 	}
@@ -128,6 +147,11 @@ func (s *Store) SetBalance(ctx context.Context, userID, id, balance int64) (Acco
 	if balance > maxAmount || balance < -maxAmount {
 		return Account{}, invalid("that balance is too large")
 	}
+	if a, err := s.account(ctx, userID, id); err != nil {
+		return a, err
+	} else if a.Kind == kindInvestment {
+		return a, errInvestmentBalance
+	}
 	if err := rowsChanged(s.db.ExecContext(ctx,
 		`UPDATE wallet_accounts AS a SET initial_balance = $3 - (`+balanceSQL+` - a.initial_balance)
 		 WHERE a.user_id = $1 AND a.id = $2`,
@@ -136,6 +160,10 @@ func (s *Store) SetBalance(ctx context.Context, userID, id, balance int64) (Acco
 	}
 	return s.account(ctx, userID, id)
 }
+
+// errInvestmentBalance: an investment account's balance follows its funds,
+// so setting it would be a gain or loss recorded as something else.
+var errInvestmentBalance = invalid("an investment account is worth what its funds are: change those instead")
 
 // DeleteAccount removes an account and every record in it.
 func (s *Store) DeleteAccount(ctx context.Context, userID, id int64) error {
@@ -330,6 +358,9 @@ func (s *Store) Reconcile(ctx context.Context, userID, accountID, counted int64,
 	}
 	if counted < -maxAmount || counted > maxAmount {
 		return nil, invalid("the balance is too large")
+	}
+	if a.Kind == kindInvestment {
+		return nil, errInvestmentBalance
 	}
 	diff := a.Balance - counted
 	if diff == 0 {

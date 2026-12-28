@@ -215,7 +215,7 @@ private fun ReviewRow(
                             maxLines = 1,
                         )
                         // The card that paid, where it says more than the account's name.
-                        state.wallet.account(t.accountId)?.let { AccountName(it, name = t.sourceLabel.ifEmpty { it.name }) }
+                        state.wallet.account(t.accountId)?.let { AccountName(it, name = t.paidWith ?: it.name) }
                     }
                 }
                 val file = { category: Long? -> if (t.amount > 0) actions.confirm(item, category) else navigation.openRecord(t) }

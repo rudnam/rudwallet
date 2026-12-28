@@ -11,10 +11,13 @@ import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.Fund
+import com.rudnam.wallet.core.model.Investments
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.TransactionSource
 import com.rudnam.wallet.core.model.TransactionStatus
+import com.rudnam.wallet.core.model.ValuePoint
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.WalletSettings
 import java.time.Instant
@@ -86,6 +89,32 @@ object SampleWallet {
         record(11, TransactionKind.Expense, 4_210, 2, 11, 3, 18, 45, "Life Supermarket"),
         record(10, TransactionKind.Expense, 1_500, 1, null, 2, 13, 0, "Flea market"),
     )
+
+    /** The same wallet investing: NISA, holding two funds, with a buy, a sale and what it was worth day by day. */
+    object Investing {
+        const val ACCOUNT = 6L
+
+        val wallet = SampleWallet.wallet.copy(
+            accounts = SampleWallet.wallet.accounts + Account(ACCOUNT, "NISA", AccountKind.Investment, 0, 131_250, "#5b4a8a", archived = false),
+            funds = listOf(
+                Fund(61, ACCOUNT, "eMAXIS Slim 米国株式（S&P500）", "253266", 101_250, 90_000, 23_410),
+                Fund(62, ACCOUNT, "Company shares", "", 30_000, 30_000, null, openingCost = 30_000),
+            ),
+        )
+
+        val records = listOf(
+            record(32, TransactionKind.Transfer, 30_000, 2, null, 13, 9, 0, "", to = ACCOUNT).copy(fundId = 61, units = 7_020),
+            record(31, TransactionKind.Transfer, 5_000, ACCOUNT, null, 6, 9, 0, "", to = 2).copy(fundId = 62),
+            record(30, TransactionKind.Transfer, 65_000, 2, null, 2, 9, 0, "", to = ACCOUNT).copy(fundId = 61, units = 16_390),
+        )
+
+        private val history = (0L..90L).map { i ->
+            val putIn = if (i < 30) 35_000L else if (i < 60) 90_000L else 120_000L
+            ValuePoint(LocalDate.of(2026, 11, 14).minusDays(90 - i), putIn + i * 125 + ((i * 37) % 11 - 5) * 260, putIn)
+        }.let { it.dropLast(1) + it.last().copy(value = 131_250) }
+
+        val investments = Investments(131_250, 120_000, 11_250, wallet.funds, history)
+    }
 
     /**
      * The same wallet in US dollars, with names from nowhere in particular: the

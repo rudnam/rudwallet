@@ -73,6 +73,14 @@ func fill(ctx context.Context, w *wallet.Store, userID int64, lang string, now t
 		return nil
 	}
 
+	funds := map[string]int64{}
+	for _, f := range s.Funds {
+		created, err := w.CreateFund(ctx, userID, wallet.Fund{AccountID: accounts[f.Account], Name: f.Name}, nil)
+		if err != nil {
+			return fmt.Errorf("fund %s: %w", f.Name, err)
+		}
+		funds[f.Name] = created.ID
+	}
 	records := make([]wallet.Transaction, 0, len(s.Records))
 	for _, r := range s.Records {
 		t := wallet.Transaction{Kind: r.Kind, Amount: r.Amount, AccountID: accounts[r.Account], OccurredAt: r.At, Payee: r.Payee}
@@ -83,10 +91,20 @@ func fill(ctx context.Context, w *wallet.Store, userID int64, lang string, now t
 		if r.Category != "" {
 			t.CategoryID = category(r.Category)
 		}
+		if id, ok := funds[r.Fund]; ok {
+			t.FundID = &id
+		}
 		records = append(records, t)
 	}
 	if err := w.CreateMany(ctx, userID, records); err != nil {
 		return err
+	}
+	for _, f := range s.Funds {
+		for _, v := range f.Values {
+			if _, err := w.SetFundValue(ctx, userID, funds[f.Name], v.Value, v.At); err != nil {
+				return fmt.Errorf("fund %s: %w", f.Name, err)
+			}
+		}
 	}
 	for _, b := range s.Budgets {
 		var cat *int64

@@ -7,13 +7,21 @@ data class Wallet(
     val accounts: List<Account>,
     val categories: List<Category>,
     val reviewCount: Int,
+    /** What the investment accounts hold, the biggest first. */
+    val funds: List<Fund> = emptyList(),
 ) {
     private val accountsById = accounts.associateBy { it.id }
     private val categoriesById = categories.associateBy { it.id }
+    private val fundsById = funds.associateBy { it.id }
 
     fun account(id: Long?): Account? = id?.let(accountsById::get)
 
     fun category(id: Long?): Category? = id?.let(categoriesById::get)
+
+    fun fund(id: Long?): Fund? = id?.let(fundsById::get)
+
+    /** What the investment account [accountId] holds. */
+    fun fundsIn(accountId: Long?): List<Fund> = funds.filter { it.accountId == accountId }
 
     private val subsByParent: Map<Long, List<Category>> = categories.filter { it.parentId != null }.groupBy { it.parentId!! }
 
@@ -88,6 +96,9 @@ enum class AccountKind(val apiName: String) {
     CreditCard("credit_card"),
     EMoney("e_money"),
     Savings("savings"),
+
+    /** Worth what its funds are. */
+    Investment("investment"),
     Other("other"),
     ;
 

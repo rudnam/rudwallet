@@ -22,8 +22,8 @@ export function TransactionList({
   /** While choosing records: the chosen IDs. Rows become checkboxes. */
   selected?: Set<number>;
   onToggle?: (t: Transaction) => void;
-  /** Under each amount: the account (the default), or the time on an account's own page. */
-  detail?: 'account' | 'time';
+  /** Under each amount: the account (the default), the time on an account's own page, or nothing on an investment account's. */
+  detail?: 'account' | 'time' | 'fund';
   /** Beside each day, what it came to. */
   totals?: boolean;
 }) {
@@ -103,25 +103,32 @@ function Row({
   onToggle?: (t: Transaction) => void;
   /** Just arrived: the list opens for it. */
   fresh?: boolean;
-  detail?: 'account' | 'time';
+  detail?: 'account' | 'time' | 'fund';
 }) {
   const w = useWallet();
   const cat = w.category(t.category_id);
   const account = w.account(t.account_id);
+  const fund = t.fund_id ? w.funds?.find((f) => f.id === t.fund_id) : undefined;
+  const sold = fund !== undefined && fund.account_id === t.account_id;
   const title =
-    t.kind === 'transfer'
+    fund?.name ??
+    (t.kind === 'transfer'
       ? tr('Transfer to {account}', { account: w.account(t.to_account_id)?.name ?? '?' })
-      : t.payee || cat?.name || (t.kind === 'income' ? tr('Income') : tr('Expense'));
+      : t.payee || cat?.name || (t.kind === 'income' ? tr('Income') : tr('Expense')));
   // Under the name, what it was; under the amount, where it was paid from
   // (or, on an account's own page, when).
   const waiting = t.status === 'review' && t.kind !== 'transfer' && !cat;
   const sub =
     t.kind === 'transfer'
-      ? tr('from {account}', { account: account?.name ?? '?' })
+      ? sold
+        ? tr('Sold')
+        : fund && detail === 'fund'
+          ? ''
+          : tr('from {account}', { account: account?.name ?? '?' })
       : waiting
         ? tr('Choose a category')
         : (cat?.name ?? tr('No category'));
-  const side = detail === 'time' ? formatTime(new Date(t.occurred_at)) : account?.name;
+  const side = detail === 'fund' ? '' : detail === 'time' ? formatTime(new Date(t.occurred_at)) : account?.name;
   const amount =
     t.kind === 'transfer' ? w.money(t.amount) : w.money(t.kind === 'income' ? t.amount : -t.amount, true);
 
@@ -146,7 +153,7 @@ function Row({
                 </span>
               ))}
           </span>
-          <span className={waiting ? 'small attention' : 'muted small'}>{sub}</span>
+          {sub && <span className={waiting ? 'small attention' : 'muted small'}>{sub}</span>}
           {t.tags?.length ? (
             <span className="record-tags" aria-label={tr('Tags')}>
               {t.tags.map((tag) => (

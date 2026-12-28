@@ -43,8 +43,9 @@ var upcomingTools = []*tool{
 		Title: "Add an upcoming payment",
 		Description: "Add a payment the user expects. Without repeats_months it's a one-off: e.g. a credit card's bill as a " +
 			"transfer from the bank account that pays it (account_id) to the card (to_account_id), for the bill's amount, on " +
-			"the day it's debited. With repeats_months it's a recurring payment (expense or income only), matched to records " +
-			"whose payee contains its name or matches. Check list_upcoming_payments first so it isn't added twice, and ask " +
+			"the day it's debited. With repeats_months it's a recurring payment, matched to records " +
+			"whose payee contains its name or matches, or, for a transfer (such as a monthly buy into an investment account), " +
+			"to transfers of its amount into to_account_id. Check list_upcoming_payments first so it isn't added twice, and ask " +
 			"the user before adding.",
 		InputSchema: object(map[string]any{
 			"name":           map[string]any{"type": "string", "description": "1 to 60 characters. A transfer's defaults to the account it goes to."},
@@ -74,7 +75,7 @@ var upcomingTools = []*tool{
 			"amount":         map[string]any{"type": "string", "description": "A decimal amount in the user's currency."},
 			"due_date":       map[string]any{"type": "string", "description": "YYYY-MM-DD. A recurring payment's sets when it's due if it has no payments yet."},
 			"account_id":     map[string]any{"type": "integer"},
-			"to_account_id":  map[string]any{"type": []string{"integer", "null"}, "description": "One-offs: a transfer's other account."},
+			"to_account_id":  map[string]any{"type": []string{"integer", "null"}, "description": "A transfer's other account."},
 			"category_id":    map[string]any{"type": []string{"integer", "null"}},
 			"note":           map[string]any{"type": "string", "description": "One-offs only."},
 			"repeats_months": monthsArg,
@@ -214,8 +215,8 @@ func createUpcoming(c *call, args json.RawMessage) (any, error) {
 		}
 		return map[string]any{"id": o.ID, "type": "one_off", "name": o.Name, "kind": o.Kind, "due_date": o.DueDate.String()}, nil
 	}
-	if in.Kind == "transfer" || in.ToAccountID != nil {
-		return nil, toolErrorf("a recurring payment is an expense or income; add a transfer (a card's bill) as a one-off for each month")
+	if in.Kind == "transfer" && in.ToAccountID == nil {
+		return nil, toolErrorf("a transfer needs a to_account_id")
 	}
 	kind := in.RecurringKind
 	if kind == "" {
@@ -227,9 +228,20 @@ func createUpcoming(c *call, args json.RawMessage) (any, error) {
 	if (kind == "income") != (in.Kind == "income") && in.Kind != "" {
 		return nil, toolErrorf("recurring_kind income goes with kind income")
 	}
+	if in.Name == "" && in.ToAccountID != nil {
+		accounts, err := c.h.wallet.Accounts(ctx, c.userID)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range accounts {
+			if a.ID == *in.ToAccountID {
+				in.Name = a.Name
+			}
+		}
+	}
 	acc := in.AccountID
 	r, err := up.Check(ctx, c.userID, recurring.Input{Name: in.Name, Kind: kind, Matches: in.Matches, Amount: amount,
-		Months: in.RepeatsMonths, StartDate: due, CategoryID: in.CategoryID, AccountID: &acc})
+		Months: in.RepeatsMonths, StartDate: due, CategoryID: in.CategoryID, AccountID: &acc, ToAccountID: in.ToAccountID})
 	if err != nil {
 		return nil, upcomingErr(err)
 	}
@@ -320,8 +332,8 @@ func updateUpcoming(c *call, args json.RawMessage) (any, error) {
 		}
 		return map[string]any{"id": o.ID, "type": "one_off", "updated": true}, nil
 	case "recurring":
-		if in.ToAccountID != nil || in.Note != nil {
-			return nil, toolErrorf("to_account_id and note are for one-offs")
+		if in.Note != nil {
+			return nil, toolErrorf("note is for one-offs")
 		}
 		list, err := up.Store().List(ctx, c.userID)
 		if err != nil {
@@ -333,7 +345,12 @@ func updateUpcoming(c *call, args json.RawMessage) (any, error) {
 		}
 		r := list[i]
 		next := recurring.Input{Name: r.Name, Kind: r.Kind, Matches: r.Matches, Amount: r.Amount, Months: r.Months,
-			StartDate: &r.StartDate, CategoryID: r.CategoryID, AccountID: r.AccountID, Active: &r.Active}
+			StartDate: &r.StartDate, CategoryID: r.CategoryID, AccountID: r.AccountID, ToAccountID: r.ToAccountID, Active: &r.Active}
+		if to, set, err := optID(in.ToAccountID, "to_account_id"); err != nil {
+			return nil, err
+		} else if set {
+			next.ToAccountID = to
+		}
 		if in.Name != nil {
 			next.Name = *in.Name
 		}

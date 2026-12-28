@@ -20,6 +20,7 @@
     <string name="feature_imports_role_paypay_card">PayPayカード（毎月の引き落とし）</string>
     <string name="feature_imports_role_smbc_card">三井住友カード（毎月の引き落とし）</string>
     <string name="feature_imports_role_paypay">PayPay残高（チャージ）</string>
+    <string name="feature_imports_role_paypay_securities">PayPay証券（投資）</string>
     <string name="feature_imports_role_card">このカード</string>
     <string name="feature_imports_role_top_up">チャージの支払い元</string>
     <string name="feature_imports_also_looks">この口座に似た口座もあります: %s</string>

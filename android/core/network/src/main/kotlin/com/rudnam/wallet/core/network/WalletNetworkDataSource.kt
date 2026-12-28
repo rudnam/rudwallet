@@ -1,6 +1,10 @@
 package com.rudnam.wallet.core.network
 
 import com.rudnam.wallet.core.network.model.NetworkAccountInput
+import com.rudnam.wallet.core.network.model.NetworkFund
+import com.rudnam.wallet.core.network.model.NetworkFundInput
+import com.rudnam.wallet.core.network.model.NetworkInvestments
+import com.rudnam.wallet.core.network.model.NetworkMarketFund
 import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkCategory
 import com.rudnam.wallet.core.network.model.NetworkCategoryInput
@@ -132,6 +136,22 @@ interface WalletNetworkDataSource {
     ): List<NetworkTransaction>
 
     suspend fun bulk(change: NetworkBulkChange): NetworkBulkResult
+
+    /** What an investment account is worth, and was, by day in [zone]. */
+    suspend fun investments(accountId: Long, zone: String): NetworkInvestments
+
+    /** Funds whose price can be looked up, by words of their name. */
+    suspend fun searchFunds(query: String): List<NetworkMarketFund>
+
+    suspend fun createFund(accountId: Long, input: NetworkFundInput): NetworkFund
+
+    suspend fun updateFund(id: Long, input: NetworkFundInput)
+
+    /** What a fund without a price to look up is worth now. */
+    suspend fun setFundValue(id: Long, value: Long)
+
+    /** Only one no record names. */
+    suspend fun deleteFund(id: Long)
 
     /** What an account really holds (cash counted): the difference becomes one record, or none if it matches. */
     suspend fun reconcile(accountId: Long, balance: Long): NetworkReconcileResult

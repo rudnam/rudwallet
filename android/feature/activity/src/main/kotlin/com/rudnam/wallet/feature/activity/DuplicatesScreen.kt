@@ -135,7 +135,7 @@ private fun CaughtRow(r: SetAsideRecord, state: DuplicatesUiState.Ready, format:
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    listOfNotNull(format.dateTime(t.occurredAt, today, yesterday, now), t.sourceLabel.ifEmpty { null }).joinToString(" · "),
+                    listOfNotNull(format.dateTime(t.occurredAt, today, yesterday, now), t.paidWith).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                 )

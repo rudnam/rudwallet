@@ -26,4 +26,24 @@
     <string name="core_ui_kind_cash">現金</string>
     <string name="core_ui_kind_savings">貯金</string>
     <string name="core_ui_kind_other">その他</string>
+    <string name="core_ui_kind_investment">投資</string>
+    <string name="core_ui_sold">売却</string>
+    <string name="core_ui_fund">銘柄</string>
+    <string name="core_ui_no_fund">銘柄なし</string>
+    <string name="core_ui_add_fund">銘柄を追加</string>
+    <string name="core_ui_fund_name">名前</string>
+    <string name="core_ui_use_name">「%s」を使う</string>
+    <string name="core_ui_units">口数</string>
+    <string name="core_ui_units_held">保有口数</string>
+    <string name="core_ui_worth_now">現在の評価額</string>
+    <string name="core_ui_put_in">投資額</string>
+    <string name="core_ui_optional">任意</string>
+    <string name="core_ui_no_amount_yen">金額を入力してください（例: 1200）。</string>
+    <string name="core_ui_no_amount_cents">金額を入力してください（例: 12.50）。</string>
+    <string name="core_ui_bad_units">口数を整数で入力してください。</string>
+    <string name="core_ui_no_cost">投資額を入力してください。</string>
+    <string name="core_ui_no_units">保有口数を入力してください。</string>
+    <string name="core_ui_no_name">名前を入力してください。</string>
+    <string name="core_ui_needs_connection">サーバーに接続できません。変更には接続が必要です。</string>
+    <string name="core_ui_delete_fund">%sを削除しますか？</string>
 </resources>

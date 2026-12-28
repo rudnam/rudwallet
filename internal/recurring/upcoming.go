@@ -273,6 +273,9 @@ func plan(oneOffs []OneOff, list []Recurring, accounts []wallet.Account, today D
 		}
 		it := Item{ID: r.ID, Type: "recurring", Name: r.Name, Kind: recordKind(r.Kind), Months: r.Months,
 			Amount: r.Estimate, DueDate: *r.NextDue, AccountID: r.AccountID, CategoryID: r.CategoryID, Status: "due"}
+		if r.ToAccountID != nil {
+			it.Kind, it.ToAccountID = "transfer", r.ToAccountID
+		}
 		if r.Late {
 			it.Status = "late"
 		}

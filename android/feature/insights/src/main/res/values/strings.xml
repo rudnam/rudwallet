@@ -152,4 +152,6 @@
     <string name="feature_insights_paid_record_found">Paid</string>
     <string name="feature_insights_show_all">Show all %1$d</string>
     <string name="feature_insights_show_less">Show less</string>
+    <string name="feature_insights_transfer">Transfer</string>
+    <string name="feature_insights_transfers">Transfers</string>
 </resources>

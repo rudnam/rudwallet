@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.OfflineFirstWalletRepository
+import com.rudnam.wallet.core.data.repository.ServerInvestmentRepository
 import com.rudnam.wallet.core.data.repository.ServerRecurringRepository
+import com.rudnam.wallet.core.model.FundInput
 import com.rudnam.wallet.core.data.repository.ServerSettingsRepository
 import com.rudnam.wallet.core.model.AccountInput
 import com.rudnam.wallet.core.model.AccountKind
@@ -57,6 +59,7 @@ class OfflineFirstWalletRepositoryTest {
 
     private class FakeNetwork : WalletNetworkDataSource {
         var failure: Exception? = null
+        val funds = mutableListOf(com.rudnam.wallet.core.network.model.NetworkFund(61, 6, "S&P500", "253266", 101_250, 90_000, 23_410))
         var records = listOf(
             NetworkTransaction(1, "expense", 480, 1, occurredAt = "2026-11-14T08:10:00+09:00", payee = "Doutor"),
             NetworkTransaction(2, "income", 280000, 1, occurredAt = "2026-11-10T09:00:00+09:00", payee = "Acme KK"),
@@ -66,7 +69,7 @@ class OfflineFirstWalletRepositoryTest {
 
         override suspend fun wallet(): NetworkWallet {
             check()
-            return NetworkWallet(NetworkSettings(currency), accounts.toList(), categories.toList(), reviewCount = 1)
+            return NetworkWallet(NetworkSettings(currency), accounts.toList(), categories.toList(), reviewCount = 1, funds = funds.toList())
         }
 
         override suspend fun transactions(from: Instant, to: Instant): List<NetworkTransaction> {
@@ -110,6 +113,18 @@ class OfflineFirstWalletRepositoryTest {
         ) = emptyList<NetworkTransaction>()
         override suspend fun bulk(change: com.rudnam.wallet.core.network.model.NetworkBulkChange) =
             com.rudnam.wallet.core.network.model.NetworkBulkResult(change.ids.size, 0)
+        override suspend fun investments(accountId: Long, zone: String): com.rudnam.wallet.core.network.model.NetworkInvestments {
+            check()
+            return com.rudnam.wallet.core.network.model.NetworkInvestments(101_250, 90_000, 11_250, funds.toList(), listOf(com.rudnam.wallet.core.network.model.NetworkValuePoint("2026-11-14", 101_250, 90_000)))
+        }
+        override suspend fun searchFunds(query: String) = emptyList<com.rudnam.wallet.core.network.model.NetworkMarketFund>()
+        override suspend fun createFund(accountId: Long, input: com.rudnam.wallet.core.network.model.NetworkFundInput): com.rudnam.wallet.core.network.model.NetworkFund {
+            check()
+            return com.rudnam.wallet.core.network.model.NetworkFund(62, accountId, input.name, input.code, input.value ?: input.openingCost, input.openingCost).also { funds += it }
+        }
+        override suspend fun updateFund(id: Long, input: com.rudnam.wallet.core.network.model.NetworkFundInput) = Unit
+        override suspend fun setFundValue(id: Long, value: Long) = Unit
+        override suspend fun deleteFund(id: Long) = check().let { funds.removeAll { it.id == id }; Unit }
         override suspend fun reconcile(accountId: Long, balance: Long) = com.rudnam.wallet.core.network.model.NetworkReconcileResult()
         override suspend fun setAccountOrder(ids: List<Long>) = Unit
         override suspend fun tags() = emptyList<com.rudnam.wallet.core.network.model.NetworkTag>()
@@ -276,6 +291,30 @@ class OfflineFirstWalletRepositoryTest {
         assertEquals(SyncResult.SignedOut, repository.refresh(from, to))
         repository.forget()
         assertNull(repository.wallet.first())
+    }
+
+    @Test
+    fun `an investment account is shown offline as the server last said, and a fund added is in the wallet at once`() = runTest {
+        val network = FakeNetwork()
+        val io = StandardTestDispatcher(testScheduler)
+        val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
+        val investments = ServerInvestmentRepository(network, db.answerDao(), db.walletDao(), db.transactionDao(), json, clock, io)
+        assertNull(investments.investments(6).first())
+
+        val done = investments.refresh(6, ZoneId.of("Asia/Tokyo")) as Fetched.Done
+        assertEquals(11_250L, done.value.gain)
+        network.failure = IOException("offline")
+        assertEquals(Fetched.Offline, investments.refresh(6, ZoneId.of("Asia/Tokyo")))
+        assertEquals(done.value, investments.investments(6).first())
+        assertEquals(ChangeResult.Offline, investments.delete(61))
+
+        network.failure = null
+        wallet.refresh(from, to)
+        assertEquals(listOf(61L), wallet.wallet.first()!!.fundsIn(6).map { it.id })
+        val added = investments.create(6, FundInput("Company shares", "", 0, 30_000)) as Fetched.Done
+        assertEquals(30_000L, wallet.wallet.first()!!.fund(added.value.id)!!.value)
+        assertEquals(ChangeResult.Saved, investments.delete(added.value.id))
+        assertNull(wallet.wallet.first()!!.fund(added.value.id))
     }
 
     @Test

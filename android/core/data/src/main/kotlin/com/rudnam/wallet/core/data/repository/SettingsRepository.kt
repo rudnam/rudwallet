@@ -233,7 +233,7 @@ internal class ServerSettingsRepository @Inject constructor(
     }
 }
 
-/** Replaces the phone's settings, accounts and categories with [wallet]'s. */
+/** Replaces the phone's settings, accounts, categories and funds with [wallet]'s. */
 internal suspend fun WalletDao.save(wallet: Wallet) = replaceWallet(
     WalletEntity(
         currency = wallet.settings.currency,
@@ -245,4 +245,5 @@ internal suspend fun WalletDao.save(wallet: Wallet) = replaceWallet(
     ),
     wallet.accounts.mapIndexed { i, a -> a.asEntity(i) },
     wallet.categories.mapIndexed { i, c -> c.asEntity(i) },
+    wallet.funds.mapIndexed { i, f -> f.asEntity(i) },
 )

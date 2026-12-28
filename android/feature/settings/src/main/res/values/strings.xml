@@ -246,9 +246,7 @@
     <string name="feature_settings_app_add">Add an app</string>
     <string name="feature_settings_app_find">Find an app</string>
     <string name="feature_settings_app_none">No app called “%1$s”</string>
-    <string name="feature_settings_app_built_in">Built in</string>
-    <string name="feature_settings_app_learned">Learned</string>
-    <string name="feature_settings_app_learning">Learning: payments wait for you to check</string>
+    <string name="feature_settings_app_learning">Learning</string>
     <string name="feature_settings_app_learning_help">To teach it, pick one of its payments under Recent notifications.</string>
     <string name="feature_settings_app_forget">Forget what it learned</string>
     <string name="feature_settings_app_remove">Stop reading %1$s</string>
@@ -264,4 +262,13 @@
     <string name="feature_settings_teach_skip">Skip</string>
     <string name="feature_settings_teach_save">Save</string>
     <string name="feature_settings_learned">Learned. %1$s’s payments like this are recorded from now on.</string>
+    <string name="feature_settings_name_paypay_securities">PayPay Securities</string>
+    <string name="feature_settings_name_sbi_securities">SBI Securities</string>
+    <string name="feature_settings_name_rakuten_securities">Rakuten Securities</string>
+    <string name="feature_settings_name_nisa">NISA</string>
+    <string name="feature_settings_cash_not_in_fund">Cash, not in a fund (%s)</string>
+    <string name="feature_settings_from_email">Track from email</string>
+    <string name="feature_settings_from_email_how">Paste this to an assistant that’s connected to Wallet and can read your mail.</string>
+    <string name="feature_settings_email_prompt">Set up email tracking for my Wallet. Read Wallet’s email tracking guide and follow it.</string>
+    <string name="feature_settings_copy_prompt">Copy prompt</string>
 </resources>

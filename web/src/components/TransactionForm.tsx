@@ -1,13 +1,14 @@
 // Add, edit, or review a record.
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { categoryPath } from '../categories';
-import { api, errorMessage, type Transaction, type TransactionInput, type TransactionKind } from '../api';
+import { api, errorMessage, type Fund, type Transaction, type TransactionInput, type TransactionKind } from '../api';
 import { t, type Key } from '../i18n';
-import { amountInput, currencySymbol, formatDay, formatTime, parseAmount, toLocalInput } from '../money';
+import { amountInput, currencySymbol, formatDay, formatTime, grouped, parseAmount, toLocalInput } from '../money';
 import { useToast } from '../toast';
 import { useWallet } from '../wallet';
 import { CategoryPicker } from './CategoryPicker';
 import { Dialog } from './Dialog';
+import { AddFund, parseUnits, unitsInput } from './Funds';
 import { addTag, TagField } from './TagField';
 import { CategoryIcon, Icon, icons } from './Icon';
 
@@ -35,6 +36,8 @@ type Change = { field: string; from: string; to: string };
  * at once.
  */
 let knownHabits: Map<string, Habit> | null = null;
+/** The fund last bought in each investment account, from the same records. */
+let knownFunds = new Map<number, number>();
 
 /** How many recent payees are offered as one-tap chips on a new record. */
 const fewPayees = 4;
@@ -72,6 +75,11 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
   const [knownTags, setKnownTags] = useState<string[]>(() => api.seen.tags()?.map((x) => x.name) ?? []);
   const [habits, setHabits] = useState<Map<string, Habit>>(() => knownHabits ?? new Map());
   const [picking, setPicking] = useState(false);
+  // What a transfer buys or sells. Not chosen yet, it's the account's usual one.
+  const [fundId, setFundId] = useState<number | null | undefined>(record ? (record.fund_id ?? null) : undefined);
+  const [units, setUnits] = useState(record?.units ? unitsInput(record.units) : '');
+  const [addingFund, setAddingFund] = useState(false);
+  const [newFunds, setNewFunds] = useState<Fund[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // An edit waiting for the user to check what it changes.
@@ -99,6 +107,11 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
         for (const t of list) {
           if (t.payee && !m.has(t.payee)) m.set(t.payee, t);
         }
+        const bought = new Map<number, number>();
+        for (const t of list) {
+          if (t.fund_id && t.to_account_id && !bought.has(t.to_account_id)) bought.set(t.to_account_id, t.fund_id);
+        }
+        knownFunds = bought;
         knownHabits = m;
         setHabits(m);
       },
@@ -115,6 +128,12 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
     const rest = mains.filter((c) => c.id !== chosen.id);
     return [chosen, ...rest].slice(0, 4);
   })();
+  // A transfer into or out of an investment account buys or sells one of its funds.
+  const invested =
+    kind === 'transfer' ? [toAccountId, accountId].map((id) => w.account(id)).find((a) => a?.kind === 'investment') : undefined;
+  const funds = invested ? [...(w.funds ?? []), ...newFunds.filter((f) => !w.funds?.some((o) => o.id === f.id))].filter((f) => f.account_id === invested.id) : [];
+  const usual = funds.find((f) => f.id === knownFunds.get(invested?.id ?? 0)) ?? (funds.length === 1 ? funds[0] : undefined);
+  const fund = fundId === undefined ? usual : funds.find((f) => f.id === fundId);
   const duplicate = record?.duplicate_of_id ? record.duplicate_of_id : null;
 
   function changeKind(k: TransactionKind) {
@@ -153,6 +172,11 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
       setError(exp === 0 ? t('Enter an amount, like 1200.') : t('Enter an amount, like 12.50.'));
       return;
     }
+    const bought = fund?.code && units.trim() ? parseUnits(units) : null;
+    if (fund?.code && units.trim() && !bought) {
+      setError(t('Enter units as a whole number.'));
+      return;
+    }
     setError('');
     const input = {
       kind,
@@ -167,6 +191,8 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
       status: 'confirmed' as const,
       // A tag still being typed counts too.
       tags: addTag(tags, tagText),
+      fund_id: fund?.id ?? null,
+      units: bought,
     };
     // Editing a saved record: show what changes before saving it.
     if (record && !reviewing) {
@@ -218,6 +244,8 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
         note: before.note,
         status: before.status,
         tags: before.tags,
+        fund_id: before.fund_id ?? null,
+        units: before.units ?? null,
         // Restoring an old category doesn't teach it to the shop again.
         remember: false,
       });
@@ -250,6 +278,8 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
       return `${formatDay(d)}, ${formatTime(d)}`;
     };
     const text = (s: string) => s || t('None');
+    const fundName = (id?: number | null) => funds.find((f) => f.id === id)?.name ?? w.funds?.find((f) => f.id === id)?.name ?? t('None');
+    const count = (n?: number | null) => (n ? unitsInput(n) : t('None'));
     const tagList = (tags: string[]) => text(tags.map((x) => `#${x}`).join(' '));
     const transfer = after.kind === 'transfer' || before.kind === 'transfer';
     const fields: [Key, string, string][] = [
@@ -258,6 +288,8 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
       ['Category', category(before.category_id), category(after.category_id)],
       [transfer ? 'From' : 'Account', name(before.account_id), name(after.account_id)],
       ['To', name(before.to_account_id), name(after.to_account_id)],
+      ['Fund', fundName(before.fund_id), fundName(after.fund_id)],
+      ['Units', count(before.units), count(after.units)],
       ['Date', when(before.occurred_at), when(after.occurred_at)],
       ['Note', text(before.note), text(after.note)],
       [after.kind === 'income' ? 'From whom' : 'Payee', text(before.payee), text(after.payee)],
@@ -424,6 +456,32 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
             <>
               {accountPick(t('From'), 'from', accountId, setAccountId)}
               {accountPick(t('To'), 'to', toAccountId, setToAccountId)}
+              {invested && (
+                <div className="detail">
+                  <span id="record-fund">{t('Fund')}</span>
+                  <div className="account-pick" role="radiogroup" aria-labelledby="record-fund">
+                    {funds.map((f) => (
+                      <label key={f.id} className={fund?.id === f.id ? 'on' : ''}>
+                        <input type="radio" name="fund" checked={fund?.id === f.id} onChange={() => setFundId(f.id)} />
+                        {f.name}
+                      </label>
+                    ))}
+                    <label className={fund ? '' : 'on'}>
+                      <input type="radio" name="fund" checked={!fund} onChange={() => setFundId(null)} />
+                      {t('No fund')}
+                    </label>
+                    <button type="button" onClick={() => setAddingFund(true)}>
+                      {t('Add fund')}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {fund?.code && (
+                <label className="detail">
+                  <span>{t('Units')}</span>
+                  <input value={units} inputMode="numeric" maxLength={20} autoComplete="off" placeholder={t('Optional')} onChange={(e) => setUnits(e.target.value)} />
+                </label>
+              )}
             </>
           ) : (
             <>
@@ -536,6 +594,16 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
         )}
       </form>
     </Dialog>
+    {addingFund && invested && (
+      <AddFund
+        accountId={invested.id}
+        onClose={() => setAddingFund(false)}
+        onAdded={(f) => {
+          setNewFunds((list) => [...list, f]);
+          setFundId(f.id);
+        }}
+      />
+    )}
     {picking && (
       <CategoryPicker
         categories={w.categories}
@@ -592,11 +660,4 @@ function NumberPad({ decimal, onPress, busy }: { decimal: boolean; onPress: (key
       {key(decimal ? '.' : '000')}
     </div>
   );
-}
-
-/** "12000.5" → "12,000.5": thousands marked as the amount is tapped in (parseAmount drops the commas). */
-function grouped(plain: string): string {
-  const [whole, frac] = plain.split('.');
-  const w = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return frac === undefined ? w : `${w}.${frac}`;
 }

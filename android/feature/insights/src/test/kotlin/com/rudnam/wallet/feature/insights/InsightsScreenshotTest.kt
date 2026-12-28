@@ -213,6 +213,8 @@ class InsightsScreenshotTest {
         override fun review(suggestion: RecurringSuggestion) {}
         override fun edit(recurring: Recurring) {}
         override fun setKind(kind: RecurringKind) {}
+        override fun setTransfer() {}
+        override fun setToAccount(accountId: Long) {}
         override fun setName(text: String) {}
         override fun setAmount(text: String) {}
         override fun setMonths(months: Int) {}
@@ -261,6 +263,10 @@ class InsightsScreenshotTest {
                 3, RecurringInput("中部電力ミライズ", RecurringKind.Bill, listOf("中部電力"), 3_000, 1, today, 12, null, true), 4_500,
                 listOf(pay(4, "2026-10-28", 2_700, "中部電力ミライズ"), pay(5, "2026-09-03", 6_300, "中部電力ミライズ")), LocalDate.of(2026, 11, 28), false,
             ),
+            Recurring(
+                4, RecurringInput("NISA", RecurringKind.Bill, emptyList(), 30_000, 1, today, null, 2, true, toAccountId = SampleWallet.Investing.ACCOUNT), 30_000,
+                listOf(pay(10, "2026-11-13", 30_000, "NISA")), LocalDate.of(2026, 12, 13), false,
+            ),
         ),
         suggestions = listOf(
             RecurringSuggestion(
@@ -276,7 +282,7 @@ class InsightsScreenshotTest {
     )
 
     private fun recurringShot(name: String, editor: RecurringEditor? = null, dark: Boolean = false) {
-        val state = RecurringUiState.Ready(SampleWallet.wallet, recurring, upcoming, today, refreshing = false, problem = null)
+        val state = RecurringUiState.Ready(SampleWallet.Investing.wallet, recurring, upcoming, today, refreshing = false, problem = null)
         compose.setContent { WalletTheme(darkTheme = dark) { RecurringScreen(state, editor, recurringActions, navigation) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/recurring-$name.png")
     }
@@ -300,5 +306,21 @@ class InsightsScreenshotTest {
             "edit",
             RecurringEditor(r.id, null, r.kind, r.name, "1590", 1, LocalDate.of(2026, 12, 6), 13, null, "netflix", true, r.payments),
         )
+    }
+
+    /** A monthly buy: a transfer into an investment account, named by it. */
+    @Test
+    fun recurringTransfer() {
+        compose.setContent {
+            WalletTheme {
+                RecurringScreen(
+                    RecurringUiState.Ready(SampleWallet.Investing.wallet, recurring, upcoming, today, refreshing = false, problem = null),
+                    RecurringEditor(null, null, RecurringKind.Subscription, "", "30000", 1, LocalDate.of(2026, 12, 13), null, 2, "", true, emptyList(), transfer = true, toAccountId = SampleWallet.Investing.ACCOUNT),
+                    recurringActions, navigation,
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("build/outputs/roborazzi/recurring-transfer.png")
     }
 }

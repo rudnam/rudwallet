@@ -67,7 +67,7 @@ internal class OfflineFirstRecordRepository @Inject constructor(
         if (id < 0) {
             val changed = outboxDao.update(
                 -id, input.kind.apiName, input.amount, input.accountId, input.toAccountId, input.categoryId,
-                input.occurredAt, input.payee, input.note, input.status.apiName, input.tags,
+                input.occurredAt, input.payee, input.note, input.status.apiName, input.tags, input.fundId, input.units,
             )
             // Gone from the outbox: it was sent meanwhile, and is a record of the server's now.
             if (changed == 0) return@withContext SaveResult.SentMeanwhile
@@ -156,11 +156,15 @@ internal class OfflineFirstRecordRepository @Inject constructor(
     private fun habitsOf(recent: List<Transaction>, tags: List<String>): RecordHabits {
         val payees = LinkedHashMap<String, Transaction>()
         val use = HashMap<Long, Int>()
+        val funds = HashMap<Long, Long>()
         for (t in recent) {
+            val into = t.toAccountId
+            val fund = t.fundId
+            if (into != null && fund != null) funds.putIfAbsent(into, fund)
             if (t.payee.isNotEmpty() && t.payee !in payees) payees[t.payee] = t
             t.categoryId?.let { use.merge(it, 1, Int::plus) }
         }
-        return RecordHabits(payees, use, tags)
+        return RecordHabits(payees, use, tags, funds)
     }
 
     override suspend fun lastAccount(): Long? = preferences.preferences.first().lastAccountId

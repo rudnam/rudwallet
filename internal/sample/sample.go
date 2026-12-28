@@ -18,6 +18,7 @@ type Wallet struct {
 	Accounts []Account
 	Records  []Record
 	Budgets  []Budget
+	Funds    []Fund
 	// Review are payments read from the phone's notifications, still waiting for the person.
 	Review []Payment
 }
@@ -28,6 +29,7 @@ const (
 	AccountBank   = "bank"
 	AccountCard   = "card"
 	AccountPayPay = "paypay"
+	AccountStocks = "stocks"
 )
 
 // Account is a new account. Key is how records refer to it.
@@ -47,6 +49,20 @@ type Record struct {
 	Category  string
 	At        time.Time
 	Payee     string
+	// Fund is what a transfer into an investment account bought.
+	Fund string
+}
+
+// Fund is something an investment account holds, with what it was worth over
+// time, oldest first: a made-up one, so no price is looked up.
+type Fund struct {
+	Name, Account string
+	Values        []Value
+}
+
+type Value struct {
+	At    time.Time
+	Value int64
 }
 
 // Budget is a monthly budget; an empty Category is everything.
@@ -67,14 +83,14 @@ type Payment struct {
 // names are what the person would call things, in each language.
 var names = map[string]map[string]string{
 	"en": {
-		"bank": "MUFG", "card": "PayPay Card", "paypay": "PayPay",
+		"bank": "MUFG", "card": "PayPay Card", "paypay": "PayPay", "stocks": "SBI Securities", "fund": "World stocks",
 		"employer": "Employer", "rent": "Rent", "electric": "Chubu Electric", "gas": "Toho Gas",
 		"commute": "JR Central commuter pass", "card payment": "Card payment", "charge": "PayPay top-up",
 		"atm": "ATM", "mercari": "Mercari sale",
 		"everything": "Everything", "eating out": "Eating out", "groceries": "Groceries",
 	},
 	"ja": {
-		"bank": "三菱UFJ銀行", "card": "PayPayカード", "paypay": "PayPay",
+		"bank": "三菱UFJ銀行", "card": "PayPayカード", "paypay": "PayPay", "stocks": "SBI証券", "fund": "全世界株式",
 		"employer": "勤務先", "rent": "家賃", "electric": "中部電力", "gas": "東邦ガス",
 		"commute": "JR東海 定期券", "card payment": "カードの引き落とし", "charge": "PayPayチャージ",
 		"atm": "ATM", "mercari": "メルカリ 売上",
@@ -94,6 +110,7 @@ func New(now time.Time, months int, lang string) Wallet {
 		{Key: AccountBank, Name: n["bank"], Kind: "bank", Balance: 420000, Color: "#3b6ea8"},
 		{Key: AccountCard, Name: n["card"], Kind: "credit_card", Balance: 0, Color: "#c8463d"},
 		{Key: AccountPayPay, Name: n["paypay"], Kind: "e_money", Balance: 3000, Color: "#d4553f"},
+		{Key: AccountStocks, Name: n["stocks"], Kind: "investment", Color: "#5b4a8a"},
 	}
 
 	r := rand.New(rand.NewPCG(7, 11))
@@ -168,6 +185,7 @@ func New(now time.Time, months int, lang string) Wallet {
 			}
 		}
 	}
+	invest(&w, n["fund"], start, now)
 	// One trip, two months ago.
 	trip := time.Date(now.Year(), now.Month()-2, 12, 8, 0, 0, 0, loc)
 	add("expense", 28400, AccountCard, "Travel", trip, "JR 新幹線 東京")
@@ -187,4 +205,26 @@ func New(now time.Time, months int, lang string) Wallet {
 		{Amount: 1280, Merchant: "Amazon.co.jp", At: now.Add(-26 * time.Hour).Truncate(time.Minute), Source: card},
 	}
 	return w
+}
+
+// invest buys a fund every month and follows its price week by week. Its
+// randomness is its own, so the rest of the wallet doesn't change with it.
+func invest(w *Wallet, name string, start, now time.Time) {
+	const monthly = 30000
+	r := rand.New(rand.NewPCG(5, 3))
+	f := Fund{Name: name, Account: AccountStocks}
+	price, held := 1.0, 0.0
+	buy := time.Date(start.Year(), start.Month(), 12, 21, 0, 0, 0, start.Location())
+	for at := start.Add(20 * time.Hour); !at.After(now); at = at.AddDate(0, 0, 7) {
+		price *= 1 + 0.006 + 0.022*r.NormFloat64()
+		if !buy.After(at) {
+			w.Records = append(w.Records, Record{Kind: "transfer", Amount: monthly, Account: AccountBank, ToAccount: AccountStocks, At: buy, Fund: name})
+			held += monthly / price
+			buy = buy.AddDate(0, 1, 0)
+		}
+		if held > 0 {
+			f.Values = append(f.Values, Value{At: at, Value: int64(held * price)})
+		}
+	}
+	w.Funds = append(w.Funds, f)
 }
