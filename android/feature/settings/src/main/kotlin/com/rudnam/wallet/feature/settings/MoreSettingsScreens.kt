@@ -465,10 +465,7 @@ internal fun NotificationsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.feature_settings_confirm_known))
-                            Text(stringResource(R.string.feature_settings_confirm_known_detail), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-                        }
+                        Text(stringResource(R.string.feature_settings_confirm_known), Modifier.weight(1f))
                         Switch(checked = on, onCheckedChange = null)
                     }
                     RowDivider()

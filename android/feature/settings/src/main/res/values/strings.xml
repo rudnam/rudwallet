@@ -197,8 +197,7 @@
     <string name="feature_settings_turn_off">Turn off</string>
     <string name="feature_settings_allow_access">Allow access</string>
     <string name="feature_settings_access_help">Android shows a list of apps: turn on Wallet. If the switch is greyed out, open App info › ⋮ › Allow restricted settings for Wallet, then try again.</string>
-    <string name="feature_settings_confirm_known">Confirm known shops</string>
-    <string name="feature_settings_confirm_known_detail">No check when the shop already has a category</string>
+    <string name="feature_settings_confirm_known">Confirm known shops automatically</string>
     <string name="feature_settings_payments_go_to">Payments go to</string>
     <string name="feature_settings_first_account">First account</string>
     <string name="feature_settings_recent_notifications">Recent notifications</string>

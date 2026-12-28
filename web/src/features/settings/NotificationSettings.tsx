@@ -45,31 +45,26 @@ export function NotificationSettings() {
         })}
       </p>
 
-      <div className="stack tight">
-        <label className="check">
-          <input type="checkbox" checked={autoConfirm} onChange={(e) => setSetting({ auto_confirm: e.target.checked })} />
-          <span className="grow">
-            {t('Confirm known shops')}
-            <span className="muted small block">{t('No check when the shop already has a category')}</span>
-          </span>
-        </label>
-        <label className="field">
-          {t('Payments go to')}
-          <select
-            value={w.settings.default_account_id ?? ''}
-            onChange={(e) => setSetting({ default_account_id: e.target.value ? Number(e.target.value) : null })}
-          >
-            <option value="">{t('First account')}</option>
-            {w.accounts
-              .filter((a) => !a.archived)
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-          </select>
-        </label>
-      </div>
+      <label className="check with-icon">
+        <input type="checkbox" checked={autoConfirm} onChange={(e) => setSetting({ auto_confirm: e.target.checked })} />
+        <span className="grow">{t('Confirm known shops automatically')}</span>
+      </label>
+      <label className="field">
+        {t('Payments go to')}
+        <select
+          value={w.settings.default_account_id ?? ''}
+          onChange={(e) => setSetting({ default_account_id: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">{t('First account')}</option>
+          {w.accounts
+            .filter((a) => !a.archived)
+            .map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+        </select>
+      </label>
 
       {error && (
         <p role="alert" className="error">
