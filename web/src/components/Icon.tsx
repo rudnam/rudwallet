@@ -25,8 +25,6 @@ export const icons = {
   count: 'M4 7h16M4 12h16M4 17h16',
   records: 'M4 6h16M4 12h16M4 18h10',
   stats: 'M4 20h16M7 16v-4M12 16V6M17 16v-7',
-  up: 'M4 17l6-6 4 4 6-7M15 8h5v5',
-  down: 'M4 7l6 6 4-4 6 7M15 16h5v-5',
   level: 'M4 12h16M15 7l5 5-5 5',
   review: 'M4 13l2.5-8h11L20 13v6H4zM4 13h4.5l1 2h5l1-2H20',
   budgets: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
@@ -39,7 +37,6 @@ export const icons = {
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   download: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',
   warning: 'M12 4l9.5 16h-19zM12 10v4M12 17h.01',
-  stop: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7.5v5.5M12 16.5h.01',
   transfer: 'M4 8h15l-3.5-3.5M20 16H5l3.5 3.5',
   dot: 'M12 12h.01',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
@@ -151,9 +148,9 @@ export function glyphKey(icon: string | undefined): string | undefined {
 }
 
 /**
- * A category's mark: its line icon (or its initial if it has none) in the
- * category's colour on a faint tint of it (docs/design). With no category, a
- * question mark on a dashed outline, so a record waiting for one stands out.
+ * A category's mark: its icon (or its initial if it has none) in white on a
+ * circle of the category's colour (docs/design). With no category, a question
+ * mark in an outline, orange on a payment waiting for one.
  */
 export function CategoryIcon({
   icon,
@@ -162,6 +159,7 @@ export function CategoryIcon({
   size,
   payee,
   selected,
+  waiting,
 }: {
   icon?: string;
   name?: string;
@@ -169,15 +167,16 @@ export function CategoryIcon({
   size?: 'small';
   payee?: string;
   selected?: boolean;
+  /** A payment to check: its question mark stands out. */
+  waiting?: boolean;
 }) {
   const key = glyphKey(icon);
   const hex = color && /^#[0-9a-f]{6}$/i.test(color) ? color : undefined;
-  // The tint and the ink come from the category's colour (styles.css .cat-icon).
   const style = hex ? ({ '--cc': hex } as CSSProperties) : undefined;
   const cls = [size === 'small' ? 'cat-icon small' : 'cat-icon', selected ? 'selected' : ''].filter(Boolean).join(' ');
   if (!key && !name && payee !== undefined) {
     return (
-      <span className={`${cls} uncategorized`} aria-hidden="true">
+      <span className={`${cls} uncategorized${waiting ? ' waiting' : ''}`} aria-hidden="true">
         <Icon d={icons.question} className="glyph" />
       </span>
     );

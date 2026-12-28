@@ -138,7 +138,7 @@ for (const [name, viewport] of [
       await shot('2-overview');
 
       await page.goto('/app/#/stats');
-      await expect(page.getByLabel('傾向')).toBeVisible();
+      await expect(page.getByRole('list', { name: 'カテゴリ別の支出' })).toBeVisible();
       await shot('3-stats');
 
       await page.goto('/app/#/review');

@@ -71,6 +71,10 @@ type Transaction struct {
 	CreatedAt     time.Time `json:"created_at"`
 	// Tags are the user's own labels, in the order they added them; never nil.
 	Tags []string `json:"tags"`
+	// SuggestedCategoryID is a category to offer for a record waiting for a
+	// check without one (see suggestCategories); only GET /api/transactions
+	// sends it.
+	SuggestedCategoryID *int64 `json:"suggested_category_id,omitempty"`
 	// ClientID is the app's own name for a new record (see Create); never sent back.
 	ClientID string `json:"-"`
 }

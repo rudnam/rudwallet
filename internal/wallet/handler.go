@@ -517,6 +517,9 @@ func (h *Handler) listTransactions(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
+	if err := h.store.suggestCategories(r.Context(), userID(r), list); err != nil {
+		return err
+	}
 	httpx.WriteJSON(w, http.StatusOK, list)
 	return nil
 }

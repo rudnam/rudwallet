@@ -19,7 +19,7 @@ test('sign up, sign out and sign in again', async ({ page }) => {
 
   // Signing out lives at the bottom of Settings, next to who you are.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
-  await expect(page.locator('.card.me')).toContainText(email);
+  await expect(page.locator('.settings-groups .me')).toContainText(email);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 

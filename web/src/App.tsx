@@ -1,11 +1,10 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { api, ApiError, errorMessage, savedMe, type Me } from './api';
 import { AuthForm } from './components/AuthForm';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
 import { Splash } from './components/Splash';
 import { Icon, icons, Logo, Plus } from './components/Icon';
 import { TransactionForm } from './components/TransactionForm';
-import { BudgetsPage } from './features/budgets/BudgetsPage';
 import { RecurringPage } from './features/recurring/RecurringPage';
 import { ConnectPage, rememberConnect, resumeConnect } from './features/settings/ConnectPage';
 import { HomePage } from './features/home/HomePage';
@@ -219,7 +218,7 @@ const pages: { page: string; label: Key; icon: string }[] = [
   { page: 'settings', label: 'Settings', icon: icons.settings },
 ];
 
-/** Asks ahead for what Home, Records, Stats, Review and Budgets open on. */
+/** Asks ahead for what Home, Activity and Insights open on. */
 function prefetchPages() {
   const month = monthStart(new Date());
   const thisMonth = { from: month, to: addMonths(month, 1) };
@@ -234,7 +233,7 @@ function prefetchPages() {
 }
 
 /** Pages outside the main navigation, and the entry they belong under. */
-const subpages: Record<string, string> = { card: 'home', account: 'home', review: 'records', duplicates: 'records', budgets: 'stats', recurring: 'home', upcoming: 'home' };
+const subpages: Record<string, string> = { card: 'home', account: 'home', review: 'records', duplicates: 'records', recurring: 'home', upcoming: 'home' };
 
 function Shell({
   me,
@@ -319,9 +318,6 @@ function Shell({
     case 'stats':
       page = <StatsPage route={route} />;
       break;
-    case 'budgets':
-      page = <BudgetsPage />;
-      break;
     case 'recurring':
     case 'upcoming':
       page = <RecurringPage />;
@@ -343,50 +339,46 @@ function Shell({
           <Logo />
           {appName}
         </a>
-        <button type="button" className="nav-add" aria-label={t('Add record')} onClick={() => setAdding(true)}>
-          <Plus /> {t('New record')}
-        </button>
-        {pages.map((p, i) => (
-          <Fragment key={p.page}>
-            {i === 2 && (
-              <button type="button" className="nav-add-center" aria-label={t('Add record')} onClick={() => setAdding(true)}>
-                <Plus />
-              </button>
-            )}
-            <a
-              href={href(p.page)}
-              className={navPage === p.page ? 'nav-link on' : 'nav-link'}
-              aria-current={navPage === p.page ? 'page' : undefined}
-            >
-              <Icon d={p.icon} />
-              <span>{t(p.label)}</span>
-              {p.page === 'records' && w.review_count > 0 && (
-                <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>
-                  {w.review_count}
-                </span>
+        <div className="nav-links" style={{ '--tab': pages.findIndex((p) => p.page === navPage) } as CSSProperties}>
+          {pages.map((p, i) => (
+            <Fragment key={p.page}>
+              {i === 2 && (
+                <button type="button" className="nav-add-center" aria-label={t('Add record')} onClick={() => setAdding(true)}>
+                  <Plus />
+                </button>
               )}
-            </a>
-          </Fragment>
-        ))}
+              <a
+                href={href(p.page)}
+                className={navPage === p.page ? 'nav-link on' : 'nav-link'}
+                aria-current={navPage === p.page ? 'page' : undefined}
+              >
+                <Icon d={p.icon} />
+                <span>{t(p.label)}</span>
+                {p.page === 'records' && w.review_count > 0 && (
+                  <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>
+                    {w.review_count}
+                  </span>
+                )}
+              </a>
+            </Fragment>
+          ))}
+        </div>
         <span className="nav-foot">
           <span className="ellipsis grow" title={me.demo ? undefined : me.email}>
             {me.demo ? t('Demo') : me.email}
           </span>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={w.hideAmounts ? t('Show amounts') : t('Hide amounts')}
-            aria-pressed={w.hideAmounts}
-            onClick={w.toggleHideAmounts}
-          >
-            <Icon d={w.hideAmounts ? icons.eyeOff : icons.eye} />
-          </button>
         </span>
       </nav>
       <main className="page" key={`${route.page}-${version}`}>
         {me.demo && <DemoBanner onCreateAccount={onCreateAccount} />}
         {me.confirm_email && <ConfirmEmail email={me.email} />}
-        {page}
+        <div className="page-body">
+          {/* On wide screens, at the top right of every page; on phones it's the one among the tabs. */}
+          <button type="button" className="new-record" aria-label={t('Add record')} onClick={() => setAdding(true)}>
+            <Plus /> {t('New record')}
+          </button>
+          <div className="page-content">{page}</div>
+        </div>
       </main>
       {adding && <TransactionForm onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />}
     </div>

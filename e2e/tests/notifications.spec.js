@@ -87,43 +87,54 @@ test('a possible duplicate is set aside automatically, and can be brought back',
   await page.goto('/app/#/review');
   const back = page.getByRole('listitem', { name: '大戸屋' });
   await expect(back.getByRole('status')).toHaveCount(0);
-  // Confirm waits for a category.
-  await expect(back.getByRole('button', { name: 'Confirm', exact: true })).toHaveCount(0);
   await back.getByLabel('Category for 大戸屋').click();
   const picker = page.getByRole('dialog', { name: 'Category for 大戸屋' });
   await picker.getByRole('button', { name: /^Food & Drinks/ }).click();
   await picker.getByRole('button', { name: 'Eating out' }).click();
-  await expect(back.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible();
+  await expect(page.getByText('大戸屋 is under Eating out')).toBeVisible();
+  await expect(back).toHaveCount(0);
 });
 
-test('a payment to check waits for a category before it can be confirmed', async ({ page }) => {
+test('a payment to check is filed with one tap, or under another category, and undone', async ({ page }) => {
   await signUp(page);
   const when = new Date(Date.now() - 60_000);
-  await sendNotifications(page.request, payPayCard({ merchant: 'IKEAオンライン', yen: 4994, when }), payPayCard({ merchant: 'Amazon.co.jp', yen: 1280, when: new Date(when.getTime() + 1000) }));
+  await sendNotifications(page.request, payPayCard({ merchant: 'IKEAオンライン', yen: 4994, when }), payPayCard({ merchant: '謎の店', yen: 1280, when: new Date(when.getTime() + 1000) }));
 
   await page.goto('/app/#/records');
   const section = page.getByRole('region', { name: 'Payments to review' });
   // What the payments add up to, beside how many there are.
-  await expect(section.getByRole('heading')).toHaveText('2 to check−¥6,274');
+  await expect(section.getByRole('heading')).toHaveText('2 to check');
+  await expect(section.locator('.to-check-total')).toHaveText('−¥6,274');
   const ikea = section.getByRole('listitem', { name: 'IKEAオンライン' });
-  // No category yet: the shop's initial, and no Confirm.
-  await expect(ikea.locator('.review-initial')).toHaveText('I');
-  await expect(ikea.getByRole('button', { name: 'Confirm', exact: true })).toHaveCount(0);
+  // Nothing is known of the second shop: a category has to be chosen.
+  const unknown = section.getByRole('listitem', { name: '謎の店' });
+  await expect(unknown.getByLabel('Category for 謎の店')).toHaveText('Choose a category');
+  await expect(unknown.getByRole('button', { name: /^File/ })).toHaveCount(0);
   for (const [width, height, name] of [[390, 844, 'phone'], [1280, 900, 'desktop']]) {
     await page.setViewportSize({ width, height });
     await section.screenshot({ path: test.info().outputPath(`to-check-${name}.png`) });
   }
 
+  // IKEA is known: its likely category is a tap away.
+  const file = ikea.getByRole('button', { name: 'File IKEAオンライン under Furniture & home' });
+  await file.click();
+  await expect(page.getByText('IKEAオンライン is under Furniture & home')).toBeVisible();
+  await expect(section.getByRole('heading')).toHaveText('1 to check');
+  // Filed, it joins the month's records at once.
+  await expect(page.getByRole('button', { name: /^IKEAオンライン, / })).toBeVisible();
+  // Undone, it waits again, and nothing was learned from the tap.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(section.getByRole('heading')).toHaveText('2 to check');
+  await expect(file).toBeVisible();
+  expect((await (await page.request.get('/api/rules')).json()).payees).toEqual([]);
+
+  // Other picks another category, which files it there.
   await ikea.getByLabel('Category for IKEAオンライン').click();
   const picker = page.getByRole('dialog', { name: 'Category for IKEAオンライン' });
   await picker.getByRole('button', { name: /^Shopping/ }).click();
-  await picker.getByRole('button', { name: 'Furniture & home' }).click();
-  await expect(ikea.getByLabel('Category for IKEAオンライン')).toHaveText('Furniture & home');
-  await ikea.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed IKEAオンライン')).toBeVisible();
-  await expect(section.getByRole('heading')).toHaveText('1 to check−¥1,280');
-  // Confirmed, it joins the month's records below at once.
-  await expect(page.getByRole('button', { name: /^IKEAオンライン, / })).toBeVisible();
+  await picker.getByRole('button', { name: 'Daily goods' }).click();
+  await expect(page.getByText('IKEAオンライン is under Daily goods')).toBeVisible();
+  await expect(section.getByRole('heading')).toHaveText('1 to check');
 });
 
 test('a payment to check can be discarded without recording, and undone', async ({ page }) => {
@@ -133,17 +144,17 @@ test('a payment to check can be discarded without recording, and undone', async 
 
   await page.goto('/app/#/records');
   const section = page.getByRole('region', { name: 'Payments to review' });
-  await expect(section.getByRole('heading')).toHaveText('2 to check−¥6,274');
+  await expect(section.getByRole('heading')).toHaveText('2 to check');
 
   const amazon = section.getByRole('listitem', { name: 'Amazon.co.jp' });
   await amazon.getByRole('button', { name: "Don't record" }).click();
   await expect(page.getByText("Didn't record Amazon.co.jp")).toBeVisible();
-  await expect(section.getByRole('heading')).toHaveText('1 to check−¥4,994');
+  await expect(section.getByRole('heading')).toHaveText('1 to check');
   await expect(section.getByRole('listitem', { name: 'Amazon.co.jp' })).toHaveCount(0);
   // Not recorded in the month's records below.
   await expect(page.getByRole('button', { name: /^Amazon\.co\.jp, / })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(section.getByRole('heading')).toHaveText('2 to check−¥6,274');
+  await expect(section.getByRole('heading')).toHaveText('2 to check');
   await expect(section.getByRole('listitem', { name: 'Amazon.co.jp' })).toBeVisible();
 });

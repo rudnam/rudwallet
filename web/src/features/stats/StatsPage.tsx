@@ -1,16 +1,19 @@
-// Spending and income over a week, a month, a year or any range, compared
-// with the period before.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+// Insights: spending over a week, a month, a year or any range, against the
+// usual pace; in a month, its budgets; and where the money went and came from.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { byMainCategory, withSubcategories } from '../../categories';
 import { api, errorMessage, type Budget, type RecurringMonth, type Stats } from '../../api';
-import { CategoryBars, PaceChart, type BarItem } from '../../components/charts';
-import { CategoryIcon, Icon, icons } from '../../components/Icon';
+import { PaceChart, ShareBar } from '../../components/charts';
+import { CategoryIcon } from '../../components/Icon';
 import { addMonths, dayKey, formatCompact, formatMonth } from '../../money';
+import { useTabLine } from '../../motion';
 import { Figure } from '../../components/Figure';
 import { href, navigate, type Route } from '../../router';
 import { useWallet } from '../../wallet';
-import { t, tn, tx, type Key } from '../../i18n';
+import { t, tn, type Key } from '../../i18n';
 import { locale } from '../../language';
+import { Budgets } from '../budgets/Budgets';
+import { StepButtons } from '../records/RecordsPage';
 
 type Span = 'week' | 'month' | 'year' | 'custom';
 const spans: { span: Span; label: Key }[] = [
@@ -36,7 +39,10 @@ export function StatsPage({ route }: { route: Route }) {
   const period = periodFrom(p);
   const account = Number(p.get('account')) || undefined;
   const days = elapsedDays(period);
-  const ongoing = days > 0 && days < lengthInDays(period);
+  const length = lengthInDays(period);
+  const ongoing = days > 0 && days < length;
+  // Budgets are a month's, and count every account.
+  const budgeting = period.span === 'month' && days > 0 && !account;
   // The month in progress, across all accounts, also shows where it's heading.
   const ahead = period.span === 'month' && ongoing && !account;
   const key = `${period.from.getTime()}-${period.to.getTime()}-${days}-${account}`;
@@ -46,14 +52,18 @@ export function StatsPage({ route }: { route: Route }) {
   });
   const [loading, setLoading] = useState(() => !seenStats(period, account));
   const [budgets, setBudgets] = useState<Budget[]>(() => api.seen.budgets() ?? []);
-  const [recurring, setRecurring] = useState<{ month: RecurringMonth; count: number } | null>(() => recurringMonth(api.seen.recurring()));
+  const [recurring, setRecurring] = useState<RecurringMonth | null>(() => api.seen.recurring()?.month ?? null);
   const [error, setError] = useState('');
 
+  const loadBudgets = useCallback(() => {
+    api.budgets().then(setBudgets, (err) => setError(errorMessage(err)));
+  }, []);
   useEffect(() => {
-    if (!ahead) return;
-    api.budgets().then(setBudgets, () => {});
+    if (budgeting) loadBudgets();
+  }, [budgeting, loadBudgets]);
+  useEffect(() => {
     // Asked again with the figures: a record added may be a bill paid.
-    api.recurring().then((o) => setRecurring(recurringMonth(o)), () => {});
+    if (ahead) api.recurring().then((o) => setRecurring(o.month), () => {});
   }, [ahead, shown?.stats.now]);
 
   useEffect(() => {
@@ -132,180 +142,294 @@ export function StatsPage({ route }: { route: Route }) {
     if (shown) prevShownRef.current = { key: shown.key, span: shown.span, from: shown.from, account: shown.account };
   }, [shown]);
 
+  const tabs = useTabLine<HTMLDivElement>(period.span);
   const stats = shown?.stats ?? null;
   const s = stats?.now;
-  const expenses = s ? categoryBars(s, 'expense', w) : [];
-  const incomes = s ? categoryBars(s, 'income', w) : [];
+  const active = (stats?.past ?? []).filter((p) => p.days.length > 0).map((p) => byMainCategory(p, w.categories));
+  const usual = active.length > 0 ? Math.round(active.reduce((sum, p) => sum + p.spent, 0) / active.length) : null;
+  const spending = s ? tally(byMainCategory(s, w.categories), 'expense', active) : [];
+  const income = s ? tally(byMainCategory(s, w.categories), 'income', []) : [];
   const chart = stats ? pace(period, stats.now, stats.earlier) : null;
-  const spanIndex = Math.max(0, spans.findIndex((o) => o.span === period.span));
+  // Records are listed a month at a time.
+  const month = period.span === 'month' ? dayKey(period.from).slice(0, 7) : undefined;
 
   return (
-    <section className="stack loose">
+    <section className="stack loose wide">
       <header className="page-head">
-        <div>
-          <h1>{t('Insights')}</h1>
-        </div>
+        <h1>{t('Insights')}</h1>
         {/* Which accounts count: all of them unless one is picked. */}
-          <select
-            aria-label={t('Account')}
-            className={account ? 'chip-select set' : 'chip-select'}
-            value={account ?? ''}
-            onChange={(e) => go(period, Number(e.target.value) || undefined)}
-          >
-            <option value="">{t('All accounts')}</option>
-            {w.accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+        <select
+          aria-label={t('Account')}
+          className={account ? 'quiet-select set' : 'quiet-select'}
+          value={account ?? ''}
+          onChange={(e) => go(period, Number(e.target.value) || undefined)}
+        >
+          <option value="">{t('All accounts')}</option>
+          {w.accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
       </header>
 
-      <div className="stack">
-        <div
-          className="segmented four"
-          role="radiogroup"
-          aria-label={t('Period')}
-          style={{ '--seg-index': spanIndex, '--seg-count': spans.length } as CSSProperties}
-        >
-          {spans.map((o) => (
-            <label key={o.span} className={period.span === o.span ? 'on' : ''}>
-              <input type="radio" name="span" value={o.span} checked={period.span === o.span} onChange={() => changeSpan(o.span)} />
-              {t(o.label)}
-            </label>
-          ))}
-        </div>
-        {period.span === 'custom' ? (
-          <div className="card range-picker panel-reveal">
-            <label>
-              <span className="muted small">{t('From')}</span>
-              <input
-                type="date"
-                value={dayKey(period.from)}
-                max={dayKey(addDays(period.to, -1))}
-                onChange={(e) => e.target.value && go({ ...period, from: parseDay(e.target.value) })}
-              />
-            </label>
-            <label>
-              <span className="muted small">{t('To')}</span>
-              <input
-                type="date"
-                value={dayKey(addDays(period.to, -1))}
-                min={dayKey(period.from)}
-                onChange={(e) => e.target.value && go({ ...period, to: addDays(parseDay(e.target.value), 1) })}
-              />
-            </label>
-          </div>
-        ) : (
-          <div className="month-picker">
-            <button type="button" className="link" aria-label={t(previousLabel[period.span])} onClick={() => go(shift(period, -1))}>
-              ‹
-            </button>
-            <strong key={`${period.span}-${period.from.getTime()}`} className={titleStepClass}>
-              {periodTitle(period)}
-            </strong>
-            <button
-              type="button"
-              className="link"
-              aria-label={t(nextLabel[period.span])}
-              disabled={period.to > new Date()}
-              onClick={() => go(shift(period, 1))}
-            >
-              ›
-            </button>
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-
-      <div className={loading && stats ? 'hero plain balance loading-stale' : 'hero plain balance'}>
-        <span className="muted">{t('Spent')}</span>
-        <span className="hero-figure">{s ? <Figure amount={s.spent} animate /> : '…'}</span>
-        {/* Per day, and income and net (which say nothing new without income). */}
-        <span className="balance-month">
-          <span>
-            {t('Per day')} <strong>{s && days > 0 ? w.money(Math.round(s.spent / days)) : '–'}</strong>
-          </span>
-          {s && s.income > 0 && (
-            <>
-              <span>
-                {t('Income')} <strong>{w.money(s.income)}</strong>
+      <div className="columns even">
+        <div>
+          <div className="insight-head">
+            <div className="tabs" role="radiogroup" aria-label={t('Period')} ref={tabs}>
+              {spans.map((o) => (
+                <label key={o.span} className={period.span === o.span ? 'on' : ''}>
+                  <input type="radio" name="span" value={o.span} checked={period.span === o.span} onChange={() => changeSpan(o.span)} />
+                  {t(o.label)}
+                </label>
+              ))}
+            </div>
+            {period.span === 'custom' ? (
+              <div className="range-picker panel-reveal">
+                <label>
+                  <span className="muted small">{t('From')}</span>
+                  <input
+                    type="date"
+                    value={dayKey(period.from)}
+                    max={dayKey(addDays(period.to, -1))}
+                    onChange={(e) => e.target.value && go({ ...period, from: parseDay(e.target.value) })}
+                  />
+                </label>
+                <label>
+                  <span className="muted small">{t('To')}</span>
+                  <input
+                    type="date"
+                    value={dayKey(addDays(period.to, -1))}
+                    min={dayKey(period.from)}
+                    onChange={(e) => e.target.value && go({ ...period, to: addDays(parseDay(e.target.value), 1) })}
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="month-picker">
+                <h2 key={`${period.span}-${period.from.getTime()}`} className={titleStepClass}>
+                  {periodTitle(period)}
+                </h2>
+                <StepButtons
+                  previous={t(previousLabel[period.span])}
+                  next={t(nextLabel[period.span])}
+                  last={period.to > new Date()}
+                  onPrevious={() => go(shift(period, -1))}
+                  onNext={() => go(shift(period, 1))}
+                />
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            <div className={loading && stats ? 'insight-figure loading-stale' : 'insight-figure'}>
+              <span className="muted small">{t('Spent')}</span>
+              <span className={s ? 'hero-figure' : 'hero-figure pending'}>
+                <Figure id={s ? 'insights' : undefined} amount={s?.spent ?? 0} />
               </span>
-              <span>
-                {t('Net')} <strong>{w.money(s.income - s.spent, true)}</strong>
-              </span>
-            </>
-          )}
-        </span>
-      </div>
+              <Verdict spent={s?.spent} usual={usual} ongoing={ongoing} loading={!stats} />
+            </div>
+          </div>
 
-      <div key={shown?.key ?? 'loading'} className={[`stack loose`, stepClass, loading && stats ? 'loading-stale' : ''].filter(Boolean).join(' ')}>
-
-        {stats && ahead && (
-          <MonthAhead now={stats.now} budgets={budgets} recurring={recurring} days={days} period={period} />
-        )}
-
-        <div className="card stack">
-          <h2>{t('Where it went')}</h2>
-          {s === undefined ? (
-            <p className="muted">{t('Loading…')}</p>
-          ) : expenses.length === 0 ? (
-            <p className="muted">{t('No spending recorded in this period.')}</p>
-          ) : (
-            <CategoryBars
-              items={expenses}
-              format={(n) => w.money(n)}
-              // Records are listed a month at a time.
-              onSelect={
-                period.span === 'month'
-                  ? (k) =>
-                      navigate('records', {
-                        category: k,
-                        month: dayKey(period.from).slice(0, 7),
-                        ...(account ? { account } : {}),
-                      })
-                  : undefined
-              }
-            />
-          )}
-        </div>
-
-        {stats && days > 0 && <Trends now={stats.now} past={stats.past} period={period} days={days} ongoing={ongoing} />}
-
-        <div className="card stack">
-          <h2>{t('Spending over time')}</h2>
-          {chart === null ? (
-            <p className="muted">{t('Loading…')}</p>
-          ) : (
+          {/* Drawn again for each period: the line runs up to today. */}
+          <div className={loading && stats ? 'loading-stale' : undefined} key={shown?.key ?? 'loading'}>
             <PaceChart
-              spent={chart.spent}
-              usual={chart.usual}
-              labelFor={(i) => dayLabel(chart.days, i)}
-              tick={(i, step) => dayTick(period, chart.days, i, step)}
-              spentKey={t('Spent')}
-              usualKey={t('Usual: the average of {last}', { last: lastPeriods(period.span, chart.periods, lengthInDays(period)) })}
+              spent={chart?.spent ?? []}
+              usual={chart?.usual ?? null}
+              labelFor={(i) => dayLabel(chart!.days, i)}
+              tick={(i, step) => dayTick(period, chart!.days, i, step)}
+              spentKey={ongoing ? t(thisPeriod[period.span]) : t('Spent')}
+              usualKey={t('Usual, {last}', { last: lastPeriods(period.span, chart?.periods ?? 0, length) })}
               label={t('Spending added up day by day, against the usual pace')}
               hint={t('Point at a day to see what was spent by then.')}
               format={(n) => w.money(n)}
               compact={(n) => formatCompact(n, w.settings)}
             />
+          </div>
+
+          <p className={loading && stats ? 'figs loading-stale' : 'figs'}>
+            <span>
+              <span className="muted small">{t('Per day')}</span>
+              <strong>{s && days > 0 ? w.money(Math.round(s.spent / days)) : '–'}</strong>
+            </span>
+            {/* Income and net say nothing new without income. */}
+            {s && s.income > 0 && (
+              <>
+                <span>
+                  <span className="muted small">{t('Income')}</span>
+                  <strong className="income">{w.money(s.income)}</strong>
+                </span>
+                <span>
+                  <span className="muted small">{t('Net')}</span>
+                  <strong>{w.money(s.income - s.spent, true)}</strong>
+                </span>
+              </>
+            )}
+          </p>
+
+          {budgeting && s && month && (
+            <Budgets
+              budgets={budgets}
+              spentOn={(b) => budgetSpentIn(s, b, w.categories)}
+              month={month}
+              today={new Date() < period.to ? { day: days, of: length } : undefined}
+              heading={
+                ahead && headingFor(s, recurring, days, period) > 0
+                  ? {
+                      label: t('{month} is heading for about', { month: period.from.toLocaleDateString(locale(), { month: 'long' }) }),
+                      amount: headingFor(s, recurring, days, period),
+                    }
+                  : undefined
+              }
+              open={p.has('budgets')}
+              onChanged={loadBudgets}
+            />
           )}
         </div>
 
-        {incomes.length > 0 && (
-          <div className="card stack">
-            <h2>{t('Where it came from')}</h2>
-            <CategoryBars items={incomes} format={(n) => w.money(n)} label={t('Income by category')} />
-          </div>
-        )}
+        <div key={`lists-${shown?.key ?? 'loading'}`} className={[stepClass, loading && stats ? 'loading-stale' : ''].filter(Boolean).join(' ')}>
+          <section>
+            <h2>{t('Where it went')}</h2>
+            {s === undefined ? (
+              <p className="muted">{t('Loading…')}</p>
+            ) : s.spent === 0 && spending.length === 0 ? (
+              <p className="muted">{t('No spending recorded in this period.')}</p>
+            ) : (
+              <>
+                <ShareBar parts={spending.filter((c) => c.amount > 0).map((c) => ({ key: c.key, color: w.category(c.id)?.color, amount: c.amount }))} />
+                <Tally items={spending} compared={usual !== null} month={month} account={account} label={t('Spending by category')} />
+              </>
+            )}
+          </section>
+          {income.length > 0 && (
+            <section>
+              <h2>{t('Where it came from')}</h2>
+              <Tally items={income} compared={false} month={month} account={account} label={t('Income by category')} />
+            </section>
+          )}
+        </div>
       </div>
     </section>
   );
+}
+
+const thisPeriod: Record<Span, Key> = { week: 'This week', month: 'This month', year: 'This year', custom: 'This period' };
+
+/** How the spending compares: with the average of up to three periods before, each up to the same point. */
+function Verdict({ spent, usual, ongoing, loading }: { spent?: number; usual: number | null; ongoing: boolean; loading: boolean }) {
+  if (loading || spent === undefined) return <span className="verdict" />;
+  if (usual === null) return <span className="verdict">{t('Nothing earlier to compare with yet')}</span>;
+  const ratio = usual > 0 ? spent / usual - 1 : spent > 0 ? 1 : 0;
+  const pct = Math.round(Math.abs(ratio) * 100);
+  if (Math.abs(ratio) <= usualBand)
+    return <span className="verdict">{ongoing ? t('About as much as usual by now') : t('About as much as usual')}</span>;
+  if (ratio > 0)
+    return <span className="verdict">{ongoing ? t('{pct}% more than usual by now', { pct }) : t('{pct}% more than usual', { pct })}</span>;
+  return <span className="verdict less">{ongoing ? t('{pct}% less than usual by now', { pct }) : t('{pct}% less than usual', { pct })}</span>;
+}
+
+/** Within this share of usual counts as "about as much". */
+const usualBand = 0.1;
+
+interface TallyItem {
+  key: string;
+  /** null: no category. */
+  id: number | null;
+  amount: number;
+  /** What it usually comes to by this point. */
+  usual: number;
+}
+
+/**
+ * Each main category, its subcategories counted in, the largest first; then
+ * the ones that usually have something by now and don't yet.
+ */
+function tally(now: Stats, kind: 'expense' | 'income', past: Stats[]): TallyItem[] {
+  const by = new Map<string, TallyItem>();
+  const item = (id: number | null) => {
+    const key = String(id);
+    if (!by.has(key)) by.set(key, { key, id, amount: 0, usual: 0 });
+    return by.get(key)!;
+  };
+  for (const c of now.categories) if (c.kind === kind) item(c.category_id).amount += c.amount;
+  for (const p of past) for (const c of p.categories) if (c.kind === kind) item(c.category_id).usual += c.amount / past.length;
+  const all = [...by.values()].map((i) => ({ ...i, usual: Math.round(i.usual) }));
+  // Something bought once in a while isn't missed.
+  const enough = all.reduce((sum, i) => sum + i.usual, 0) * 0.02;
+  return all.filter((i) => i.amount > 0 || i.usual > enough).sort((a, b) => b.amount - a.amount || b.usual - a.usual);
+}
+
+/** Categories and their amounts: against their usual, or else as shares of the whole. */
+function Tally({
+  items,
+  compared,
+  month,
+  account,
+  label,
+}: {
+  items: TallyItem[];
+  compared: boolean;
+  /** YYYY-MM: rows open the month's records. */
+  month?: string;
+  account?: number;
+  label: string;
+}) {
+  const w = useWallet();
+  const total = items.reduce((sum, i) => sum + i.amount, 0);
+  return (
+    <ul className="tally" aria-label={label}>
+      {items.map((i) => {
+        const c = w.category(i.id);
+        const diff = i.amount - i.usual;
+        const row = (
+          <>
+            <CategoryIcon icon={c?.icon} name={c?.name} color={c?.color} payee={c ? undefined : ''} />
+            <span className="grow">
+              <strong>{c?.name ?? t('No category')}</strong>
+              {compared && <span className="muted small">{t('Usually {amount}', { amount: w.money(i.usual) })}</span>}
+            </span>
+            <span className="record-side">
+              <strong>{w.money(i.amount)}</strong>
+              {compared && <span className="muted small">{diff === 0 ? t('Same') : w.money(diff, true)}</span>}
+            </span>
+            {!compared && <span className="share">{total ? Math.round((i.amount / total) * 100) : 0}%</span>}
+          </>
+        );
+        return (
+          <li key={i.key}>
+            {month && i.amount > 0 ? (
+              <a className="record" href={href('records', { category: i.id ?? 'none', month, ...(account ? { account } : {}) })}>
+                {row}
+              </a>
+            ) : (
+              <span className="record">{row}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** What a month's spending comes to under a budget; a main category's counts its subcategories. */
+function budgetSpentIn(s: Stats, b: Budget, categories: Parameters<typeof withSubcategories>[1]): number {
+  if (b.category_id === null) return s.spent;
+  const ids = withSubcategories(b.category_id, categories);
+  return s.categories.filter((c) => c.kind === 'expense' && c.category_id !== null && ids.has(c.category_id)).reduce((sum, c) => sum + c.amount, 0);
+}
+
+/**
+ * Where the month in progress is heading. Subscriptions and bills come once,
+ * not every day: the rest of the spending goes on at its rate so far, and
+ * they add what they still take.
+ */
+function headingFor(now: Stats, recurring: RecurringMonth | null, days: number, period: Period): number {
+  const length = lengthInDays(period);
+  const m = recurring?.start === dayKey(period.from) ? recurring : null;
+  if (!m) return Math.round((now.spent / days) * length);
+  return Math.round((Math.max(0, now.spent - m.paid) / days) * length) + m.paid + m.upcoming;
 }
 
 // ---------- Periods ----------
@@ -435,236 +559,18 @@ function samePoint(p: Period, n: number): Period {
   const end = addDays(p.from, n);
   return { ...p, to: end < p.to ? end : p.to };
 }
-// ---------- Trends ----------
-
-const notEnough: Record<Span, Key> = {
-  week: 'Not enough history yet. Once you have records from the weeks before this one, you’ll see how this week compares.',
-  month: 'Not enough history yet. Once you have records from the months before this one, you’ll see how this month compares.',
-  year: 'Not enough history yet. Once you have records from the years before this one, you’ll see how this year compares.',
-  custom: 'Not enough history yet. Once you have records from the {n} days before this range, you’ll see how it compares.',
-};
-
-/** "the last 3 months", "the last week", "the last 2 30-day periods". */
+/** "last 3 months", "last week", "last 2 30-day periods". */
 function lastPeriods(span: Span, n: number, len: number): string {
   switch (span) {
     case 'week':
-      return tn(n, 'the last week', 'the last {n} weeks');
+      return tn(n, 'last week', 'last {n} weeks');
     case 'month':
-      return tn(n, 'the last month', 'the last {n} months');
+      return tn(n, 'last month', 'last {n} months');
     case 'year':
-      return tn(n, 'the last year', 'the last {n} years');
+      return tn(n, 'last year', 'last {n} years');
     default:
-      return tn(n, 'the last {len}-day period', 'the last {n} {len}-day periods', { len });
+      return tn(n, 'last {len}-day period', 'last {n} {len}-day periods', { len });
   }
-}
-
-/** Within this share of usual counts as "about usual". */
-const usualBand = 0.1;
-
-/**
- * Is this period's spending high? Compared with the average of the periods
- * before that have any records (up to three), each up to the same point.
- */
-function Trends({ now: raw, past, period, days, ongoing }: { now: Stats; past: Stats[]; period: Period; days: number; ongoing: boolean }) {
-  const w = useWallet();
-  // Categories that move are main categories, their subcategories counted in.
-  const now = byMainCategory(raw, w.categories);
-  const active = past.filter((s) => s.days.length > 0).map((s) => byMainCategory(s, w.categories));
-  const len = lengthInDays(period);
-  // "by this point", put before or after the sentence as the language needs.
-  const when = ongoing ? (period.span === 'year' || period.span === 'custom' ? t('by day {n}', { n: days }) : t('by this point')) : '';
-
-  if (active.length === 0) {
-    return (
-      <div className="card stack">
-        <h2>{t('Trends')}</h2>
-        <p className="muted">{t(notEnough[period.span], { n: len })}</p>
-      </div>
-    );
-  }
-
-  const usual = Math.round(active.reduce((t, s) => t + s.spent, 0) / active.length);
-  const ratio = usual > 0 ? now.spent / usual - 1 : now.spent > 0 ? 1 : 0;
-  const verdict = Math.abs(ratio) <= usualBand ? 'usual' : ratio > 0 ? 'more' : 'less';
-  const last = lastPeriods(period.span, active.length, len);
-  const basis = ongoing ? t('the average of {last} at the same point', { last }) : t('the average of {last}', { last });
-
-  // Categories that moved most against their own usual.
-  const usualBy = new Map<string, number>();
-  for (const s of active)
-    for (const c of s.categories)
-      if (c.kind === 'expense') usualBy.set(String(c.category_id), (usualBy.get(String(c.category_id)) ?? 0) + c.amount / active.length);
-  const nowBy = new Map(now.categories.filter((c) => c.kind === 'expense').map((c) => [String(c.category_id), c.amount]));
-  // Ignore changes too small to matter: under 5% of usual spending.
-  const floor = Math.max(usual * 0.05, 1);
-  const moves = [...new Set([...usualBy.keys(), ...nowBy.keys()])]
-    .map((k) => {
-      const amount = nowBy.get(k) ?? 0;
-      const before = Math.round(usualBy.get(k) ?? 0);
-      return { key: k, amount, before, diff: amount - before };
-    })
-    .filter((m) => Math.abs(m.diff) >= floor && (m.before === 0 || Math.abs(m.diff) / m.before > 0.25));
-  const up = moves.filter((m) => m.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 3);
-  const down = moves.filter((m) => m.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 3);
-
-  const share = now.income > 0 ? Math.round((now.spent / now.income) * 100) : null;
-
-  return (
-    <div className="card stack trends" aria-label={t('Trends')}>
-      <h2>{t('Trends')}</h2>
-      <div className={`trend-verdict ${verdict}`}>
-        <span className="trend-mark" aria-hidden="true">
-          <Icon d={verdict === 'more' ? icons.up : verdict === 'less' ? icons.down : icons.level} />
-        </span>
-        <div className="grow">
-          <strong>
-            {t(verdict === 'usual' ? 'About your usual spending {when}' : verdict === 'more' ? '{pct}% more than usual {when}' : '{pct}% less than usual {when}', {
-              pct: Math.round(Math.abs(ratio) * 100),
-              when,
-            }).trim()}
-          </strong>
-          <span className="muted small block">
-            {t('{now} against {usual}, {basis}.', { now: w.money(now.spent), usual: w.money(usual), basis })}
-          </span>
-        </div>
-      </div>
-      {share !== null && (
-        <p className="small">
-          {share <= 100
-            ? tx(when ? 'You spent {share} of what came in {when}, keeping {kept}.' : 'You spent {share} of what came in, keeping {kept}.', {
-                share: <strong>{share}%</strong>,
-                when,
-                kept: w.money(now.income - now.spent),
-              })
-            : tx(when ? 'You spent {over} more than came in {when}.' : 'You spent {over} more than came in.', {
-                over: <strong>{w.money(now.spent - now.income)}</strong>,
-                when,
-              })}
-        </p>
-      )}
-      {up.length > 0 && <Movers title={t('Higher than usual')} items={up} />}
-      {down.length > 0 && <Movers title={t('Lower than usual')} items={down} />}
-    </div>
-  );
-}
-
-/**
- * The month in progress: where its spending is heading at the same rate per
- * day as so far, and how much each budget leaves to spend per day.
- */
-function MonthAhead({
-  now,
-  budgets,
-  recurring,
-  days,
-  period,
-}: {
-  now: Stats;
-  budgets: Budget[];
-  recurring: { month: RecurringMonth; count: number } | null;
-  days: number;
-  period: Period;
-}) {
-  const w = useWallet();
-  const len = lengthInDays(period);
-  const left = len - days + 1; // today included
-  // Subscriptions and bills come once, not every day: the rest of the
-  // spending goes on at its rate so far, and they add what they still take.
-  const m = recurring?.month.start === dayKey(period.from) ? recurring.month : null;
-  const heading = m ? Math.round((Math.max(0, now.spent - m.paid) / days) * len) + m.paid + m.upcoming : Math.round((now.spent / days) * len);
-  const forBudget = (b: Budget) => (s: Stats) =>
-    b.category_id === null
-      ? s.spent
-      : s.categories
-          .filter((c) => c.kind === 'expense' && c.category_id !== null && withSubcategories(b.category_id!, w.categories).has(c.category_id))
-          .reduce((sum, c) => sum + c.amount, 0);
-  const title = t('Rest of {month}', { month: period.from.toLocaleDateString(locale(), { month: 'long' }) });
-
-  return (
-    <div className="card stack month-ahead" aria-label={title}>
-      <div className="section-head">
-        <h2>{title}</h2>
-        <a href={href('budgets')}>{budgets.length > 0 ? t('Edit budgets') : t('Set a budget')}</a>
-      </div>
-      <strong className="block">{t('Heading for about {amount}', { amount: w.money(heading) })}</strong>
-      <p className="small muted recurring-line">
-        {m && m.upcoming > 0
-          ? tx('With {amount} of bills and subscriptions still to come. {link}', {
-              amount: <strong>{w.money(m.upcoming)}</strong>,
-              link: <a href={href('upcoming')}>{t('See them')}</a>,
-            })
-          : m && recurring!.count > 0
-            ? tx('Your bills and subscriptions are paid for this month. {link}', { link: <a href={href('upcoming')}>{t('See them')}</a> })
-            : tx('Add your subscriptions and bills for a better estimate. {link}', { link: <a href={href('upcoming')}>{t('Recurring payments')}</a> })}
-      </p>
-      {budgets.length > 0 && (
-        <div className="stack tight">
-          <h3 className="small muted">{tn(left, 'To stay within budget, {n} day left', 'To stay within budget, {n} days left')}</h3>
-          <ul className="movers" aria-label={t('Per day to stay within budget')}>
-            {budgets.map((b) => {
-              const c = w.category(b.category_id);
-              const spent = forBudget(b)(now);
-              // The most a day that keeps within it, against the rate so far.
-              const allowed = Math.floor((b.amount - spent) / left);
-              const rate = Math.round(spent / days);
-              return (
-                <li key={b.id}>
-                  {c ? (
-                    <CategoryIcon icon={c.icon} name={c.name} color={c.color} size="small" />
-                  ) : (
-                    <span className="cat-icon small" aria-hidden="true">
-                      <Icon d={icons.budgets} className="glyph" />
-                    </span>
-                  )}
-                  <span className="grow ellipsis">{b.name}</span>
-                  <span className="mover-figures">
-                    {spent >= b.amount ? (
-                      <strong className="over">{t('Over by {amount}', { amount: w.money(spent - b.amount) })}</strong>
-                    ) : (
-                      <strong>{t('Up to {amount} a day', { amount: w.money(allowed) })}</strong>
-                    )}
-                    <span className="muted small block">
-                      {spent < b.amount && rate > allowed && <Icon d={icons.warning} className="inline-icon" />}{' '}
-                      {t('Now {amount} a day', { amount: w.money(rate) })}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Movers({ title, items }: { title: string; items: { key: string; amount: number; before: number; diff: number }[] }) {
-  const w = useWallet();
-  return (
-    <div className="stack tight">
-      <h3 className="small muted">{title}</h3>
-      <ul className="movers" aria-label={title}>
-        {items.map((m) => {
-          const c = m.key === 'null' ? undefined : w.category(Number(m.key));
-          return (
-            <li key={m.key}>
-              <CategoryIcon icon={c?.icon} name={c?.name} color={c?.color} size="small" />
-              <span className="grow ellipsis">{c?.name ?? t('No category')}</span>
-              <span className="mover-figures">
-                <strong>
-                  {m.diff > 0 ? '+' : '−'}
-                  {w.money(Math.abs(m.diff))}
-                </strong>
-                <span className="muted small block">
-                  {t('{amount}, usually {before}', { amount: w.money(m.amount), before: w.money(m.before) })}
-                </span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
 }
 
 // ---------- The chart ----------
@@ -672,8 +578,8 @@ function Movers({ title, items }: { title: string; items: { key: string; amount:
 /**
  * Spending added up day by day, against the usual pace: the average of the
  * periods before (newest first in earlier), each added up the same way, of
- * those with records by this point, as Trends counts them. So on the last day
- * so far it's the trend's usual. A shorter period stays at its total.
+ * those with records by this point, as the verdict counts them. So on the last
+ * day so far it's the verdict's usual. A shorter period stays at its total.
  */
 function pace(p: Period, now: Stats, earlier: Stats[]) {
   const len = lengthInDays(p);
@@ -723,25 +629,4 @@ function dayTick(p: Period, days: Date[], i: number, step: number): string | nul
   // Over longer ranges, where each year starts (every other one if they're close).
   if (d.getMonth() === 0 && d.getDate() === 1) return step * 365 >= 30 || d.getFullYear() % 2 === 0 ? String(d.getFullYear()) : null;
   return null;
-}
-
-/** One bar per main category, its subcategories counted in. */
-function categoryBars(s: Stats, kind: 'expense' | 'income', w: ReturnType<typeof useWallet>): BarItem[] {
-  return byMainCategory(s, w.categories).categories
-    .filter((c) => c.kind === kind)
-    .map((total) => {
-      const c = total.category_id === null ? undefined : w.category(total.category_id);
-      return {
-        key: total.category_id ?? 'none',
-        label: c?.name ?? t('No category'),
-        icon: <CategoryIcon icon={c?.icon} name={c?.name} color={c?.color} size="small" />,
-        amount: total.amount,
-      };
-    });
-}
-
-/** This month's recurring payments, and how many are tracked, from GET /api/recurring. */
-function recurringMonth(o: { month: RecurringMonth; recurring: { active: boolean; kind: string }[] } | undefined) {
-  if (!o) return null;
-  return { month: o.month, count: o.recurring.filter((r) => r.active && r.kind !== 'income').length };
 }

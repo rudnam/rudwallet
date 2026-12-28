@@ -1,74 +1,51 @@
-// A large amount, as on the balance card: the currency sign set smaller and
-// lighter than the digits, so the eye lands on the number.
-import { useEffect, useRef, useState } from 'react';
+// An amount set large: the digits after the point smaller than the rest, so
+// the eye lands on the number. With an id it rolls: each digit turns, like a
+// counter's, from the amount last shown under that id. Unchanged, it stays still.
+import type { CSSProperties } from 'react';
 import { moneyParts } from '../money';
+import { useMoving } from '../motion';
 import { useWallet } from '../wallet';
 
-// The balance counts up once, the first time the app shows it; after that
-// it only rolls from the old amount to a new one.
-let countedUp = false;
-
-/**
- * The amount, rolling to it over a moment when it changes (animate). Not
- * for people who ask for less motion: they see the amount straight away.
- */
-function useRolling(amount: number, animate: boolean): number {
-  const still = !animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [shown, setShown] = useState(() => (still || countedUp ? amount : 0));
-  const from = useRef(shown);
-  useEffect(() => {
-    if (still) {
-      from.current = amount;
-      setShown(amount);
-      return;
-    }
-    countedUp = true;
-    const start = from.current;
-    if (start === amount) return;
-    const began = performance.now();
-    const ms = 360;
-    let frame = 0;
-    const step = (now: number) => {
-      const p = Math.min((now - began) / ms, 1);
-      const eased = 1 - (1 - p) ** 3;
-      const v = p === 1 ? amount : Math.round(start + (amount - start) * eased);
-      from.current = v;
-      setShown(v);
-      if (p < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [amount, still]);
-  return still ? amount : shown;
-}
-
-export function Figure({
-  amount,
-  signed,
-  className = '',
-  animate = false,
-}: {
-  amount: number;
-  signed?: boolean;
-  className?: string;
-  /** Roll to the amount when it changes. */
-  animate?: boolean;
-}) {
+export function Figure({ amount, signed, id }: { amount: number; signed?: boolean; id?: string }) {
   const w = useWallet();
-  const value = useRolling(amount, animate);
-  if (w.hideAmounts) {
-    return <span className={`figure ${className}`.trim()}>••••</span>;
+  const { at, moving } = useMoving(id, amount, amount);
+  if (w.hideAmounts) return <span className="figure">••••</span>;
+
+  const parts = moneyParts(amount, w.settings, signed);
+  if (!moving) {
+    return (
+      <span className="figure">
+        {parts.map((p, i) => (isFraction(p.type) ? <span key={i} className="figure-frac">{p.value}</span> : p.value))}
+      </span>
+    );
   }
+  // Digits are matched from the right, the ones place with the ones place.
+  const digits = (n: number) =>
+    moneyParts(n, w.settings, signed)
+      .filter((p) => p.type === 'integer' || p.type === 'fraction')
+      .map((p) => p.value)
+      .join('');
+  const from = digits(at);
+  let left = digits(amount).length;
+  const roll = (text: string) =>
+    Array.from(text, (d) => {
+      left--;
+      const was = Number(from[from.length - 1 - left] ?? 0);
+      // The text is the amount itself throughout; the turning digits are drawn over it (styles.css .digit).
+      return (
+        <span key={left} className="digit" style={{ '--d': was, '--i': left } as CSSProperties}>
+          {d}
+        </span>
+      );
+    });
   return (
-    <span className={`figure ${className}`.trim()}>
-      {moneyParts(value, w.settings, signed).map((p, i) =>
-        p.type === 'currency' ? (
-          <span key={i} className="figure-cur">
-            {p.value}
-          </span>
-        ) : p.type === 'decimal' || p.type === 'fraction' ? (
+    <span className="figure">
+      {parts.map((p, i) =>
+        p.type === 'integer' ? (
+          roll(p.value)
+        ) : isFraction(p.type) ? (
           <span key={i} className="figure-frac">
-            {p.value}
+            {p.type === 'fraction' ? roll(p.value) : p.value}
           </span>
         ) : (
           p.value
@@ -77,3 +54,5 @@ export function Figure({
     </span>
   );
 }
+
+const isFraction = (type: string) => type === 'decimal' || type === 'fraction';

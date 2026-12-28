@@ -1,62 +1,18 @@
-// Small, dependency-free charts in one validated chart colour (--chart): the
-// pace chart's second line, the usual, is dashed and muted, and named in its
-// legend. Status colours appear only in meters, always with an icon and
-// words. Values are written out in text, so nothing is colour-only.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Icon, icons } from './Icon';
+// Small, dependency-free charts in one colour (--chart): the pace chart's second
+// line, the usual, is dashed and muted, and named under it. Values are written
+// out in text, so nothing is colour-only.
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useMoving } from '../motion';
 import { t } from '../i18n';
 
-export interface BarItem {
-  key: string | number;
-  label: string;
-  icon: ReactNode;
-  amount: number;
-}
-
-/** Spending by category: a ranked bar list, value at each bar's tip. */
-export function CategoryBars({
-  items,
-  format,
-  onSelect,
-  label = t('Spending by category'),
-}: {
-  items: BarItem[];
-  format: (n: number) => string;
-  onSelect?: (key: BarItem['key']) => void;
-  label?: string;
-}) {
-  const max = Math.max(...items.map((i) => i.amount), 1);
-  const total = items.reduce((s, i) => s + i.amount, 0);
+/** Where spending went, as one bar in the categories' colours. The list under it says the same in words. */
+export function ShareBar({ parts }: { parts: { key: string; color?: string; amount: number }[] }) {
   return (
-    <ul className="bars" aria-label={label}>
-      {items.map((i) => {
-        const share = total ? Math.round((i.amount / total) * 100) : 0;
-        const content = (
-          <>
-            <span className="bar-label">
-              {i.icon} {i.label}
-            </span>
-            <span className="bar-track" aria-hidden="true">
-              <span className="bar-fill" style={{ width: `${Math.max((i.amount / max) * 100, 1)}%` }} />
-            </span>
-            <span className="bar-value">
-              {format(i.amount)} <span className="muted small">{share}%</span>
-            </span>
-          </>
-        );
-        return (
-          <li key={i.key} title={t('{label}: {amount} ({share}% of the total)', { label: i.label, amount: format(i.amount), share })}>
-            {onSelect ? (
-              <button type="button" className="bar-row" onClick={() => onSelect(i.key)}>
-                {content}
-              </button>
-            ) : (
-              <span className="bar-row">{content}</span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="share-bar" aria-hidden="true">
+      {parts.map((p) => (
+        <span key={p.key} style={{ '--n': p.amount, '--cc': p.color } as CSSProperties} />
+      ))}
+    </div>
   );
 }
 
@@ -64,7 +20,7 @@ export function CategoryBars({
  * Spending added up day by day, a solid line to today, against the usual
  * pace, a dashed one to the period's end. A big day is a step up, never a
  * column off the scale. Pointing at a day (or the arrow keys once focused)
- * writes what was spent by then, and usually by then, under it.
+ * writes what was spent by then, and usually by then, where the lines' names were.
  */
 export function PaceChart({
   spent,
@@ -106,8 +62,8 @@ export function PaceChart({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const H = 180;
-  const left = 44;
+  const H = 190;
+  const left = 48;
   const pad = 6;
   const bottom = 20;
   const top = 12;
@@ -148,18 +104,6 @@ export function PaceChart({
 
   return (
     <div className="pace" ref={box}>
-      {usual && (
-        <p className="pace-keys small muted" aria-hidden="true">
-          <span>
-            <svg width="16" height="8"><line className="spent" x1="0" x2="16" y1="4" y2="4" /></svg>
-            {spentKey}
-          </span>
-          <span>
-            <svg width="16" height="8"><line className="usual" x1="0" x2="16" y1="4" y2="4" /></svg>
-            {usualKey}
-          </span>
-        </p>
-      )}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
@@ -183,16 +127,18 @@ export function PaceChart({
         {usual && <path className="usual" d={line(usual)} />}
         {last >= 0 && (
           <>
-            <path className="area" d={`${line(spent)} L${x(last)},${y(0)} L${x(0)},${y(0)} Z`} />
-            <path className="spent" d={line(spent)} />
-            {last < days - 1 && <circle className="end" cx={x(last)} cy={y(spent[last])} r={3.5} />}
+            <g className="so-far">
+              <path className="area" d={`${line(spent)} L${x(last)},${y(0)} L${x(0)},${y(0)} Z`} />
+              <path className="spent" d={line(spent)} />
+            </g>
+            {last < days - 1 && <circle className="end" cx={x(last)} cy={y(spent[last])} r={4.5} />}
           </>
         )}
         {hover !== null && (
           <g className="pointed">
             <line className="grid" x1={x(hover)} x2={x(hover)} y1={top} y2={y(0)} />
             {u !== null && <circle className="usual-dot" cx={x(hover)} cy={y(u)} r={4} />}
-            {hover <= last && <circle className="spent-dot" cx={x(hover)} cy={y(spent[hover])} r={4} />}
+            {hover <= last && <circle className="spent-dot" cx={x(hover)} cy={y(spent[hover])} r={4.5} />}
           </g>
         )}
         {Array.from({ length: days }, (_, i) => {
@@ -207,13 +153,25 @@ export function PaceChart({
           );
         })}
       </svg>
-      <p className="tooltip" aria-live="polite">
+      {/* One line, whichever it shows, so pointing at a day moves nothing. */}
+      <p className="pace-keys" aria-live="polite">
         {hover !== null ? (
-          <>
+          <span>
             <strong>{labelFor(hover)}</strong> {told}
-          </>
+          </span>
         ) : (
-          <span className="muted">{hint}</span>
+          usual && (
+            <>
+              <span>
+                <svg width="16" height="8" aria-hidden="true"><line className="spent" x1="0" x2="16" y1="4" y2="4" /></svg>
+                {spentKey}
+              </span>
+              <span>
+                <svg width="16" height="8" aria-hidden="true"><line className="usual" x1="0" x2="16" y1="4" y2="4" /></svg>
+                {usualKey}
+              </span>
+            </>
+          )
         )}
       </p>
     </div>
@@ -227,40 +185,41 @@ function niceMax(v: number): number {
   return 10 * p;
 }
 
-/** A budget meter: the fill turns warning at 80% and critical past 100%. */
-export function Meter({ spent, limit, format }: { spent: number; limit: number; format: (n: number) => string }) {
-  const pct = limit > 0 ? spent / limit : 0;
-  const state = pct > 1 ? 'over' : pct >= 0.8 ? 'warn' : 'ok';
-  const status =
-    state === 'over' ? (
-      <>
-        <Icon d={icons.stop} className="inline-icon" /> {t('Over by {amount}', { amount: format(spent - limit) })}
-      </>
-    ) : state === 'warn' ? (
-      <>
-        <Icon d={icons.warning} className="inline-icon" /> {t('{amount} left', { amount: format(limit - spent) })}
-      </>
-    ) : (
-      t('{amount} left', { amount: format(limit - spent) })
-    );
+/**
+ * How much of a budget is spent; over it, in red. The mark is how far along
+ * the month is (today, 0 to 1): short of it, spending is behind the days.
+ */
+export function BudgetBar({
+  id,
+  spent,
+  limit,
+  format,
+  today,
+}: {
+  /** Names the bar, so it moves from where it last stood. */
+  id: string;
+  spent: number;
+  limit: number;
+  format: (n: number) => string;
+  today?: number;
+}) {
+  const share = limit > 0 ? Math.min(spent / limit, 1) * 100 : 0;
+  const { at } = useMoving(`bar:${id}`, share);
+  const over = spent > limit;
   return (
-    <div className={`meter ${state}`}>
-      <div
-        className="meter-track"
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={limit}
-        aria-valuenow={Math.min(spent, limit)}
-        aria-valuetext={t('{spent} of {limit}', { spent: format(spent), limit: format(limit) })}
-      >
-        <span className="meter-fill" style={{ width: `${Math.min(pct, 1) * 100}%` }} />
-      </div>
-      <div className="row small">
-        <span className="grow">
-          {t('{spent} of {limit}', { spent: format(spent), limit: format(limit) })}
-        </span>
-        <span className="meter-status">{status}</span>
-      </div>
+    <div
+      className={over ? 'budget-bar over' : 'budget-bar'}
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={limit}
+      aria-valuenow={Math.min(spent, limit)}
+      aria-valuetext={t('{spent} of {limit}', { spent: format(spent), limit: format(limit) })}
+      style={{ '--p': at, '--t': (today ?? 0) * 100 } as CSSProperties}
+    >
+      <span className="track">
+        <span className="fill" />
+      </span>
+      {today !== undefined && !over && <span className="today" />}
     </div>
   );
 }

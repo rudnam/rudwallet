@@ -32,7 +32,7 @@ async function seed(page) {
   const due = `${billDay.getFullYear()}-${String(billDay.getMonth() + 1).padStart(2, '0')}-${String(billDay.getDate()).padStart(2, '0')}`;
   const bill = { amount: 21877, due_date: due, account_id: bank.id, to_account_id: card.id };
   expect((await api.post('/api/upcoming', { data: bill })).status()).toBe(201);
-  // Earlier months, for the trends on Stats.
+  // Earlier months, for what's usual on Insights.
   const earlier = [1, 2, 3].flatMap((ago) => {
     const at = (d, h) => new Date(now.getFullYear(), now.getMonth() - ago, Math.min(d, now.getDate()), h).toISOString();
     return [
@@ -134,15 +134,20 @@ for (const [name, viewport] of [
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Main' }).getByLabel('2 to review')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Accounts' })).toBeVisible();
-    const overviewGap = await page.getByRole('link', { name: 'Search records' }).evaluate((el) => {
-      const head = el.closest('.page-head');
-      return Math.abs(head.getBoundingClientRect().right - el.getBoundingClientRect().right);
-    });
-    expect(overviewGap).toBeLessThanOrEqual(1);
+    // Search stays clear of New record on a wide screen, and ends its row on a phone.
+    const search = await page.getByRole('link', { name: 'Search records' }).boundingBox();
+    if (name === 'desktop') {
+      const add = await page.getByRole('button', { name: 'Add record' }).boundingBox();
+      expect(search.x + search.width).toBeLessThanOrEqual(add.x);
+    } else {
+      const head = await page.locator('.section-head', { hasText: 'Latest records' }).boundingBox();
+      expect(Math.abs(search.x + search.width - head.x - head.width)).toBeLessThanOrEqual(1);
+    }
     await shot('2-overview');
 
     await page.goto('/app/#/stats');
-    await expect(page.getByLabel('Trends')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Spending by category' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Budgets' })).toBeVisible();
     await shot('2-stats');
     await page.getByText('Year', { exact: true }).click();
     await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
@@ -168,7 +173,7 @@ for (const [name, viewport] of [
     await expect(page.getByText('1 possible duplicate was set aside automatically.')).toBeVisible();
     const recordsGap = await page.getByRole('button', { name: 'Select' }).evaluate((el) => {
       const head = el.closest('.page-head');
-      return Math.abs(head.getBoundingClientRect().right - el.getBoundingClientRect().right);
+      return Math.abs(head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight) - el.getBoundingClientRect().right);
     });
     expect(recordsGap).toBeLessThanOrEqual(1);
     await shot('4-records');

@@ -1,39 +1,34 @@
-// Payments read from the phone's notifications, waiting for the user:
-// confirm them one by one or all at once (which teaches the app the shop's
-// category and the card's account), or fix them. A possible duplicate shows
-// the record it matches, and can be deleted in one tap.
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+// Payments read from the phone's notifications, waiting for the user, above
+// Activity's records: file each with one tap (which teaches the app the shop's
+// category and the card's account), confirm the ones it knew all at once, or
+// fix them. A possible duplicate shows the record it matches, and can be
+// deleted in one tap.
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { api, errorMessage, type Transaction } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { TransactionForm } from '../../components/TransactionForm';
 import { formatDay, formatTime } from '../../money';
-import { href } from '../../router';
+import { slideAway } from '../../motion';
 import { useRecords } from '../../useRecords';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
-import { t, t as tr, tn, tx } from '../../i18n';
+import { t, t as tr, tn } from '../../i18n';
 
-/**
- * The payments waiting for a check. On its own (compact unset) it's a page;
- * in Activity (compact) it's the "N to check" section above the records,
- * and nothing at all when nothing is waiting.
- */
+/** The payments waiting for a check: "N to check", or nothing at all when nothing is waiting. */
 export function ReviewPage({
-  compact = false,
   onChanged,
 }: {
-  compact?: boolean;
   /** After a payment here is confirmed, changed or deleted: Activity reloads its records. */
-  onChanged?: () => void;
+  onChanged: () => void;
 }) {
   const w = useWallet();
   const { records, reload: reloadReview } = useRecords({ status: 'review' });
-  // A payment confirmed, deleted or edited here leaves "to check" and, in
-  // Activity, joins (or leaves) the records below.
+  // A payment confirmed, deleted or edited here leaves "to check" and joins
+  // (or leaves) the records.
   const reload = async () => {
     await reloadReview();
-    onChanged?.();
+    onChanged();
   };
   const [open, setOpen] = useState<Transaction | null>(null);
   const [error, setError] = useState('');
@@ -83,86 +78,50 @@ export function ReviewPage({
     }
   }
 
-  const empty = records !== null && records.length === 0;
+  if (records === null || records.length === 0) return null;
   // What the payments waiting add up to: spending less refunds.
-  const waiting = (records ?? []).reduce((sum, t) => sum + (t.kind === 'income' ? t.amount : t.kind === 'expense' ? -t.amount : 0), 0);
-  if (compact && (records === null || empty)) return null;
+  const waiting = records.reduce((sum, t) => sum + (t.kind === 'income' ? t.amount : t.kind === 'expense' ? -t.amount : 0), 0);
   return (
-    <section className={compact ? 'stack to-check' : 'stack loose'} aria-label={compact ? t('Payments to review') : undefined}>
-      {!compact && (
-        <header className="stack tight">
-          <h1>{t('To review')}</h1>
-          <p className="muted lede">
-            {t("Payments read from your phone's notifications. Pick a category and confirm; next time it's remembered.")}
-          </p>
-        </header>
-      )}
+    <section className="to-check" aria-label={t('Payments to review')}>
+      <div className="to-check-head">
+        <h2>{t('{n} to check', { n: records.length })}</h2>
+        {waiting !== 0 && <span className="to-check-total">{w.money(waiting, true)}</span>}
+      </div>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {empty && (
-        <div className="card stack empty">
-          <span className="empty-mark" aria-hidden="true">
-            <Icon d={icons.check} className="glyph" />
-          </span>
-          <h2>{t('All caught up.')}</h2>
-          <p className="muted small">
-            {tx('Payments from PayPay and Google Wallet appear here. Set up {notifications}.', {
-              notifications: <a href={href('settings', { section: 'notifications' })}>{t('payment notifications')}</a>,
-            })}
-          </p>
-        </div>
+      {ready.length > 1 && (
+        <button type="button" className="confirm-all" disabled={confirmingAll} onClick={confirmAll}>
+          {ready.length === records.length ? t('Confirm all {n}', { n: ready.length }) : t('Confirm {n} with a category', { n: ready.length })}
+        </button>
       )}
-
-      {records && records.length > 0 && (
-        <div className={compact ? 'card flush to-check-panel' : 'stack'}>
-          {compact && (
-            <h2 className="to-check-head">
-              <span className="attention-dot" aria-hidden="true" />
-              {t('{n} to check', { n: records.length })}
-              {waiting !== 0 && <span className="to-check-total muted">{w.money(waiting, true)}</span>}
-            </h2>
-          )}
-          {ready.length > 1 && (
-            <div className="row wrap confirm-all">
-              <span className="grow muted small">
-                {ready.length === records.length
-                  ? t('Every payment here has a category.')
-                  : t('{ready} of {total} payments have a category. The rest stay for you.', { ready: ready.length, total: records.length })}
-              </span>
-              <button type="button" disabled={confirmingAll} onClick={confirmAll}>
-                {t('Confirm {n} with a category', { n: ready.length })}
-              </button>
-            </div>
-          )}
-          <ul className={compact ? 'list review-list' : 'list card flush review-list'} aria-label={compact ? undefined : t('Payments to review')}>
-            {records.map((t) => (
-              <ReviewItem
-                key={t.id}
-                t={t}
-                categoryId={categoryOf(t)}
-                match={t.duplicate_of_id ? matches.get(t.duplicate_of_id) : undefined}
-                onPick={(id) => setPicked((p) => ({ ...p, [t.id]: id }))}
-                onEdit={() => setOpen(t)}
-                onDone={reload}
-              />
-            ))}
-          </ul>
-        </div>
-      )}
-
+      <ul className="review-list">
+        {records.map((t) => (
+          <ReviewItem
+            key={t.id}
+            t={t}
+            categoryId={categoryOf(t)}
+            match={t.duplicate_of_id ? matches.get(t.duplicate_of_id) : undefined}
+            onPick={(id) => setPicked((p) => ({ ...p, [t.id]: id }))}
+            onEdit={() => setOpen(t)}
+            onDone={reload}
+          />
+        ))}
+      </ul>
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
     </section>
   );
 }
 
 /**
- * One payment: pick a category and confirm in place, or open it to edit. A
- * possible duplicate shows the record it matches and can be deleted here.
- * Changing a category the shop's rule filled in asks whether to keep the new
- * one for the shop, so a one-off doesn't change every later payment there.
+ * One payment. The button is the category it goes under: what's learned for
+ * the shop, else the server's suggestion, and a tap files it there. Other
+ * picks another, which files it too, unless that goes against what the shop's
+ * rule filled in: then it first asks whether to keep the new one for the
+ * shop, so a one-off doesn't change every later payment there. A possible
+ * duplicate shows the record it matches and can be deleted here.
  */
 function ReviewItem({
   t,
@@ -185,33 +144,48 @@ function ReviewItem({
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const overriding = t.payee !== '' && t.category_id !== null && categoryId !== null && categoryId !== t.category_id;
+  // What the button files it under.
+  const offered = categoryId ?? (t.suggested_category_id && w.category(t.suggested_category_id) ? t.suggested_category_id : null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
-  const catValId = useId();
   const when = new Date(t.occurred_at);
   const title = t.payee || tr('Payment');
 
-  async function confirm() {
+  const row = useRef<HTMLLIElement>(null);
+
+  async function confirm(category = offered) {
     if (t.amount <= 0) {
       onEdit();
       return;
     }
+    const record = {
+      kind: t.kind,
+      amount: t.amount,
+      account_id: t.account_id,
+      to_account_id: null,
+      occurred_at: t.occurred_at,
+      payee: t.payee,
+      note: t.note,
+    };
     setBusy(true);
     try {
-      await api.updateTransaction(t.id, {
-        kind: t.kind,
-        amount: t.amount,
-        account_id: t.account_id,
-        to_account_id: null,
-        category_id: categoryId,
-        occurred_at: t.occurred_at,
-        payee: t.payee,
-        note: t.note,
-        status: 'confirmed',
-        ...(overriding ? { remember } : {}),
+      await api.updateTransaction(t.id, { ...record, category_id: category, status: 'confirmed', ...(overriding ? { remember } : {}) });
+      const name = w.category(category)?.name;
+      toast(name ? tr('{payee} is under {category}', { payee: title, category: name }) : tr('Confirmed {payee}', { payee: title }), {
+        label: tr('Undo'),
+        run: async () => {
+          try {
+            await api.updateTransaction(t.id, { ...record, category_id: t.category_id, status: 'review' });
+            // What this tap taught about the shop goes too.
+            if (t.payee && t.category_id === null) await api.deletePayeeRule(t.payee).catch(() => {});
+            await w.refresh();
+            onDone();
+          } catch (err) {
+            toast(errorMessage(err));
+          }
+        },
       });
-      await w.refresh();
-      toast(tr('Confirmed {payee}', { payee: title }));
+      await Promise.all([slideAway(row.current), w.refresh()]);
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -219,16 +193,16 @@ function ReviewItem({
     }
   }
 
-  // No question first: the toast's Undo brings it back.
+  // No question first here either: the toast's Undo brings it back.
   async function remove(kind: 'duplicate' | 'discard' = 'duplicate') {
     setBusy(true);
     try {
       await api.deleteTransaction(t.id);
-      await w.refresh();
       toast(
         kind === 'discard' ? tr("Didn't record {payee}", { payee: title }) : tr('Deleted {payee}', { payee: title }),
         { label: tr('Undo'), run: restore },
       );
+      await Promise.all([slideAway(row.current, -1), w.refresh()]);
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -248,19 +222,19 @@ function ReviewItem({
   }
 
   const matchedAt = match && new Date(match.occurred_at);
-  const cat = w.category(categoryId);
+  const cat = w.category(offered);
   const canConfirm = t.amount > 0 && !t.duplicate_of_id;
-  // Confirming needs a category (a transfer has none): the button waits
-  // for one, as swiping and "Confirm all" do.
-  const needsCategory = t.kind !== 'transfer' && categoryId === null;
+  // Filing needs a category (a transfer has none): without one, only Choose.
+  const needsCategory = t.kind !== 'transfer' && offered === null;
   // The card that paid, where it says more than the account's name.
-  const paidWith = t.source_label && t.source_label !== w.account(t.account_id)?.name ? t.source_label : w.account(t.account_id)?.name;
+  const account = w.account(t.account_id);
+  const paidWith = t.source_label && t.source_label !== account?.name ? t.source_label : account?.name;
   const swipe = useSwipe(
     canConfirm && !needsCategory && !busy ? () => confirm() : undefined,
     !t.duplicate_of_id && !busy ? () => remove('discard') : undefined,
   );
   return (
-    <li className="review-item" aria-label={title}>
+    <li className="review-item" aria-label={title} ref={row}>
       <div className="review-swipe">
         <span
           className={swipe.dx < 0 ? 'review-behind dismiss' : 'review-behind'}
@@ -279,45 +253,49 @@ function ReviewItem({
             </>
           )}
         </span>
-        <div className="review-row with-actions" {...swipe.handlers} style={swipe.style}>
-          {needsCategory ? (
-            // The shop's initial, so the row is recognisable before it has a category.
-            <span className="cat-icon review-initial" aria-hidden="true">
-              <span className="initial">{Array.from(title)[0]?.toUpperCase()}</span>
-            </span>
-          ) : (
-            <CategoryIcon icon={cat?.icon} name={cat?.name} color={cat?.color} payee={cat ? undefined : t.payee} />
-          )}
-          <div className="grow review-main">
-            <button type="button" className="review-title" onClick={onEdit}>
-              {title}
-            </button>
-            <span className="review-when muted small">
-              {formatDay(when)} {formatTime(when)}
+        <div className="review-row" {...swipe.handlers} style={swipe.style}>
+          <div className="review-what">
+            <div className="review-main">
+              <button type="button" className="review-title" onClick={onEdit}>
+                {title}
+              </button>
+              <span className="muted small">
+                {formatDay(when)} {formatTime(when)}
+              </span>
+            </div>
+            <span className="record-side">
+              <strong className={`amount ${t.kind}`}>
+                {t.amount > 0 ? w.money(t.kind === 'income' ? t.amount : -t.amount, true) : tr('Amount?')}
+              </strong>
+              <span className="muted small">
+                {account && <span className="mini-card" style={{ '--c': account.color } as CSSProperties} aria-hidden="true" />}
+                {paidWith}
+              </span>
             </span>
           </div>
-          <span className="record-side">
-            <strong className={`amount ${t.kind}`}>
-              {t.amount > 0 ? w.money(t.kind === 'income' ? t.amount : -t.amount, true) : tr('Amount?')}
-            </strong>
-            <span className="muted small">{paidWith}</span>
-          </span>
-          <span className="review-actions">
-            <button
-              type="button"
-              className={needsCategory ? 'chip-select attention' : 'chip-select'}
-              aria-label={tr('Category for {name}', { name: title })}
-              aria-haspopup="dialog"
-              aria-describedby={catValId}
-              onClick={() => setPicking(true)}
-            >
-              <span id={catValId} className="ellipsis">
-                {cat ? cat.name : tr('Category')}
-              </span>
-            </button>
+          <div className="review-actions">
             {!needsCategory && (
-              <button type="button" className="small-button" disabled={busy} onClick={() => confirm()}>
-                {tr('Confirm')}
+              <button
+                type="button"
+                className="pick"
+                disabled={busy}
+                aria-label={cat ? tr('File {name} under {category}', { name: title, category: cat.name }) : undefined}
+                onClick={() => confirm()}
+              >
+                {cat && <CategoryIcon icon={cat.icon} name={cat.name} color={cat.color} size="small" />}
+                <span className="ellipsis">{cat ? cat.name : tr('Confirm')}</span>
+              </button>
+            )}
+            {t.kind !== 'transfer' && (
+              <button
+                type="button"
+                className="pick"
+                disabled={busy}
+                aria-label={tr('Category for {name}', { name: title })}
+                aria-haspopup="dialog"
+                onClick={() => setPicking(true)}
+              >
+                {needsCategory ? tr('Choose a category') : tr('Other')}
               </button>
             )}
             {!t.duplicate_of_id && (
@@ -325,7 +303,7 @@ function ReviewItem({
                 {tr("Don't record")}
               </button>
             )}
-          </span>
+          </div>
         </div>
       </div>
       {t.note && <span className="small muted review-note">{t.note}</span>}
@@ -376,14 +354,13 @@ function ReviewItem({
           kind={t.kind === 'transfer' ? undefined : t.kind}
           selected={categoryId}
           title={tr('Category for {name}', { name: title })}
-          onPick={(c) => onPick(c.id)}
+          onPick={(c) => (t.category_id !== null && t.payee !== '' && c.id !== t.category_id ? onPick(c.id) : confirm(c.id))}
           onClose={() => setPicking(false)}
         />
       )}
     </li>
   );
 }
-
 
 /**
  * Swipe a row right to confirm it or left not to record it (touch only: a

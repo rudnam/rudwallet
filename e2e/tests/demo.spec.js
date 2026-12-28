@@ -16,12 +16,10 @@ test('the introduction page opens a demo full of sample data', async ({ page }) 
   // It's a real wallet: records can be confirmed and added.
   await page.goto('/app/#/review');
   const ikea = page.getByRole('listitem', { name: 'IKEAオンライン' });
-  await ikea.getByLabel('Category for IKEAオンライン').click();
-  const picker = page.getByRole('dialog', { name: 'Category for IKEAオンライン' });
-  await picker.getByRole('button', { name: /^Shopping/ }).click();
-  await picker.getByRole('button', { name: 'Furniture & home' }).click();
-  await ikea.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed IKEAオンライン')).toBeVisible();
+  // One tap: the category it's likely to be is already there.
+  await ikea.getByRole('button', { name: 'File IKEAオンライン under Furniture & home' }).click();
+  await expect(page.getByText('IKEAオンライン is under Furniture & home')).toBeVisible();
+  await expect(ikea).toHaveCount(0);
   // Last month is complete whatever today's date, rent (the 27th) included.
   await page.goto('/app/#/records');
   await page.getByRole('button', { name: 'Previous month' }).click();
@@ -59,6 +57,7 @@ test.describe('in Japanese', () => {
     await expect(page.getByRole('note')).toContainText('サンプルデータのデモです。');
     await expect(page.getByRole('navigation', { name: 'メイン' }).getByLabel('確認待ち2件')).toBeVisible();
     await expect(page.getByText('三菱UFJ銀行').first()).toBeVisible();
+    // The budgets are on Insights; their old address opens it.
     await page.goto('/app/#/budgets');
     await expect(page.getByRole('list', { name: '予算' })).toContainText('外食');
   });
@@ -89,7 +88,7 @@ for (const [lang, locale, tryIt] of [
         await expect(page.locator('.card-stack')).toBeVisible();
         await shot('2-home');
         await page.goto('/app/#/stats');
-        await expect(page.locator('.trends')).toBeVisible();
+        await expect(page.locator('.tally').first()).toBeVisible();
         await shot('3-stats');
       });
     });

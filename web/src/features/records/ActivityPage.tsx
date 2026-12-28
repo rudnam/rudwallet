@@ -8,10 +8,17 @@ import { CaughtNote } from '../review/DuplicatesPage';
 import { RecordsPage } from './RecordsPage';
 
 export function ActivityPage({ route }: { route: Route }) {
-  return <RecordsPage route={route} title={t('Activity')} above={(reload) => (
+  return (
+    <RecordsPage
+      route={route}
+      title={t('Activity')}
+      above={(reload) => (
         <>
-          <ReviewPage compact onChanged={reload} />
+          <ReviewPage onChanged={reload} />
           <CaughtNote />
         </>
-      )} hideReview />;
+      )}
+      hideReview
+    />
+  );
 }

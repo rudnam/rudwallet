@@ -16,6 +16,7 @@ import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
+import { inkOn } from '../home/HomePage';
 import { accountKinds } from '../settings/SettingsPage';
 import { locale } from '../../language';
 
@@ -49,8 +50,8 @@ export function AccountPage({ route }: { route: Route }) {
   const monthName = month.toLocaleDateString(locale(), { month: 'long' });
 
   return (
-    <section className="stack loose account-page">
-      <header className="wallet-head">
+    <section className="stack loose wide">
+      <header className="page-head">
         <a className="back" href={href('home')}>
           <Icon d={icons.back} />
           {t('Home')}
@@ -60,41 +61,47 @@ export function AccountPage({ route }: { route: Route }) {
         </a>
       </header>
 
-      <div className="wallet-card front static ink-light" style={{ '--c': account.color } as CSSProperties} data-card={account.id}>
-        <span className="wallet-card-head">
-          <h1 className="ellipsis">{account.name}</h1>
-          {t(accountKinds[account.kind]?.label ?? 'Other') !== account.name && (
-            <span className="wallet-card-kind">{t(accountKinds[account.kind]?.label ?? 'Other')}</span>
+      <div className="columns">
+        <div>
+          <div className={`wallet-card front static ${inkOn(account.color)}`} style={{ '--c': account.color } as CSSProperties} data-card={account.id}>
+            <span className="wallet-card-head">
+              <h1 className="ellipsis">{account.name}</h1>
+              {t(accountKinds[account.kind]?.label ?? 'Other') !== account.name && (
+                <span className="wallet-card-kind">{t(accountKinds[account.kind]?.label ?? 'Other')}</span>
+              )}
+            </span>
+            <span className="wallet-card-big"><Figure id={`account-${id}`} amount={account.balance} /></span>
+          </div>
+
+          {account.kind === 'cash' && (
+            <button type="button" className="secondary wide" onClick={() => setCounting(true)}>
+              <Icon d={icons.count} />
+              {t('Count cash')}
+            </button>
           )}
-        </span>
-        <span className="wallet-card-big"><Figure amount={account.balance} animate /></span>
-      </div>
 
-      {account.kind === 'cash' && (
-        <button type="button" className="secondary wide" onClick={() => setCounting(true)}>
-          <Icon d={icons.count} />
-          {t('Count cash')}
-        </button>
-      )}
-
-      <div className="card flush split" role="group" aria-label={monthName}>
-        <div>
-          <span className="muted small">{t('Out in {month}', { month: monthName })}</span>
-          <strong>{w.money(out)}</strong>
+          <p className="figs" role="group" aria-label={monthName}>
+            <span>
+              <span className="muted small">{t('Out in {month}', { month: monthName })}</span>
+              <strong>{w.money(out)}</strong>
+            </span>
+            <span>
+              <span className="muted small">{t('In')}</span>
+              <strong>{w.money(into)}</strong>
+            </span>
+          </p>
         </div>
+
         <div>
-          <span className="muted small">{t('In')}</span>
-          <strong>{w.money(into)}</strong>
+          {records === null ? (
+            <p className="muted">{t('Loading…')}</p>
+          ) : records.length === 0 ? (
+            <p className="muted">{t('Nothing recorded in this account this month.')}</p>
+          ) : (
+            <TransactionList records={records} onOpen={setOpen} label={t('Records')} detail="time" />
+          )}
         </div>
       </div>
-
-      {records === null ? (
-        <p className="muted">{t('Loading…')}</p>
-      ) : records.length === 0 ? (
-        <p className="muted">{t('Nothing recorded in this account this month.')}</p>
-      ) : (
-        <TransactionList records={records} onOpen={setOpen} label={t('Records')} detail="time" />
-      )}
 
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
       {counting && <CountCash id={id} onClose={() => setCounting(false)} onCounted={reload} />}

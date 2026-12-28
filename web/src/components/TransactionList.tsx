@@ -1,6 +1,7 @@
 // Records grouped by day, newest first.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import type { Transaction } from '../api';
+import { comeIn } from '../motion';
 import { t as tr } from '../i18n';
 import { dayKey, formatDay, formatTime } from '../money';
 import { useWallet } from '../wallet';
@@ -13,6 +14,7 @@ export function TransactionList({
   selected,
   onToggle,
   detail,
+  totals = true,
 }: {
   records: Transaction[];
   onOpen: (t: Transaction) => void;
@@ -22,11 +24,15 @@ export function TransactionList({
   onToggle?: (t: Transaction) => void;
   /** Under each amount: the account (the default), or the time on an account's own page. */
   detail?: 'account' | 'time';
+  /** Beside each day, what it came to. */
+  totals?: boolean;
 }) {
   const w = useWallet();
-  // Records this list didn't show last time slide in; on first draw, none do.
+  // Records this list didn't show last time come in; on first draw, none do.
   const shown = useRef<Set<number> | null>(null);
-  const fresh = (id: number) => shown.current !== null && !shown.current.has(id);
+  const added = shown.current === null ? [] : records.filter((t) => !shown.current!.has(t.id));
+  // One or two: a record just added or filed. More is another list.
+  const fresh = (id: number) => added.length <= 2 && added.some((t) => t.id === id);
   useEffect(() => {
     shown.current = new Set(records.map((t) => t.id));
   }, [records]);
@@ -44,15 +50,22 @@ export function TransactionList({
       {days.map((day) => {
         const net = day.items.reduce((sum, t) => sum + signed(t), 0);
         return (
-          <section key={day.key} className="day" role="listitem" aria-label={formatDay(day.date)}>
+          // A day new with its record comes in whole.
+          <section
+            key={day.key}
+            className="day"
+            role="listitem"
+            aria-label={formatDay(day.date)}
+            ref={day.items.every((t) => fresh(t.id)) ? comeInOnce : undefined}
+          >
             <div className="day-head">
               <span>{formatDay(day.date)}</span>
               {/* Nothing confirmed yet that day: no total, rather than ¥0. */}
-              {net !== 0 && <span>{w.money(net, true)}</span>}
+              {totals && net !== 0 && <span>{w.money(net, true)}</span>}
             </div>
-            <ul className="list card flush">
+            <ul className="list flush card">
               {day.items.map((t) => (
-                <Row key={t.id} t={t} onOpen={onOpen} selected={selected?.has(t.id)} onToggle={selected && onToggle} fresh={fresh(t.id)} detail={detail} />
+                <Row key={t.id} t={t} onOpen={onOpen} selected={selected?.has(t.id)} onToggle={selected && onToggle} fresh={fresh(t.id) && !day.items.every((o) => fresh(o.id))} detail={detail} />
               ))}
             </ul>
           </section>
@@ -60,6 +73,14 @@ export function TransactionList({
       })}
     </div>
   );
+}
+
+// What has come in already: a redraw in the middle of it doesn't start it again.
+const cameIn = new WeakSet<HTMLElement>();
+function comeInOnce(el: HTMLElement | null) {
+  if (!el || cameIn.has(el)) return;
+  cameIn.add(el);
+  comeIn(el);
 }
 
 /** The record's effect on the user's total: transfers move money, not change it. */
@@ -80,7 +101,7 @@ function Row({
   onOpen: (t: Transaction) => void;
   selected?: boolean;
   onToggle?: (t: Transaction) => void;
-  /** Just arrived: it slides in. */
+  /** Just arrived: the list opens for it. */
   fresh?: boolean;
   detail?: 'account' | 'time';
 }) {
@@ -111,7 +132,7 @@ function Row({
             <Icon d={icons.transfer} className="glyph" />
           </span>
         ) : (
-          <CategoryIcon icon={cat?.icon} name={cat?.name} color={cat?.color} payee={t.payee} />
+          <CategoryIcon icon={cat?.icon} name={cat?.name} color={cat?.color} payee={t.payee} waiting={waiting} />
         )}
         <span className="grow">
           <span className="record-title">
@@ -138,13 +159,18 @@ function Row({
         </span>
         <span className="record-side">
           <span className={`amount ${t.kind}`}>{t.amount === 0 && t.status === 'review' ? tr('Amount?') : amount}</span>
-          {side && <span className="muted small">{side}</span>}
+          {side && (
+            <span className="muted small">
+              {detail === 'account' && account && <span className="mini-card" style={{ '--c': account.color } as CSSProperties} aria-hidden="true" />}
+              {side}
+            </span>
+          )}
         </span>
     </>
   );
 
   return (
-    <li className={fresh ? 'record-new' : undefined}>
+    <li ref={fresh ? comeInOnce : undefined}>
       {onToggle ? (
         <label className={selected ? 'record selectable on' : 'record selectable'}>
           <input type="checkbox" checked={!!selected} onChange={() => onToggle(t)} aria-label={`${title}, ${amount}`} />

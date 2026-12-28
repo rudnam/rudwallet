@@ -26,8 +26,8 @@ export function applyAppearance(): void {
   // The browser's toolbar (and the Android app's status bar) follows the page.
   const dark = a === 'dark' || (a === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    if (a === 'auto') meta.content = meta.media.includes('dark') ? '#0c0d0f' : '#f5f5f3';
-    else meta.content = dark ? '#0c0d0f' : '#f5f5f3';
+    if (a === 'auto') meta.content = meta.media.includes('dark') ? '#0e0f12' : '#ffffff';
+    else meta.content = dark ? '#0e0f12' : '#ffffff';
   }
 }
 
