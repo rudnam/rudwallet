@@ -127,10 +127,7 @@ fun RudWalletApp(
     RecordMessages(recordEvents, settings, snackbar, onUndo)
     val tab = appState.currentTab
 
-    // The app follows the session: the sign-in page without one, Wallet with one.
-    LaunchedEffect(signedIn) {
-        if (!signedIn) appState.showSignIn() else if (appState.onSignIn) appState.showWallet()
-    }
+    FollowSession(signedIn, links, appState)
     // A new wallet: first its currency (the welcome step), then Wallet.
     val needsCurrency = signedIn && settings?.currencyChosen == false
     LaunchedEffect(needsCurrency) {
@@ -138,8 +135,6 @@ fun RudWalletApp(
     }
     // An account deleted in Settings: the sign-in page says so.
     LaunchedEffect(signOuts) { signOuts.collect { if (it == SignOutReason.Deleted) appState.showSignIn(deleted = true) } }
-    // Links into the app (the widgets: <package>://open/<page>).
-    LaunchedEffect(links) { links.collect { appState.openPath(it) } }
 
     Scaffold(
         containerColor = WalletTheme.colors.ground,
@@ -240,6 +235,21 @@ fun RudWalletApp(
                 }
             }
         }
+    }
+}
+
+/**
+ * The app follows the session: the sign-in page without one, Wallet with one. Links into the
+ * app (the widgets: <package>://open/<page>) wait for a session: opened without one, their
+ * page would replace the sign-in page and have nothing to load.
+ */
+@Composable
+internal fun FollowSession(signedIn: Boolean, links: Flow<String>, appState: RudWalletAppState) {
+    LaunchedEffect(signedIn) {
+        if (!signedIn) appState.showSignIn() else if (appState.onSignIn) appState.showWallet()
+    }
+    LaunchedEffect(signedIn, links) {
+        if (signedIn) links.collect { appState.openPath(it) }
     }
 }
 
