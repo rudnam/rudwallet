@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,16 +20,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -42,9 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.component.EmptyState
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.PageLoading
-import com.rudnam.wallet.core.designsystem.component.StatFigure
-import com.rudnam.wallet.core.designsystem.component.WalletPanel
+import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
@@ -55,6 +51,7 @@ import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.ui.AccountCard
+import com.rudnam.wallet.core.ui.AmountFigure
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.RecordDetail
 import com.rudnam.wallet.core.ui.ServerText
@@ -79,13 +76,10 @@ interface AccountNavigation {
 internal fun AccountDestination(navigation: AccountNavigation, snackbar: SnackbarHostState, viewModel: AccountViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val counting by viewModel.counting.collectAsStateWithLifecycle()
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val haptics = rememberHaptics()
 
-    LaunchedEffect(messages) {
-        val message = messages.firstOrNull() ?: return@LaunchedEffect
-        viewModel.messageShown(message)
+    ShowMessages(viewModel.messages, viewModel::messageShown) { message ->
         val ready = state as? AccountUiState.Ready
         val format = ready?.let { MoneyFormat(resources.configuration.locales[0], it.wallet.settings) }
         val text = when (message) {
@@ -176,6 +170,7 @@ private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, 
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "card") { AccountCard(state.account, format, Modifier.sharedBounds(accountCardKey(state.account.id), MaterialTheme.shapes.medium)) }
+        item(key = "month") { InAndOut(state, format) }
         if (state.account.kind == AccountKind.Cash) {
             // Cash can't fill itself in: what's really there becomes the balance.
             item(key = "count") {
@@ -186,7 +181,6 @@ private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, 
                 }
             }
         }
-        item(key = "month") { InAndOut(state, format) }
         if (state.records.isEmpty()) {
             item(key = "empty") { EmptyState(stringResource(R.string.feature_account_nothing)) }
         } else {
@@ -197,12 +191,9 @@ private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, 
 
 @Composable
 private fun InAndOut(state: AccountUiState.Ready, format: MoneyFormat) {
-    WalletPanel(Modifier.fillMaxWidth()) {
-        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            StatFigure(stringResource(R.string.feature_account_out, format.monthName(state.month)), format.money(state.out), Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 14.dp))
-            VerticalDivider(color = WalletTheme.colors.border)
-            StatFigure(stringResource(R.string.feature_account_in), format.money(state.into), Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 14.dp))
-        }
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        AmountFigure(stringResource(R.string.feature_account_out, format.monthName(state.month)), state.out, format)
+        AmountFigure(stringResource(R.string.feature_account_in), state.into, format, color = if (state.into > 0) WalletTheme.colors.positive else WalletTheme.colors.text)
     }
 }
 

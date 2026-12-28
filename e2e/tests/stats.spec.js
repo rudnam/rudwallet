@@ -21,25 +21,26 @@ test('stats over other periods, and how spending compares with usual', async ({ 
   await page.reload();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Insights' }).click();
   const month = now.toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
-  await expect(page.locator('.month-picker strong').filter({ hasText: month })).toBeVisible();
-  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '1');
+  await expect(page.locator('.month-picker h2').filter({ hasText: month })).toBeVisible();
+  await expect(page.locator('.tabs .on')).toHaveText('Month');
   const pickerHeight = (await page.locator('.month-picker').boundingBox()).height;
   await expect(page.locator('.hero-figure')).toHaveText('¥5,000');
 
-  const trends = page.getByLabel('Trends');
-  await expect(trends).toContainText(/150% more than usual/);
-  await expect(trends).toContainText('¥5,000 against ¥2,000');
-  await expect(trends).toContainText('You spent 50% of what came in');
-  await expect(trends.getByRole('list', { name: 'Higher than usual' })).toContainText('Food & Drinks');
+  const verdict = page.locator('.verdict');
+  await expect(verdict).toHaveText(/^150% more than usual/);
+  // Where it went says what each category usually comes to, and the difference.
+  const went = page.getByRole('list', { name: 'Spending by category' });
+  await expect(went.getByRole('listitem')).toHaveText(/Food & Drinks.*Usually ¥2,000.*¥5,000.*\+¥3,000/);
+  await expect(page.getByRole('list', { name: 'Income by category' })).toContainText('¥10,000');
 
   // The chart adds spending up day by day, against the months before added up the same way:
-  // focused, it tells today's, which is the trend's usual.
+  // focused, it tells today's, which is the verdict's usual.
   const chart = page.getByRole('img', { name: /Spending added up day by day, against the usual pace/ });
-  await expect(page.getByText('Usual: the average of the last 3 months')).toBeVisible();
+  await expect(page.getByText('Usual, last 3 months')).toBeVisible();
   await chart.focus();
-  await expect(page.locator('.pace .tooltip')).toContainText('¥5,000, usually ¥2,000');
+  await expect(page.locator('.pace-keys')).toContainText('¥5,000, usually ¥2,000');
   await chart.press('Home');
-  await expect(page.locator('.pace .tooltip')).toContainText('¥5,000, usually ¥2,000');
+  await expect(page.locator('.pace-keys')).toContainText('¥5,000, usually ¥2,000');
 
   // The month before: about usual, compared with the months before it.
   // It was loaded ahead, so it shows at once even when the server is slow.
@@ -50,30 +51,30 @@ test('stats over other periods, and how spending compares with usual', async ({ 
   });
   await page.getByRole('button', { name: 'Previous month' }).click();
   const last = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
-  await expect(page.locator('.month-picker strong').filter({ hasText: last })).toBeVisible();
+  await expect(page.locator('.month-picker h2').filter({ hasText: last })).toBeVisible();
   await expect(page.locator('.hero-figure')).toHaveText('¥2,000', { timeout: 1000 });
   await page.unroute('**/api/stats?*');
-  await expect(trends).toContainText('About your usual spending');
+  await expect(verdict).toHaveText('About as much as usual');
 
   // A year, by month.
   await page.getByText('Year', { exact: true }).click();
-  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '2');
+  await expect(page.locator('.tabs .on')).toHaveText('Year');
   expect(Math.abs((await page.locator('.month-picker').boundingBox()).height - pickerHeight)).toBeLessThan(1);
-  await expect(page.locator('.month-picker strong').filter({ hasText: String(new Date(now.getFullYear(), now.getMonth() - 1, 1).getFullYear()) })).toBeVisible();
+  await expect(page.locator('.month-picker h2').filter({ hasText: String(new Date(now.getFullYear(), now.getMonth() - 1, 1).getFullYear()) })).toBeVisible();
   await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
   // The seeded months reach back three months before the one shown.
   if (new Date(now.getFullYear(), now.getMonth() - 4, 1).getFullYear() === new Date(now.getFullYear(), now.getMonth() - 1, 1).getFullYear())
-    await expect(page.getByText(/Not enough history yet\. Once you have records from the years before/)).toBeVisible();
+    await expect(page.getByText('Nothing earlier to compare with yet')).toBeVisible();
 
   // A week, by day.
   await page.getByText('Week', { exact: true }).click();
-  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '0');
+  await expect(page.locator('.tabs .on')).toHaveText('Week');
   expect(Math.abs((await page.locator('.month-picker').boundingBox()).height - pickerHeight)).toBeLessThan(1);
   await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
 
   // Any range.
   await page.getByText('Range', { exact: true }).click();
-  await expect(page.locator('.segmented')).toHaveCSS('--seg-index', '3');
+  await expect(page.locator('.tabs .on')).toHaveText('Range');
   const p = (n) => String(n).padStart(2, '0');
   const day = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   await page.getByLabel('From', { exact: true }).fill(day(new Date(now.getFullYear(), now.getMonth() - 3, 1)));

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -23,7 +22,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,8 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.component.EmptyState
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
+import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
@@ -53,11 +53,8 @@ import java.time.Instant
 @Composable
 internal fun DuplicatesDestination(onBack: () -> Unit, snackbar: SnackbarHostState, viewModel: DuplicatesViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
     val res = LocalResources.current
-    LaunchedEffect(messages) {
-        val message = messages.firstOrNull() ?: return@LaunchedEffect
-        viewModel.messageShown(message)
+    ShowMessages(viewModel.messages, viewModel::messageShown) { message ->
         val text = when (message) {
             is DuplicatesMessage.BroughtBack ->
                 res.getString(R.string.feature_activity_brought_back, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
@@ -168,7 +165,7 @@ private fun CaughtRow(r: SetAsideRecord, state: DuplicatesUiState.Ready, format:
             }
         }
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = { actions.bringBack(r) }, enabled = !state.busy) {
+            OutlinedButton(onClick = { actions.bringBack(r) }, enabled = !state.busy) {
                 Text(stringResource(R.string.feature_activity_not_duplicate), maxLines = 1)
             }
         }

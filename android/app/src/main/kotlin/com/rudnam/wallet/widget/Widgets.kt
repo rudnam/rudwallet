@@ -129,8 +129,6 @@ class KeepAliveWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
 /** Draws the widgets into their layouts (res/layout/widget_*.xml). */
 internal object WidgetViews {
-    private enum class Meter { Ok, Warn, Over }
-
     /** From this height (dp) the month widget is drawn in full; below it, in one row (widget_month_row.xml). */
     private const val FULL_DP = 100
 
@@ -172,22 +170,22 @@ internal object WidgetViews {
         val budget = s.budget
         if (!full) {
             // One row tall, there's the figure and the meter, no line: the figure turns red when over budget.
-            val state = budget?.let { meter(v, R.id.meter, R.id.meter_warn, R.id.meter_over, s.spent, it.amount) }
-            if (budget == null) listOf(R.id.meter, R.id.meter_warn, R.id.meter_over).forEach { v.setViewVisibility(it, View.GONE) }
-            v.setTextColor(R.id.spent, c.getColor(if (state == Meter.Over) R.color.widget_danger else R.color.widget_text))
+            val over = budget?.let { meter(v, s.spent, it.amount) }
+            if (budget == null) listOf(R.id.meter, R.id.meter_over).forEach { v.setViewVisibility(it, View.GONE) }
+            v.setTextColor(R.id.spent, c.getColor(if (over == true) R.color.widget_danger else R.color.widget_text))
         } else if (budget != null) {
-            val state = meter(v, R.id.meter, R.id.meter_warn, R.id.meter_over, s.spent, budget.amount)
-            v.setTextColor(R.id.detail, c.getColor(if (state == Meter.Over) R.color.widget_danger else R.color.widget_muted))
+            val over = meter(v, s.spent, budget.amount)
+            v.setTextColor(R.id.detail, c.getColor(if (over) R.color.widget_danger else R.color.widget_muted))
             v.setTextViewText(
                 R.id.detail,
-                if (state == Meter.Over) {
+                if (over) {
                     c.getString(R.string.widget_over_budget, money(s, s.spent - budget.amount))
                 } else {
                     c.getString(R.string.widget_per_day, money(s, Math.floorDiv(budget.amount - s.spent, daysLeft())))
                 },
             )
         } else {
-            listOf(R.id.meter, R.id.meter_warn, R.id.meter_over).forEach { v.setViewVisibility(it, View.GONE) }
+            listOf(R.id.meter, R.id.meter_over).forEach { v.setViewVisibility(it, View.GONE) }
             v.setTextColor(R.id.detail, c.getColor(R.color.widget_muted))
             v.setTextViewText(R.id.detail, c.getString(R.string.widget_balance, money(s, s.balance)))
         }
@@ -225,21 +223,12 @@ internal object WidgetViews {
         for (b in s.budgets.take(fits)) {
             val row = RemoteViews(c.packageName, R.layout.widget_budget_row)
             row.setTextViewText(R.id.name, b.name)
-            val state = meter(row, R.id.meter, R.id.meter_warn, R.id.meter_over, b.spent, b.amount)
+            val over = meter(row, b.spent, b.amount)
             row.setTextViewText(
                 R.id.left,
-                if (state == Meter.Over) c.getString(R.string.widget_over, money(s, b.spent - b.amount)) else c.getString(R.string.widget_left, money(s, b.amount - b.spent)),
+                if (over) c.getString(R.string.widget_over, money(s, b.spent - b.amount)) else c.getString(R.string.widget_left, money(s, b.amount - b.spent)),
             )
-            row.setTextColor(
-                R.id.left,
-                c.getColor(
-                    when (state) {
-                        Meter.Over -> R.color.widget_danger
-                        Meter.Warn -> R.color.widget_warning
-                        Meter.Ok -> R.color.widget_muted
-                    },
-                ),
-            )
+            row.setTextColor(R.id.left, c.getColor(if (over) R.color.widget_danger else R.color.widget_text))
             v.addView(R.id.rows, row)
         }
         return v
@@ -253,21 +242,15 @@ internal object WidgetViews {
         v.setOnClickPendingIntent(R.id.root, open(c, "home"))
     }
 
-    /** Fills the bar for the budget's state, as the app's meter: within it, 80% or more of it used, or over. */
-    private fun meter(v: RemoteViews, okBar: Int, warnBar: Int, overBar: Int, spent: Long, amount: Long): Meter {
-        val state = meterState(spent, amount)
+    /** Fills the budget's bar, the accent's or, over it, the red one (RemoteViews can't recolour a bar); whether it's over. */
+    private fun meter(v: RemoteViews, spent: Long, amount: Long): Boolean {
+        val over = spent > amount
         // ProgressBar takes ints; per mille keeps any amount in range.
         val progress = if (amount <= 0) 1000 else minOf(1000L, spent * 1000 / amount).toInt()
-        val bars = listOf(okBar, warnBar, overBar)
-        bars.forEachIndexed { i, bar -> v.setViewVisibility(bar, if (i == state.ordinal) View.VISIBLE else View.GONE) }
-        v.setProgressBar(bars[state.ordinal], 1000, progress, false)
-        return state
-    }
-
-    private fun meterState(spent: Long, amount: Long) = when {
-        spent > amount -> Meter.Over
-        amount > 0 && spent * 10 >= amount * 8 -> Meter.Warn
-        else -> Meter.Ok
+        v.setViewVisibility(R.id.meter, if (over) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.meter_over, if (over) View.VISIBLE else View.GONE)
+        v.setProgressBar(if (over) R.id.meter_over else R.id.meter, 1000, progress, false)
+        return over
     }
 
     /** Days left in the month, today included, as the app counts them. */

@@ -76,18 +76,18 @@ export function DuplicatesPage() {
         </div>
       )}
       {records && records.length > 0 && (
-        <ul className="list card flush review-list" aria-label={t('Caught duplicates')}>
+        <ul className="list card flush " aria-label={t('Caught duplicates')}>
           {records.map((r) => {
             const m = r.duplicate_of;
             const title = r.payee || t('Payment');
             return (
               <li key={r.id} className="review-item" aria-label={title}>
-                <div className="review-row">
+                <div className="review-what">
                   <div className="grow review-main">
                     <strong className="review-title">{title}</strong>
-                    <span className="review-when muted small">
+                    <span className="muted small">
                       {when(r.occurred_at)}
-                      {r.source_label && ` · ${r.source_label}`}
+                      {r.source_label && r.source_label !== w.account(r.account_id)?.name && ` · ${r.source_label}`}
                     </span>
                   </div>
                   <span className="record-side">

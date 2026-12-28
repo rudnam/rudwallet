@@ -36,7 +36,7 @@ fun Notice(text: String, modifier: Modifier = Modifier, tone: NoticeTone = Notic
 /** Something couldn't load or be done: why, in the colour for "needs a look", and Try again when it can be. */
 @Composable
 fun ProblemMessage(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
-    Column(modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.attention)
         onRetry?.let { TextButton(onClick = it) { Text(stringResource(R.string.designsystem_try_again)) } }
     }

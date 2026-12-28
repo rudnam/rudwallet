@@ -87,7 +87,7 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   expect(list.find((t) => t.payee === 'Doutor').category_id).toBe(cafes.id);
 
   // The Food & Drinks budget counts it.
-  await page.goto('/app/#/budgets');
+  await page.goto('/app/#/stats');
   await expect(page.getByRole('list', { name: 'Budgets' })).toContainText('¥400 left');
 
   // Records filtered by Food & Drinks list it.

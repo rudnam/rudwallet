@@ -57,21 +57,22 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:fontFeatureSettings="tnum"
+                        android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                         android:singleLine="true"
                         android:text="¥35,680 left"
-                        android:textColor="@color/widget_muted"
-                        android:textSize="13sp" />
+                        android:textColor="@color/widget_text"
+                android:textSize="14sp" />
                 </LinearLayout>
 
                 <ProgressBar
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="4dp"
+                    android:layout_height="6dp"
                     android:layout_marginTop="6dp"
                     android:max="1000"
-                    android:maxHeight="4dp"
-                    android:minHeight="4dp"
+                    android:maxHeight="6dp"
+                    android:minHeight="6dp"
                     android:progress="700"
                     android:progressDrawable="@drawable/widget_meter" />
             </LinearLayout>
@@ -100,7 +101,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:fontFeatureSettings="tnum"
+                        android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                         android:singleLine="true"
                         android:text="¥1,250 over"
                         android:textColor="@color/widget_danger"
@@ -110,11 +112,11 @@
                 <ProgressBar
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="4dp"
+                    android:layout_height="6dp"
                     android:layout_marginTop="6dp"
                     android:max="1000"
-                    android:maxHeight="4dp"
-                    android:minHeight="4dp"
+                    android:maxHeight="6dp"
+                    android:minHeight="6dp"
                     android:progress="1000"
                     android:progressDrawable="@drawable/widget_meter_over" />
             </LinearLayout>
@@ -143,23 +145,24 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:fontFeatureSettings="tnum"
+                        android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                         android:singleLine="true"
                         android:text="¥1,600 left"
-                        android:textColor="@color/widget_warning"
+                        android:textColor="@color/widget_text"
                         android:textSize="13sp" />
                 </LinearLayout>
 
                 <ProgressBar
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
-                    android:layout_height="4dp"
+                    android:layout_height="6dp"
                     android:layout_marginTop="6dp"
                     android:max="1000"
-                    android:maxHeight="4dp"
-                    android:minHeight="4dp"
+                    android:maxHeight="6dp"
+                    android:minHeight="6dp"
                     android:progress="840"
-                    android:progressDrawable="@drawable/widget_meter_warn" />
+                    android:progressDrawable="@drawable/widget_meter" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

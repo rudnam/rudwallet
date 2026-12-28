@@ -147,3 +147,52 @@ func TestConfirmAll(t *testing.T) {
 		t.Errorf("rule changed: %+v", r)
 	}
 }
+
+// A payment from a shop nothing was learned for comes with a suggestion: the
+// category of a similarly named shop, else what a well-known shop usually is.
+func TestSuggestedCategories(t *testing.T) {
+	ts := newTestServer(t)
+	alice, bob := newClient(t, ts), newClient(t, ts)
+	alice.signup("alice@example.com")
+	bob.signup("bob@example.com")
+	o := overview(t, alice)
+	food := categoryID(t, o, "Food & Drinks")
+	day := time.Date(2026, 10, 11, 4, 0, 0, 0, time.UTC)
+
+	suggested := func(c *client, id int64) *int64 {
+		t.Helper()
+		for _, r := range records(t, c) {
+			if r.ID == id {
+				return r.SuggestedCategoryID
+			}
+		}
+		t.Fatalf("no record %d", id)
+		return nil
+	}
+	is := func(got *int64, want int64) bool { return got != nil && *got == want }
+
+	// The user's own choice for a similar name comes before the usual one.
+	c := pay(t, alice, "Amazon Fresh 東京", 550, day)
+	if got := suggested(alice, c.ID); !is(got, categoryID(t, o, "Shopping")) {
+		t.Errorf("a well-known shop: %v", got)
+	}
+	confirm(t, alice, c, food, nil)
+	if got := suggested(alice, c.ID); got != nil {
+		t.Errorf("suggested for a confirmed record: %v", *got)
+	}
+	similar := pay(t, alice, "Amazon.co.jp", 900, day.Add(time.Hour))
+	if similar.CategoryID != nil {
+		t.Fatalf("filled in, not suggested: %+v", similar)
+	}
+	if got := suggested(alice, similar.ID); !is(got, food) {
+		t.Errorf("similar shop: %v, want %d", got, food)
+	}
+	if got := suggested(alice, pay(t, alice, "謎の店", 800, day.Add(2*time.Hour)).ID); got != nil {
+		t.Errorf("unknown shop: %v", *got)
+	}
+
+	// Alice's choices say nothing about bob's.
+	if got := suggested(bob, pay(t, bob, "Amazon.co.jp", 900, day).ID); !is(got, categoryID(t, overview(t, bob), "Shopping")) {
+		t.Errorf("bob: %v", got)
+	}
+}

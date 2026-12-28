@@ -16,8 +16,10 @@ import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.RecurringPayment
 import com.rudnam.wallet.core.model.RecurringSuggestion
 import com.rudnam.wallet.core.model.Stats
-import com.rudnam.wallet.core.model.spentIn
 import com.rudnam.wallet.core.testing.SampleWallet
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.TimeZone
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -25,9 +27,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.LocalDate
-import java.time.YearMonth
-import java.util.TimeZone
 
 /** Insights and the budgets at phone size, into build/outputs/roborazzi (CI's native-screenshots). */
 @RunWith(RobolectricTestRunner::class)
@@ -43,9 +42,7 @@ class InsightsScreenshotTest {
     private val today = LocalDate.of(2026, 11, 14)
 
     private val navigation = object : InsightsNavigation {
-        override fun openBudgets() {}
-        override fun openRecurring() {}
-        override fun openRecords(month: YearMonth, categoryId: Long, accountId: Long?) {}
+        override fun openRecords(month: YearMonth, categoryId: Long?, accountId: Long?) {}
         override fun back() {}
     }
     private val insightsActions = object : InsightsActions {
@@ -132,15 +129,18 @@ class InsightsScreenshotTest {
             today = today,
             stats = stats,
             trend = trend(stats, listOf(before, before, before)),
-            ahead = monthAhead(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, period, today, wallet),
+            spending = tally(stats.byMainCategory(wallet), CategoryKind.Expense, listOf(before.byMainCategory(wallet))),
+            income = tally(stats.byMainCategory(wallet), CategoryKind.Income, emptyList()),
+            budgets = budgetPaces(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, period, today, wallet),
+            heading = heading(stats, period, today),
             pace = pace(period, today, stats, earlier),
             refreshing = false,
             problem = null,
         )
     }
 
-    private fun shot(name: String, state: InsightsUiState.Ready = thisMonth(), dark: Boolean = false) {
-        compose.setContent { WalletTheme(darkTheme = dark) { InsightsScreen(state, insightsActions, navigation) } }
+    private fun shot(name: String, state: InsightsUiState.Ready = thisMonth(), dark: Boolean = false, changing: Boolean = false) {
+        compose.setContent { WalletTheme(darkTheme = dark) { InsightsScreen(state, insightsActions, null, budgetActions, navigation, openedForBudgets = changing) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/insights-$name.png")
     }
 
@@ -157,10 +157,36 @@ class InsightsScreenshotTest {
     @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
     fun storeJapanese() = shot("store-ja", thisMonth(store = true, wallet = SampleWallet.InJapanese.wallet))
 
-    /** The whole page at once: the trends and the chart below the fold. */
+    /** The whole page at once: the budgets and the categories below the fold. */
     @Test
     @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
     fun wholeMonth() = shot("month-whole")
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    fun wholeMonthDark() = shot("month-whole-dark", dark = true)
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h2000dp-xxhdpi")
+    fun wholeMonthJapanese() = shot("month-whole-ja")
+
+    /** Opened from a widget to change the budgets: the page starts at them. */
+    @Test
+    fun changingBudgets() = shot("budgets-changing", changing = true)
+
+    @Test
+    fun noBudgets() = shot("budgets-none", thisMonth().copy(budgets = emptyList()))
+
+    @Test
+    fun range() {
+        val period = Period.range(LocalDate.of(2026, 11, 1), today)
+        shot("range", thisMonth().copy(period = period, budgets = null, heading = null, pace = pace(period, today, november, earlier)))
+    }
+
+    /** Nothing before to compare with: categories as shares. */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp-xxhdpi")
+    fun firstMonth() = shot("first-month", thisMonth().let { it.copy(trend = Trend.NotEnough, spending = it.spending.map { i -> i.copy(usual = 0) }, pace = it.pace!!.copy(usual = null, periods = 0)) })
 
     @Test
     fun dark() = shot("month-dark", dark = true)
@@ -175,26 +201,7 @@ class InsightsScreenshotTest {
         // 2026 so far is only November's records; 2025 had rent and a little more every month.
         val days = (1..12).flatMap { m -> listOf(DayTotal(LocalDate.of(2025, m, 1), 60_000, 0), DayTotal(LocalDate.of(2025, m, 15), 9_000, 0)) }
         val lastYear = Stats(days.sumOf { it.spent }, 0, listOf(CategoryTotal(null, CategoryKind.Expense, days.sumOf { it.spent }, days.size)), days)
-        shot("year", thisMonth().copy(period = period, ahead = null, pace = pace(period, today, november, listOf(lastYear)), trend = trend(november, listOf(before))))
-    }
-
-    private fun budgets(editor: BudgetEditor? = null, dark: Boolean = false, name: String) {
-        val state = BudgetsUiState.Ready(SampleWallet.wallet, YearMonth.of(2026, 11), SampleWallet.budgets.map { BudgetRow(it, it.spentIn(SampleWallet.records)) })
-        compose.setContent { WalletTheme(darkTheme = dark) { BudgetsScreen(state, editor, budgetActions, navigation) } }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/budgets-$name.png")
-    }
-
-    @Test
-    fun budgetList() = budgets(name = "list")
-
-    @Test
-    fun budgetListDark() = budgets(dark = true, name = "list-dark")
-
-    @Test
-    fun noBudgets() {
-        val state = BudgetsUiState.Ready(SampleWallet.wallet, YearMonth.of(2026, 11), emptyList())
-        compose.setContent { WalletTheme { BudgetsScreen(state, null, budgetActions, navigation) } }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/budgets-empty.png")
+        shot("year", thisMonth().copy(period = period, budgets = null, heading = null, pace = pace(period, today, november, listOf(lastYear)), trend = trend(november, listOf(before))))
     }
 
     private val recurringActions = object : RecurringActions {
@@ -293,12 +300,5 @@ class InsightsScreenshotTest {
             "edit",
             RecurringEditor(r.id, null, r.kind, r.name, "1590", 1, LocalDate.of(2026, 12, 6), 13, null, "netflix", true, r.payments),
         )
-    }
-
-    /** Where the month is heading, with the bills and subscriptions still to come counted once. */
-    @Test
-    fun monthWithRecurring() {
-        val period = Period.at(Span.Month, today)
-        shot("month-recurring", thisMonth().copy(ahead = monthAhead(november, SampleWallet.budgets, period, today, SampleWallet.wallet, recurring)))
     }
 }

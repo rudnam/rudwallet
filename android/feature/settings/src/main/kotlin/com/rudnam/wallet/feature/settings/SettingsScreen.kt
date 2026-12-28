@@ -1,7 +1,6 @@
 package com.rudnam.wallet.feature.settings
 
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,20 +9,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -32,23 +30,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import com.rudnam.wallet.core.ui.Currencies
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -59,14 +53,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.datastore.Appearance
 import com.rudnam.wallet.core.designsystem.component.IconTile
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
-import com.rudnam.wallet.core.designsystem.component.WalletListItem
+import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.designsystem.theme.figures
+import com.rudnam.wallet.core.ui.Currencies
 import com.rudnam.wallet.core.ui.ServerText
 import com.rudnam.wallet.core.ui.serverText
 import java.util.Locale
@@ -80,16 +78,15 @@ interface SettingsNavigation {
     fun back()
 }
 
-/** A row of the menu: its section (the website's ?section=…), or another page. */
-private data class Section(val id: String, val label: Int, val glyph: String, val group: Int, val path: String = "settings?section=$id")
+/** A row of the menu: its section (the website's ?section=…). */
+private data class Section(val id: String, val label: Int, val glyph: String, val group: Int)
 
 private val sections = listOf(
     Section("accounts", R.string.feature_settings_accounts, WalletIcons.glyphs.getValue("bank"), R.string.feature_settings_group_money),
     Section("categories", R.string.feature_settings_categories, WalletIcons.glyphs.getValue("other"), R.string.feature_settings_group_money),
-    Section("budgets", R.string.feature_settings_budgets, WalletIcons.budgets, R.string.feature_settings_group_money, path = "budgets"),
     Section("rules", R.string.feature_settings_rules, WalletIcons.glyphs.getValue("shopping"), R.string.feature_settings_group_money),
     Section("notifications", R.string.feature_settings_notifications, WalletIcons.glyphs.getValue("card"), R.string.feature_settings_group_recording),
-    Section("import", R.string.feature_settings_import, WalletIcons.glyphs.getValue("school"), R.string.feature_settings_group_recording),
+    Section("import", R.string.feature_settings_import, WalletIcons.download, R.string.feature_settings_group_recording),
     Section("appearance", R.string.feature_settings_appearance, WalletIcons.appearance, R.string.feature_settings_group_app),
     Section("language", R.string.feature_settings_language, WalletIcons.globe, R.string.feature_settings_group_app),
     Section("widgets", R.string.feature_settings_widgets, WalletIcons.glyphs.getValue("phone"), R.string.feature_settings_group_app),
@@ -110,11 +107,8 @@ internal fun SettingsDestination(navigation: SettingsNavigation, snackbar: Snack
 /** The snackbar for what Settings' own changes said. */
 @Composable
 internal fun SettingsMessages(viewModel: SettingsViewModel, snackbar: SnackbarHostState) {
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
     val resources = LocalResources.current
-    LaunchedEffect(messages) {
-        val message = messages.firstOrNull() ?: return@LaunchedEffect
-        viewModel.messageShown(message)
+    ShowMessages(viewModel.messages, viewModel::messageShown) { message ->
         snackbar.showSnackbar(
             when (message) {
                 SettingsMessage.Offline -> resources.getString(R.string.feature_settings_offline)
@@ -152,14 +146,14 @@ internal fun SettingsScreen(
         ) {
             for (group in groups) {
                 item(key = group) {
-                    SectionHeader(stringResource(group), Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    SectionHeader(stringResource(group), Modifier.padding(top = 12.dp))
                 }
                 item(key = "$group-rows") {
                     WalletPanel(Modifier.fillMaxWidth()) {
                         val rows = sections.filter { it.group == group }
                         rows.forEachIndexed { i, s ->
-                            MenuRow(s, summary(s.id, state), onClick = { navigation.open(s.path) })
-                            if (i < rows.lastIndex) HorizontalDivider(Modifier.padding(start = 72.dp), color = WalletTheme.colors.border)
+                            MenuRow(s, summary(s.id, state), onClick = { navigation.open("settings?section=${s.id}") })
+                            if (i < rows.lastIndex) RowDivider()
                         }
                     }
                 }
@@ -182,59 +176,50 @@ internal fun SettingsScreen(
 private fun summary(id: String, state: SettingsUiState): String {
     val w = state.wallet ?: return ""
     return when (id) {
-        "accounts" -> w.activeAccounts.size.let { pluralStringResource(R.plurals.feature_settings_account_count, it, it) }
-        "categories" -> w.categories.size.let { pluralStringResource(R.plurals.feature_settings_category_count, it, it) }
-        "notifications" -> if (w.settings.autoConfirm) stringResource(R.string.feature_settings_auto_confirm_on) else ""
-        "import" -> "PayPay, MUFG, Vpass, BudgetBakers"
+        "accounts" -> w.activeAccounts.size.toString()
+        "categories" -> w.categories.size.toString()
         "appearance" -> stringResource(appearanceName(state.appearance))
         "language" -> currentLanguage()?.let(::languageName) ?: stringResource(R.string.feature_settings_automatic)
         else -> ""
     }
 }
 
+/** A row of the menu: its picture, its name and, at its end, how it's set. */
 @Composable
 private fun MenuRow(section: Section, summary: String, onClick: () -> Unit) {
-    WalletListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leading = { IconTile(section.glyph) },
-        // The summary sits under the name, not beside it: ListItem gives trailing content all the
-        // room it asks for, so a long one ("PayPay, MUFG, Vpass, BudgetBakers") squeezed the name
-        // down to a letter or two a line.
-        headline = { Text(stringResource(section.label)) },
-        supporting = if (summary.isEmpty()) null else {
-            { Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        },
-        trailing = { LineIcon(WalletIcons.chevron, contentDescription = null, tint = WalletTheme.colors.muted, size = 18.dp) },
-    )
+    val muted = WalletTheme.colors.muted
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 54.dp).padding(horizontal = PageMargin, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(section.glyph)
+        Text(stringResource(section.label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall.figures(), color = muted, maxLines = 1)
+        LineIcon(WalletIcons.chevron, contentDescription = null, tint = muted, size = 18.dp)
+    }
 }
 
-/** Who's signed in, with Sign out and Delete account; a demo has End demo. */
+/** Who's signed in, with Sign out and Delete account; a demo has End demo, which deletes it. */
 @Composable
 private fun Me(state: SettingsUiState, actions: SettingsActions) {
     val me = state.me ?: return
-    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WalletPanel(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!me.demo) {
-                    Box(Modifier.size(40.dp).background(WalletTheme.colors.sunken, CircleShape), contentAlignment = Alignment.Center) {
-                        Text(me.email.take(1).uppercase(), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                    Text(
-                        stringResource(if (me.demo) R.string.feature_settings_demo else R.string.feature_settings_signed_in_as),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = WalletTheme.colors.muted,
-                    )
-                    Text(if (me.demo) stringResource(R.string.feature_settings_demo_detail) else me.email, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(onClick = actions::signOut) {
-                    Text(stringResource(if (me.demo) R.string.feature_settings_end_demo else R.string.feature_settings_sign_out))
-                }
+    Column {
+        SectionHeader(stringResource(R.string.feature_settings_your_account), Modifier.padding(top = 20.dp, bottom = 4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (me.demo) stringResource(R.string.feature_settings_demo_detail) else me.email,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            TextButton(onClick = actions::signOut, modifier = Modifier.offset(x = 12.dp)) {
+                Text(stringResource(if (me.demo) R.string.feature_settings_end_demo else R.string.feature_settings_sign_out))
             }
         }
         if (!me.demo) {
-            TextButton(onClick = actions::startDeleting, modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = actions::startDeleting, modifier = Modifier.offset(x = (-12).dp)) {
                 Text(stringResource(R.string.feature_settings_delete_account), color = WalletTheme.colors.danger)
             }
         }
@@ -327,7 +312,7 @@ internal fun <T> Choices(options: List<Pair<T, String>>, chosen: T, onChoose: (T
                         detail(value)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted) }
                     }
                 }
-                if (i < options.lastIndex) HorizontalDivider(Modifier.padding(start = 56.dp), color = WalletTheme.colors.border)
+                if (i < options.lastIndex) RowDivider()
             }
         }
     }

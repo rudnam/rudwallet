@@ -16,11 +16,9 @@
     <string name="feature_settings_currency">Currency</string>
     <string name="feature_settings_widgets">Home screen widgets</string>
     <string name="feature_settings_claude">AI assistants</string>
-    <string name="feature_settings_auto_confirm_on">Auto-confirm on</string>
-    <string name="feature_settings_demo">Demo</string>
     <string name="feature_settings_demo_detail">Sample data, deleted within a day</string>
     <string name="feature_settings_end_demo">End demo</string>
-    <string name="feature_settings_signed_in_as">Signed in as</string>
+    <string name="feature_settings_your_account">Your account</string>
     <string name="feature_settings_sign_out">Sign out</string>
     <string name="feature_settings_delete_account">Delete account</string>
     <string name="feature_settings_privacy_policy">Privacy policy</string>
@@ -182,14 +180,6 @@
     <string name="feature_settings_name_cash">Cash</string>
     <string name="feature_settings_name_savings">Savings</string>
     <string name="feature_settings_name_emergency">Emergency fund</string>
-    <plurals name="feature_settings_account_count">
-        <item quantity="one">%d account</item>
-        <item quantity="other">%d accounts</item>
-    </plurals>
-    <plurals name="feature_settings_category_count">
-        <item quantity="one">%d category</item>
-        <item quantity="other">%d categories</item>
-    </plurals>
     <string name="feature_settings_rules_intro">Confirm a payment once, and its shop’s category and its card’s account fill in by themselves next time. A shop’s branches share its category.</string>
     <string name="feature_settings_shops">Shops</string>
     <string name="feature_settings_no_shops">No shops yet. Each one you confirm in Activity is added here.</string>

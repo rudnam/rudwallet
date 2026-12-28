@@ -66,4 +66,7 @@ interface ActivityRepository {
 
     /** The record a possible duplicate matches, which is within a day of [near]. */
     suspend fun match(id: Long, near: Instant): Transaction?
+
+    /** Forgets the category learned for a shop, if the server can be reached. */
+    suspend fun forgetShop(payee: String)
 }

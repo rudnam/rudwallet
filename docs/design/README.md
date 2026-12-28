@@ -1,51 +1,55 @@
 # Design direction
 
-Mockups of the redesign agreed so far. Each screen has a PNG (as reviewed) and
-the HTML it was drawn from; open the HTML in a browser at 390 px wide. Fonts
-come from Google Fonts. These are drawings, not the app: the app itself is in
-`web/src/`.
+How Wallet looks and moves. The images are the website at phone width with
+the demo's data, light and dark (`<screen>-dark.png`): `home`, `activity`,
+`insights`, `settings`, `account` (opened from its card) and `add`. Colours,
+sizes and the easing curve are tokens at the top of `web/src/styles.css`.
 
-| Screen | Image | Source |
-|---|---|---|
-| Home | `wallet.png` | `wallet.html` |
-| Activity | `activity.png` | `activity.html` |
-| Account (opened from the card stack) | `account.png` | `account.html` |
-| Add a record | `add.png` | `add.html` |
-| Insights | `insights.png` | `insights.html` |
-| Settings | `settings.png` | `settings.html` |
+## Look
 
-Each screen also has a light version, `<screen>-light.png`: the same HTML
-with `light.css` added after its own styles.
+- **Open pages.** Lists and sections sit on the page itself, parted by
+  hairlines and space. No boxes round everything; the one panel is Activity's
+  "to check", because it's the one thing that asks for something.
+- **Hanken Grotesk** for text and figures, with digits of equal width.
+  Japanese uses the device's own font, so no Japanese font ships.
+- **One accent, blue**, for what you press and how far along you are (the
+  plus, Save, budget bars, the chart). **Orange** only for something that
+  needs a look. Red for over budget and deleting, green for money in.
+- **Accounts are a pile of cards** in their own colours, each showing its
+  name and balance. Tap one to open its account, hold it to move it. Beside a
+  record, its account is the same card, tiny.
+- **A record leads with its category**: a white icon on a solid circle of
+  the category's colour. A payment waiting for one has an orange outlined
+  question mark.
+- **Few words.** A figure and its label, not a sentence about it.
+- **Dark and light**, both flat. Appearance follows the device unless changed
+  in Settings.
+- **Wide screens use their width**: what stands still on the left, the long
+  list on the right.
 
-`style.css` holds what the screens share (except `wallet.html`, which keeps
-its own).
+## What goes where
 
-## Decisions
-
-- **Dark and light**, both flat: `#0C0D0F` and `#F5F5F3`, with no glow or
-  gradient. Appearance follows the phone unless changed in Settings. In
-  light mode the cards keep their full colour, and the main action (the
-  plus, Save) turns near-black instead of white.
-- **Inter** for text and figures. Japanese uses the phone's own font (Noto
-  Sans CJK JP on Android), so no Japanese font ships with the app.
-- **Accounts are a stack of cards** in each account's colour, straight (not
-  tilted), separated by a faint edge and a soft shadow. Tapping a card opens
-  that account.
-- **Lists are thin outlined panels**; one accent of white for the main
-  action (the plus, Save). Orange only for something that needs a look.
-- **Four tabs**: Home, Activity, Insights, Settings, plus a floating add
-  button. Review lives at the top of Activity as "to check", shown only when
-  something is waiting (most payments confirm themselves with auto-confirm).
+- **Four tabs**: Home, Activity, Insights, Settings, and the plus.
+- **Home** is the total, the cards, how the month stands, the next two
+  payments and the latest records.
+- **Payments to check** are at the top of Activity, only when there are any.
+  Each offers its likely category: one tap files it, and Undo takes it back.
+- **Budgets** are a section of Insights, changed there too.
+- **Insights compares with usual**: the average of up to three periods
+  before, up to the same day. Each category says what it usually comes to.
 - **The app never asks on a schedule.** It shows the state and offers the
-  action: Cash shows when it was last counted and a Count cash button, with
-  no weekly prompt.
-- **Adding by hand** is three taps: amount on the docked number pad,
-  category, Save.
-- **Settings is one list of plain rows**, grouped as Money, Recording
-  payments and App, with a muted line icon and the current value on the
-  right.
-- **Each record leads with its category's icon**, drawn in the category's
-  own colour on a faint tint of it (not a solid coloured square); a picked
-  category in the add sheet fills with its colour. A record without a
-  category has a dashed tile with a question mark, so it stands out.
-  Orange is never a category colour: it means "needs a look".
+  action (Cash has a Count cash button, with no weekly prompt).
+
+## Motion
+
+Movement says what just changed, and nothing moves for its own sake.
+
+- A card opens into its account and goes back into the pile, its balance
+  travelling with it.
+- An amount rolls, and a bar fills, from what it last was to what it is now.
+  Unchanged, they stay still.
+- A payment dealt with slides away; the list opens where the record goes.
+- The marks for the chosen tab and page slide to the new one.
+- Pages change in under a quarter of a second, cards in a third. One easing
+  curve, fast then settling, no bounce.
+- With "reduce motion" on, nothing moves.

@@ -11,11 +11,16 @@ import com.rudnam.wallet.core.data.repository.StatsQuery
 import com.rudnam.wallet.core.data.repository.StatsResult
 import com.rudnam.wallet.core.data.repository.WalletRepository
 import com.rudnam.wallet.core.model.Budget
+import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import java.time.YearMonth
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -30,10 +35,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalDate
-import java.time.YearMonth
-import javax.inject.Inject
 
 /** Why the figures shown may be old, or missing. */
 sealed interface InsightsProblem {
@@ -55,8 +56,13 @@ sealed interface InsightsUiState {
         /** The period's figures; null while they load the first time. */
         val stats: Stats?,
         val trend: Trend?,
+        /** Where it went and came from, by main category, against usual. */
+        val spending: List<TallyItem>,
+        val income: List<TallyItem>,
+        /** A month's budgets, across all accounts; null for any other period. */
+        val budgets: List<BudgetPace>?,
         /** The month still going, across all accounts: where it's heading. */
-        val ahead: MonthAhead?,
+        val heading: Long?,
         /** The chart: spending added up day by day, against the usual pace. */
         val pace: Pace?,
         val refreshing: Boolean,
@@ -109,6 +115,9 @@ class InsightsViewModel @Inject constructor(
         val refreshing: Boolean,
     )
 
+    /** Opened to change the budgets (the website path "budgets"). */
+    val openedForBudgets: Boolean = savedState.get<Boolean>("budgets") == true
+
     private val today: LocalDate get() = LocalDate.now(clock)
 
     // What's chosen survives the process going away: the route gives the first choice.
@@ -151,19 +160,21 @@ class InsightsViewModel @Inject constructor(
         val now = today
         val days = period.elapsedDays(now)
         val stats = l.stats
+        // By main category, their subcategories counted in.
+        val main = stats?.byMainCategory(w)
+        val past = l.past.orEmpty().map { it.byMainCategory(w) }
+        val whole = stats != null && period.span == Span.Month && days > 0 && l.selection.accountId == null
         return InsightsUiState.Ready(
             wallet = w,
             period = period,
             accountId = l.selection.accountId,
             today = now,
             stats = stats,
-            // Categories that moved are main categories, their subcategories counted in.
-            trend = if (stats != null && l.past != null && days > 0) trend(stats.byMainCategory(w), l.past.map { it.byMainCategory(w) }) else null,
-            ahead = if (stats != null && period.span == Span.Month && period.ongoing(now) && l.selection.accountId == null) {
-                monthAhead(stats, budgets, period, now, w, r)
-            } else {
-                null
-            },
+            trend = if (main != null && l.past != null && days > 0) trend(main, past) else null,
+            spending = main?.let { tally(it, CategoryKind.Expense, past) }.orEmpty(),
+            income = main?.let { tally(it, CategoryKind.Income, emptyList()) }.orEmpty(),
+            budgets = if (whole) budgetPaces(stats, budgets, period, now, w) else null,
+            heading = if (whole && period.ongoing(now)) heading(stats, period, now, r) else null,
             pace = if (stats != null && l.earlier != null && days > 0) pace(period, now, stats, l.earlier) else null,
             refreshing = l.refreshing,
             problem = l.problem,

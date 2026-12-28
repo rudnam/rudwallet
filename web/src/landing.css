@@ -10,7 +10,7 @@ html:has(body.landing) { scrollbar-gutter: stable; scroll-padding-top: 72px; }
 .landing p { margin: 0; }
 .landing [hidden] { display: none !important; } /* a.button sets display, which would show a hidden one */
 .landing ul, .landing ol { list-style: none; margin: 0; padding: 0; }
-.landing .display { font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+.landing .display { font-weight: 600; letter-spacing: -0.025em; line-height: 1; }
 .landing :lang(ja) .display, .landing:lang(ja) .display { letter-spacing: -0.01em; line-height: 1.12; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .landing { --notif: #2a2c31; } }
 :root[data-theme='dark'] .landing { --notif: #2a2c31; }
@@ -51,7 +51,7 @@ html:has(body.landing) { scrollbar-gutter: stable; scroll-padding-top: 72px; }
   box-shadow: 0 0 0 1px var(--border), 0 50px 100px -50px rgb(0 0 0 / 0.35);
 }
 .screen-label { display: block; padding: 0 4px; font-size: 0.85rem; color: var(--muted); }
-.screen-total { display: block; padding: 0 4px; margin: 4px 0 22px; font-size: 2.6rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.screen-total { display: block; padding: 0 4px; margin: 4px 0 22px; font-size: 2.6rem; font-weight: 600; letter-spacing: -0.012em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .day-head { display: flex; justify-content: space-between; padding: 0 4px 8px; font-size: 0.85rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Records as the app lists them (core/ui RecordList): a panel of rows, the
@@ -72,16 +72,15 @@ html:has(body.landing) { scrollbar-gutter: stable; scroll-padding-top: 72px; }
 .record-side > :first-child { font-size: 0.95rem; line-height: 1.4; }
 .attention { color: var(--attention); }
 
-/* Category tiles, as on a record: the icon in its colour on a tint of it. */
+/* Categories, as on a record: the icon in white on its colour. */
 .cat-tile {
-  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
-  background: color-mix(in srgb, var(--cc) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--cc) 26%, transparent);
-  color: color-mix(in srgb, var(--cc) 72%, var(--text));
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--cc) var(--cat-mix), #000); color: #ffffff;
 }
 .cat-tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cat-tile.food { --cc: #d9534f; }
 .cat-tile.books { --cc: #5b4a8a; }
-.cat-tile.question { background: none; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); }
+.cat-tile.question { background: none; box-shadow: inset 0 0 0 1.6px var(--attention); color: var(--attention); }
 
 /* Notifications as Android draws them: the app's icon, its name and when,
    then the title and text under the name. */
@@ -125,7 +124,7 @@ html:has(body.landing) { scrollbar-gutter: stable; scroll-padding-top: 72px; }
 .chips li { padding: 7px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 500; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); transition: background-color 0.3s, color 0.3s; }
 .stage-panel.on .chips .pick { background: var(--text); color: var(--bg); transition-delay: 0.7s; }
 .month { gap: 16px; }
-.month-total { font-size: 3rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1; margin-top: -10px; font-variant-numeric: tabular-nums; }
+.month-total { font-size: 3rem; font-weight: 600; letter-spacing: -0.012em; line-height: 1; margin-top: -10px; font-variant-numeric: tabular-nums; }
 .bars { display: flex; flex-direction: column; gap: 14px; }
 .bars li > span:first-child { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .bar { display: block; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }

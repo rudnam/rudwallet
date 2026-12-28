@@ -1,91 +1,128 @@
-// Monthly spending limits, per category or for everything.
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+// Monthly spending limits, per category or for everything: a section of
+// Insights. Tapping one opens its records; Edit turns the taps into changes.
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { categoryPath } from '../../categories';
 import { api, errorMessage, type Budget } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
-import { Meter } from '../../components/charts';
+import { BudgetBar } from '../../components/charts';
 import { Dialog } from '../../components/Dialog';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
-import { addMonths, amountInput, formatMonth, monthStart, parseAmount } from '../../money';
-import { useRecords } from '../../useRecords';
+import { amountInput, parseAmount } from '../../money';
+import { href } from '../../router';
 import { useWallet } from '../../wallet';
 import { t } from '../../i18n';
-import { budgetSpent } from '../home/HomePage';
-import { href } from '../../router';
 
-export function BudgetsPage() {
+export function Budgets({
+  budgets,
+  spentOn,
+  month,
+  today,
+  heading,
+  open,
+  onChanged,
+}: {
+  budgets: Budget[];
+  /** What a budget has had spent on it this month. */
+  spentOn: (b: Budget) => number;
+  /** YYYY-MM, for the records behind each. */
+  month: string;
+  /** In the month going on: its day, and its length. */
+  today?: { day: number; of: number };
+  /** Where the month is heading, once there's something to go by. */
+  heading?: { label: string; amount: number };
+  /** Opened to change them (#/budgets). */
+  open: boolean;
+  onChanged: () => void;
+}) {
   const w = useWallet();
-  const [month] = useState(() => monthStart(new Date()));
-  const { records } = useRecords({ from: month, to: addMonths(month, 1), status: 'confirmed' });
-  const [budgets, setBudgets] = useState<Budget[] | null>(() => api.seen.budgets() ?? null);
+  const [changing, setChanging] = useState(open);
   const [editing, setEditing] = useState<Budget | 'new' | null>(null);
-  const [error, setError] = useState('');
-
-  const load = useCallback(() => {
-    api.budgets().then(setBudgets, (err) => setError(errorMessage(err)));
-  }, []);
-  useEffect(load, [load]);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) section.current?.scrollIntoView({ block: 'center' });
+  }, [open]);
 
   return (
-    <section className="stack">
-      <a className="back" href={href('stats')}>
-        <Icon d={icons.back} />
-        {t('Insights')}
-      </a>
-      <header className="page-head">
-        <div>
-          <span className="eyebrow">{formatMonth(month)}</span>
-          <h1>{t('Budgets')}</h1>
-        </div>
-        <button type="button" className="secondary" onClick={() => setEditing('new')}>
-          {t('New budget')}
-        </button>
-      </header>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {budgets === null ? (
-        <p className="muted">{t('Loading…')}</p>
-      ) : budgets.length === 0 ? (
-        <div className="card stack empty">
-          <span className="empty-mark" aria-hidden="true">
-            <Icon d={icons.budgets} className="glyph" />
-          </span>
-          <h2>{t('No budgets yet')}</h2>
-          <p className="muted small">{t('Set a monthly limit for a category, or for all your spending, and watch it fill up.')}</p>
-          <button type="button" onClick={() => setEditing('new')}>
-            {t('Create a budget')}
+    <section ref={section} aria-label={t('Budgets')}>
+      <div className="section-head">
+        <h2>{t('Budgets')}</h2>
+        {budgets.length === 0 ? (
+          <button type="button" className="link" onClick={() => setEditing('new')}>
+            {t('Set a budget')}
           </button>
-        </div>
-      ) : (
-        <ul className="list" aria-label={t('Budgets')}>
+        ) : (
+          <button type="button" className="link" onClick={() => setChanging(!changing)}>
+            {changing ? t('Done') : t('Edit')}
+          </button>
+        )}
+      </div>
+      {budgets.length > 0 && (
+        <ul className="tally" aria-label={t('Budgets')}>
           {budgets.map((b) => {
             const c = w.category(b.category_id);
-            return (
-              <li key={b.id} className="card stack tight">
-                <div className="row">
-                  {c ? (
-                    <CategoryIcon icon={c.icon} name={c.name} color={c.color} />
-                  ) : (
-                    <span className="cat-icon" aria-hidden="true">
-                      <Icon d={icons.budgets} className="glyph" />
-                    </span>
-                  )}
-                  <span className="grow">
-                    <strong className="block">{b.name}</strong>
-                    <span className="muted small">{c ? c.name : t('All spending')}</span>
+            const spent = spentOn(b);
+            const over = spent > b.amount;
+            const daysLeft = today ? today.of - today.day + 1 : 0; // today included
+            const row = (
+              <>
+                {c ? (
+                  <CategoryIcon icon={c.icon} name={c.name} color={c.color} />
+                ) : (
+                  <span className="cat-icon" aria-hidden="true">
+                    <Icon d={icons.budgets} className="glyph" />
                   </span>
-                  <button type="button" className="link" aria-label={t('Edit budget {name}', { name: b.name })} onClick={() => setEditing(b)}>
-                    {t('Edit')}
+                )}
+                <span className="grow">
+                  <strong>{b.name}</strong>
+                  <span className="muted small">{t('{spent} of {limit}', { spent: w.money(spent), limit: w.money(b.amount) })}</span>
+                </span>
+                {changing ? (
+                  <Icon d={icons.edit} className="nav-icon chev-icon" />
+                ) : (
+                  <span className="record-side">
+                    <strong className={over ? 'over-text' : undefined}>
+                      {over ? t('{amount} over', { amount: w.money(spent - b.amount) }) : t('{amount} left', { amount: w.money(b.amount - spent) })}
+                    </strong>
+                    {today && !over && (
+                      <span className="muted small">{t('{amount} a day', { amount: w.money(Math.floor((b.amount - spent) / daysLeft)) })}</span>
+                    )}
+                  </span>
+                )}
+                <BudgetBar
+                  id={b.category_id === null ? 'everything' : `budget-${b.id}`}
+                  spent={spent}
+                  limit={b.amount}
+                  format={(n) => w.money(n)}
+                  today={today && today.day / today.of}
+                />
+              </>
+            );
+            return (
+              <li key={b.id}>
+                {changing ? (
+                  <button type="button" className="record budget" aria-label={t('Edit budget {name}', { name: b.name })} onClick={() => setEditing(b)}>
+                    {row}
                   </button>
-                </div>
-                <Meter spent={budgetSpent(b, records ?? [], w.categories)} limit={b.amount} format={(n) => w.money(n)} />
+                ) : (
+                  <a className="record budget" href={href('records', { month, ...(b.category_id === null ? {} : { category: b.category_id }) })}>
+                    {row}
+                  </a>
+                )}
               </li>
             );
           })}
         </ul>
+      )}
+      {changing && budgets.length > 0 && (
+        <button type="button" className="secondary panel-reveal" onClick={() => setEditing('new')}>
+          {t('New budget')}
+        </button>
+      )}
+      {heading && !changing && (
+        <p className="heading-for">
+          <span>{heading.label}</span>
+          <strong>{w.money(heading.amount)}</strong>
+        </p>
       )}
       {editing && (
         <BudgetForm
@@ -93,7 +130,7 @@ export function BudgetsPage() {
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            load();
+            onChanged();
           }}
         />
       )}

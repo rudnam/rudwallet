@@ -3,7 +3,9 @@ package com.rudnam.wallet.core.designsystem.component
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
@@ -20,12 +22,12 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 
-/** How big a row's leading icon or tile is, on every list. */
-val ListLeadingSize = 40.dp
+/** How big a row's leading circle is, on every list. */
+val ListLeadingSize = 36.dp
 
 /**
- * A row in a panel, the same on every list: Material 3's list item on the panel colour, the
- * headline in the regular text style (15sp), what's under it small and muted, and what's at its
+ * A row in a panel, the same on every list: Material 3's list item on the page itself, the
+ * headline in the regular text style (16sp), what's under it small and muted, and what's at its
  * end (usually an amount) in figures that line up. Make it tappable with [modifier].
  */
 @Composable
@@ -40,7 +42,7 @@ fun WalletListItem(
 ) {
     val colors = WalletTheme.colors
     val type = MaterialTheme.typography
-    val containerColor by animateColorAsState(if (selected) colors.sunken else colors.surface, label = "listitem-bg")
+    val containerColor by animateColorAsState(if (selected) colors.sunken else Color.Transparent, label = "listitem-bg")
     ListItem(
         modifier = modifier,
         colors = ListItemDefaults.colors(
@@ -58,10 +60,16 @@ fun WalletListItem(
     )
 }
 
-/** A line icon on a sunken tile, a row's leading picture when it has no category. */
+/** A line icon, a row's leading picture when it has no category. */
 @Composable
-fun IconTile(glyph: String, modifier: Modifier = Modifier, tint: Color = WalletTheme.colors.text) {
-    Box(modifier.size(ListLeadingSize).background(WalletTheme.colors.sunken, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-        LineIcon(glyph, contentDescription = null, tint = tint, size = 20.dp)
+fun IconTile(glyph: String, modifier: Modifier = Modifier, tint: Color = WalletTheme.colors.muted) {
+    LineIcon(glyph, contentDescription = null, modifier, tint = tint, size = 24.dp)
+}
+
+/** A white line icon on a solid circle: a category's, in its colour, or a transfer's. */
+@Composable
+fun IconCircle(glyph: String, color: Color, modifier: Modifier = Modifier, tint: Color = Color.White) {
+    Box(modifier.size(ListLeadingSize).background(color, CircleShape), contentAlignment = Alignment.Center) {
+        LineIcon(glyph, contentDescription = null, Modifier.fillMaxSize(0.54f), tint = tint, stroke = 1.8f)
     }
 }

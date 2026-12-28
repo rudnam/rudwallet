@@ -1,16 +1,17 @@
-// The overview: balances, this month's spending, budgets, latest records.
+// Home: what's there in all and in each account, how the month stands, what's
+// coming up, and the latest records.
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
 import { withSubcategories } from '../../categories';
 import { api, errorMessage, type Account, type Budget, type Category, type Transaction, type Upcoming } from '../../api';
-import type { BarItem } from '../../components/charts';
 import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionList } from '../../components/TransactionList';
 import { addMonths, currencyName, currencyOptions, currencySymbol, daysInMonth, formatMoney, monthStart } from '../../money';
 import { Dialog } from '../../components/Dialog';
 import { href, openingCard } from '../../router';
-import { CategoryIcon, Icon, icons, Logo } from '../../components/Icon';
+import { Icon, icons, Logo } from '../../components/Icon';
+import { BudgetBar } from '../../components/charts';
 import { Figure } from '../../components/Figure';
-import { AccountForm, accountKinds } from '../settings/SettingsPage';
+import { AccountForm } from '../settings/SettingsPage';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
 import { t, tn, tx } from '../../i18n';
@@ -36,77 +37,63 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
   const total = accounts.reduce((s, a) => s + a.balance, 0);
 
   return (
-    <section className="stack loose">
-      {records !== null && budgets !== null && !w.me.demo && (
-        <SetUp hasRecords={(records ?? []).length > 0} hasBudget={budgets.length > 0} />
-      )}
+    <section className="wide home">
+      <header className="page-head">
+        <h1>{t('Home')}</h1>
+        <a className="icon-button" href={href('records', { search: 1 })} aria-label={t('Search records')}>
+          <Icon d={icons.search} />
+        </a>
+      </header>
       {w.settings.currency_chosen === false && !w.me.demo && <WelcomeCurrency />}
 
-      <header className="page-head">
+      <div className="columns">
         <div>
-          <h1>{t('Home')}</h1>
-        </div>
-        <div className="row tight">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={w.hideAmounts ? t('Show amounts') : t('Hide amounts')}
-            aria-pressed={w.hideAmounts}
-            onClick={w.toggleHideAmounts}
-          >
-            <Icon d={w.hideAmounts ? icons.eyeOff : icons.eye} />
-          </button>
-          <a className="icon-button" href={href('records', { search: 1 })} aria-label={t('Search records')}>
-            <Icon d={icons.search} />
-          </a>
-        </div>
-      </header>
+          <section className="balance" aria-label={t('Total balance')}>
+            <div className="balance-head">
+              <div>
+                <span className="balance-label">{t('Total balance')}</span>
+                <span className="hero-figure">
+                  <Figure id="total" amount={total} />
+                </span>
+              </div>
+              <HideAmounts />
+            </div>
+            <CardStack accounts={accounts} />
+          </section>
 
-      <section className="balance" aria-label={t('Total balance')}>
-        <span className="balance-label">{t('Total balance')}</span>
-        <span className="hero-figure">
-          <Figure amount={total} animate />
-        </span>
-        <CardStack accounts={accounts} />
-      </section>
+          {records !== null && budgets !== null && !w.me.demo && (
+            <SetUp hasRecords={records.length > 0} hasBudget={budgets.length > 0} />
+          )}
 
-      {upcoming && <ComingUpLine upcoming={upcoming} />}
+          <MonthNow month={month} spent={records === null ? null : spent} budgets={budgets} confirmed={confirmed} />
 
-      <section className="stack tight" aria-label={month.toLocaleDateString(locale(), { month: 'long' })}>
-        <div className="section-head">
-          <h2 className="section-label">{month.toLocaleDateString(locale(), { month: 'long' })}</h2>
+          {upcoming && <ComingUp upcoming={upcoming} />}
         </div>
-        {/* One line: how the month stands. Budgets, trends and where it went are on Insights. */}
-        <a className="card month-row month-link" href={href('stats')}>
-          <span className="row">
-            <span className="grow muted small">{t('Spent this month')}</span>
-            <span className="month-figure"><Figure amount={spent} animate /></span>
-          </span>
-          <span className="muted small">
-            {spent === 0 && records !== null
-              ? t('No spending recorded this month yet.')
-              : headline(records === null ? null : spent, budgets, confirmed, month, w.money)}
-          </span>
-        </a>
-      </section>
 
-      <div className="stack">
-        <div className="section-head">
-          <h2 className="section-label">{t('Latest records')}</h2>
-          <a href={href('records')}>{t('All records')}</a>
-        </div>
-        {records === null ? (
-          <p className="muted">{t('Loading…')}</p>
-        ) : records.length === 0 ? (
-          <div className="card stack empty">
-            <p className="muted">{t('Nothing recorded this month yet.')}</p>
-            <button type="button" className="secondary" onClick={onAdd}>
-              {t('Add a record')}
-            </button>
+        <section>
+          <div className="stack">
+            <div className="section-head">
+              <h2>{t('Latest records')}</h2>
+              <a href={href('records')}>{t('All records')}</a>
+              {/* On wide screens it's in the page's head. */}
+              <a className="phone-search" href={href('records', { search: 1 })} aria-label={t('Search records')}>
+                <Icon d={icons.search} />
+              </a>
+            </div>
+            {records === null ? (
+              <p className="muted">{t('Loading…')}</p>
+            ) : records.length === 0 ? (
+              <div className="stack empty">
+                <p className="muted">{t('Nothing recorded this month yet.')}</p>
+                <button type="button" className="secondary" onClick={onAdd}>
+                  {t('Add a record')}
+                </button>
+              </div>
+            ) : (
+              <TransactionList records={records.slice(0, 8)} onOpen={setOpen} label={t('Latest records')} totals={false} />
+            )}
           </div>
-        ) : (
-          <TransactionList records={records.slice(0, 5)} onOpen={setOpen} label={t('Latest records')} />
-        )}
+        </section>
       </div>
 
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
@@ -114,75 +101,108 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-/**
- * Always one line, the way to Upcoming: a warning when an account won't
- * cover what's coming, what goes out in the next two weeks, or else what's
- * next. The whole list is on Upcoming.
- */
-function ComingUpLine({ upcoming }: { upcoming: Upcoming }) {
+/** The eye beside the total: amounts out of sight, on every page. */
+function HideAmounts() {
   const w = useWallet();
-  const soon = upcoming.soon;
-  const next = upcoming.upcoming.find((it) => it.status !== 'paid');
-  const account = w.accounts.find((a) => a.id === soon.short_account_id)?.name;
-  // What's due soon: "Coming up" and how many by when, the total on the right.
-  const due = !soon.short && soon.count > 0;
-  const text = soon.short
-    ? t('{account} won’t cover what’s coming up', { account: account ?? t('An account') })
-    : due
-      ? t('Coming up')
-      : next
-        ? t('Next: {name} · {date}', { name: next.name, date: shortDate(next.due_date) })
-        : t('Upcoming payments');
   return (
-    <a className={soon.short ? 'card coming-up short' : 'card coming-up'} href={href('upcoming')}>
-      <Icon d={soon.short ? icons.warning : icons.repeat} />
-      <span className="grow small">
-        <span className="block ellipsis">{text}</span>
-        {due && (
-          <span className="block muted">
-            {tn(soon.count, '{n} payment by {date}', '{n} payments by {date}', { date: soon.until ? shortDate(soon.until) : '' })}
-          </span>
-        )}
-      </span>
-      {due && <strong className="coming-up-total">{w.money(soon.total)}</strong>}
-      <Icon d={icons.chevron} className="nav-icon chevron" />
-    </a>
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={w.hideAmounts ? t('Show amounts') : t('Hide amounts')}
+      aria-pressed={w.hideAmounts}
+      onClick={w.toggleHideAmounts}
+    >
+      <Icon d={w.hideAmounts ? icons.eyeOff : icons.eye} />
+    </button>
   );
 }
 
-function greeting(): string {
-  const h = new Date().getHours();
-  return h < 5 ? t('Good evening') : h < 12 ? t('Good morning') : h < 18 ? t('Good afternoon') : t('Good evening');
+/**
+ * The month so far: what's spent and, with a budget for everything (one with
+ * no category), how that stands and what a day can still take. Opens Insights.
+ */
+function MonthNow({
+  month,
+  spent,
+  budgets,
+  confirmed,
+}: {
+  month: Date;
+  /** null while the month's records load. */
+  spent: number | null;
+  budgets: Budget[] | null;
+  confirmed: Transaction[];
+}) {
+  const w = useWallet();
+  const name = month.toLocaleDateString(locale(), { month: 'long' });
+  const days = daysInMonth(month);
+  const today = new Date().getDate();
+  const left = days - today + 1; // today included
+  const overall = budgets?.find((b) => b.category_id === null);
+  const used = overall ? budgetSpent(overall, confirmed) : 0;
+  return (
+    <section aria-label={name}>
+      <a className="month-now" href={href('stats')}>
+        <div className="section-head">
+          <h2>{name}</h2>
+          <span className="muted small">{tn(left, '{n} day left', '{n} days left')}</span>
+        </div>
+        <p className={spent === null ? 'spent-line pending' : 'spent-line'}>
+          <span className="month-figure">
+            <Figure key={spent === null ? 'loading' : 'known'} id={spent === null ? undefined : 'month'} amount={spent ?? 0} />
+          </span>
+          <span>{overall ? t('spent of {amount}', { amount: w.money(overall.amount) }) : t('spent')}</span>
+        </p>
+        {overall && (
+          <>
+            <BudgetBar id="everything" spent={used} limit={overall.amount} format={(n) => w.money(n)} today={today / days} />
+            <p className={used > overall.amount ? 'over' : spent === null ? 'pending' : undefined}>
+              {used > overall.amount
+                ? t('{amount} over budget this month', { amount: w.money(used - overall.amount) })
+                : t('{amount} a day keeps you within budget', { amount: w.money(Math.floor((overall.amount - used) / left)) })}
+            </p>
+          </>
+        )}
+      </a>
+    </section>
+  );
 }
 
-/**
- * The line at the top of Home: what the month means for the user today, from
- * their overall budget if they have one (a budget with no category), else
- * what they've spent so far. A greeting only before there's anything to say.
- */
-function headline(
-  spent: number | null,
-  budgets: Budget[] | null,
-  confirmed: Transaction[],
-  month: Date,
-  money: (n: number) => string,
-): string {
-  if (spent === null || budgets === null) return greeting();
-  const overall = budgets.find((b) => b.category_id === null);
-  if (overall) {
-    const used = budgetSpent(overall, confirmed);
-    if (used > overall.amount) return t('{amount} over budget this month', { amount: money(used - overall.amount) });
-    // Days left, today included, as Stats counts them.
-    const left = daysInMonth(month) - new Date().getDate() + 1;
-    return t('{amount} a day keeps you within budget', { amount: money(Math.floor((overall.amount - used) / left)) });
-  }
-  if (spent > 0) {
-    return t('{amount} spent so far in {month}', {
-      amount: money(spent),
-      month: month.toLocaleDateString(locale(), { month: 'long' }),
-    });
-  }
-  return greeting();
+/** The next two payments, and a warning when an account won't cover them. The whole list is on Upcoming. */
+function ComingUp({ upcoming }: { upcoming: Upcoming }) {
+  const w = useWallet();
+  const { soon } = upcoming;
+  const next = upcoming.upcoming.filter((it) => it.status !== 'paid').slice(0, 2);
+  const account = w.accounts.find((a) => a.id === soon.short_account_id)?.name;
+  return (
+    <section className="coming-up" aria-label={t('Coming up')}>
+      <div className="section-head">
+        <h2>{t('Coming up')}</h2>
+        <a href={href('upcoming')} aria-label={next.length > 0 ? t('Upcoming payments') : undefined}>
+          {next.length > 0 ? t('All') : t('Add a payment')}
+        </a>
+      </div>
+      {soon.short && (
+        <a className="short" href={href('upcoming')}>
+          <Icon d={icons.warning} className="glyph" />
+          {t('{account} won’t cover what’s coming up', { account: account ?? t('An account') })}
+        </a>
+      )}
+      {next.length > 0 && (
+        <ul>
+          {next.map((it) => (
+            <li key={`${it.type}-${it.id}`}>
+              <span className={it.status === 'late' ? 'due late' : 'due'}>{shortDate(it.due_date)}</span>
+              <span className="grow">{it.name}</span>
+              <strong className={it.kind === 'income' ? 'amount income' : undefined}>
+                {it.kind === 'income' ? w.money(it.amount, true) : w.money(it.amount)}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 /**
@@ -423,7 +443,7 @@ function SetUp({ hasRecords, hasBudget }: { hasRecords: boolean; hasBudget: bool
   if (hidden || notified === null || left === 0) return null;
 
   return (
-    <div className="card stack setup" aria-label={t('Get set up')}>
+    <div className="stack setup" aria-label={t('Get set up')}>
       <div className="section-head">
         <h2>{t('Get set up')}</h2>
         <span className="muted small">{t('{done} of {total}', { done: steps.length - left, total: steps.length })}</span>
@@ -471,26 +491,6 @@ function sum(list: Transaction[]): number {
   return list.reduce((s, t) => s + t.amount, 0);
 }
 
-export function spendingByCategory(list: Transaction[], w: ReturnType<typeof useWallet>): BarItem[] {
-  const totals = new Map<number | 'none', number>();
-  for (const t of list) {
-    if (t.kind !== 'expense' || t.status !== 'confirmed') continue;
-    const k = t.category_id ?? 'none';
-    totals.set(k, (totals.get(k) ?? 0) + t.amount);
-  }
-  return [...totals.entries()]
-    .map(([k, amount]) => {
-      const c = k === 'none' ? undefined : w.category(k);
-      return {
-        key: k,
-        label: c?.name ?? t('No category'),
-        icon: <CategoryIcon icon={c?.icon} name={c?.name} color={c?.color} size="small" />,
-        amount,
-      };
-    })
-    .sort((a, b) => b.amount - a.amount);
-}
-
 /** A main category's budget counts its subcategories too ([categories]). */
 export function budgetSpent(b: Budget, list: Transaction[], categories: Category[] = []): number {
   const ids = b.category_id === null ? null : withSubcategories(b.category_id, categories);
@@ -499,10 +499,13 @@ export function budgetSpent(b: Budget, list: Transaction[], categories: Category
     .reduce((s, t) => s + t.amount, 0);
 }
 
+/** How far each card in the pile sits below the one behind it, and the front one's height. */
+const edge = 46;
+const front = 52;
+
 /**
- * The accounts as a stack of cards, the first in front with its balance in
- * full and the others showing their top edge: a name and a balance. Each
- * opens its account.
+ * The accounts as a pile of cards, each showing its name and balance, the
+ * first in front. Each opens its account; held, it can be moved.
  */
 function CardStack({ accounts }: { accounts: Account[] }) {
   const w = useWallet();
@@ -518,7 +521,6 @@ function CardStack({ accounts }: { accounts: Account[] }) {
 
   const ids = held && held.length === drawn.length && drawn.every((a) => held.includes(a.id)) ? held : drawn.map((a) => a.id);
   const byId = new Map(accounts.map((a) => [a.id, a]));
-  const edge = 54;
   const last = ids.length - 1;
   const to = drag ? Math.max(0, Math.min(last, Math.round((drag.from * edge + drag.dy) / edge))) : -1;
   const order = drag ? move(ids, drag.from, to) : ids;
@@ -591,7 +593,7 @@ function CardStack({ accounts }: { accounts: Account[] }) {
       className={drag ? 'card-stack arranging' : 'card-stack'}
       role="list"
       aria-label={t('Accounts')}
-      style={{ height: last * edge + 150 }}
+      style={{ height: last * edge + front }}
       onPointerMove={moveTo}
       onPointerUp={up}
       onPointerCancel={cancel}
@@ -601,7 +603,6 @@ function CardStack({ accounts }: { accounts: Account[] }) {
         const isFront = i === last;
         const lifted = drag?.id === id;
         const top = lifted ? drag.from * edge + drag.dy : i * edge;
-        const kind = t(accountKinds[a.kind]?.label ?? 'Other');
         return (
           <a
             key={id}
@@ -615,18 +616,13 @@ function CardStack({ accounts }: { accounts: Account[] }) {
             onContextMenu={(e) => e.preventDefault()}
             onClick={(e) => {
               if (dragged.current) e.preventDefault();
-              else openingCard(id, e.currentTarget.getBoundingClientRect());
+              else openingCard(id, e.currentTarget);
             }}
           >
             <span className="wallet-card-head">
               <span className="ellipsis">{a.name}</span>
-              {isFront ? (
-                kind !== a.name && <span className="wallet-card-kind">{kind}</span>
-              ) : (
-                <span className="wallet-card-amount">{w.money(a.balance)}</span>
-              )}
+              <span className="wallet-card-amount">{w.money(a.balance)}</span>
             </span>
-            {isFront && <span className="wallet-card-big">{w.money(a.balance)}</span>}
           </a>
         );
       })}
@@ -642,7 +638,7 @@ function move(ids: number[], from: number, to: number): number[] {
 }
 
 /** Ink for text on a card's colour: light on dark colours, dark on light ones. */
-function inkOn(color: string): 'ink-light' | 'ink-dark' {
+export function inkOn(color: string): 'ink-light' | 'ink-dark' {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
   if (!m) return 'ink-light';
   const [r, g, b] = m.slice(1).map((h) => {

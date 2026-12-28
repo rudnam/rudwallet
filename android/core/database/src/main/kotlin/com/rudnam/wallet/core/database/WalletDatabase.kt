@@ -33,12 +33,13 @@ import com.rudnam.wallet.core.database.model.WalletEntity
         WalletEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class, BudgetEntity::class,
         OutboxEntity::class, AnswerEntity::class, ChangeEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // 2: the outbox
         AutoMigration(from = 3, to = 4), // 4: the server's answers (Insights, recurring)
         AutoMigration(from = 4, to = 5), // 5: changes to records made offline
+        AutoMigration(from = 6, to = 7), // 7: a category to offer for a record to check
     ],
 )
 @TypeConverters(Converters::class)

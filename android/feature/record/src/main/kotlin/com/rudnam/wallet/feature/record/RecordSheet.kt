@@ -17,18 +17,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -47,20 +48,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,6 +83,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -101,8 +97,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
+import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
+import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
@@ -123,6 +120,7 @@ import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
 import java.time.Instant
+import kotlinx.coroutines.launch
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 @Composable
@@ -318,14 +316,14 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
                 onClick = onClose,
                 modifier = Modifier.size(36.dp),
                 shape = CircleShape,
-                color = colors.sunken,
+                color = Color.Transparent,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     LineIcon(
                         WalletIcons.close,
                         contentDescription = stringResource(R.string.feature_record_close),
                         tint = colors.muted,
-                        size = 18.dp,
+                        size = 20.dp,
                     )
                 }
             }
@@ -418,8 +416,8 @@ private fun KindPicker(kind: TransactionKind, onKind: (TransactionKind) -> Unit)
                     .offset(x = pillOffset)
                     .width(segmentWidth)
                     .height(38.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colors.surface),
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(raised()),
             )
             Row(
                 Modifier.fillMaxWidth(),
@@ -432,7 +430,7 @@ private fun KindPicker(kind: TransactionKind, onKind: (TransactionKind) -> Unit)
                         modifier = Modifier
                             .weight(1f)
                             .height(38.dp)
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(MaterialTheme.shapes.extraSmall)
                             .selectable(selected = selected, role = Role.RadioButton, onClick = { onKind(k) }),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -469,14 +467,6 @@ private fun Amount(state: RecordUiState.Ready, format: MoneyFormat) {
         )
     }
 }
-
-@Composable
-private fun recordFieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedBorderColor = WalletTheme.colors.border,
-    focusedBorderColor = WalletTheme.colors.text.copy(alpha = 0.6f),
-    unfocusedLabelColor = WalletTheme.colors.muted,
-    focusedLabelColor = WalletTheme.colors.text,
-)
 
 @Composable
 private fun CategoryRail(state: RecordUiState.Ready, actions: RecordActions) {
@@ -521,7 +511,7 @@ private fun CategoryRail(state: RecordUiState.Ready, actions: RecordActions) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(
-                Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(colors.sunken),
+                Modifier.size(ListLeadingSize).background(if (colors.isDark) colors.border else colors.sunken, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 LineIcon(WalletIcons.more, contentDescription = null, tint = colors.muted, size = 20.dp)
@@ -537,104 +527,115 @@ private fun CategoryRail(state: RecordUiState.Ready, actions: RecordActions) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Details(state: RecordUiState.Ready, format: MoneyFormat, actions: RecordActions) {
     val form = state.form
     val colors = WalletTheme.colors
-    val panelColor = if (colors.isDark) colors.surface else colors.sunken.copy(alpha = 0.55f)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
             Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece()),
             shape = MaterialTheme.shapes.medium,
-            color = panelColor,
+            color = colors.sunken.copy(alpha = 0.55f),
         ) {
             Column {
                 if (form.kind != TransactionKind.Transfer) {
                     CompactPayeeRow(state, actions)
-                    HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+                    HorizontalDivider(color = colors.border)
                     CompactAccountRow(stringResource(R.string.feature_record_account), state.wallet, form.accountId, actions::account)
                 } else {
                     CompactAccountRow(stringResource(R.string.feature_record_from), state.wallet, form.accountId, actions::account)
-                    HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+                    HorizontalDivider(color = colors.border)
                     CompactAccountRow(stringResource(R.string.feature_record_to), state.wallet, form.toAccountId, actions::toAccount)
                 }
-                HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+                HorizontalDivider(color = colors.border)
                 DateTimeRow(form.occurredAt, format, actions::time) { formatted, open ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = open)
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.feature_record_date),
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.muted,
-                        )
+                    DetailRow(stringResource(R.string.feature_record_date), Modifier.clickable(onClick = open)) {
                         Text(formatted, style = MaterialTheme.typography.bodyMedium, color = colors.text)
                     }
                 }
+                HorizontalDivider(color = colors.border)
+                DetailRow(stringResource(R.string.feature_record_note)) {
+                    InlineField(
+                        form.note, actions::note, stringResource(R.string.feature_record_note), stringResource(R.string.feature_record_optional),
+                        KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    )
+                }
+                HorizontalDivider(color = colors.border)
+                TagRow(state, actions)
             }
         }
-        OutlinedTextField(
-            value = form.note,
-            onValueChange = actions::note,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.feature_record_note)) },
-            placeholder = { Text(stringResource(R.string.feature_record_optional)) },
-            singleLine = true,
-            shape = MaterialTheme.shapes.small,
-            colors = recordFieldColors(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
-        TagField(state, actions)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** A row of the details: its label in a column of its own, then the field, which starts in line with the others'. */
+@Composable
+private fun DetailRow(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(LabelWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { content() }
+    }
+}
+
+private val LabelWidth = 92.dp
+
+/** Typing in a [DetailRow], without a box of its own; [name] is for TalkBack. */
+@Composable
+private fun InlineField(value: String, onChange: (String) -> Unit, name: String, hint: String, keyboard: KeyboardOptions, enabled: Boolean = true, onDone: (() -> Unit)? = null) {
+    val colors = WalletTheme.colors
+    if (value.isEmpty()) {
+        Text(hint, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, color = colors.muted.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        enabled = enabled,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.action),
+        keyboardOptions = keyboard,
+        keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = name },
+    )
+}
+
+/** What stands on a sunken part of the sheet (a key, the chosen kind, an offered name): white, or in the dark a lighter grey. */
+@Composable
+private fun raised(): Color = if (WalletTheme.colors.isDark) WalletTheme.colors.border else WalletTheme.colors.surface
+
+/** Something offered under a field, filled in with a tap; on the panel, so it's the sheet's own colour. */
+@Composable
+private fun Offered(text: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = raised()) {
+        Text(text, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, color = WalletTheme.colors.text, maxLines = 1)
+    }
+}
+
+/** One line of them, starting in line with the field; it scrolls sideways past the panel's edge. */
+@Composable
+private fun OfferedRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp + LabelWidth, end = 14.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) { content() }
+}
+
 @Composable
 private fun CompactPayeeRow(state: RecordUiState.Ready, actions: RecordActions) {
-    val colors = WalletTheme.colors
     val income = state.form.kind == TransactionKind.Income
     val label = stringResource(if (income) R.string.feature_record_from_whom else R.string.feature_record_payee)
-    val hint = stringResource(if (income) R.string.feature_record_from_whom_hint else R.string.feature_record_payee_hint)
     val offered = state.recentPayees.ifEmpty { state.payeeSuggestions }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = colors.muted)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                if (state.form.payee.isEmpty()) {
-                    Text(hint, style = MaterialTheme.typography.bodyMedium, color = colors.muted.copy(alpha = 0.6f), maxLines = 1)
-                }
-                BasicTextField(
-                    value = state.form.payee,
-                    onValueChange = actions::payee,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = colors.text,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    ),
-                    cursorBrush = SolidColor(colors.action),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+    Column {
+        DetailRow(label) {
+            InlineField(
+                state.form.payee, actions::payee, label,
+                stringResource(if (income) R.string.feature_record_from_whom_hint else R.string.feature_record_payee_hint),
+                KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            )
         }
         if (offered.isNotEmpty()) {
             val recentLabel = stringResource(R.string.feature_record_recently_paid)
-            FlowRow(Modifier.semantics { contentDescription = recentLabel }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (p in offered.take(4)) {
-                    Surface(
-                        onClick = { actions.payee(p) },
-                        shape = CircleShape,
-                        color = colors.surface,
-                    ) {
-                        Text(p, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = colors.text, maxLines = 1)
-                    }
-                }
+            OfferedRow(Modifier.semantics { contentDescription = recentLabel }) {
+                for (p in offered.take(4)) Offered(p) { actions.payee(p) }
             }
         }
     }
@@ -647,17 +648,10 @@ private fun CompactAccountRow(label: String, wallet: Wallet, chosen: Long, onCho
     val current = accounts.firstOrNull { it.id == chosen }
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable { open = true }
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        DetailRow(label, Modifier.clickable { open = true }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (current != null) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(parseHexColor(current.color) ?: colors.muted))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(parseHexColor(current.color) ?: colors.muted))
                 }
                 Text(current?.name ?: "", style = MaterialTheme.typography.bodyMedium, color = colors.text)
             }
@@ -681,66 +675,54 @@ private fun CompactAccountRow(label: String, wallet: Wallet, chosen: Long, onCho
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The tags it has, each taken off with a tap, a field for another, and the ones used lately. */
 @Composable
-private fun TagField(state: RecordUiState.Ready, actions: RecordActions) {
+private fun TagRow(state: RecordUiState.Ready, actions: RecordActions) {
     var text by rememberSaveable { mutableStateOf("") }
-    val full = state.form.tags.size >= MAX_TAGS
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (state.form.tags.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (tag in state.form.tags) {
-                    val remove = stringResource(R.string.feature_record_remove_tag, tag)
-                    InputChip(
-                        selected = false,
-                        onClick = { actions.removeTag(tag) },
-                        label = { Text("#$tag") },
-                        trailingIcon = { LineIcon(WalletIcons.close, contentDescription = remove, size = 16.dp) },
-                    )
-                }
-            }
+    val tags = state.form.tags
+    val full = tags.size >= MAX_TAGS
+    val label = stringResource(R.string.feature_record_tags)
+    fun add(tag: String) {
+        actions.addTag(tag)
+        text = ""
+    }
+    Column {
+        DetailRow(label) {
+            InlineField(
+                text,
+                { v ->
+                    // A comma ends a tag, as on the website.
+                    if (',' in v || '、' in v) {
+                        v.split(',', '、').dropLast(1).forEach(actions::addTag)
+                        text = v.substringAfterLast(',').substringAfterLast('、')
+                    } else {
+                        text = v
+                    }
+                },
+                label,
+                when {
+                    full -> pluralStringResource(R.plurals.feature_record_tag_full, MAX_TAGS, MAX_TAGS)
+                    tags.isNotEmpty() -> stringResource(R.string.feature_record_tag_another)
+                    else -> stringResource(R.string.feature_record_tag_hint)
+                },
+                KeyboardOptions(imeAction = ImeAction.Done),
+                enabled = !full,
+                onDone = { add(text) },
+            )
         }
-        OutlinedTextField(
-            value = text,
-            onValueChange = { v ->
-                // A comma ends a tag, as on the website.
-                if (',' in v || '、' in v) {
-                    v.split(',', '、').dropLast(1).forEach(actions::addTag)
-                    text = v.substringAfterLast(',').substringAfterLast('、')
-                } else {
-                    text = v
+        val offered = if (full) emptyList() else state.tagSuggestions.filter { text.isEmpty() || it.contains(text.trim().trimStart('#'), ignoreCase = true) }.take(6)
+        if (tags.isNotEmpty() || offered.isNotEmpty()) {
+            OfferedRow {
+                for (tag in tags) {
+                    val remove = stringResource(R.string.feature_record_remove_tag, tag)
+                    Surface(onClick = { actions.removeTag(tag) }, shape = CircleShape, color = WalletTheme.colors.actionSoft, contentColor = WalletTheme.colors.action) {
+                        Row(Modifier.padding(start = 11.dp, end = 8.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("#$tag", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            LineIcon(WalletIcons.close, contentDescription = remove, size = 14.dp)
+                        }
+                    }
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !full,
-            label = { Text(stringResource(R.string.feature_record_tags)) },
-            placeholder = {
-                Text(
-                    when {
-                        full -> pluralStringResource(R.plurals.feature_record_tag_full, MAX_TAGS, MAX_TAGS)
-                        state.form.tags.isNotEmpty() -> stringResource(R.string.feature_record_tag_another)
-                        else -> stringResource(R.string.feature_record_tag_hint)
-                    },
-                )
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.small,
-            colors = recordFieldColors(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = {
-                actions.addTag(text)
-                text = ""
-            }),
-        )
-        val offered = state.tagSuggestions.filter { text.isEmpty() || it.contains(text.trim().trimStart('#'), ignoreCase = true) }.take(6)
-        if (offered.isNotEmpty() && !full) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (tag in offered) {
-                    SuggestionChip(onClick = {
-                        actions.addTag(tag)
-                        text = ""
-                    }, label = { Text("#$tag") })
-                }
+                for (tag in offered) Offered("#$tag") { add(tag) }
             }
         }
     }
@@ -778,8 +760,6 @@ private fun SaveButton(state: RecordUiState.Ready, actions: RecordActions, modif
         onClick = actions::save,
         modifier = modifier,
         enabled = !state.busy,
-        colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
-        shape = MaterialTheme.shapes.small,
         // A pad key is narrow: the word keeps to one line ("Confirm", "確定").
         contentPadding = PaddingValues(horizontal = 4.dp),
     ) {
@@ -801,7 +781,7 @@ private fun NumberPad(decimal: Boolean, state: RecordUiState.Ready, actions: Rec
     val colors = WalletTheme.colors
     val label = stringResource(R.string.feature_record_number_pad)
     val padBackground = if (colors.isDark) colors.ground else colors.sunken
-    val keyColor = if (colors.isDark) colors.sunken else colors.surface
+    val keyColor = raised()
     HorizontalDivider(color = colors.border)
     Row(
         Modifier

@@ -1,11 +1,11 @@
 package com.rudnam.wallet.feature.wallet
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,15 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -45,25 +43,39 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rudnam.wallet.core.designsystem.component.countedAmount
+import com.rudnam.wallet.core.designsystem.component.BudgetBar
+import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.EmptyState
+import com.rudnam.wallet.core.designsystem.component.FilledPanel
+import com.rudnam.wallet.core.designsystem.component.HeaderLink
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.RollingAmount
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
-import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.Upcoming
+import com.rudnam.wallet.core.model.UpcomingKind
+import com.rudnam.wallet.core.model.UpcomingStatus
+import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.ui.LocalHideAmounts
+import com.rudnam.wallet.core.ui.LocalToggleHideAmounts
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.openNotificationAccess
 import com.rudnam.wallet.core.ui.recordDays
@@ -147,33 +159,9 @@ internal fun WalletScreen(
     onTurnOnNotifications: () -> Unit = {},
     now: Instant = Instant.now(),
 ) {
-    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         // The app's scaffold already keeps clear of the navigation bar.
         contentWindowInsets = TopAppBarDefaults.windowInsets,
-        topBar = {
-            val hideAmounts = com.rudnam.wallet.core.ui.LocalHideAmounts.current
-            val toggleHide = com.rudnam.wallet.core.ui.LocalToggleHideAmounts.current
-            WalletTopBar(
-                title = { Text(stringResource(R.string.feature_wallet_title)) },
-                actions = {
-                    if (toggleHide != null) {
-                        TopBarIconButton(
-                            glyph = if (hideAmounts) WalletIcons.eyeOff else WalletIcons.eye,
-                            contentDescription = stringResource(if (hideAmounts) R.string.feature_wallet_show_amounts else R.string.feature_wallet_hide_amounts),
-                            onClick = toggleHide,
-                        )
-                    }
-                    TopBarIconButton(
-                        glyph = WalletIcons.search,
-                        contentDescription = stringResource(R.string.feature_wallet_search),
-                        onClick = { navigation.openPage("records?search=1") },
-                    )
-                },
-                scrollBehavior = scroll,
-            )
-        },
     ) { padding ->
         val ready = state as? WalletUiState.Ready
         PullToRefreshBox(
@@ -227,7 +215,7 @@ private fun Wallet(
     val colors = WalletTheme.colors
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         state.me?.takeIf { it.demo }?.let {
@@ -257,37 +245,31 @@ private fun Wallet(
             }
         }
         item(key = "balance", contentType = "balance") {
-            Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.feature_wallet_total_balance), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                Text(format.money(countedAmount(state.wallet.totalBalance)), style = MaterialTheme.typography.displayMedium.figures())
-                Spacer(Modifier.height(12.dp))
+            Column(Modifier.animateItem()) {
+                TotalBalance(state.wallet.totalBalance, format)
+                Spacer(Modifier.height(16.dp))
                 CardStack(state.accounts, format, onOpen = { navigation.openPage("account?id=${it.id}") }, onReorder = onReorder)
             }
         }
+        item(key = "month", contentType = "month") {
+            Month(state.month, format, Modifier.animateItem()) { navigation.openPage("stats") }
+        }
         state.upcoming?.let { upcoming ->
             item(key = "coming-up", contentType = "coming-up") {
-                Box(Modifier.animateItem()) { ComingUpLine(upcoming, state.wallet, format) { navigation.openPage("recurring") } }
-            }
-        }
-        item(key = "month", contentType = "month") {
-            Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionHeader(format.monthName(state.month))
-                WalletPanel(Modifier.fillMaxWidth(), onClick = { navigation.openPage("stats") }) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.feature_wallet_spent_this_month), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                            Text(format.money(countedAmount(state.spent)), style = MaterialTheme.typography.titleLarge.figures())
-                        }
-                        Text(headline(state.headline, format, state), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                    }
-                }
+                ComingUp(upcoming, state.wallet, format, Modifier.animateItem()) { navigation.openPage("recurring") }
             }
         }
         item(key = "latest", contentType = "heading") {
-            SectionHeader(stringResource(R.string.feature_wallet_latest_records), Modifier.animateItem()) {
-                TextButton(onClick = { navigation.openPage("records") }) {
-                    Text(stringResource(R.string.feature_wallet_all_records), color = colors.muted)
-                }
+            SectionHeader(stringResource(R.string.feature_wallet_latest_records), Modifier.animateItem().padding(top = SectionSpace)) {
+                HeaderLink(stringResource(R.string.feature_wallet_all_records), onClick = { navigation.openPage("records") })
+                Spacer(Modifier.size(8.dp))
+                TopBarIconButton(
+                    glyph = WalletIcons.search,
+                    contentDescription = stringResource(R.string.feature_wallet_search),
+                    onClick = { navigation.openPage("records?search=1") },
+                    // As tall as the heading, so the heading keeps its place; the button itself reaches past it.
+                    modifier = Modifier.offset(x = 10.dp).height(24.dp).wrapContentHeight(unbounded = true),
+                )
             }
         }
         if (state.latest.isEmpty()) {
@@ -300,24 +282,132 @@ private fun Wallet(
                 }
             }
         } else {
-            recordDays(state.latest, state.wallet, format, navigation::openRecord, now)
+            recordDays(state.latest, state.wallet, format, navigation::openRecord, now, totals = false)
         }
     }
 }
 
+/** What sets one part of Home off from the next, on top of the space between any two items. */
+private val SectionSpace = 12.dp
+
+/** Everything in the accounts, with the eye that hides every amount beside it. */
 @Composable
-private fun headline(h: MonthHeadline, format: MoneyFormat, state: WalletUiState.Ready): String = when (h) {
-    MonthHeadline.NothingSpent -> stringResource(R.string.feature_wallet_no_spending)
-    is MonthHeadline.PerDay -> stringResource(R.string.feature_wallet_per_day, format.money(h.amount))
-    is MonthHeadline.OverBudget -> stringResource(R.string.feature_wallet_over_budget, format.money(h.amount))
-    is MonthHeadline.SpentSoFar -> stringResource(R.string.feature_wallet_spent_so_far, format.money(h.amount), format.monthName(state.month))
+private fun TotalBalance(total: Long, format: MoneyFormat) {
+    val hideAmounts = LocalHideAmounts.current
+    val toggleHide = LocalToggleHideAmounts.current
+    val label = stringResource(R.string.feature_wallet_title)
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f).padding(top = 8.dp).semantics { paneTitle = label }) {
+            Text(stringResource(R.string.feature_wallet_total_balance), Modifier.semantics { heading() }, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+            RollingAmount(total, format::money, MaterialTheme.typography.displayMedium.figures(), name = "total")
+        }
+        if (toggleHide != null) {
+            TopBarIconButton(
+                glyph = if (hideAmounts) WalletIcons.eyeOff else WalletIcons.eye,
+                contentDescription = stringResource(if (hideAmounts) R.string.feature_wallet_show_amounts else R.string.feature_wallet_hide_amounts),
+                onClick = toggleHide,
+                modifier = Modifier.offset(x = 10.dp),
+                tint = WalletTheme.colors.muted,
+            )
+        }
+    }
 }
 
+/** This month: spent so far, against the budget for everything. Tapping it opens Insights. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Month(month: MonthSoFar, format: MoneyFormat, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val colors = WalletTheme.colors
+    WalletPanel(modifier.fillMaxWidth(), onClick = onOpen) {
+        Column(Modifier.padding(horizontal = PageMargin).padding(top = SectionSpace, bottom = 4.dp)) {
+            SectionHeader(format.monthName(month.month)) {
+                Text(pluralStringResource(R.plurals.feature_wallet_days_left, month.daysLeft, month.daysLeft), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            }
+            FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RollingAmount(month.spent, format::money, MaterialTheme.typography.headlineMedium.figures(), Modifier.alignByBaseline(), name = "month")
+                Text(
+                    month.budget?.let { stringResource(R.string.feature_wallet_spent_of, format.money(it)) } ?: stringResource(R.string.feature_wallet_spent),
+                    Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted,
+                )
+            }
+            month.budget?.let { budget ->
+                BudgetBar(
+                    used = if (budget > 0) month.used.toFloat() / budget else 1f,
+                    over = month.over > 0,
+                    Modifier.padding(top = 8.dp, bottom = 6.dp),
+                    today = month.gone,
+                    name = "budget-everything",
+                )
+                Text(
+                    if (month.over > 0) stringResource(R.string.feature_wallet_over_budget, format.money(month.over))
+                    else stringResource(R.string.feature_wallet_per_day, format.money(month.perDay)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (month.over > 0) colors.danger else colors.muted,
+                )
+            }
+        }
+    }
+}
+
+/** The next two payments, and a warning when an account won't cover them. The whole list is on Upcoming. */
+@Composable
+private fun ComingUp(upcoming: Upcoming, wallet: Wallet, format: MoneyFormat, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+    val colors = WalletTheme.colors
+    val next = upcoming.items.filter { it.status != UpcomingStatus.Paid }.take(2)
+    Column(modifier.padding(top = SectionSpace)) {
+        SectionHeader(stringResource(R.string.feature_wallet_coming_up_title)) {
+            HeaderLink(stringResource(if (next.isEmpty()) R.string.feature_wallet_add_payment else R.string.feature_wallet_all), onClick = onOpen)
+        }
+        if (upcoming.soon.short) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(top = 8.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LineIcon(WalletIcons.warning, contentDescription = null, tint = colors.attention, size = 20.dp)
+                Text(
+                    stringResource(
+                        R.string.feature_wallet_upcoming_short,
+                        wallet.account(upcoming.soon.shortAccountId)?.name ?: stringResource(R.string.feature_wallet_an_account),
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.attention,
+                )
+            }
+        }
+        if (next.isNotEmpty()) {
+            WalletPanel(Modifier.fillMaxWidth(), onClick = onOpen) {
+                next.forEachIndexed { i, item ->
+                    if (i > 0) RowDivider()
+                    Row(Modifier.padding(horizontal = PageMargin, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            format.date(item.dueDate, "MMMd"),
+                            Modifier.widthIn(min = 64.dp).alignByBaseline(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (item.status == UpcomingStatus.Late) colors.danger else colors.muted,
+                        )
+                        Text(item.name, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val income = item.kind == UpcomingKind.Income
+                        Text(
+                            format.money(item.amount, signed = income),
+                            Modifier.alignByBaseline(),
+                            style = MaterialTheme.typography.titleSmall.figures(),
+                            color = if (income) colors.positive else colors.text,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** A newer build: Play's store listing has what's new, so the card only says which version. */
 @Composable
 private fun UpdateCard(versionName: String, onInstall: () -> Unit, onLater: () -> Unit) {
-    WalletPanel(Modifier.fillMaxWidth()) {
+    FilledPanel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             LineIcon(WalletIcons.download, contentDescription = null, size = 20.dp, tint = WalletTheme.colors.muted)
             Text(
@@ -334,7 +424,7 @@ private fun UpdateCard(versionName: String, onInstall: () -> Unit, onLater: () -
 /** Notification access went off (a reinstall, say): payments aren't being recorded until it's back on. */
 @Composable
 private fun NotificationAccessCard(onTurnOn: () -> Unit) {
-    WalletPanel(Modifier.fillMaxWidth()) {
+    FilledPanel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             LineIcon(WalletIcons.warning, contentDescription = null, tint = WalletTheme.colors.danger, size = 20.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -349,8 +439,8 @@ private fun NotificationAccessCard(onTurnOn: () -> Unit) {
 /** In a demo: what this is, and the way to an account of one's own. */
 @Composable
 private fun DemoCard(onCreateAccount: () -> Unit) {
-    WalletPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.background(WalletTheme.colors.sunken).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FilledPanel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LineIcon(WalletIcons.spark, contentDescription = null, size = 20.dp)
                 Text(stringResource(R.string.feature_wallet_demo), style = MaterialTheme.typography.titleSmall)
@@ -358,7 +448,6 @@ private fun DemoCard(onCreateAccount: () -> Unit) {
             Text(stringResource(R.string.feature_wallet_demo_detail), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
             Button(
                 onClick = onCreateAccount,
-                colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
             ) { Text(stringResource(R.string.feature_wallet_demo_create)) }
         }
     }
@@ -367,7 +456,7 @@ private fun DemoCard(onCreateAccount: () -> Unit) {
 /** A reminder to open the link we emailed, with a way to send it again. */
 @Composable
 private fun ConfirmEmailCard(email: String, state: Confirmation, onResend: () -> Unit) {
-    WalletPanel(Modifier.fillMaxWidth()) {
+    FilledPanel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             LineIcon(WalletIcons.mail, contentDescription = null, tint = WalletTheme.colors.muted, size = 20.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -454,7 +543,7 @@ private fun WalletScreenPreview() {
         WalletScreen(
             state = WalletUiState.Unavailable,
             navigation = object : WalletNavigation {
-        override fun createAccount() {}
+                override fun createAccount() {}
                 override fun openPage(path: String) {}
                 override fun openRecord(record: Transaction) {}
                 override fun addRecord() {}
@@ -463,50 +552,5 @@ private fun WalletScreenPreview() {
             onDismissSetup = {},
             onUpdateLater = {},
         )
-    }
-}
-
-/**
- * Always one line, the way to Upcoming: a warning when an account won't cover
- * what's coming, what goes out in the next two weeks, or else what's next.
- */
-@Composable
-private fun ComingUpLine(upcoming: com.rudnam.wallet.core.model.Upcoming, wallet: com.rudnam.wallet.core.model.Wallet, format: MoneyFormat, onOpen: () -> Unit) {
-    val colors = WalletTheme.colors
-    val soon = upcoming.soon
-    val next = upcoming.items.firstOrNull { it.status != com.rudnam.wallet.core.model.UpcomingStatus.Paid }
-    // What's due soon: "Coming up" and how many by when, the total on the right.
-    val due = !soon.short && soon.count > 0
-    val text = when {
-        soon.short -> stringResource(
-            R.string.feature_wallet_upcoming_short,
-            wallet.account(soon.shortAccountId)?.name ?: stringResource(R.string.feature_wallet_an_account),
-        )
-        due -> stringResource(R.string.feature_wallet_coming_up_title)
-        next != null -> stringResource(R.string.feature_wallet_upcoming_next, next.name, format.date(next.dueDate, "MMMd"))
-        else -> stringResource(R.string.feature_wallet_upcoming_payments)
-    }
-    val tint = if (soon.short) colors.danger else colors.muted
-    WalletPanel(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LineIcon(if (soon.short) WalletIcons.warning else WalletIcons.repeat, contentDescription = null, tint = tint, size = 18.dp)
-            Column(Modifier.weight(1f)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium, color = if (soon.short) colors.danger else colors.text)
-                if (due) {
-                    Text(
-                        pluralStringResource(R.plurals.feature_wallet_coming_up, soon.count, soon.count, soon.until?.let { format.date(it, "MMMd") }.orEmpty()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.muted,
-                        maxLines = 1,
-                    )
-                }
-            }
-            if (due) Text(format.money(soon.total), style = MaterialTheme.typography.titleMedium.figures(), maxLines = 1)
-            LineIcon(WalletIcons.chevron, contentDescription = null, tint = colors.muted, size = 16.dp)
-        }
     }
 }

@@ -7,6 +7,7 @@ import { Splash } from './components/Splash';
 import { t } from './i18n';
 import { wearingMainColours } from './categories';
 import { formatMoney } from './money';
+import { forgetSeen } from './motion';
 import { balanceChange, outbox, useUnsent } from './outbox';
 
 const hideAmountsKey = 'wallet:hide-amounts';
@@ -26,7 +27,10 @@ const Ctx = createContext<WalletState | null>(null);
 
 export function WalletProvider({ me, children }: { me: Me; children: ReactNode }) {
   // What the app saw last time, while the fresh answer is on its way.
-  const [overview, setOverview] = useState<Overview | null>(() => api.seen.overview() ?? null);
+  const [overview, setOverview] = useState<Overview | null>(() => {
+    forgetSeen(); // amounts on screen were another account's
+    return api.seen.overview() ?? null;
+  });
   const [hideAmounts, setHideAmounts] = useState(() => localStorage.getItem(hideAmountsKey) === '1');
   const [error, setError] = useState('');
 

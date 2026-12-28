@@ -38,15 +38,14 @@ const swatches = ['#c8463d', '#d97757', '#b08a3e', '#4f8a4c', '#2a8a8a', '#3b6ea
 
 /**
  * The menu, in groups. An `app` section is listed only in the Android app,
- * though its page still opens on the web; a `page` row opens another page.
+ * though its page still opens on the web.
  */
-const sections: { id: string; label: Key; title: Key; glyph: string; group: Key; app?: boolean; page?: string; hidden?: boolean }[] = [
+const sections: { id: string; label: Key; title: Key; glyph: string; group: Key; app?: boolean; hidden?: boolean }[] = [
   { id: 'accounts', label: 'Accounts', title: 'Accounts', glyph: 'bank', group: 'Money' },
   { id: 'categories', label: 'Categories', title: 'Categories', glyph: 'other', group: 'Money' },
-  { id: 'budgets', label: 'Budgets', title: 'Budgets', glyph: 'budgets', group: 'Money', page: 'budgets' },
   { id: 'rules', label: 'Shops and cards', title: 'Shops and cards', glyph: 'shopping', group: 'Money' },
   { id: 'notifications', label: 'Payment notifications', title: 'Payment notifications', glyph: 'card', group: 'Recording payments' },
-  { id: 'import', label: 'Import', title: 'Import records', glyph: 'school', group: 'Recording payments' },
+  { id: 'import', label: 'Import', title: 'Import records', glyph: 'download', group: 'Recording payments' },
   { id: 'appearance', label: 'Appearance', title: 'Appearance', glyph: 'appearance', group: 'App' },
   { id: 'language', label: 'Language', title: 'Language', glyph: 'globe', group: 'App' },
   // Currency: only until the first record (Wallet's checklist links here); not in the list.
@@ -79,7 +78,7 @@ export function SettingsPage({
       <section className="stack loose">
         <header className="stack tight">
           <a className="back" href={href('settings')}>
-            <Icon d="M15 5l-7 7 7 7" className="inline-icon" /> {t('Settings')}
+            <Icon d={icons.back} /> {t('Settings')}
           </a>
           <h1>{t(open.title)}</h1>
         </header>
@@ -103,72 +102,57 @@ export function SettingsPage({
     notifications: w.settings.auto_confirm ? t('Auto-confirm on') : '',
     rules: '',
     claude: '',
-    accounts: tn(active, '{n} account', '{n} accounts'),
-    categories: tn(w.categories.length, '{n} category', '{n} categories'),
+    accounts: String(active),
+    categories: String(w.categories.length),
     general: w.settings.currency,
-    import: 'PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers',
+    import: '',
     widgets: 'Android',
     language: languages.find((l) => l.code === language())!.name,
     appearance: t(appearanceNames[appearance]),
   };
   return (
-    <section className="stack loose">
-      <h1>{t('Settings')}</h1>
-      <nav className="stack settings-groups" aria-label={t('Settings sections')}>
+    <section className="stack loose settings-menu">
+      <header className="page-head">
+        <h1>{t('Settings')}</h1>
+      </header>
+      <nav className="settings-groups" aria-label={t('Settings sections')}>
         {groups.map((g) => (
-          <section key={g} className="stack tight" aria-label={t(g)}>
-            <h2 className="section-label">{t(g)}</h2>
-            <ul className="list flush card flush">
+          <section key={g} aria-label={t(g)}>
+            <h2>{t(g)}</h2>
+            <ul className="menu">
               {sections
                 .filter((s) => s.group === g && !s.hidden && !s.app)
                 .map((s) => (
                   <li key={s.id}>
-                    <a className="menu-row" href={s.page ? href(s.page) : href('settings', { section: s.id })}>
+                    <a className="menu-row" href={href('settings', { section: s.id })}>
                       <span className="menu-icon" aria-hidden="true">
                         <Icon d={s.glyph in icons ? icons[s.glyph as keyof typeof icons] : glyphs[s.glyph].d} className="glyph" />
                       </span>
                       <span className="grow">{t(s.label)}</span>
                       <span className="muted small">{summary[s.id]}</span>
-                      <Icon d="M9 5l7 7-7 7" className="inline-icon chev-icon" />
+                      <Icon d={icons.chevron} className="inline-icon chev-icon" />
                     </a>
                   </li>
                 ))}
             </ul>
           </section>
         ))}
-      </nav>
-      {me.demo ? (
-        // Ending a demo deletes it.
-        <div className="card me">
-          <span className="grow">
-            <span className="muted small block">{t('Demo')}</span>
-            {t('Sample data, deleted within a day')}
-          </span>
-          <button type="button" className="secondary" onClick={onSignOut}>
-            {t('End demo')}
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="card me">
-            <span className="avatar" aria-hidden="true">
-              {me.email[0]}
-            </span>
-            <span className="grow">
-              <span className="muted small block">{t('Signed in as')}</span>
-              {me.email}
-            </span>
-            <button type="button" className="secondary" onClick={onSignOut}>
-              {t('Sign out')}
+        <section aria-label={t('Your account')}>
+          <h2>{t('Your account')}</h2>
+          <div className="row me">
+            <span className="grow ellipsis">{me.demo ? t('Sample data, deleted within a day') : me.email}</span>
+            {/* Ending a demo deletes it. */}
+            <button type="button" className="link" onClick={onSignOut}>
+              {me.demo ? t('End demo') : t('Sign out')}
             </button>
           </div>
-          <div className="row end">
+          {!me.demo && (
             <button type="button" className="link danger" onClick={() => setDeleting(true)}>
               {t('Delete account')}
             </button>
-          </div>
-        </>
-      )}
+          )}
+        </section>
+      </nav>
       {deleting && <DeleteAccount me={me} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
     </section>
   );
@@ -577,18 +561,16 @@ function Categories() {
                     <div className="category-row">
                       {subs.length > 0 ? (
                         <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : m.id)}>
-                          <CategoryIcon icon={m.icon} name={m.name} color={m.color} size="small" />
+                          <CategoryIcon icon={m.icon} name={m.name} color={m.color} />
                           <span className="picker-main">
                             <span>{m.name}</span>
                             <span className="muted small">{subs.map((c) => c.name).join(' · ')}</span>
                           </span>
-                          <span className={isOpen ? 'picker-caret open' : 'picker-caret'} aria-hidden="true">
-                            ▾
-                          </span>
+                          <Icon d={icons.expand} className={isOpen ? 'picker-caret open' : 'picker-caret'} />
                         </button>
                       ) : (
                         <button type="button" aria-label={t('Edit category {name}', { name: m.name })} onClick={() => setEditing(m)}>
-                          <CategoryIcon icon={m.icon} name={m.name} color={m.color} size="small" /> {m.name}
+                          <CategoryIcon icon={m.icon} name={m.name} color={m.color} /> {m.name}
                         </button>
                       )}
                       {subs.length > 0 && (

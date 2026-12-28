@@ -15,11 +15,9 @@
     <string name="feature_settings_currency">通貨</string>
     <string name="feature_settings_widgets">ホーム画面ウィジェット</string>
     <string name="feature_settings_claude">AIアシスタント</string>
-    <string name="feature_settings_auto_confirm_on">自動確定オン</string>
-    <string name="feature_settings_demo">デモ</string>
     <string name="feature_settings_demo_detail">サンプルデータ（1日以内に削除）</string>
     <string name="feature_settings_end_demo">デモを終了</string>
-    <string name="feature_settings_signed_in_as">ログイン中</string>
+    <string name="feature_settings_your_account">アカウント</string>
     <string name="feature_settings_sign_out">ログアウト</string>
     <string name="feature_settings_delete_account">アカウントを削除</string>
     <string name="feature_settings_privacy_policy">プライバシーポリシー</string>
@@ -181,12 +179,6 @@
     <string name="feature_settings_name_cash">現金</string>
     <string name="feature_settings_name_savings">貯金</string>
     <string name="feature_settings_name_emergency">生活防衛資金</string>
-    <plurals name="feature_settings_account_count">
-        <item quantity="other">%d口座</item>
-    </plurals>
-    <plurals name="feature_settings_category_count">
-        <item quantity="other">%dカテゴリ</item>
-    </plurals>
     <string name="feature_settings_rules_intro">一度確定すると、次からはお店のカテゴリとカードの口座が自動で入ります。同じお店の別の店舗も同じカテゴリになります。</string>
     <string name="feature_settings_shops">お店</string>
     <string name="feature_settings_no_shops">まだお店はありません。明細で確定したお店がここに追加されます。</string>

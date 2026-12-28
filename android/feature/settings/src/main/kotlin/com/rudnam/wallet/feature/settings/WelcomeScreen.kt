@@ -26,8 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
@@ -70,8 +69,8 @@ import com.rudnam.wallet.core.ui.AccountCard
 import com.rudnam.wallet.core.ui.Currencies
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.kindName
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 @Composable
@@ -126,7 +125,6 @@ internal fun WelcomeScreen(
                     onClick = { current?.let(onContinue) },
                     enabled = current != null && !confirming,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                 ) {
                     if (confirming) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = WalletTheme.colors.onAction)
@@ -236,8 +234,8 @@ private fun CardsIn(code: String, locale: Locale) {
         val bank = Account(0, stringResource(kindName(AccountKind.Bank)), AccountKind.Bank, 0, 182_400 * major, "#3b82c4", false)
         val cash = Account(1, stringResource(kindName(AccountKind.Cash)), AccountKind.Cash, 0, 12_850 * major, "#2f5d50", false)
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            AccountCard(bank, format, Modifier.scale(0.92f), front = false)
-            AccountCard(cash, format, Modifier.padding(top = 44.dp))
+            AccountCard(bank, format, Modifier.scale(0.92f), open = false)
+            AccountCard(cash, format, Modifier.padding(top = 44.dp), open = false)
         }
     }
 }

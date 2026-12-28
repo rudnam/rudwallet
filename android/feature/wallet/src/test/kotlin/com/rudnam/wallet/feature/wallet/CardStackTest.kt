@@ -45,7 +45,7 @@ class CardStackTest {
         mufg.performTouchInput { down(Offset(centerX, 40f)) }
         compose.mainClock.advanceTimeBy(1_000)
         mufg.performTouchInput {
-            repeat(12) { moveBy(Offset(0f, 30f)) }
+            repeat(10) { moveBy(Offset(0f, 30f)) }
             up()
         }
         compose.waitForIdle()

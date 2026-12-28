@@ -8,7 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.rudnam.wallet.feature.insights.navigation.BudgetsRoute
+import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
 import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 import kotlinx.coroutines.channels.Channel
@@ -38,7 +38,7 @@ class FollowSessionTest {
         NavHost(state.navController, startDestination = WalletRoute) {
             composable<WalletRoute> {}
             composable<SignInRoute> {}
-            composable<BudgetsRoute> {}
+            composable<InsightsRoute> {}
         }
     }
 
@@ -64,7 +64,7 @@ class FollowSessionTest {
             signedIn = true
         }
         compose.runOnIdle {
-            assertTrue(showing<BudgetsRoute>())
+            assertTrue(showing<InsightsRoute>())
             assertTrue(state.navController.popBackStack())
             assertTrue(showing<WalletRoute>())
             assertFalse(state.navController.popBackStack())
@@ -76,6 +76,6 @@ class FollowSessionTest {
         signedIn = true
         links.trySend("budgets")
         open()
-        compose.runOnIdle { assertTrue(showing<BudgetsRoute>()) }
+        compose.runOnIdle { assertTrue(showing<InsightsRoute>()) }
     }
 }

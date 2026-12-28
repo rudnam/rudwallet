@@ -67,6 +67,8 @@ export interface Transaction {
   /** What paid, as the email or notification named it (e.g. a card). */
   source_label: string;
   duplicate_of_id: number | null;
+  /** For a record to review without a category: one to offer, from similar shops or a well-known one. */
+  suggested_category_id?: number;
   created_at: string;
   /** The user's own labels, in the order they were added. */
   tags: string[];

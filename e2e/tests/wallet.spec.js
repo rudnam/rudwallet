@@ -3,7 +3,7 @@ const { test, expect, signUp } = require('./fixtures');
 test('add, edit and delete a record', async ({ page }) => {
   await signUp(page);
   await expect(page.getByText('Total balance')).toBeVisible();
-  await expect(page.getByText('No spending recorded this month yet.')).toBeVisible();
+  await expect(page.getByText('Nothing recorded this month yet.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add record' }).click();
   const dialog = page.getByRole('dialog', { name: 'New record' });
@@ -113,8 +113,7 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
 
   // A food budget of ¥1,000, then a ¥1,200 lunch.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Insights' }).click();
-  await page.getByRole('link', { name: 'Set a budget' }).click();
-  await page.getByRole('button', { name: 'New budget' }).click();
+  await page.getByRole('button', { name: 'Set a budget' }).click();
   const b = page.getByRole('dialog', { name: 'New budget' });
   await b.getByLabel('Category').click();
   const bPicker = page.getByRole('dialog', { name: 'Category' });
@@ -132,7 +131,7 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
   await picker.getByRole('button', { name: /^Food & Drinks/ }).click();
   await picker.getByRole('button', { name: 'Food & Drinks (general)' }).click();
   await lunch.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('list', { name: 'Budgets' })).toContainText('Over by ¥200');
+  await expect(page.getByRole('list', { name: 'Budgets' })).toContainText('¥200 over');
 });
 
 test('Stats says where the month is heading, and what budgets leave per day', async ({ page }) => {
@@ -161,20 +160,28 @@ test('Stats says where the month is heading, and what budgets leave per day', as
   const len = new Date(y, m + 1, 0).getDate();
   const left = len - 9;
   await page.goto('/app/#/stats');
-  const card = page.locator('[aria-label^="Rest of "]');
-  await expect(card).toContainText(`Heading for about ${yen(5400 * len)}`);
-  await expect(card).toContainText(`To stay within budget, ${left} days left`);
-  const perDay = card.getByRole('list', { name: 'Per day to stay within budget' });
-  const eating = perDay.getByRole('listitem').filter({ hasText: 'Eating out' });
-  // The most a day that keeps within ¥10,000, against ¥400 a day so far.
-  await expect(eating).toContainText(`Up to ${yen(Math.floor(6000 / left))} a day`);
-  await expect(eating).toContainText('Now ¥400 a day');
-  await expect(perDay.getByRole('listitem').filter({ hasText: 'Everything' })).toContainText('Over by ¥4,000');
+  await expect(page.locator('.heading-for')).toContainText(`is heading for about${yen(5400 * len)}`);
+  const budgets = page.getByRole('list', { name: 'Budgets' });
+  const eating = budgets.getByRole('listitem').filter({ hasText: 'Eating out' });
+  // What's left, and the most a day that keeps within it.
+  await expect(eating).toContainText('¥6,000 left');
+  await expect(eating).toContainText(`${yen(Math.floor(6000 / left))} a day`);
+  await expect(budgets.getByRole('listitem').filter({ hasText: 'Everything' })).toContainText('¥4,000 over');
+  // A budget opens its records; Edit turns the taps into changes.
+  await eating.getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await expect(page.locator('.figs')).toContainText('¥4,000');
+  await page.goto('/app/#/stats');
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit budget Eating out' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit budget' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
-  // The overview stays as it was.
+  // Home says how the month stands against the budget for everything.
   await page.goto('/app/#/');
-  await expect(page.locator('.balance')).toContainText('Total balance');
-  await expect(page.locator('.balance')).not.toContainText('pace');
+  await expect(page.locator('.month-now')).toContainText('¥54,000');
+  await expect(page.locator('.month-now')).toContainText('spent of ¥50,000');
+  await expect(page.locator('.month-now')).toContainText('¥4,000 over budget this month');
 });
 
 test('deleting an account says what goes with it, and offers to archive it', async ({ page }) => {
@@ -920,7 +927,7 @@ test('searching records looks through every month', async ({ page }) => {
   await expect(page.getByText('Results from every month')).toBeVisible();
   await expect(page.getByRole('button', { name: /Blue Bottle/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: /Lawson/ })).toHaveCount(0);
-  await expect(page.locator('.summary')).toContainText('¥1,370');
+  await expect(page.locator('.figs')).toContainText('Spent¥1,370');
   await page.screenshot({ path: test.info().outputPath('records-search.png'), fullPage: true });
 
   await page.getByRole('button', { name: /^Back to / }).click();
@@ -1109,13 +1116,14 @@ test('appearance follows the phone, or stays light or dark as chosen', async ({ 
 
 test('moving between pages slides the new page in quickly, and a card grows into its account and back', async ({ page }) => {
   await signUp(page);
-  // Each move marks how it moved (router.ts), and is over in a quarter of a second at most.
+  // Each move marks how it moved (router.ts), and is over quickly: a page in a
+  // quarter of a second, a card in a third. (Bars and figures settle after that.)
   const moved = async (go, how) => {
     await page.evaluate(() => delete document.documentElement.dataset.nav);
     await go();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.nav ?? null)).toBe(how);
-    const longest = await page.evaluate(() => Math.max(0, ...document.getAnimations().map((a) => Number(a.effect.getComputedTiming().endTime))));
-    expect(longest).toBeLessThanOrEqual(260);
+    const longest = await page.evaluate(() => Math.max(0, ...document.getAnimations().filter((a) => a.effect.target?.matches('.page, .page-content, .wallet-card') && !(a instanceof CSSTransition)).map((a) => Number(a.effect.getComputedTiming().endTime))));
+    expect(longest).toBeLessThanOrEqual(how.startsWith('card') ? 340 : 260);
   };
   const nav = page.getByRole('navigation', { name: 'Main' });
   await moved(() => nav.getByRole('link', { name: 'Activity' }).click(), 'next');
@@ -1208,7 +1216,7 @@ test('Activity month stepper and header icons stay aligned across months', async
   const searchBtn = page.getByRole('button', { name: 'Search' });
   await expect(nextBtn).toBeVisible();
   await expect(page.getByRole('button', { name: 'Select' })).toBeVisible();
-  await page.locator('main.page').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.locator('main.page').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 
   const x0 = (await nextBtn.boundingBox()).x;
   const sx0 = (await searchBtn.boundingBox()).x;

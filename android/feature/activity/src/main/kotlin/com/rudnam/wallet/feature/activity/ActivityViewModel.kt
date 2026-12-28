@@ -21,6 +21,9 @@ import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.asInput
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.YearMonth
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,9 +37,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.YearMonth
-import javax.inject.Inject
 
 /** A record waiting for a check, as "to check" shows it. */
 data class ReviewItem(
@@ -48,7 +48,12 @@ data class ReviewItem(
     val remember: Boolean,
     /** The record a possible duplicate matches, once it's found. */
     val match: Transaction?,
+    /** The server's suggestion for a shop nothing was learned for, if the wallet still has it. */
+    val suggestedId: Long? = null,
 ) {
+    /** What one tap files it under: what was picked or learned, else what's suggested. */
+    val offeredId: Long? get() = categoryId ?: suggestedId
+
     /** Confirmable as it is: an amount, a category, and not a possible duplicate. */
     val ready: Boolean get() = record.amount > 0 && record.duplicateOfId == null && record.kind != TransactionKind.Transfer && categoryId != null
 }
@@ -81,7 +86,8 @@ sealed interface ActivityUiState {
 
 /** What the snackbar says after something here, with what Undo does if it can. */
 sealed interface ActivityMessage {
-    data class ConfirmedOne(val payee: String) : ActivityMessage
+    /** [category]: what it's filed under, by name; [record] as it was, for Undo. */
+    data class ConfirmedOne(val record: Transaction, val category: String?) : ActivityMessage
     data class Confirmed(val count: Int) : ActivityMessage
     data class DeletedOne(val payee: String, val id: Long) : ActivityMessage
     data class DiscardedOne(val payee: String, val id: Long) : ActivityMessage
@@ -103,7 +109,8 @@ interface ActivityActions {
     fun clearSearch()
     fun pickCategory(record: Long, category: Long?)
     fun setRemember(record: Long, on: Boolean)
-    fun confirm(item: ReviewItem)
+    /** Files a payment under [category] and confirms it. */
+    fun confirm(item: ReviewItem, category: Long? = item.offeredId)
     fun confirmAll()
     fun discard(item: ReviewItem)
     fun deleteDuplicate(item: ReviewItem)
@@ -154,7 +161,7 @@ class ActivityViewModel @Inject constructor(
             }
         }
 
-    private val review: Flow<List<ReviewItem>> = combine(activity.toReview, picked, remember, matches) { list, p, r, m ->
+    private val review: Flow<List<ReviewItem>> = combine(activity.toReview, picked, remember, matches, wallet.wallet) { list, p, r, m, w ->
         list.map { t ->
             val chosen = if (t.id in p) p[t.id] else t.categoryId
             ReviewItem(
@@ -163,6 +170,7 @@ class ActivityViewModel @Inject constructor(
                 overriding = t.payee.isNotEmpty() && t.categoryId != null && chosen != null && chosen != t.categoryId,
                 remember = r[t.id] ?: false,
                 match = t.duplicateOfId?.let(m::get),
+                suggestedId = t.suggestedCategoryId?.takeIf { w?.category(it) != null },
             )
         }
     }
@@ -261,18 +269,19 @@ class ActivityViewModel @Inject constructor(
 
     override fun setRemember(record: Long, on: Boolean) = remember.update { it + (record to on) }
 
-    /** Confirms one record to review, with the category picked here. */
-    override fun confirm(item: ReviewItem) {
+    /** Files one record to review; Undo puts it back to check. */
+    override fun confirm(item: ReviewItem, category: Long?) {
         val t = item.record
         viewModelScope.launch {
             busy.value = true
             val input = t.asInput(remember = if (item.overriding) item.remember else null).copy(
-                categoryId = item.categoryId,
+                categoryId = category,
                 status = TransactionStatus.Confirmed,
             )
             when (val result = records.update(t.id, input)) {
                 is SaveResult.Saved, SaveResult.Done -> {
-                    post(ActivityMessage.ConfirmedOne(t.payee))
+                    picked.update { it - t.id }
+                    post(ActivityMessage.ConfirmedOne(t, (uiState.value as? ActivityUiState.Ready)?.wallet?.category(category)?.name))
                     afterChange()
                 }
                 else -> fail(result)
@@ -371,6 +380,19 @@ class ActivityViewModel @Inject constructor(
                     afterChange()
                 }
                 else -> failBulk(outcome)
+            }
+        }
+    }
+
+    /** Undo for a payment filed: it waits for a check again, and what filing it taught about its shop goes too. */
+    fun unconfirm(record: Transaction) {
+        viewModelScope.launch {
+            when (val result = records.update(record.id, record.asInput().copy(status = TransactionStatus.Review))) {
+                is SaveResult.Saved, SaveResult.Done -> {
+                    if (record.payee.isNotEmpty() && record.categoryId == null) activity.forgetShop(record.payee)
+                    afterChange()
+                }
+                else -> fail(result)
             }
         }
     }

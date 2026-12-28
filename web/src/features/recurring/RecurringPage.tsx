@@ -157,10 +157,13 @@ export function RecurringPage() {
                         >
                           <strong className="block ellipsis">{s.name}</strong>
                           <span className="muted small">
-                            {t(kindLabel(s.kind))} · {t(every[s.months])} · {tn(s.payments.length, '{n} payment', '{n} payments')}
+                            {t(kindLabel(s.kind))} · {t(every[s.months])}
                           </span>
                         </button>
-                        <strong className="recurring-figures">{w.money(s.amount)}</strong>
+                        <span className="recurring-figures">
+                          <strong className="block">{w.money(s.amount)}</strong>
+                          <span className="muted small">{tn(s.payments.length, '{n} payment', '{n} payments')}</span>
+                        </span>
                       </div>
                       <div className="recurring-actions">
                         <button type="button" className="link quiet" onClick={() => act(() => api.dismissRecurring(s.key))}>

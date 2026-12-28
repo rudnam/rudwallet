@@ -26,14 +26,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -46,52 +46,52 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import com.rudnam.wallet.core.designsystem.icon.WalletIcons
-import com.rudnam.wallet.core.designsystem.theme.WalletMotion
-import com.rudnam.wallet.core.ui.LocalPageIsOnTop
-import com.rudnam.wallet.core.ui.LocalPageIsOpen
-import com.rudnam.wallet.core.ui.LocalSharedTransitionScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import com.rudnam.wallet.R
-import com.rudnam.wallet.core.designsystem.icon.LineIcon
-import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.data.repository.RecordEvent
 import com.rudnam.wallet.core.data.repository.SaveResult
+import com.rudnam.wallet.core.data.repository.SignOutReason
+import com.rudnam.wallet.core.designsystem.component.LocalSeenValues
+import com.rudnam.wallet.core.designsystem.component.SeenValues
+import com.rudnam.wallet.core.designsystem.icon.LineIcon
+import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
+import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.WalletSettings
+import com.rudnam.wallet.core.ui.LocalPageIsOnTop
+import com.rudnam.wallet.core.ui.LocalPageIsOpen
+import com.rudnam.wallet.core.ui.LocalSharedTransitionScope
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.ServerText
 import com.rudnam.wallet.feature.account.AccountNavigation
 import com.rudnam.wallet.feature.account.navigation.accountScreen
 import com.rudnam.wallet.feature.activity.ActivityNavigation
-import com.rudnam.wallet.feature.activity.navigation.DuplicatesRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
+import com.rudnam.wallet.feature.activity.navigation.DuplicatesRoute
 import com.rudnam.wallet.feature.activity.navigation.activityScreen
-import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.feature.imports.ImportsNavigation
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportReviewRoute
 import com.rudnam.wallet.feature.imports.navigation.importsScreens
 import com.rudnam.wallet.feature.insights.InsightsNavigation
-import com.rudnam.wallet.feature.signin.navigation.signInScreen
-import com.rudnam.wallet.feature.insights.navigation.BudgetsRoute
-import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
 import com.rudnam.wallet.feature.insights.navigation.insightsScreen
-import com.rudnam.wallet.feature.settings.SettingsNavigation
-import com.rudnam.wallet.feature.settings.navigation.settingsScreen
-import com.rudnam.wallet.core.data.repository.SignOutReason
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import com.rudnam.wallet.feature.record.navigation.recordSheet
+import com.rudnam.wallet.feature.settings.SettingsNavigation
+import com.rudnam.wallet.feature.settings.navigation.settingsScreen
+import com.rudnam.wallet.feature.signin.navigation.signInScreen
 import com.rudnam.wallet.feature.wallet.WalletNavigation
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 import com.rudnam.wallet.feature.wallet.navigation.walletScreen
@@ -103,10 +103,9 @@ import com.rudnam.wallet.navigation.popExit
 import com.rudnam.wallet.navigation.predictivePopExit
 import com.rudnam.wallet.navigation.rememberPageIsOnTop
 import com.rudnam.wallet.navigation.rememberPageIsOpen
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import java.time.YearMonth
-import com.rudnam.wallet.core.ui.ServerText
 
 /** The app: the four tabs along the bottom, and the pages above them, each a destination of the NavHost. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -124,6 +123,8 @@ fun RudWalletApp(
     onPlayUpdate: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
+    // Kept for as long as someone is signed in, so an amount that changed rolls from what they last saw.
+    val seen = remember(signedIn) { SeenValues() }
     RecordMessages(recordEvents, settings, snackbar, onUndo)
     val tab = appState.currentTab
 
@@ -147,6 +148,7 @@ fun RudWalletApp(
             // Which pages are open and which is on top, so a page being closed, and Wallet's
             // cards as one goes back into the stack, can tell (core/ui's SharedElements.kt).
             CompositionLocalProvider(
+                LocalSeenValues provides seen,
                 LocalSharedTransitionScope provides this,
                 LocalPageIsOpen provides rememberPageIsOpen(appState.navController),
                 LocalPageIsOnTop provides rememberPageIsOnTop(appState.navController),
@@ -201,9 +203,7 @@ fun RudWalletApp(
                     signInScreen()
                     insightsScreen(
                         navigation = object : InsightsNavigation {
-                            override fun openBudgets() = appState.navController.navigate(BudgetsRoute)
-                            override fun openRecurring() = appState.navController.navigate(RecurringRoute)
-                            override fun openRecords(month: YearMonth, categoryId: Long, accountId: Long?) =
+                            override fun openRecords(month: YearMonth, categoryId: Long?, accountId: Long?) =
                                 appState.navController.navigate(ActivityRoute(month = month.toString(), account = accountId, category = categoryId))
                             override fun back() {
                                 appState.navController.popBackStack()
@@ -288,9 +288,9 @@ private fun TabBar(
 ) {
     val colors = WalletTheme.colors
     val tabs = TopLevelDestination.entries
-    Surface(color = colors.surface) {
+    Surface(color = colors.ground) {
         Column {
-            HorizontalDivider(thickness = 0.5.dp, color = colors.border)
+            HorizontalDivider(thickness = 1.dp, color = colors.border)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -304,8 +304,8 @@ private fun TabBar(
                         Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                             Surface(
                                 onClick = onAddRecord,
-                                modifier = Modifier.size(width = 50.dp, height = 36.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.size(50.dp),
+                                shape = CircleShape,
                                 color = colors.action,
                                 contentColor = colors.onAction,
                             ) {
@@ -314,8 +314,8 @@ private fun TabBar(
                                         WalletIcons.plus,
                                         contentDescription = stringResource(R.string.tab_add),
                                         tint = colors.onAction,
-                                        size = 20.dp,
-                                        stroke = 2.2f,
+                                        size = 24.dp,
+                                        stroke = 2f,
                                     )
                                 }
                             }

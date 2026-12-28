@@ -29,7 +29,8 @@ test('recurring payments: suggested from the records, added, and counted in the 
   const found = page.getByRole('list', { name: 'Suggestions' });
   await expect(found.getByRole('listitem')).toHaveCount(2);
   await expect(found).toContainText('Netflix');
-  await expect(found).toContainText('Subscription · Every month · 4 payments');
+  await expect(found).toContainText('Subscription · Every month');
+  await expect(found).toContainText('4 payments');
   await expect(found).toContainText('¥1,590');
 
   // One isn't recurring after all; the other is added with a tap.
@@ -75,15 +76,11 @@ test('recurring payments: suggested from the records, added, and counted in the 
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   if (now.getDate() < last) {
     await page.goto('/app/#/stats');
-    const ahead = page.locator('.month-ahead');
-    await expect(ahead).toContainText('Heading for about ¥2,000');
-    await expect(ahead).toContainText('With ¥2,000 of bills and subscriptions still to come.');
-    await ahead.getByRole('link', { name: 'See them' }).click();
-    await expect(page.getByRole('heading', { name: 'Upcoming' })).toBeVisible();
+    await expect(page.locator('.heading-for')).toHaveText(/ is heading for about¥2,000$/);
   }
 });
 
-test('upcoming payments: a card bill, the balance after it, and the line on Wallet', async ({ page }) => {
+test('upcoming payments: a card bill, the balance after it, and the next ones on Home', async ({ page }) => {
   await signUp(page);
   const api = page.request;
   const bank = await (await api.post('/api/accounts', { data: { name: 'Bank', kind: 'bank' } })).json();
@@ -91,9 +88,9 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
   const pay = { kind: 'income', amount: 50000, account_id: bank.id, payee: 'Salary', occurred_at: new Date().toISOString() };
   expect((await api.post('/api/transactions', { data: pay })).status()).toBe(201);
 
-  // Nothing is due: Wallet still has the line, the way to Upcoming.
+  // Nothing is due: Home still has the way to add one.
   await page.goto('/app/');
-  await expect(page.locator('.coming-up')).toHaveText('Upcoming payments');
+  await expect(page.locator('.coming-up')).toHaveText('Coming upAdd a payment');
 
   // The card's bill, paid from the bank in a few days.
   const due = new Date(Date.now() + 3 * 864e5);
@@ -112,12 +109,14 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
   await expect(list).toContainText('Bank → Card');
   await expect(list).toContainText('¥20,000 left');
 
-  // Wallet shows it in one line, and warns once the bank can't cover it.
+  // Home shows when, what and how much, and warns once the bank can't cover it.
   await page.goto('/app/');
-  await expect(page.locator('.coming-up')).toContainText('Coming up');
-  await expect(page.locator('.coming-up')).toContainText('1 payment by');
-  await expect(page.locator('.coming-up')).toContainText('¥30,000');
-  await page.locator('.coming-up').click();
+  const next = page.locator('.coming-up').getByRole('listitem');
+  await expect(next).toHaveCount(1);
+  await expect(next).toContainText(due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  await expect(next).toContainText('Card');
+  await expect(next).toContainText('¥30,000');
+  await page.locator('.coming-up').getByRole('link', { name: 'Upcoming payments' }).click();
   await expect(page.getByRole('heading', { name: 'Upcoming' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit Card' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit upcoming payment' });
@@ -126,5 +125,5 @@ test('upcoming payments: a card bill, the balance after it, and the line on Wall
   await expect(list).toContainText('Bank would be short');
   await expect(list).toContainText(/.¥30,000 left/);
   await page.goto('/app/');
-  await expect(page.locator('.coming-up.short')).toContainText('Bank won’t cover what’s coming up');
+  await expect(page.locator('.coming-up .short')).toContainText('Bank won’t cover what’s coming up');
 });

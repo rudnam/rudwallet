@@ -136,13 +136,32 @@ export function RecordsPage({
   const out = confirmed.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
   const inc = confirmed.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
 
+  const figures = (
+    <p className="figs">
+      <span>
+        <span className="muted small">{t('Spent')}</span>
+        <strong>{w.money(out)}</strong>
+      </span>
+      {inc > 0 && (
+        <>
+          <span>
+            <span className="muted small">{t('Income')}</span>
+            <strong className="income">{w.money(inc)}</strong>
+          </span>
+          <span>
+            <span className="muted small">{t('Net')}</span>
+            <strong>{w.money(inc - out, true)}</strong>
+          </span>
+        </>
+      )}
+    </p>
+  );
+
   return (
-    <section className="stack">
+    <section className="stack wide">
       <header className="page-head">
-        <div>
-          <h1>{title}</h1>
-        </div>
-        <div className="row tight">
+        <h1>{title}</h1>
+        <div className="tools">
           <button
             type="button"
             className={showSearch ? 'icon-button on' : 'icon-button'}
@@ -164,7 +183,7 @@ export function RecordsPage({
           </button>
           <button
             type="button"
-            className={records && records.length > 0 ? 'secondary select-toggle' : 'secondary select-toggle invisible'}
+            className={records && records.length > 0 ? 'text-button select-toggle' : 'text-button select-toggle invisible'}
             tabIndex={records && records.length > 0 ? undefined : -1}
             aria-hidden={records && records.length > 0 ? undefined : true}
             onClick={() => records && records.length > 0 && setSelected(selected ? null : new Set())}
@@ -173,65 +192,6 @@ export function RecordsPage({
           </button>
         </div>
       </header>
-      {everyMonth ? (
-        <div className="month-bar">
-          <div className="search-scope">
-            <strong>{search ? t('Results from every month') : t('#{tag} in every month', { tag })}</strong>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setQ('');
-                set({ q: undefined, tag: undefined });
-              }}
-            >
-              {t('Back to {month}', { month: formatMonth(month) })}
-            </button>
-          </div>
-          <p className="summary inline">
-            <span>
-              <span className="muted">{t('Spent')}</span> <strong>{w.money(out)}</strong>
-            </span>
-            {inc > 0 && (
-              <>
-                <span>
-                  <span className="muted">{t('Income')}</span> <strong className="income">{w.money(inc)}</strong>
-                </span>
-                <span>
-                  <span className="muted">{t('Net')}</span> <strong>{w.money(inc - out, true)}</strong>
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-      ) : (
-        <div className="month-bar">
-          <div className="month-picker compact">
-            <button type="button" className="link" aria-label={t('Previous month')} onClick={() => set({ month: ym(addMonths(month, -1)) })}>
-              ‹
-            </button>
-            <strong key={currentYm} className={titleStepClass || undefined}>{formatMonth(month)}</strong>
-            <button type="button" className="link" aria-label={t('Next month')} onClick={() => set({ month: ym(addMonths(month, 1)) })}>
-              ›
-            </button>
-          </div>
-          <p className="summary inline">
-            <span>
-              <span className="muted">{t('Spent')}</span> <strong>{w.money(out)}</strong>
-            </span>
-            {inc > 0 && (
-              <>
-                <span>
-                  <span className="muted">{t('Income')}</span> <strong className="income">{w.money(inc)}</strong>
-                </span>
-                <span>
-                  <span className="muted">{t('Net')}</span> <strong>{w.money(inc - out, true)}</strong>
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-      )}
       {(showSearch || search) && (
         <form
           className="search-bar panel-reveal"
@@ -298,49 +258,110 @@ export function RecordsPage({
           )}
         </div>
       )}
-      <div key={shownMeta.key} className={['stack', stepClass, loading && shown !== null ? 'loading-stale' : ''].filter(Boolean).join(' ')}>
-        {isCurrentMonth && above?.(reload)}
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        {shown === null ? (
-          <p className="muted">{t('Loading…')}</p>
-        ) : shown.length === 0 ? (
-          <div className="card stack empty">
-            <p className="muted">{t('No records match.')}</p>
+      <div className="columns">
+        <div>
+          <div className="stack tight">
+            {everyMonth ? (
+              <div className="month-picker">
+                <h2>{search ? t('Results from every month') : t('#{tag} in every month', { tag })}</h2>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    setQ('');
+                    set({ q: undefined, tag: undefined });
+                  }}
+                >
+                  {t('Back to {month}', { month: formatMonth(month) })}
+                </button>
+              </div>
+            ) : (
+              <div className="month-picker">
+                <h2 key={currentYm} className={titleStepClass || undefined}>
+                  {formatMonth(month)}
+                </h2>
+                <StepButtons
+                  previous={t('Previous month')}
+                  next={t('Next month')}
+                  onPrevious={() => set({ month: ym(addMonths(month, -1)) })}
+                  onNext={() => set({ month: ym(addMonths(month, 1)) })}
+                />
+              </div>
+            )}
+            {figures}
           </div>
-        ) : (
-          <>
-            {(records?.length ?? 0) >= maxRecords && (
-              <p className="muted small">{t('Showing the newest {n} matches. Add words or a filter to narrow the search.', { n: maxRecords.toLocaleString() })}</p>
-            )}
-            {selected && (
-              <BulkBar
+          {isCurrentMonth && above?.(reload)}
+        </div>
+        <div key={shownMeta.key} className={['stack records-column', stepClass, loading && shown !== null ? 'loading-stale' : ''].filter(Boolean).join(' ')}>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          {shown === null ? (
+            <p className="muted">{t('Loading…')}</p>
+          ) : shown.length === 0 ? (
+            <div className="stack empty">
+              <p className="muted">{t('No records match.')}</p>
+            </div>
+          ) : (
+            <>
+              {(records?.length ?? 0) >= maxRecords && (
+                <p className="muted small">{t('Showing the newest {n} matches. Add words or a filter to narrow the search.', { n: maxRecords.toLocaleString() })}</p>
+              )}
+              {selected && (
+                <BulkBar
+                  records={shown}
+                  tags={tags}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onChanged={reload}
+                />
+              )}
+              <TransactionList
+                key={shownMeta.key}
                 records={shown}
-                tags={tags}
-                selected={selected}
-                onSelect={setSelected}
-                onChanged={reload}
+                onOpen={setOpen}
+                selected={selected ?? undefined}
+                onToggle={(t) => {
+                  const next = new Set(selected);
+                  if (!next.delete(t.id)) next.add(t.id);
+                  setSelected(next);
+                }}
               />
-            )}
-            <TransactionList
-              key={shownMeta.key}
-              records={shown}
-              onOpen={setOpen}
-              selected={selected ?? undefined}
-              onToggle={(t) => {
-                const next = new Set(selected);
-                if (!next.delete(t.id)) next.add(t.id);
-                setSelected(next);
-              }}
-            />
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
     </section>
+  );
+}
+
+/** ‹ and ›, to the period before and after. */
+export function StepButtons({
+  previous,
+  next,
+  onPrevious,
+  onNext,
+  last = false,
+}: {
+  previous: string;
+  next: string;
+  onPrevious: () => void;
+  onNext: () => void;
+  /** There's nothing after this one. */
+  last?: boolean;
+}) {
+  return (
+    <span className="steps-buttons">
+      <button type="button" className="icon-button step" aria-label={previous} onClick={onPrevious}>
+        <Icon d={icons.back} />
+      </button>
+      <button type="button" className="icon-button step" aria-label={next} disabled={last} onClick={onNext}>
+        <Icon d={icons.chevron} />
+      </button>
+    </span>
   );
 }
 
@@ -424,7 +445,7 @@ function BulkBar({
       : undefined;
 
   return (
-    <div className="card bulk-bar" role="region" aria-label={t('Chosen records')}>
+    <div className="bulk-bar" role="region" aria-label={t('Chosen records')}>
       <span className="bulk-count grow" aria-live="polite">
         {n === 0 ? t('Choose records') : t('{n} chosen', { n })}
       </span>

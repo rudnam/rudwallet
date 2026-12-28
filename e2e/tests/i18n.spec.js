@@ -24,7 +24,7 @@ test.describe('on a phone set to Japanese', () => {
     await expect(page.getByRole('button', { name: '口座「現金」を編集' })).toBeVisible();
 
     // A record, with the amount typed full-width as a Japanese keyboard does.
-    await page.getByRole('navigation', { name: 'メイン' }).getByRole('button', { name: '記録を追加' }).click();
+    await page.getByRole('button', { name: '記録を追加', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '新しい記録' });
     await dialog.getByLabel('金額（JPY）').fill('１，２００');
     await dialog.getByRole('group', { name: 'カテゴリ' }).getByRole('button').click();
@@ -116,7 +116,7 @@ for (const [name, viewport] of [
       const shot = async (label) => {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, `${label} overflows sideways`).toBeLessThanOrEqual(0);
-        await page.screenshot({ path: test.info().outputPath(`ja-${name}-${label}.png`), fullPage: true });
+        await page.screenshot({ path: test.info().outputPath(`ja-${name}-${label}.png`), fullPage: true, animations: 'disabled' });
       };
 
       await page.goto('/');
@@ -138,7 +138,7 @@ for (const [name, viewport] of [
       await shot('2-overview');
 
       await page.goto('/app/#/stats');
-      await expect(page.getByLabel('傾向')).toBeVisible();
+      await expect(page.getByRole('list', { name: 'カテゴリ別の支出' })).toBeVisible();
       await shot('3-stats');
 
       await page.goto('/app/#/review');

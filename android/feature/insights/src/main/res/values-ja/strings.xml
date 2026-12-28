@@ -24,69 +24,49 @@
     <string name="feature_insights_net">収支</string>
     <string name="feature_insights_where_it_went">支出の内訳</string>
     <string name="feature_insights_no_spending">この期間の支出はありません。</string>
+    <string name="feature_insights_this_range">この期間</string>
+    <string name="feature_insights_this_year">今年</string>
+    <string name="feature_insights_this_week">今週</string>
+    <string name="feature_insights_heading_for">%sの見込み</string>
+    <string name="feature_insights_edit">編集</string>
+    <string name="feature_insights_a_day">1日あたり%s</string>
+    <string name="feature_insights_over">%s超過</string>
+    <string name="feature_insights_same">同じ</string>
+    <string name="feature_insights_usually_amount">いつもは%s</string>
+    <string name="feature_insights_nothing_earlier">比べられる過去の記録がまだありません</string>
+    <string name="feature_insights_less_by_now">この時点でいつもより%d%%少ない</string>
+    <string name="feature_insights_more_by_now">この時点でいつもより%d%%多い</string>
+    <string name="feature_insights_usual_by_now">この時点ではいつもと同じくらい</string>
     <string name="feature_insights_where_it_came_from">収入の内訳</string>
-    <string name="feature_insights_share">%1$s、全体の%2$d%%</string>
     <string name="feature_insights_no_category">カテゴリなし</string>
-    <string name="feature_insights_over_time">支出の推移</string>
     <string name="feature_insights_pace_chart">日ごとの累計支出と、いつものペース</string>
     <string name="feature_insights_pace_hint">日付をタップすると、その日までの支出が表示されます。</string>
-    <string name="feature_insights_pace_spent">支出</string>
-    <string name="feature_insights_pace_usual">いつも：%sの平均</string>
+    <string name="feature_insights_pace_usual">いつも（%s）</string>
     <string name="feature_insights_usually_by_then">いつもはこの日までに%s</string>
-    <string name="feature_insights_trends">傾向</string>
-    <string name="feature_insights_not_enough_week">まだ比べられる記録がありません。前の週の記録がたまると、今週との比較が表示されます。</string>
-    <string name="feature_insights_not_enough_month">まだ比べられる記録がありません。前の月の記録がたまると、今月との比較が表示されます。</string>
-    <string name="feature_insights_not_enough_year">まだ比べられる記録がありません。前の年の記録がたまると、今年との比較が表示されます。</string>
-    <plurals name="feature_insights_not_enough_range">
-        <item quantity="other">まだ比べられる記録がありません。この期間の前の%d日間の記録がたまると、比較が表示されます。</item>
-    </plurals>
     <plurals name="feature_insights_last_weeks">
-        <item quantity="other">直近%d週間</item>
+        <item quantity="other">過去%d週間</item>
     </plurals>
     <plurals name="feature_insights_last_months">
-        <item quantity="other">直近%dか月</item>
+        <item quantity="other">過去%dか月</item>
     </plurals>
     <plurals name="feature_insights_last_years">
-        <item quantity="other">直近%d年</item>
+        <item quantity="other">過去%d年</item>
     </plurals>
     <string name="feature_insights_last_range">直前の%d日間</string>
     <plurals name="feature_insights_last_ranges">
         <item quantity="other">直前の%2$d日間×%1$d回</item>
     </plurals>
-    <string name="feature_insights_by_day">%d日目の時点で、</string>
-    <string name="feature_insights_by_this_point">この時点で、</string>
-    <string name="feature_insights_average_same_point">%sの同じ時点までの平均</string>
-    <string name="feature_insights_average">%sの平均</string>
-    <string name="feature_insights_usual">%sほぼいつも通りの支出です</string>
-    <string name="feature_insights_more">%2$sいつもより%1$d%%多い支出です</string>
-    <string name="feature_insights_less">%2$sいつもより%1$d%%少ない支出です</string>
-    <string name="feature_insights_against">%1$s（%3$sは%2$s）</string>
-    <string name="feature_insights_kept_so_far">%2$s収入の%1$sを使い、%3$sが残っています。</string>
-    <string name="feature_insights_kept">収入の%1$sを使い、%2$sが残りました。</string>
-    <string name="feature_insights_over_income_so_far">%2$s収入より%1$s多く使っています。</string>
-    <string name="feature_insights_over_income">収入より%s多く使いました。</string>
-    <string name="feature_insights_higher">いつもより多い</string>
-    <string name="feature_insights_lower">いつもより少ない</string>
+    <string name="feature_insights_usual">いつもと同じくらい</string>
+    <string name="feature_insights_more">いつもより%d%%多い</string>
+    <string name="feature_insights_less">いつもより%d%%少ない</string>
     <string name="feature_insights_usually">%1$s（いつもは%2$s）</string>
-    <string name="feature_insights_rest_of">%sの残り</string>
-    <string name="feature_insights_edit_budgets">予算を編集</string>
     <string name="feature_insights_set_budget">予算を設定</string>
-    <string name="feature_insights_heading">月末には約%sの見込み</string>
-    <plurals name="feature_insights_stay_within">
-        <item quantity="other">予算内に収めるには（残り%d日）</item>
-    </plurals>
-    <string name="feature_insights_up_to">1日%sまで</string>
-    <string name="feature_insights_now_rate">今は1日%s</string>
-    <string name="feature_insights_over_by">%s超過</string>
     <string name="feature_insights_offline">サーバーに接続できません。前回の内容を表示しています。</string>
     <string name="feature_insights_offline_nothing">サーバーに接続できません。分析には接続が必要です。</string>
     <string name="feature_insights_failed">分析を読み込めませんでした。</string>
 
     <string name="feature_insights_budgets">予算</string>
     <string name="feature_insights_new_budget">新しい予算</string>
-    <string name="feature_insights_no_budgets">予算はまだありません</string>
-    <string name="feature_insights_no_budgets_detail">カテゴリごと、または支出全体に月の上限を決めて、使った分を見守りましょう。</string>
-    <string name="feature_insights_create_budget">予算を作成</string>
     <string name="feature_insights_all_spending">すべての支出</string>
     <string name="feature_insights_edit_budget">予算を編集</string>
     <string name="feature_insights_edit_budget_named">予算「%s」を編集</string>
@@ -100,14 +80,7 @@
     <string name="feature_insights_left">残り%s</string>
     <string name="feature_insights_of">%1$s / %2$s</string>
     <!-- 定期支払い -->
-    <string name="feature_insights_recurring">定期支払い</string>
-    <string name="feature_insights_recurring_to_come">まだ%sの支払い（請求・サブスク）が残っています。</string>
-    <string name="feature_insights_recurring_paid">今月の請求とサブスクは支払い済みです。</string>
-    <string name="feature_insights_recurring_invite">サブスクや請求を登録すると、見込みがより正確になります。</string>
-    <string name="feature_insights_see_them">見る</string>
     <string name="feature_insights_this_month">今月</string>
-    <string name="feature_insights_paid_this_month">今月の支払い済み</string>
-    <string name="feature_insights_still_to_come">これからの支払い</string>
     <string name="feature_insights_was_due">%sが支払日でした</string>
     <string name="feature_insights_found">記録から見つかったもの</string>
     <string name="feature_insights_found_detail">定期的に支払われているようです。追加すると、次の支払日がわかり、月の見込みもより正確になります。</string>

@@ -12,6 +12,7 @@ import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.amountInput
 import com.rudnam.wallet.core.model.parseAmount
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** What's wrong with the account as typed. */
 enum class AccountProblem { NoKind, BadBalance }

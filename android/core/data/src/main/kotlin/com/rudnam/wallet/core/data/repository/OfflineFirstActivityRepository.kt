@@ -158,6 +158,10 @@ internal class OfflineFirstActivityRepository @Inject constructor(
         }.getOrNull()
     }
 
+    override suspend fun forgetShop(payee: String) {
+        withContext(io) { runCatching { network.deletePayeeRule(payee) } }
+    }
+
     private suspend fun attempt(block: suspend () -> BulkResult): BulkOutcome = withContext(io) {
         try {
             BulkOutcome.Done(block())

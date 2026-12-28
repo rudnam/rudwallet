@@ -1,5 +1,9 @@
 package com.rudnam.wallet.core.ui
 
+import com.rudnam.wallet.core.model.Account
+import com.rudnam.wallet.core.designsystem.theme.mixedWith
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,7 +34,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rudnam.wallet.core.designsystem.component.IconTile
+import com.rudnam.wallet.core.designsystem.component.IconCircle
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
@@ -57,7 +61,7 @@ fun List<Transaction>.byDay(zone: ZoneId = ZoneId.systemDefault()): List<List<Tr
 
 /**
  * Records as the app lists them: a heading per day with its net (none when
- * nothing that day is confirmed, rather than ¥0), and a panel of rows.
+ * nothing that day is confirmed, rather than ¥0; or, without [totals], ever), and its rows.
  */
 fun LazyListScope.recordDays(
     records: List<Transaction>,
@@ -70,12 +74,14 @@ fun LazyListScope.recordDays(
     onToggle: (Transaction) -> Unit = {},
     /** Under each amount: the account it was paid from, or (on an account's own page) the time. */
     detail: RecordDetail = RecordDetail.Account,
+    /** Beside each day, what it came to. */
+    totals: Boolean = true,
     /** On each day, after its own animation: e.g. how the records move as the month changes. */
     modifier: Modifier = Modifier,
 ) {
     for (day in records.byDay()) {
         item(key = "day-${day.first().id}", contentType = "day") {
-            DayGroup(day, wallet, format, onOpen, now, selected, onToggle, detail, Modifier.animateItem().then(modifier))
+            DayGroup(day, wallet, format, onOpen, now, selected, onToggle, detail, totals, Modifier.animateItem().then(modifier))
         }
     }
 }
@@ -90,13 +96,14 @@ private fun DayGroup(
     selected: Set<Long>?,
     onToggle: (Transaction) -> Unit,
     detail: RecordDetail,
+    totals: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        DayHeading(day, format, now)
+        DayHeading(day, format, now, totals)
         WalletPanel(Modifier.fillMaxWidth()) {
             day.forEachIndexed { i, t ->
-                if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
+                if (i > 0) RowDivider()
                 RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { if (selected != null) onToggle(t) else onOpen(t) }
             }
         }
@@ -104,17 +111,17 @@ private fun DayGroup(
 }
 
 @Composable
-private fun DayHeading(day: List<Transaction>, format: MoneyFormat, now: Instant) {
+private fun DayHeading(day: List<Transaction>, format: MoneyFormat, now: Instant, totals: Boolean) {
     val net = day.sumOf { it.signedAmount }
-    val style = MaterialTheme.typography.labelMedium
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp).semantics(mergeDescendants = true) {}) {
+    val style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp).semantics(mergeDescendants = true) {}) {
         Text(
             format.day(day.first().occurredAt, stringResource(R.string.core_ui_today), stringResource(R.string.core_ui_yesterday), now),
             Modifier.weight(1f),
             style = style,
             color = WalletTheme.colors.muted,
         )
-        if (net != 0L) Text(format.money(net, signed = true), style = style.figures(), color = WalletTheme.colors.muted)
+        if (totals && net != 0L) Text(format.money(net, signed = true), style = style.figures(), color = WalletTheme.colors.muted)
     }
 }
 
@@ -174,16 +181,15 @@ fun RecordRow(
                 if (isChosen != null) {
                     Checkbox(checked = isChosen, onCheckedChange = null)
                 } else if (t.kind == TransactionKind.Transfer) {
-                    IconTile(WalletIcons.transfer, tint = colors.muted)
+                    IconCircle(WalletIcons.transfer, TransferColor.mixedWith(Color.Black, colors.categoryMix))
                 } else {
-                    // Without a category (to review or not), the dashed tile, so it stands out (web: CategoryIcon).
-                    CategoryIcon(category, waiting = category == null)
+                    CategoryIcon(category, waiting = waiting)
                 }
             }
         },
         headline = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 // Added on this phone and not on the server yet (or refused by it).
                 when (t.pending) {
                     is Pending.Refused -> Badge(stringResource(R.string.core_ui_refused), colors.attentionSoft, colors.attention)
@@ -210,7 +216,7 @@ fun RecordRow(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     amount,
-                    style = MaterialTheme.typography.bodyMedium.figures(),
+                    style = MaterialTheme.typography.titleSmall.figures(),
                     color = when (t.kind) {
                         TransactionKind.Income -> colors.positive
                         TransactionKind.Transfer -> colors.muted
@@ -218,15 +224,27 @@ fun RecordRow(
                     },
                     maxLines = 1,
                 )
-                val side = if (detail == RecordDetail.Time) format.time(t.occurredAt) else account?.name
-                side?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (detail == RecordDetail.Time) {
+                    Text(format.time(t.occurredAt), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted, maxLines = 1)
+                } else {
+                    account?.let { AccountName(it) }
+                }
             }
         },
     )
 }
 
+/** An account beside a record: its card, tiny, and its name. */
 @Composable
-private fun Badge(text: String, background: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color) {
+fun AccountName(account: Account, modifier: Modifier = Modifier, name: String = account.name) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        MiniCard(account)
+        Text(name, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Badge(text: String, background: Color, ink: Color) {
     Surface(shape = CircleShape, color = background) {
         Text(text, Modifier.padding(horizontal = 8.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
     }

@@ -29,8 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -39,10 +37,8 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -78,7 +74,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.data.notify.PhoneApp
+import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -86,11 +85,10 @@ import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
-import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.NotificationLayout
+import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.Wallet
@@ -179,7 +177,7 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
                             actions.setShop(rule.key, rule.payee, it)
                         }
                     }
-                    if (i < ready.payees.lastIndex) HorizontalDivider(color = WalletTheme.colors.border)
+                    if (i < ready.payees.lastIndex) RowDivider()
                 }
             }
         }
@@ -194,7 +192,7 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
                     RuleRow(title = rule.source, records = rule.records, onForget = { actions.forgetCard(rule.source) }) {
                         AccountChoice(wallet, rule.accountId, stringResource(R.string.feature_settings_account_for, rule.source)) { actions.setCard(rule.source, it) }
                     }
-                    if (i < ready.cards.lastIndex) HorizontalDivider(color = WalletTheme.colors.border)
+                    if (i < ready.cards.lastIndex) RowDivider()
                 }
             }
         }
@@ -302,7 +300,6 @@ private fun AddShop(wallet: Wallet, onAdd: (String, Long) -> Unit) {
                 Button(
                     onClick = { add() },
                     enabled = name.isNotBlank() && category != null,
-                    colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                 ) { Text(stringResource(DesignSystemR.string.designsystem_add)) }
             }
         }
@@ -433,7 +430,6 @@ internal fun NotificationsScreen(
                         } else {
                             Button(
                                 onClick = onOpenAccess,
-                                colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                             ) { Text(stringResource(R.string.feature_settings_allow_access)) }
                             Muted(stringResource(R.string.feature_settings_access_help), Modifier.padding(0.dp))
                         }
@@ -474,7 +470,7 @@ internal fun NotificationsScreen(
                         }
                         Switch(checked = on, onCheckedChange = null)
                     }
-                    HorizontalDivider(color = WalletTheme.colors.border)
+                    RowDivider()
                     DefaultAccount(wallet, actions::setDefaultAccount)
                 }
             }
@@ -488,7 +484,7 @@ internal fun NotificationsScreen(
                     val shown = list.take(10)
                     shown.forEachIndexed { i, n ->
                         NotificationRow(n, onTeach = { actions.startTeaching(n) }.takeIf { n.teachable }, offerTeach = n.teachable && !n.learned)
-                        if (i < shown.lastIndex) HorizontalDivider(color = WalletTheme.colors.border)
+                        if (i < shown.lastIndex) RowDivider()
                     }
                 }
             }
@@ -614,7 +610,7 @@ internal fun WidgetsScreen(canPin: Boolean, onPin: (String) -> Unit, navigation:
                             }
                         }
                     }
-                    if (i < widgets.lastIndex) HorizontalDivider(color = WalletTheme.colors.border)
+                    if (i < widgets.lastIndex) RowDivider()
                 }
             }
         }
@@ -679,7 +675,7 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
             item {
                 WalletPanel(Modifier.fillMaxWidth()) {
                     Column(
-                        Modifier.background(WalletTheme.colors.attentionSoft).padding(16.dp),
+                        Modifier.padding(horizontal = 16.dp).background(WalletTheme.colors.attentionSoft, MaterialTheme.shapes.medium).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(stringResource(R.string.feature_settings_copy_token), style = MaterialTheme.typography.titleSmall)
@@ -697,7 +693,7 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
                 WalletPanel(Modifier.fillMaxWidth()) {
                     tokens.forEachIndexed { i, t ->
                         TokenRow(t, onDisconnect = { actions.askDisconnect(t) })
-                        if (i < tokens.lastIndex) HorizontalDivider(color = WalletTheme.colors.border)
+                        if (i < tokens.lastIndex) RowDivider()
                     }
                 }
             }
@@ -757,7 +753,6 @@ private fun NewConnection(busy: Boolean, onCreate: (String) -> Unit) {
                     name = ""
                 },
                 enabled = !busy,
-                colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
             ) { Text(stringResource(R.string.feature_settings_make_token)) }
         }
     }
