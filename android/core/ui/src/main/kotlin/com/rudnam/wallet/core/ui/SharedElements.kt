@@ -13,7 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.LifecycleOwner
@@ -67,8 +69,11 @@ fun AnimatedVisibilityScope.Page(content: @Composable () -> Unit) {
     }
 }
 
-/** The key an account's card shares between Wallet and the account's page. */
+/** The key an account's card shares between Home and the account's page. */
 fun accountCardKey(id: Long): Any = "account-card-$id"
+
+/** The same for the balance on it, which travels with the card, growing. */
+fun accountBalanceKey(id: Long): Any = "account-balance-$id"
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val PageBounds = BoundsTransform { _, _ -> WalletMotion.piece() }
@@ -87,6 +92,8 @@ fun Modifier.sharedBounds(key: Any, shape: Shape, zIndexInOverlay: Float = 0f): 
             rememberSharedContentState(key),
             page,
             boundsTransform = PageBounds,
+            // Laid out at each size it passes through, so its text is never stretched.
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
             clipInOverlayDuringTransition = OverlayClip(shape),
             zIndexInOverlay = zIndexInOverlay,
         )
@@ -120,8 +127,26 @@ fun Modifier.sharedBoundsInStack(key: Any, shape: Shape, zIndex: Float): Modifie
                 state,
                 page,
                 boundsTransform = PageBounds,
+                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                 clipInOverlayDuringTransition = OverlayClip(shape),
                 zIndexInOverlay = zIndex,
             )
+    }
+}
+
+/** Text inside a shared piece, here and there in different sizes: it grows or shrinks from one to the other on the way, above its piece ([zIndex]). */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedText(key: Any, zIndex: Float = 0f): Modifier {
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val page = LocalPageAnimationScope.current ?: return this
+    return with(shared) {
+        this@sharedText.sharedBounds(
+            rememberSharedContentState(key),
+            page,
+            boundsTransform = PageBounds,
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, Alignment.CenterStart),
+            zIndexInOverlay = zIndex + 0.5f,
+        )
     }
 }

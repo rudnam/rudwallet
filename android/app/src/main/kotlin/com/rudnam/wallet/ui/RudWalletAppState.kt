@@ -2,29 +2,28 @@ package com.rudnam.wallet.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
-import androidx.compose.runtime.collectAsState
 import androidx.navigation.compose.rememberNavController
+import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
 import com.rudnam.wallet.feature.activity.navigation.DuplicatesRoute
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportReviewRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportRoute
-import com.rudnam.wallet.feature.insights.navigation.BudgetsRoute
-import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
-import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
+import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
+import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsSectionRoute
 import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
-import com.rudnam.wallet.feature.record.navigation.RecordRoute
+import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 import com.rudnam.wallet.navigation.TopLevelDestination
-import com.rudnam.wallet.core.model.ImportSource
 import java.net.URLDecoder
 
 /** The app's navigation, in one place the app's UI reads. */
@@ -81,13 +80,13 @@ class RudWalletAppState(val navController: NavHostController) {
             navController.navigate(DuplicatesRoute)
             return
         }
-        // Insights with a period or an account chosen, and the budgets, opened from it.
+        // Insights with a period or an account chosen, or at its budgets, to change them.
         if (page == "stats" && path != page) {
             navController.navigate(InsightsRoute.fromPath(path))
             return
         }
         if (page == "budgets") {
-            navController.navigate(BudgetsRoute)
+            navController.navigate(InsightsRoute(budgets = true))
             return
         }
         if (page == "recurring") {

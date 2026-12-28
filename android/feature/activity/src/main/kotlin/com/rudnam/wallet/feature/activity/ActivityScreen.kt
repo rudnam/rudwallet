@@ -16,13 +16,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -47,7 +46,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,27 +61,29 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rudnam.wallet.core.designsystem.component.countedAmount
-import com.rudnam.wallet.core.designsystem.component.stepTransform
 import com.rudnam.wallet.core.designsystem.component.EmptyState
+import com.rudnam.wallet.core.designsystem.component.HeaderLink
 import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.PeriodArrows
+import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
-import com.rudnam.wallet.core.designsystem.theme.figures
+import com.rudnam.wallet.core.designsystem.component.stepTransform
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.BulkChange
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.RecordFilter
 import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.ui.AmountFigure
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.MoneyFormat
@@ -109,7 +109,6 @@ interface ActivityNavigation {
 @Composable
 internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, viewModel: ActivityViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
     val res = LocalResources.current
 
     LifecycleResumeEffect(viewModel) {
@@ -117,11 +116,12 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
         onPauseOrDispose {}
     }
 
-    LaunchedEffect(messages) {
-        val message = messages.firstOrNull() ?: return@LaunchedEffect
-        viewModel.messageShown(message)
+    ShowMessages(viewModel.messages, viewModel::messageShown) { message ->
         val text = when (message) {
-            is ActivityMessage.ConfirmedOne -> res.getString(R.string.feature_activity_confirmed_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
+            is ActivityMessage.ConfirmedOne -> {
+                val payee = message.record.payee.ifEmpty { res.getString(R.string.feature_activity_payment) }
+                message.category?.let { res.getString(R.string.feature_activity_filed_payee, payee, it) } ?: res.getString(R.string.feature_activity_confirmed_payee, payee)
+            }
             is ActivityMessage.Confirmed -> res.getQuantityString(R.plurals.feature_activity_confirmed, message.count, message.count)
             is ActivityMessage.DeletedOne -> res.getString(R.string.feature_activity_deleted_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
             is ActivityMessage.DiscardedOne -> res.getString(R.string.feature_activity_discarded_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
@@ -142,15 +142,16 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
                 if (message.skipped > 0) done + " " + res.getQuantityString(R.plurals.feature_activity_didnt_fit, message.skipped, message.skipped) else done
             }
         }
-        // A delete can be undone: the server keeps deleted records a day.
-        val undo: List<Long>? = when (message) {
-            is ActivityMessage.DeletedOne -> listOf(message.id)
-            is ActivityMessage.DiscardedOne -> listOf(message.id)
-            is ActivityMessage.Bulk -> (message.change as? BulkChange.Delete)?.ids?.takeIf { message.changed > 0 }
+        // Filing a payment can be undone, and so can a delete: the server keeps deleted records a day.
+        val undo: (() -> Unit)? = when (message) {
+            is ActivityMessage.ConfirmedOne -> ({ viewModel.unconfirm(message.record) })
+            is ActivityMessage.DeletedOne -> ({ viewModel.restore(listOf(message.id)) })
+            is ActivityMessage.DiscardedOne -> ({ viewModel.restore(listOf(message.id)) })
+            is ActivityMessage.Bulk -> (message.change as? BulkChange.Delete)?.ids?.takeIf { message.changed > 0 }?.let { ids -> { viewModel.restore(ids) } }
             else -> null
         }
         val result = snackbar.showSnackbar(text, actionLabel = undo?.let { res.getString(R.string.feature_activity_undo) }, duration = SnackbarDuration.Short)
-        if (result == SnackbarResult.ActionPerformed && undo != null) viewModel.restore(undo)
+        if (result == SnackbarResult.ActionPerformed) undo?.invoke()
     }
 
     AnimatedContent(
@@ -215,7 +216,7 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
         ) {
             val currentMonth = YearMonth.from(now.atZone(java.time.ZoneId.systemDefault()))
             Column(Modifier.fillMaxSize()) {
-                PeriodAndSummary(state, format, actions, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                PeriodAndSummary(state, format, actions, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                 AnimatedVisibility(
                     visible = showSearch || f.query.isNotEmpty(),
                     enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
@@ -252,8 +253,8 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
                     val showInbox = pageState.month == currentMonth && !pf.everyMonth
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
                         if (showInbox && pageState.toReview.isNotEmpty()) {
                             toCheck(pageState, format, actions, navigation, now)
@@ -304,7 +305,7 @@ private fun Note(text: String) {
     Text(text, Modifier.fillMaxWidth().padding(vertical = 24.dp), color = WalletTheme.colors.muted, style = MaterialTheme.typography.bodyMedium)
 }
 
-/** Single-line month stepper + compact spent summary, matching Quiet Ledger. */
+/** The month, with the way to the ones beside it, and what it came to. */
 @Composable
 private fun PeriodAndSummary(
     state: ActivityUiState.Ready,
@@ -314,63 +315,43 @@ private fun PeriodAndSummary(
 ) {
     val colors = WalletTheme.colors
     val f = state.filter
-    val spent = countedAmount(state.spent)
-    val income = countedAmount(state.income)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             if (f.everyMonth) {
                 Text(
                     if (f.query.isNotBlank()) stringResource(R.string.feature_activity_every_month) else stringResource(R.string.feature_activity_tag_every_month, f.tag),
                     Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
-                TextButton(onClick = { actions.clearSearch() }) { Text(stringResource(R.string.feature_activity_back_to, monthTitle(state.month, format))) }
+                HeaderLink(stringResource(R.string.feature_activity_back_to, monthTitle(state.month, format)), onClick = { actions.clearSearch() })
             } else {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { actions.previousMonth() }) {
-                        LineIcon(WalletIcons.back, contentDescription = stringResource(R.string.feature_activity_previous_month), size = 18.dp)
-                    }
-                    AnimatedContent(
-                        targetState = state.month,
-                        transitionSpec = { stepTransform(targetState.compareTo(initialState)) },
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.width(148.dp),
-                        label = "activity-month-title",
-                    ) { m ->
-                        Text(
-                            monthTitle(m, format),
-                            Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(onClick = { actions.nextMonth() }, enabled = state.month < YearMonth.now()) {
-                        LineIcon(WalletIcons.chevron, contentDescription = stringResource(R.string.feature_activity_next_month), size = 18.dp)
-                    }
+                AnimatedContent(
+                    targetState = state.month,
+                    transitionSpec = { stepTransform(targetState.compareTo(initialState)) },
+                    modifier = Modifier.weight(1f),
+                    label = "activity-month-title",
+                ) { m ->
+                    Text(
+                        monthTitle(m, format),
+                        Modifier.fillMaxWidth().semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.feature_activity_spent), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                    Text(format.money(spent), style = MaterialTheme.typography.titleSmall.figures(), color = colors.text)
-                }
+                PeriodArrows(
+                    previous = stringResource(R.string.feature_activity_previous_month),
+                    next = stringResource(R.string.feature_activity_next_month),
+                    onPrevious = { actions.previousMonth() },
+                    onNext = { actions.nextMonth() },
+                    nextEnabled = state.month < YearMonth.now(),
+                )
             }
         }
-        AnimatedVisibility(
-            visible = state.income > 0,
-            enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
-            exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.feature_activity_income), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                    Text(format.money(income), style = MaterialTheme.typography.bodySmall.figures(), color = colors.positive)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.feature_activity_net), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                    Text(format.money(income - spent, signed = true), style = MaterialTheme.typography.bodySmall.figures(), color = colors.text)
-                }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            AmountFigure(stringResource(R.string.feature_activity_spent), state.spent, format)
+            AmountFigure(stringResource(R.string.feature_activity_income), state.income, format, color = if (state.income > 0) colors.positive else colors.text)
+            AmountFigure(stringResource(R.string.feature_activity_net), state.income - state.spent, format, signed = true)
         }
     }
 }
@@ -508,7 +489,7 @@ private fun BulkBar(state: ActivityUiState.Ready, actions: ActivityActions) {
     var deleting by rememberSaveable { mutableStateOf(false) }
     var tagging by rememberSaveable { mutableStateOf(false) }
     var categorizing by rememberSaveable { mutableStateOf(false) }
-    Surface(color = WalletTheme.colors.surface, shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
+    Surface(color = WalletTheme.colors.sunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

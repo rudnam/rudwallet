@@ -8,7 +8,6 @@ import com.rudnam.wallet.core.model.Wallet
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -18,11 +17,6 @@ import kotlin.math.roundToLong
 
 /** How this period's spending compares with usual. */
 enum class Verdict { Usual, More, Less }
-
-/** A category that moved against its own usual: [categoryId] null is "no category". */
-data class Mover(val categoryId: Long?, val amount: Long, val before: Long) {
-    val diff: Long get() = amount - before
-}
 
 sealed interface Trend {
     /** None of the periods before has records yet. */
@@ -36,11 +30,6 @@ sealed interface Trend {
         /** The average of [periods] periods before, each up to the same point. */
         val usual: Long,
         val periods: Int,
-        /** Spending as a share of income, in percent; null without income. */
-        val shareOfIncome: Int?,
-        val income: Long,
-        val higher: List<Mover>,
-        val lower: List<Mover>,
     ) : Trend
 }
 
@@ -66,79 +55,60 @@ fun trend(now: Stats, past: List<Stats>): Trend {
         else -> Verdict.Less
     }
 
-    // Categories that moved most against their own usual.
-    val usualBy = HashMap<Long?, Double>()
-    for (s in active) for (c in s.categories) {
-        if (c.kind == CategoryKind.Expense) usualBy.merge(c.categoryId, c.amount.toDouble() / active.size, Double::plus)
-    }
-    val nowBy = now.categories.filter { it.kind == CategoryKind.Expense }.associate { it.categoryId to it.amount }
-    // Ignore changes too small to matter: under 5% of usual spending.
-    val floor = maxOf(usual * 0.05, 1.0)
-    val moves = (usualBy.keys + nowBy.keys).map { k -> Mover(k, nowBy[k] ?: 0, (usualBy[k] ?: 0.0).roundToLong()) }
-        .filter { abs(it.diff) >= floor && (it.before == 0L || abs(it.diff).toDouble() / it.before > 0.25) }
-
     return Trend.Compared(
         verdict = verdict,
         percent = (abs(ratio) * 100).roundToInt(),
         spent = now.spent,
         usual = usual,
         periods = active.size,
-        shareOfIncome = if (now.income > 0) (now.spent.toDouble() / now.income * 100).roundToInt() else null,
-        income = now.income,
-        higher = moves.filter { it.diff > 0 }.sortedByDescending { it.diff }.take(3),
-        lower = moves.filter { it.diff < 0 }.sortedBy { it.diff }.take(3),
     )
 }
 
-/** One budget in the month still going: the most a day that keeps within it, against the rate so far. */
-data class BudgetPace(val budget: Budget, val spent: Long, val allowedPerDay: Long, val perDayNow: Long) {
-    val over: Boolean get() = spent >= budget.amount
+/** A main category's total, and what it [usual]ly comes to by this point (0 with nothing to compare with). */
+data class TallyItem(val categoryId: Long?, val amount: Long, val usual: Long)
 
-    /** Spending faster than the budget allows. */
-    val tooFast: Boolean get() = !over && perDayNow > allowedPerDay
+/**
+ * Each main category, its subcategories counted in, the largest first; then
+ * the ones that usually have something by now and don't yet.
+ */
+fun tally(now: Stats, kind: CategoryKind, past: List<Stats>): List<TallyItem> {
+    val active = past.filter { it.days.isNotEmpty() }
+    val usualBy = HashMap<Long?, Double>()
+    for (s in active) for (c in s.categories) {
+        if (c.kind == kind) usualBy.merge(c.categoryId, c.amount.toDouble() / active.size, Double::plus)
+    }
+    val nowBy = now.categories.filter { it.kind == kind }.associate { it.categoryId to it.amount }
+    val all = (usualBy.keys + nowBy.keys).map { TallyItem(it, nowBy[it] ?: 0, (usualBy[it] ?: 0.0).roundToLong()) }
+    // Something bought once in a while isn't missed.
+    val enough = all.sumOf { it.usual } * 0.02
+    return all.filter { it.amount > 0 || it.usual > enough }.sortedWith(compareByDescending(TallyItem::amount).thenByDescending(TallyItem::usual))
+}
+
+/** One budget in a month: what's spent of it and, while the month goes on, the most a day that keeps within it. */
+data class BudgetPace(val budget: Budget, val spent: Long, val perDay: Long?) {
+    val over: Boolean get() = spent > budget.amount
+}
+
+/** Each budget in the month [period]. A main category's budget counts its subcategories. */
+fun budgetPaces(now: Stats, budgets: List<Budget>, period: Period, today: LocalDate, wallet: Wallet): List<BudgetPace> {
+    val left = period.lengthInDays - period.elapsedDays(today) + 1 // today included
+    return budgets.map { b ->
+        val spent = now.spentOn(b.categoryId, wallet)
+        BudgetPace(b, spent, if (period.ongoing(today) && spent <= b.amount) (b.amount - spent) / left else null)
+    }
 }
 
 /**
- * The rest of the month still going: where its spending is heading, and each
- * budget's pace. [upcoming] is what subscriptions and bills still take this
- * month, null when none are tracked; [tracked] how many are.
- */
-data class MonthAhead(val heading: Long, val daysLeft: Int, val budgets: List<BudgetPace>, val upcoming: Long? = null, val tracked: Int = 0)
-
-/**
- * Where the month is heading, and what each budget allows a day. A main
- * category's budget counts its subcategories. Subscriptions and bills
+ * Where the month still going is heading. Subscriptions and bills
  * ([recurring], this month's) come once, not every day: the rest of the
  * spending goes on at its rate so far, and they add what they still take.
  * Without them, all of it goes on at the rate so far.
  */
-fun monthAhead(
-    now: Stats,
-    budgets: List<Budget>,
-    period: Period,
-    today: LocalDate,
-    wallet: Wallet,
-    recurring: RecurringOverview? = null,
-): MonthAhead {
+fun heading(now: Stats, period: Period, today: LocalDate, recurring: RecurringOverview? = null): Long {
     val days = period.elapsedDays(today)
     val len = period.lengthInDays
-    val left = len - days + 1 // today included
-    val month = recurring?.month?.takeIf { it.start == period.from }
-    val heading = if (month != null) {
-        ((now.spent - month.paid).coerceAtLeast(0).toDouble() / days * len).roundToLong() + month.paid + month.upcoming
-    } else {
-        (now.spent.toDouble() / days * len).roundToLong()
-    }
-    return MonthAhead(
-        heading = heading,
-        upcoming = month?.upcoming,
-        tracked = recurring?.expensesTracked ?: 0,
-        daysLeft = left,
-        budgets = budgets.map { b ->
-            val spent = now.spentOn(b.categoryId, wallet)
-            BudgetPace(b, spent, floor((b.amount - spent).toDouble() / left).toLong(), (spent.toDouble() / days).roundToLong())
-        },
-    )
+    val month = recurring?.month?.takeIf { it.start == period.from } ?: return (now.spent.toDouble() / days * len).roundToLong()
+    return ((now.spent - month.paid).coerceAtLeast(0).toDouble() / days * len).roundToLong() + month.paid + month.upcoming
 }
 
 /**

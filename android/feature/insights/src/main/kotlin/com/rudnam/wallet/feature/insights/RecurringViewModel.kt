@@ -7,6 +7,7 @@ import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.RecordEvents
 import com.rudnam.wallet.core.data.repository.RecurringRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
+import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.OneOffInput
 import com.rudnam.wallet.core.model.Recurring
 import com.rudnam.wallet.core.model.RecurringInput
@@ -14,7 +15,6 @@ import com.rudnam.wallet.core.model.RecurringKind
 import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.RecurringPayment
 import com.rudnam.wallet.core.model.RecurringSuggestion
-import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Upcoming
 import com.rudnam.wallet.core.model.UpcomingItem
 import com.rudnam.wallet.core.model.UpcomingKind
@@ -23,6 +23,9 @@ import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.amountInput
 import com.rudnam.wallet.core.model.parseAmount
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,9 +34,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalDate
-import javax.inject.Inject
 
 sealed interface RecurringUiState {
     data object Loading : RecurringUiState

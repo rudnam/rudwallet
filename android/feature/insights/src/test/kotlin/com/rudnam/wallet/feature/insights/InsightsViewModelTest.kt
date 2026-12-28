@@ -20,6 +20,8 @@ import com.rudnam.wallet.core.testing.TestInsightsRepository
 import com.rudnam.wallet.core.testing.TestRecurringRepository
 import com.rudnam.wallet.core.testing.TestWalletRepository
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
+import java.time.Clock
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -31,8 +33,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Clock
-import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -69,8 +69,10 @@ class InsightsViewModelTest {
         val trend = state.trend as Trend.Compared
         assertEquals(Verdict.More, trend.verdict)
         assertEquals(30, trend.percent)
-        assertNotNull(state.ahead)
-        assertEquals(2, state.ahead!!.budgets.size)
+        assertEquals(2, state.budgets!!.size)
+        assertNotNull(state.heading)
+        // Food & Drinks, against the ¥15,000 it usually comes to by now.
+        assertEquals(listOf(TallyItem(10, 19_570, 15_000)), state.spending)
         assertTrue(state.atLatest)
         // The month and the three before it, each up to the same day.
         assertTrue(insights.asked.size >= 4)
@@ -79,10 +81,9 @@ class InsightsViewModelTest {
     @Test
     fun `where the month is heading counts its subscriptions and bills once`() = runTest {
         recurring.answer = RecurringOverview(emptyList(), emptyList(), RecurringMonth(LocalDate.of(2026, 11, 1), paid = 9_570, upcoming = 5_000, due = emptyList()))
-        val state = viewModel().uiState.first { it is InsightsUiState.Ready && it.ahead?.upcoming != null } as InsightsUiState.Ready
-        assertEquals(5_000L, state.ahead!!.upcoming)
+        val state = viewModel().uiState.first { it is InsightsUiState.Ready && it.heading == 21_429L + 9_570 + 5_000 } as InsightsUiState.Ready
         // The other ¥10,000 over 14 days, for 30; with the ¥9,570 paid and the ¥5,000 to come.
-        assertEquals(21_429L + 9_570 + 5_000, state.ahead!!.heading)
+        assertEquals(35_999L, state.heading)
         assertTrue(recurring.refreshes > 0)
     }
 
@@ -94,7 +95,7 @@ class InsightsViewModelTest {
         assertEquals(Period.at(Span.Month, today), vm.loaded().period)
         vm.step(-1)
         val october = vm.uiState.first { (it as? InsightsUiState.Ready)?.period?.from == LocalDate.of(2026, 10, 1) } as InsightsUiState.Ready
-        assertNull(october.ahead) // only the month still going looks ahead
+        assertNull(october.heading) // only the month still going looks ahead
         vm.setSpan(Span.Week)
         assertEquals(Period.at(Span.Week, LocalDate.of(2026, 10, 1)), (vm.uiState.first { (it as? InsightsUiState.Ready)?.period?.span == Span.Week } as InsightsUiState.Ready).period)
         vm.setRange(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 10))
@@ -108,7 +109,7 @@ class InsightsViewModelTest {
     fun `a website path opens its period`() = runTest {
         val state = viewModel(InsightsRoute("year", "2025-03-01")).loaded()
         assertEquals(Period.at(Span.Year, LocalDate.of(2025, 1, 1)), state.period)
-        assertNull(state.ahead)
+        assertNull(state.budgets) // they're monthly
     }
 
     @Test
@@ -130,11 +131,7 @@ class InsightsViewModelTest {
 
     @Test
     fun `budgets are made, changed and deleted, and a refusal says why`() = runTest {
-        val vm = BudgetsViewModel(wallet, insights, clock)
-        val ready = vm.uiState.first { it is BudgetsUiState.Ready } as BudgetsUiState.Ready
-        // Eating out (Food & Drinks): ¥1,280 + ¥5,600 confirmed this month.
-        assertEquals(6_880L, ready.budgets.first { it.budget.id == 2L }.spent)
-
+        val vm = BudgetsViewModel(wallet, insights)
         vm.create()
         vm.setAmount("abc")
         vm.save("All spending")

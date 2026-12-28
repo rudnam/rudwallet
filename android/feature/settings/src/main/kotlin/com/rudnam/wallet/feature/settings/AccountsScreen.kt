@@ -21,17 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
@@ -59,7 +55,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
@@ -152,7 +151,7 @@ internal fun AccountsScreen(wallet: Wallet?, editor: AccountEditor?, actions: Ac
                 WalletPanel(Modifier.fillMaxWidth()) {
                     wallet.accounts.forEachIndexed { i, a ->
                         AccountRow(a, format, onClick = { actions.edit(a) })
-                        if (i < wallet.accounts.lastIndex) HorizontalDivider(Modifier.padding(start = 72.dp), color = WalletTheme.colors.border)
+                        if (i < wallet.accounts.lastIndex) RowDivider()
                     }
                 }
             }
@@ -316,7 +315,6 @@ internal fun SheetButtons(deletable: Boolean, busy: Boolean, saveLabel: String, 
         Button(
             onClick = onSave,
             enabled = !busy,
-            colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = WalletTheme.colors.onAction) else Text(saveLabel)
         }

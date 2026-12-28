@@ -24,11 +24,9 @@
     <string name="feature_activity_capped">Showing the newest %s matches. Add words or a filter to narrow the search.</string>
     <string name="feature_activity_search_offline">Searching every month needs a connection.</string>
     <string name="feature_activity_to_check">%d to check</string>
-    <string name="feature_activity_all_ready">Every payment here has a category.</string>
     <string name="feature_activity_payment">Payment</string>
     <string name="feature_activity_category_for">Category for %s</string>
     <string name="feature_activity_choose_category">Choose a category</string>
-    <string name="feature_activity_change_category">Category: %s. Change it</string>
     <string name="feature_activity_confirm">Confirm</string>
     <string name="feature_activity_dont_record">Don’t record</string>
     <string name="feature_activity_amount_unknown">Amount?</string>
@@ -86,10 +84,6 @@
         <item quantity="one">Delete %d record?</item>
         <item quantity="other">Delete %d records?</item>
     </plurals>
-    <plurals name="feature_activity_some_ready">
-        <item quantity="one">%1$d of %2$d payment has a category. The rest stay for you.</item>
-        <item quantity="other">%1$d of %2$d payments have a category. The rest stay for you.</item>
-    </plurals>
     <plurals name="feature_activity_confirm_ready">
         <item quantity="one">Confirm %d with a category</item>
         <item quantity="other">Confirm %d with a category</item>
@@ -116,4 +110,9 @@
         <item quantity="other">%d possible duplicates were set aside automatically.</item>
     </plurals>
     <string name="feature_activity_review_caught">Review</string>
+    <string name="feature_activity_confirm_all">Confirm all %d</string>
+    <string name="feature_activity_other">Other</string>
+    <!-- Filing a payment to check: %1$s is the shop, %2$s the category -->
+    <string name="feature_activity_file">File %1$s under %2$s</string>
+    <string name="feature_activity_filed_payee">%1$s is under %2$s</string>
 </resources>

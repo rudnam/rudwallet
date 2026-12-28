@@ -12,8 +12,8 @@
     <string name="widget_add">New record</string>
     <string name="widget_spent_this_month">Spent this month</string>
     <string name="widget_budgets_in">Budgets · %1$s</string>
-    <string name="widget_per_day">%1$s a day keeps you within budget</string>
-    <string name="widget_over_budget">%1$s over budget this month</string>
+    <string name="widget_per_day">%1$s a day left</string>
+    <string name="widget_over_budget">%1$s over budget</string>
     <string name="widget_balance">Total balance %1$s</string>
     <string name="widget_left">%1$s left</string>
     <string name="widget_over">%1$s over</string>
@@ -24,7 +24,7 @@
 
     <!-- Sample figures for the widget picker's previews. -->
     <string name="widget_preview_spent">¥84,320</string>
-    <string name="widget_preview_detail">¥2,378 a day keeps you within budget</string>
+    <string name="widget_preview_detail">¥2,378 a day left</string>
     <string name="widget_preview_review">1 to check</string>
     <string name="widget_preview_budgets">Budgets · October</string>
 </resources>

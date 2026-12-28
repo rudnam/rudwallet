@@ -5,6 +5,7 @@ import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.Upcoming
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.spent
 import com.rudnam.wallet.core.model.spentIn
@@ -21,9 +22,7 @@ sealed interface WalletUiState {
         val wallet: Wallet,
         /** The accounts in use, the front card first. */
         val accounts: List<Account>,
-        val month: YearMonth,
-        val spent: Long,
-        val headline: MonthHeadline,
+        val month: MonthSoFar,
         /** The latest five of this month's records. */
         val latest: List<Transaction>,
         val setup: SetupChecklist?,
@@ -34,8 +33,8 @@ sealed interface WalletUiState {
         val confirmation: Confirmation = Confirmation.Idle,
         /** Notifications were read before, and Android's notification access is now off: payments aren't being recorded. */
         val notificationAccessLost: Boolean = false,
-        /** What's expected (one-offs and recurring payments), for the line that opens Upcoming; null until the server answers. */
-        val upcoming: com.rudnam.wallet.core.model.Upcoming? = null,
+        /** What's expected (one-offs and recurring payments), of which Home shows the next two; null until the server answers. */
+        val upcoming: Upcoming? = null,
     ) : WalletUiState
 }
 
@@ -49,30 +48,35 @@ sealed interface Confirmation {
     data class Failed(val message: String) : Confirmation
 }
 
-/** The line under this month's spending: what the month means today. */
-sealed interface MonthHeadline {
-    data object NothingSpent : MonthHeadline
+/**
+ * This month so far: what's spent and, against the overall budget (the one with no category)
+ * if there is one, how much of it is used and how far through the month it is.
+ */
+data class MonthSoFar(
+    val month: YearMonth,
+    val today: LocalDate,
+    val spent: Long,
+    /** The overall budget's limit; null without one. */
+    val budget: Long?,
+    /** What counts towards it. */
+    val used: Long,
+) {
+    /** Today included. */
+    val daysLeft: Int get() = (month.lengthOfMonth() - today.dayOfMonth + 1).coerceAtLeast(1)
 
-    /** What can still be spent each day, today included, to stay within the overall budget. */
-    data class PerDay(val amount: Long) : MonthHeadline
+    /** How much of the month has passed, today included, from 0 to 1. */
+    val gone: Float get() = today.dayOfMonth.toFloat() / month.lengthOfMonth()
 
-    data class OverBudget(val amount: Long) : MonthHeadline
+    /** What's spent past the budget; 0 within it. */
+    val over: Long get() = (used - (budget ?: used)).coerceAtLeast(0)
 
-    data class SpentSoFar(val amount: Long) : MonthHeadline
+    /** What can still be spent each day to stay within the budget. */
+    val perDay: Long get() = Math.floorDiv((budget ?: used) - used, daysLeft.toLong())
 }
 
-/**
- * From the overall budget (the one with no category) if there is one, else
- * what's been spent so far (as the website's Wallet says it).
- */
-fun monthHeadline(records: List<Transaction>, budgets: List<Budget>, month: YearMonth, today: LocalDate): MonthHeadline {
-    val spent = records.spent()
-    if (spent == 0L) return MonthHeadline.NothingSpent
-    val overall = budgets.firstOrNull { it.categoryId == null } ?: return MonthHeadline.SpentSoFar(spent)
-    val used = overall.spentIn(records)
-    if (used > overall.amount) return MonthHeadline.OverBudget(used - overall.amount)
-    val daysLeft = (month.lengthOfMonth() - today.dayOfMonth + 1).coerceAtLeast(1)
-    return MonthHeadline.PerDay(Math.floorDiv(overall.amount - used, daysLeft.toLong()))
+fun monthSoFar(records: List<Transaction>, budgets: List<Budget>, month: YearMonth, today: LocalDate): MonthSoFar {
+    val overall = budgets.firstOrNull { it.categoryId == null }
+    return MonthSoFar(month, today, records.spent(), overall?.amount, overall?.spentIn(records) ?: 0)
 }
 
 /** The first things a new user does, ticked off as they go, until done or put away. */

@@ -3,6 +3,8 @@ package com.rudnam.wallet.core.database
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.database.model.TransactionEntity
+import com.rudnam.wallet.core.database.model.asEntity
+import com.rudnam.wallet.core.database.model.asModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -45,6 +47,17 @@ class TransactionDaoTest {
         assertEquals(listOf(4L, 3L), dao.observeRange(nov, dec).first().map { it.id })
         assertEquals(listOf("dinner"), dao.observeRange(nov, dec).first()[1].tags)
         assertEquals(listOf(1L), dao.observeRange(Instant.EPOCH, nov).first().map { it.id })
+    }
+
+    @Test
+    fun `a record to review keeps the category the server suggests`() = runTest {
+        val dao = db.transactionDao()
+        dao.replaceReview(listOf(record(1, "2026-11-02T12:00:00Z").copy(status = "review", suggestedCategoryId = 7)))
+
+        val kept = dao.observeRange(Instant.EPOCH, Instant.parse("2027-01-01T00:00:00Z")).first().single()
+        assertEquals(7L, kept.suggestedCategoryId)
+        assertEquals(null, kept.categoryId)
+        assertEquals(kept, kept.asModel().asEntity())
     }
 
     @Test

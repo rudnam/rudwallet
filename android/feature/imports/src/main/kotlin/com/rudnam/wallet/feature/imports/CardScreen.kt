@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +41,8 @@ import com.rudnam.wallet.core.data.ic.IcCardException
 import com.rudnam.wallet.core.data.ic.IcCardProblem
 import com.rudnam.wallet.core.data.ic.IcCardReader
 import com.rudnam.wallet.core.data.ic.IcCardTap
+import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
@@ -232,7 +231,6 @@ private fun Reader(state: CardUiState, nfc: NfcState, actions: CardActions, onTu
                     if (state.read == null) Text(stringResource(R.string.feature_imports_tap_card))
                     Button(
                         onClick = { actions.waitForCard(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                     ) { Text(stringResource(R.string.feature_imports_read_card)) }
                 }
             }
@@ -275,7 +273,6 @@ private fun NewEntries(state: CardUiState, actions: CardActions, onReview: () ->
                 Button(
                     onClick = if (state.known) actions::importNew else onReview,
                     enabled = !state.busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                 ) {
                     if (state.busy) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = WalletTheme.colors.onAction)

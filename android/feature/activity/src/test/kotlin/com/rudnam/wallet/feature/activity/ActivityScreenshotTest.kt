@@ -1,6 +1,8 @@
 package com.rudnam.wallet.feature.activity
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
@@ -11,6 +13,11 @@ import com.rudnam.wallet.core.model.Tag
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionStatus
 import com.rudnam.wallet.core.testing.SampleWallet
+import java.time.YearMonth
+import java.util.TimeZone
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -18,8 +25,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.YearMonth
-import java.util.TimeZone
 
 /** Activity at phone size, into build/outputs/roborazzi (CI's native-screenshots). */
 @RunWith(RobolectricTestRunner::class)
@@ -43,7 +48,7 @@ class ActivityScreenshotTest {
         override fun clearSearch() {}
         override fun pickCategory(record: Long, category: Long?) {}
         override fun setRemember(record: Long, on: Boolean) {}
-        override fun confirm(item: ReviewItem) {}
+        override fun confirm(item: ReviewItem, category: Long?) {}
         override fun confirmAll() {}
         override fun discard(item: ReviewItem) {}
         override fun deleteDuplicate(item: ReviewItem) {}
@@ -66,7 +71,7 @@ class ActivityScreenshotTest {
     private val review = listOf(
         ReviewItem(
             SampleWallet.records.first { it.id == 19L }.copy(id = 33, status = TransactionStatus.Review, payee = "IKEA Online", amount = 4_994, categoryId = null, sourceLabel = "PayPay Card"),
-            categoryId = null, overriding = false, remember = false, match = null,
+            categoryId = null, overriding = false, remember = false, match = null, suggestedId = 11,
         ),
         ReviewItem(
             SampleWallet.records.first { it.id == 19L }.copy(id = 31, status = TransactionStatus.Review, payee = "Doutor Kanda", sourceLabel = "Mastercard 1234"),
@@ -82,7 +87,7 @@ class ActivityScreenshotTest {
     private val worldReview = listOf(
         ReviewItem(
             SampleWallet.World.records.first { it.id == 19L }.copy(id = 33, status = TransactionStatus.Review, payee = "Home Store Online", amount = 4_994, categoryId = null, sourceLabel = "Credit card"),
-            categoryId = null, overriding = false, remember = false, match = null,
+            categoryId = null, overriding = false, remember = false, match = null, suggestedId = 11,
         ),
         ReviewItem(
             SampleWallet.World.records.first { it.id == 19L }.copy(id = 31, status = TransactionStatus.Review, payee = "Corner Café Downtown", sourceLabel = "Card ending 1234"),
@@ -138,6 +143,30 @@ class ActivityScreenshotTest {
 
     @Test
     fun choosing() = shot("choosing", state(selected = setOf(18L, 16L)))
+
+    /** A payment dealt with: the panel closes up and the records below come with it, no gap opening between them. */
+    @Test
+    fun closingUp() {
+        val state = mutableStateOf(state())
+        compose.setContent { WalletTheme { ActivityScreen(state.value, nothing, navigation, now = SampleWallet.now) } }
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        fun between() = top("Today") - top("Not a duplicate")
+        val apart = between()
+        val before = top("Today")
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { state.value = state.value.copy(toReview = state.value.toReview.drop(1)) }
+        var widest = 0f
+        repeat(30) {
+            compose.mainClock.advanceTimeBy(16)
+            widest = maxOf(widest, abs(between() - apart))
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(apart, between(), 1f)
+        assertTrue(top("Today") < before - 100)
+        // A frame's worth apart at most, where the space between them is 72.
+        assertTrue("came ${widest}px apart", widest < 30f)
+    }
 
     @Test
     fun tag() = shot("tag", state(filter = RecordFilter(tag = "dinner")))

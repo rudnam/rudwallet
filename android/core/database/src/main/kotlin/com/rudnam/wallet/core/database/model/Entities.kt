@@ -71,6 +71,8 @@ data class TransactionEntity(
     val duplicateOfId: Long?,
     val createdAt: Instant,
     val tags: List<String>,
+    /** Since version 7. */
+    val suggestedCategoryId: Long? = null,
 )
 
 @Entity(tableName = "budgets")
@@ -112,9 +114,10 @@ fun TransactionEntity.asModel() = Transaction(
     duplicateOfId = duplicateOfId,
     createdAt = createdAt,
     tags = tags,
+    suggestedCategoryId = suggestedCategoryId,
 )
 
 fun Transaction.asEntity() = TransactionEntity(
     id, kind.apiName, amount, accountId, toAccountId, categoryId, occurredAt, payee, note,
-    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt, tags,
+    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt, tags, suggestedCategoryId,
 )

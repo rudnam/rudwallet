@@ -15,7 +15,6 @@ import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportRoute
-import com.rudnam.wallet.feature.insights.navigation.BudgetsRoute
 import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
 import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
@@ -54,7 +53,6 @@ class RudWalletAppStateTest {
                 composable<ActivityRoute> {}
                 composable<AccountRoute> {}
                 composable<InsightsRoute> {}
-                composable<BudgetsRoute> {}
                 composable<RecurringRoute> {}
                 composable<ImportRoute> {}
                 composable<CardRoute> {}
@@ -135,7 +133,8 @@ class RudWalletAppStateTest {
         compose.runOnIdle {
             assertTrue(showing<SettingsSectionRoute>())
             assertTrue(state.navController.popBackStack())
-            assertTrue(showing<BudgetsRoute>())
+            assertTrue(showing<InsightsRoute>())
+            assertTrue(state.navController.currentBackStackEntry!!.toRoute<InsightsRoute>().budgets)
             assertTrue(state.navController.popBackStack())
             assertTrue(showing<WalletRoute>())
         }

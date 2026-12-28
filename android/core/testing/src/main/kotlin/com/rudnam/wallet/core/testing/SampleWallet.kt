@@ -1,5 +1,11 @@
 package com.rudnam.wallet.core.testing
 
+import java.time.LocalDate
+import com.rudnam.wallet.core.model.UpcomingStatus
+import com.rudnam.wallet.core.model.UpcomingSoon
+import com.rudnam.wallet.core.model.UpcomingKind
+import com.rudnam.wallet.core.model.UpcomingItem
+import com.rudnam.wallet.core.model.Upcoming
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Budget
@@ -43,6 +49,23 @@ object SampleWallet {
 
     val budgets = listOf(Budget(1, "Everything", null, 60_000), Budget(2, "Eating out", 10, 8_000))
 
+    /** The card's bill in a few days, and a subscription after it. */
+    val upcoming = upcoming("PayPay Card bill", "Netflix")
+
+    private fun upcoming(first: String, second: String): Upcoming {
+        fun item(id: Long, name: String, kind: UpcomingKind, amount: Long, due: LocalDate) = UpcomingItem(
+            id, oneOff = kind == UpcomingKind.Transfer, name, kind, months = if (kind == UpcomingKind.Transfer) 0 else 1, amount, due,
+            accountId = 2, toAccountId = if (kind == UpcomingKind.Transfer) 5 else null, categoryId = null, note = "", UpcomingStatus.Due, balanceAfter = null, short = false,
+        )
+        return Upcoming(
+            listOf(
+                item(1, first, UpcomingKind.Transfer, 46_770, LocalDate.of(2026, 11, 27)),
+                item(2, second, UpcomingKind.Expense, 1_590, LocalDate.of(2026, 12, 2)),
+            ),
+            UpcomingSoon(1, 46_770, LocalDate.of(2026, 11, 27), short = false, shortAccountId = null),
+        )
+    }
+
     private fun record(
         id: Long, kind: TransactionKind, amount: Long, account: Long, category: Long?, day: Int, h: Int, m: Int, payee: String,
         status: TransactionStatus = TransactionStatus.Confirmed, source: TransactionSource = TransactionSource.Manual,
@@ -51,7 +74,7 @@ object SampleWallet {
 
     /** This month's records, newest first, as the server lists them. */
     val records = listOf(
-        record(20, TransactionKind.Expense, 0, 3, null, 14, 8, 55, "FamilyMart", TransactionStatus.Review, TransactionSource.Notification),
+        record(20, TransactionKind.Expense, 0, 3, null, 14, 8, 55, "FamilyMart", TransactionStatus.Review, TransactionSource.Notification).copy(suggestedCategoryId = 11),
         record(19, TransactionKind.Expense, 480, 3, 13, 14, 8, 10, "Doutor", source = TransactionSource.Notification),
         record(18, TransactionKind.Expense, 1_280, 1, 10, 13, 19, 40, "Ramen Taro", tags = listOf("dinner")),
         record(17, TransactionKind.Transfer, 10_000, 2, null, 13, 12, 0, "", to = 3),
@@ -91,6 +114,7 @@ object SampleWallet {
         )
         val records = SampleWallet.records.map { it.copy(payee = payee(it.payee)) }
         val budgets = SampleWallet.budgets
+        val upcoming = upcoming("Credit card bill", "Music subscription")
     }
 
     /** The same wallet with its categories, budgets and cash named in Japanese: the Japanese store listing's. */

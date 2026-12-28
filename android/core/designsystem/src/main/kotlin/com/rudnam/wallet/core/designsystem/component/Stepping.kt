@@ -1,21 +1,22 @@
 package com.rudnam.wallet.core.designsystem.component
 
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.icon.LineIcon
+import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
-import kotlin.math.roundToLong
 import kotlin.math.sign
 
 // Moving through periods (a month, a week, a year) on a page that stays put, as Activity's and
@@ -28,7 +29,6 @@ private const val STEP_OUT = 90
 private const val STEP_IN = 210
 private const val STEP_NUDGE = 10
 private const val STEP_DRIFT = 20
-private const val COUNT = 450
 
 /**
  * Transition for stepping between periods, matching the bottom-bar tab transition.
@@ -49,26 +49,15 @@ fun stepTransform(side: Int): ContentTransform {
         slideOutHorizontally(WalletMotion.pageSpring()) { -dir * it / STEP_DRIFT } +
             fadeOut(tween(STEP_OUT, easing = WalletMotion.EmphasizedAccelerate))
     }
-    return enter togetherWith exit
+    // Unclipped: a title sliding in from the side would lose its first letter to its own edge.
+    return ContentTransform(enter, exit, sizeTransform = SizeTransform(clip = false))
 }
 
-/**
- * [target], counting to it from [initial] (or from what was shown when it changes).
- * When [initial] == [target], the first value shows at once; after that it eases
- * from the old amount to the new one.
- */
+/** The arrows at the end of a period's title, to the one before and the one after. Their icons end at the page's margin. */
 @Composable
-fun countedAmount(target: Long, initial: Long = target): Long {
-    var from by remember { mutableLongStateOf(initial) }
-    var to by remember { mutableLongStateOf(initial) }
-    val progress = remember { Animatable(if (initial == target) 1f else 0f) }
-    fun now() = from + ((to - from) * progress.value.toDouble()).roundToLong()
-    LaunchedEffect(target) {
-        if (target == to && progress.value >= 1f) return@LaunchedEffect
-        from = now()
-        to = target
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(COUNT, easing = WalletMotion.EmphasizedDecelerate))
+fun PeriodArrows(previous: String, next: String, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier, nextEnabled: Boolean = true) {
+    Row(modifier.offset(x = 10.dp)) {
+        IconButton(onClick = onPrevious, Modifier.size(40.dp)) { LineIcon(WalletIcons.back, contentDescription = previous, size = 20.dp) }
+        IconButton(onClick = onNext, Modifier.size(40.dp), enabled = nextEnabled) { LineIcon(WalletIcons.chevron, contentDescription = next, size = 20.dp) }
     }
-    return if (progress.value >= 1f) to else now()
 }

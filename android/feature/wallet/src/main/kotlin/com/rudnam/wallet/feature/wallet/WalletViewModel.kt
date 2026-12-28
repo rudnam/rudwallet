@@ -5,15 +5,18 @@ import androidx.lifecycle.viewModelScope
 import com.rudnam.wallet.core.data.repository.AccountRepository
 import com.rudnam.wallet.core.data.repository.AuthRepository
 import com.rudnam.wallet.core.data.repository.ChangeResult
-import com.rudnam.wallet.core.data.repository.UserRepository
 import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.data.repository.UpdateRepository
+import com.rudnam.wallet.core.data.repository.UserRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
 import com.rudnam.wallet.core.datastore.UserPreferencesRepository
 import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Me
-import com.rudnam.wallet.core.model.spent
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import java.time.YearMonth
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,10 +26,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalDate
-import java.time.YearMonth
-import javax.inject.Inject
 
 @HiltViewModel
 class WalletViewModel @Inject constructor(
@@ -84,9 +83,7 @@ class WalletViewModel @Inject constructor(
             w != null -> WalletUiState.Ready(
                 wallet = w,
                 accounts = w.activeAccounts,
-                month = month,
-                spent = records.spent(),
-                headline = monthHeadline(records, budgets, month, LocalDate.now(clock)),
+                month = monthSoFar(records, budgets, month, LocalDate.now(clock)),
                 latest = records.take(5),
                 // A demo is set up already: no checklist.
                 setup = if (x.me?.demo == true) null else setup(w.accounts.size, records.isNotEmpty(), budgets.isNotEmpty(), x.notificationsSent, x.setupDismissed),

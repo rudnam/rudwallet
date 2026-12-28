@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.designsystem.R
@@ -33,7 +34,7 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 /**
  * Every page's top bar: its title, a way back on pages below a tab (always called "Back",
  * since the same page can be opened from more than one place), and the page's actions.
- * It takes the panel colour once the page scrolls under it.
+ * It stays the page's own colour as the page scrolls under it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,11 +53,11 @@ fun WalletTopBar(
         },
         actions = actions,
         scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = WalletTheme.colors.surface),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = WalletTheme.colors.ground, scrolledContainerColor = WalletTheme.colors.ground),
     )
 }
 
-/** Circular tonal icon button for top bar actions (Quiet Ledger). */
+/** A top bar's icon button: a line icon on the bar itself, on a circle of the accent's tint while [active]. */
 @Composable
 fun TopBarIconButton(
     glyph: String,
@@ -65,27 +66,28 @@ fun TopBarIconButton(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     badgeDot: Boolean = false,
+    tint: Color = WalletTheme.colors.text,
 ) {
     val colors = WalletTheme.colors
-    val containerColor by animateColorAsState(if (active) colors.action else colors.sunken, label = "topbar-bg")
-    val contentColor by animateColorAsState(if (active) colors.onAction else colors.text, label = "topbar-fg")
-    Box(modifier.padding(end = 6.dp)) {
+    val containerColor by animateColorAsState(if (active) colors.actionSoft else Color.Transparent, label = "topbar-bg")
+    val contentColor by animateColorAsState(if (active) colors.action else tint, label = "topbar-fg")
+    Box(modifier.padding(end = 2.dp)) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(42.dp),
             shape = CircleShape,
             color = containerColor,
             contentColor = contentColor,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                LineIcon(glyph, contentDescription = contentDescription, tint = contentColor, size = 18.dp)
+                LineIcon(glyph, contentDescription = contentDescription, tint = contentColor, size = 22.dp)
             }
         }
         AnimatedVisibility(
             visible = badgeDot,
             enter = scaleIn() + fadeIn(),
             exit = scaleOut() + fadeOut(),
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = 1.dp),
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 6.dp),
         ) {
             Box(Modifier.size(8.dp).background(colors.attention, CircleShape))
         }

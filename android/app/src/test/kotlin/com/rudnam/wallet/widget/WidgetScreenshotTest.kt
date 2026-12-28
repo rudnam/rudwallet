@@ -1,5 +1,6 @@
 package com.rudnam.wallet.widget
 
+import com.rudnam.wallet.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -30,7 +31,7 @@ class WidgetScreenshotTest {
     private val summary = WidgetSummary(
         currency = "JPY", currencyExponent = 0, spent = 19_570, balance = 1_011_600,
         budget = WidgetBudget("Everything", 60_000, 19_570),
-        budgets = emptyList(),
+        budgets = listOf(WidgetBudget("Everything", 60_000, 19_570), WidgetBudget("Eating out", 8_000, 9_100), WidgetBudget("Groceries", 20_000, 15_230)),
         reviewCount = 2,
     )
     private val over = summary.copy(spent = 61_000, budget = WidgetBudget("Everything", 60_000, 61_000), reviewCount = 0)
@@ -42,7 +43,7 @@ class WidgetScreenshotTest {
         const val TWO_ROWS_DP = 204
     }
 
-    /** Draws both sizes on a home-screen-ish backdrop, one under the other. */
+    /** Draws every size, the budgets and the New record tile on a home-screen-ish backdrop, one under the other. */
     private fun shot(name: String) {
         val context: Context = ApplicationProvider.getApplicationContext()
         val dp = context.resources.displayMetrics.density
@@ -61,6 +62,12 @@ class WidgetScreenshotTest {
         add(WidgetData.Summary(over), full = false, heightDp = ROW_DP)
         add(WidgetData.Summary(summary), full = false, heightDp = SHORT_ROW_DP)
         add(WidgetData.Summary(summary), full = true, heightDp = TWO_ROWS_DP)
+        val budgets = FrameLayout(context)
+        budgets.addView(WidgetViews.budgets(context, WidgetData.Summary(summary), null).apply(context, budgets), ViewGroup.LayoutParams(-1, -1))
+        column.addView(budgets, LinearLayout.LayoutParams((WIDTH_DP * dp).toInt(), (TWO_ROWS_DP * dp).toInt()).apply { bottomMargin = (16 * dp).toInt() })
+        val add = FrameLayout(context)
+        add.addView(android.view.LayoutInflater.from(context).inflate(R.layout.widget_new_record, add, false), ViewGroup.LayoutParams(-1, -1))
+        column.addView(add, LinearLayout.LayoutParams((SHORT_ROW_DP * dp).toInt(), (SHORT_ROW_DP * dp).toInt()))
         val width = ((WIDTH_DP + 32) * dp).toInt()
         column.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         column.layout(0, 0, column.measuredWidth, column.measuredHeight)

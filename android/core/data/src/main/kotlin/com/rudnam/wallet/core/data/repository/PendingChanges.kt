@@ -48,11 +48,12 @@ internal data class Snapshot(
     val duplicateOfId: Long? = null,
     val createdAt: String,
     val tags: List<String> = emptyList(),
+    val suggestedCategoryId: Long? = null,
 )
 
 internal fun Transaction.snapshot() = Snapshot(
     id, kind.apiName, amount, accountId, toAccountId, categoryId, occurredAt.toString(), payee, note,
-    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt.toString(), tags,
+    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt.toString(), tags, suggestedCategoryId,
 )
 
 internal fun Snapshot.asModel(pending: Pending? = null) = Transaction(
@@ -60,6 +61,7 @@ internal fun Snapshot.asModel(pending: Pending? = null) = Transaction(
     categoryId = categoryId, occurredAt = Instant.parse(occurredAt), payee = payee, note = note,
     status = TransactionStatus.fromApi(status), source = TransactionSource.fromApi(source), sourceLabel = sourceLabel,
     duplicateOfId = duplicateOfId, createdAt = Instant.parse(createdAt), tags = tags, pending = pending,
+    suggestedCategoryId = suggestedCategoryId,
 )
 
 /** One record a change touches: as it was, and as it is after ([after] null: deleted). */

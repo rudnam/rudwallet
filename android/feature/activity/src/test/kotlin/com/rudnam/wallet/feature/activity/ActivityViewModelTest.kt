@@ -87,6 +87,24 @@ class ActivityViewModelTest {
     }
 
     @Test
+    fun `one tap files a payment under what's suggested, and undoing it also forgets the shop`() = runTest {
+        activity.sendReview(toCheck.map { it.copy(amount = 640) })
+        val vm = viewModel()
+        val item = vm.ready().toReview.single()
+        assertEquals(11L, item.offeredId)
+        assertTrue(!item.ready) // a suggestion is only filed when tapped, not with Confirm all
+        vm.confirm(item)
+        assertEquals(TransactionStatus.Confirmed, records.updated.single().second.status)
+        assertEquals(11L, records.updated.single().second.categoryId)
+        val message = vm.messages.value.single() as ActivityMessage.ConfirmedOne
+        assertEquals("Groceries", message.category)
+        vm.unconfirm(message.record)
+        assertEquals(TransactionStatus.Review, records.updated.last().second.status)
+        assertEquals(null, records.updated.last().second.categoryId)
+        assertEquals(listOf("FamilyMart"), activity.forgotten)
+    }
+
+    @Test
     fun `a payment to check can be discarded without recording, and undone`() = runTest {
         val vm = viewModel()
         val item = vm.ready().toReview.single()

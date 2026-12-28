@@ -26,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -37,10 +35,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -55,7 +51,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,18 +66,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.EmptyState
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
-import com.rudnam.wallet.core.designsystem.component.StatFigure
+import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
@@ -94,12 +91,11 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Recurring
 import com.rudnam.wallet.core.model.RecurringKind
-import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.RecurringSuggestion
-import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.UpcomingItem
 import com.rudnam.wallet.core.model.UpcomingKind
 import com.rudnam.wallet.core.model.UpcomingStatus
+import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
@@ -116,13 +112,10 @@ internal fun RecurringDestination(navigation: InsightsNavigation, snackbar: Snac
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val editor by viewModel.editor.collectAsStateWithLifecycle()
     val oneOff by viewModel.oneOff.collectAsStateWithLifecycle()
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val haptics = rememberHaptics()
 
-    LaunchedEffect(messages) {
-        val message = messages.firstOrNull() ?: return@LaunchedEffect
-        viewModel.messageShown(message)
+    ShowMessages(viewModel.messages, viewModel::messageShown) { message ->
         val text = when (message) {
             RecurringMessage.Offline -> resources.getString(R.string.feature_insights_recurring_offline).also { haptics.error() }
             is RecurringMessage.Deleted -> resources.getString(R.string.feature_insights_deleted, message.name)
@@ -247,7 +240,7 @@ private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, today: LocalDate
         }
         WalletPanel(Modifier.fillMaxWidth()) {
             shown.forEachIndexed { i, it ->
-                if (i > 0) HorizontalDivider(color = colors.border)
+                if (i > 0) RowDivider()
                 val edit = stringResource(R.string.feature_insights_edit_named, it.name)
                 val day = format.date(it.dueDate, "MMMd")
                 val whenText = when (it.status) {
@@ -472,7 +465,6 @@ private fun OneOffSheet(wallet: Wallet, editor: OneOffEditor, actions: UpcomingA
                 Button(
                     onClick = actions::saveOneOff,
                     enabled = !editor.busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.action, contentColor = colors.onAction),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
@@ -528,7 +520,6 @@ private fun NoRecurring(actions: RecurringActions) {
         action = {
             Button(
                 onClick = actions::create,
-                colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
             ) { Text(stringResource(R.string.feature_insights_add_recurring)) }
         },
     )
@@ -563,7 +554,7 @@ private fun Suggestions(suggestions: List<RecurringSuggestion>, wallet: Wallet, 
     ) {
         Text(stringResource(R.string.feature_insights_found_detail), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
         suggestions.forEachIndexed { i, s ->
-            if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
+            if (i > 0) RowDivider(start = 0.dp, end = 0.dp)
             val review = stringResource(R.string.feature_insights_review_named, s.input.name)
             Column(Modifier.fillMaxWidth()) {
                 Row(
@@ -607,7 +598,7 @@ private fun Group(title: String, items: List<Recurring>, state: RecurringUiState
         }
         WalletPanel(Modifier.fillMaxWidth()) {
             items.forEachIndexed { i, r ->
-                if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
+                if (i > 0) RowDivider()
                 RecurringRow(r, state, format) { actions.edit(r) }
             }
         }
@@ -820,7 +811,6 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
                 Button(
                     onClick = actions::save,
                     enabled = !editor.busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.action, contentColor = colors.onAction),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(

@@ -97,6 +97,8 @@ data class NetworkTransaction(
     @SerialName("duplicate_of_id") val duplicateOfId: Long? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val tags: List<String> = emptyList(),
+    /** For a record to review without a category: one to offer. */
+    @SerialName("suggested_category_id") val suggestedCategoryId: Long? = null,
 )
 
 /** A possible duplicate the server set aside: the record's own fields, and when and what it matched. */
@@ -414,6 +416,7 @@ fun NetworkTransaction.asModel(): Transaction {
         duplicateOfId = duplicateOfId,
         createdAt = createdAt?.let { OffsetDateTime.parse(it).toInstant() } ?: occurred,
         tags = tags,
+        suggestedCategoryId = suggestedCategoryId,
     )
 }
 

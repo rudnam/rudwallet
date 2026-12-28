@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A budget meter, as the web app's Meter: within budget. -->
+<!-- How much of a budget is used, as the app's bars. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
-        <shape><solid android:color="@color/widget_track" /><corners android:radius="2dp" /></shape>
+        <shape><solid android:color="@color/widget_track" /><corners android:radius="4dp" /></shape>
     </item>
+    <!-- Scaled, not clipped, so its end is round too. -->
     <item android:id="@android:id/progress">
-        <clip><shape><solid android:color="@color/widget_chart" /><corners android:radius="2dp" /></shape></clip>
+        <scale android:scaleWidth="100%" android:scaleGravity="start"><shape><solid android:color="@color/widget_accent" /><corners android:radius="4dp" /></shape></scale>
     </item>
 </layer-list>

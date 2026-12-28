@@ -25,77 +25,54 @@
     <string name="feature_insights_net">Net</string>
     <string name="feature_insights_where_it_went">Where it went</string>
     <string name="feature_insights_no_spending">No spending recorded in this period.</string>
+    <string name="feature_insights_this_range">This period</string>
+    <string name="feature_insights_this_year">This year</string>
+    <string name="feature_insights_this_week">This week</string>
+    <string name="feature_insights_heading_for">%s is heading for about</string>
+    <string name="feature_insights_edit">Edit</string>
+    <string name="feature_insights_a_day">%s a day</string>
+    <string name="feature_insights_over">%s over</string>
+    <string name="feature_insights_same">Same</string>
+    <string name="feature_insights_usually_amount">Usually %s</string>
+    <string name="feature_insights_nothing_earlier">Nothing earlier to compare with yet</string>
+    <string name="feature_insights_less_by_now">%d%% less than usual by now</string>
+    <string name="feature_insights_more_by_now">%d%% more than usual by now</string>
+    <string name="feature_insights_usual_by_now">About as much as usual by now</string>
     <string name="feature_insights_where_it_came_from">Where it came from</string>
-    <string name="feature_insights_share">%1$s, %2$d%% of the total</string>
     <string name="feature_insights_no_category">No category</string>
-    <string name="feature_insights_over_time">Spending over time</string>
     <string name="feature_insights_pace_chart">Spending added up day by day, against the usual pace</string>
     <string name="feature_insights_pace_hint">Tap a day to see what was spent by then.</string>
-    <string name="feature_insights_pace_spent">Spent</string>
-    <string name="feature_insights_pace_usual">Usual: the average of %s</string>
+    <string name="feature_insights_pace_usual">Usual, %s</string>
     <string name="feature_insights_usually_by_then">Usually %s by then</string>
-    <string name="feature_insights_trends">Trends</string>
-    <string name="feature_insights_not_enough_week">Not enough history yet. Once you have records from the weeks before this one, you’ll see how this week compares.</string>
-    <string name="feature_insights_not_enough_month">Not enough history yet. Once you have records from the months before this one, you’ll see how this month compares.</string>
-    <string name="feature_insights_not_enough_year">Not enough history yet. Once you have records from the years before this one, you’ll see how this year compares.</string>
-    <plurals name="feature_insights_not_enough_range">
-        <item quantity="one">Not enough history yet. Once you have records from the %d day before this range, you’ll see how it compares.</item>
-        <item quantity="other">Not enough history yet. Once you have records from the %d days before this range, you’ll see how it compares.</item>
-    </plurals>
     <plurals name="feature_insights_last_weeks">
-        <item quantity="one">the last week</item>
-        <item quantity="other">the last %d weeks</item>
+        <item quantity="one">last week</item>
+        <item quantity="other">last %d weeks</item>
     </plurals>
     <plurals name="feature_insights_last_months">
-        <item quantity="one">the last month</item>
-        <item quantity="other">the last %d months</item>
+        <item quantity="one">last month</item>
+        <item quantity="other">last %d months</item>
     </plurals>
     <plurals name="feature_insights_last_years">
-        <item quantity="one">the last year</item>
-        <item quantity="other">the last %d years</item>
+        <item quantity="one">last year</item>
+        <item quantity="other">last %d years</item>
     </plurals>
     <!-- One range before: Japanese says it differently from several, so it's a string of its own. -->
-    <string name="feature_insights_last_range">the last %d-day period</string>
+    <string name="feature_insights_last_range">last %d-day period</string>
     <plurals name="feature_insights_last_ranges">
-        <item quantity="one">the last %1$d %2$d-day period</item>
-        <item quantity="other">the last %1$d %2$d-day periods</item>
+        <item quantity="one">last %1$d %2$d-day period</item>
+        <item quantity="other">last %1$d %2$d-day periods</item>
     </plurals>
-    <string name="feature_insights_by_day">by day %d</string>
-    <string name="feature_insights_by_this_point">by this point</string>
-    <string name="feature_insights_average_same_point">the average of %s at the same point</string>
-    <string name="feature_insights_average">the average of %s</string>
-    <!-- %2$s (and in Usual, %s) is "by this point" or nothing. -->
-    <string name="feature_insights_usual">About your usual spending %s</string>
-    <string name="feature_insights_more">%1$d%% more than usual %2$s</string>
-    <string name="feature_insights_less">%1$d%% less than usual %2$s</string>
-    <string name="feature_insights_against">%1$s against %2$s, %3$s.</string>
-    <string name="feature_insights_kept_so_far">You spent %1$s of what came in %2$s, keeping %3$s.</string>
-    <string name="feature_insights_kept">You spent %1$s of what came in, keeping %2$s.</string>
-    <string name="feature_insights_over_income_so_far">You spent %1$s more than came in %2$s.</string>
-    <string name="feature_insights_over_income">You spent %s more than came in.</string>
-    <string name="feature_insights_higher">Higher than usual</string>
-    <string name="feature_insights_lower">Lower than usual</string>
+    <string name="feature_insights_usual">About as much as usual</string>
+    <string name="feature_insights_more">%d%% more than usual</string>
+    <string name="feature_insights_less">%d%% less than usual</string>
     <string name="feature_insights_usually">%1$s, usually %2$s</string>
-    <string name="feature_insights_rest_of">Rest of %s</string>
-    <string name="feature_insights_edit_budgets">Edit budgets</string>
     <string name="feature_insights_set_budget">Set a budget</string>
-    <string name="feature_insights_heading">Heading for about %s</string>
-    <plurals name="feature_insights_stay_within">
-        <item quantity="one">To stay within budget, %d day left</item>
-        <item quantity="other">To stay within budget, %d days left</item>
-    </plurals>
-    <string name="feature_insights_up_to">Up to %s a day</string>
-    <string name="feature_insights_now_rate">Now %s a day</string>
-    <string name="feature_insights_over_by">Over by %s</string>
     <string name="feature_insights_offline">Can’t reach the server. Showing what was seen last.</string>
     <string name="feature_insights_offline_nothing">Can’t reach the server. Insights needs a connection.</string>
     <string name="feature_insights_failed">Couldn’t load your insights.</string>
 
     <string name="feature_insights_budgets">Budgets</string>
     <string name="feature_insights_new_budget">New budget</string>
-    <string name="feature_insights_no_budgets">No budgets yet</string>
-    <string name="feature_insights_no_budgets_detail">Set a monthly limit for a category, or for all your spending, and watch it fill up.</string>
-    <string name="feature_insights_create_budget">Create a budget</string>
     <string name="feature_insights_all_spending">All spending</string>
     <string name="feature_insights_edit_budget">Edit budget</string>
     <string name="feature_insights_edit_budget_named">Edit budget %s</string>
@@ -109,14 +86,7 @@
     <string name="feature_insights_left">%s left</string>
     <string name="feature_insights_of">%1$s of %2$s</string>
     <!-- Recurring payments: subscriptions, bills and income (web/src/features/recurring). -->
-    <string name="feature_insights_recurring">Recurring payments</string>
-    <string name="feature_insights_recurring_to_come">With %s of bills and subscriptions still to come.</string>
-    <string name="feature_insights_recurring_paid">Your bills and subscriptions are paid for this month.</string>
-    <string name="feature_insights_recurring_invite">Add your subscriptions and bills for a better estimate.</string>
-    <string name="feature_insights_see_them">See them</string>
     <string name="feature_insights_this_month">This month</string>
-    <string name="feature_insights_paid_this_month">Paid this month</string>
-    <string name="feature_insights_still_to_come">Still to come</string>
     <string name="feature_insights_was_due">Was due %s</string>
     <string name="feature_insights_found">Found in your records</string>
     <string name="feature_insights_found_detail">These come back regularly. Add them to see what’s due and to estimate the month better.</string>

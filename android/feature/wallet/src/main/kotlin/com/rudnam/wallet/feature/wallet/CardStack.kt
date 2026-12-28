@@ -33,19 +33,24 @@ import androidx.compose.ui.zIndex
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.ui.AccountCard
-import com.rudnam.wallet.core.ui.AccountCardHeight
+import com.rudnam.wallet.core.ui.AccountCardFolded
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.accountBalanceKey
 import com.rudnam.wallet.core.ui.accountCardKey
 import com.rudnam.wallet.core.ui.sharedBoundsInStack
+import com.rudnam.wallet.core.ui.sharedText
 import kotlin.math.roundToInt
 
-/** How much of each card behind the front one shows. */
-private val Edge = 54.dp
+/** How much of each card behind the front one shows: its name and balance. */
+private val Edge = 46.dp
+
+/** How far a card reaches under the one in front, so lifting that one shows no gap. */
+private val Under = 36.dp
 
 /**
- * The accounts as a stack of cards in their own colours (docs/design): the
- * first account in front with its balance in full, each one behind showing
- * its top edge. Tapping a card opens its account. Holding one lifts it (a
+ * The accounts as a stack of cards in their own colours (docs/design), each
+ * folded to a line with its name and balance, the first account in front.
+ * Tapping a card opens its account. Holding one lifts it (a
  * detent), dragging moves it through the stack (a tick at each place), and
  * letting go keeps the new order ([onReorder], the front card first).
  */
@@ -64,7 +69,7 @@ internal fun CardStack(accounts: List<Account>, format: MoneyFormat, onOpen: (Ac
     val last = order.lastIndex
     val label = stringResource(R.string.feature_wallet_accounts)
 
-    Box(Modifier.fillMaxWidth().height(Edge * last + AccountCardHeight).semantics { contentDescription = label }) {
+    Box(Modifier.fillMaxWidth().height(Edge * last + AccountCardFolded).semantics { contentDescription = label }) {
         order.forEachIndexed { i, id ->
             val account = byId[id] ?: return@forEachIndexed
             key(id) {
@@ -74,22 +79,26 @@ internal fun CardStack(accounts: List<Account>, format: MoneyFormat, onOpen: (Ac
                 val elevation by animateDpAsState(
                     when {
                         isLifted -> 16.dp
-                        i == last -> 10.dp
+                        i == last -> 8.dp
                         i == 0 -> 0.dp // the back card casts nothing upwards
-                        else -> 2.dp
+                        else -> 3.dp
                     },
                     label = "card-elevation",
                 )
+                val pressed = remember { mutableStateOf(false) }
+                val lift by animateDpAsState(if (pressed.value && !isLifted) (-3).dp else 0.dp, label = "card-press")
                 AccountCard(
                     account = account,
                     format = format,
-                    front = i == last,
+                    open = false,
+                    height = if (i == last || isLifted) AccountCardFolded else Edge + Under,
+                    balance = Modifier.sharedText(accountBalanceKey(id), i.toFloat()),
                     elevation = elevation,
                     // Tapping and holding are handled here together: a card's own click would claim the
                     // press first, and holding could then never lift it. TalkBack gets the tap as an action.
                     modifier = Modifier
                         .zIndex(if (isLifted) order.size.toFloat() else i.toFloat())
-                        .offset { if (isLifted) IntOffset(0, (from * edge + dragged).roundToInt()) else IntOffset(0, top.roundToPx()) }
+                        .offset { if (isLifted) IntOffset(0, (from * edge + dragged).roundToInt()) else IntOffset(0, (top + lift).roundToPx()) }
                         .scale(scale)
                         // Opening the account, the card grows into the one at the top of its page;
                         // closing it, it shrinks back into its place, behind the cards in front.
@@ -98,7 +107,17 @@ internal fun CardStack(accounts: List<Account>, format: MoneyFormat, onOpen: (Ac
                             role = Role.Button
                             onClick { onOpen(account); true }
                         }
-                        .pointerInput(id) { detectTapGestures(onTap = { onOpen(account) }) }
+                        .pointerInput(id) { 
+                            detectTapGestures(
+                                // It comes up a little under the finger.
+                                onPress = {
+                                    pressed.value = true
+                                    tryAwaitRelease()
+                                    pressed.value = false
+                                },
+                                onTap = { onOpen(account) },
+                            )
+                        }
                         .pointerInput(id, accounts.size) {
                             if (accounts.size < 2) return@pointerInput
                             detectDragGesturesAfterLongPress(

@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -32,8 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
@@ -126,11 +125,10 @@ internal fun LazyListScope.bankCheck(stage: ReviewStage.Check, wallet: Wallet, a
     stage.error?.let { item { Notice(if (it.isEmpty()) stringResource(R.string.feature_imports_offline) else serverText(it), tone = NoticeTone.Attention) } }
     item(key = "answer") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-            OutlinedButton(onClick = actions::showWhere, enabled = !stage.busy, colors = ButtonDefaults.outlinedButtonColors(contentColor = WalletTheme.colors.text)) { Text(stringResource(R.string.feature_imports_bank_wrong)) }
+            OutlinedButton(onClick = actions::showWhere, enabled = !stage.busy) { Text(stringResource(R.string.feature_imports_bank_wrong)) }
             Button(
                 onClick = actions::readRight,
                 enabled = !stage.busy && p.records > 0,
-                colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
             ) { Text(stringResource(R.string.feature_imports_bank_right)) }
         }
     }
@@ -218,7 +216,7 @@ internal fun LazyListScope.bankSetup(stage: ReviewStage.Setup, actions: ReviewAc
                 SetupStep.Amount -> TextButton(onClick = actions::separateColumns, modifier = Modifier.weight(1f, fill = false)) {
                     Text(stringResource(R.string.feature_imports_bank_separate))
                 }
-                SetupStep.Description -> OutlinedButton(onClick = { actions.pickColumn(-1) }, enabled = !stage.busy, colors = ButtonDefaults.outlinedButtonColors(contentColor = WalletTheme.colors.text)) {
+                SetupStep.Description -> OutlinedButton(onClick = { actions.pickColumn(-1) }, enabled = !stage.busy) {
                     Text(stringResource(R.string.feature_imports_bank_no_column))
                 }
                 else -> {}

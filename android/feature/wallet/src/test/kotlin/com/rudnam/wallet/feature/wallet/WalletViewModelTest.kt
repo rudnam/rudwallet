@@ -41,8 +41,8 @@ class WalletViewModelTest {
             assertEquals(4, ready.accounts.size) // the archived card isn't in the stack
             assertEquals(1_011_600, ready.wallet.totalBalance)
             assertEquals(listOf(20L, 19L, 18L, 17L, 16L), ready.latest.map { it.id })
-            assertEquals(19_570, ready.spent)
-            assertEquals(MonthHeadline.PerDay(2_378), ready.headline)
+            assertEquals(19_570, ready.month.spent)
+            assertEquals(2_378, ready.month.perDay)
         }
         assertEquals(1, wallet.refreshes)
     }

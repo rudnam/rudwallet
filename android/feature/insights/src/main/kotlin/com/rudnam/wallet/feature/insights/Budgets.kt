@@ -1,47 +1,32 @@
 package com.rudnam.wallet.feature.insights
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,8 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -60,171 +43,160 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rudnam.wallet.core.designsystem.component.EmptyState
-import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.BudgetBar
+import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.HeaderLink
+import com.rudnam.wallet.core.designsystem.component.IconCircle
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
-import com.rudnam.wallet.core.designsystem.component.WalletTopBar
-import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
+import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.categoryColor
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
+import java.time.YearMonth
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
+/**
+ * A month's budgets, a section of Insights: what each has left, or is over by, and a bar with a
+ * tick at today. Tapping one opens its records; Edit turns the taps into changes ([changing]).
+ */
 @Composable
-internal fun BudgetsDestination(navigation: InsightsNavigation, snackbar: SnackbarHostState, viewModel: BudgetsViewModel = hiltViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val editor by viewModel.editor.collectAsStateWithLifecycle()
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
-    val resources = LocalResources.current
-    val haptics = rememberHaptics()
-
-    LaunchedEffect(messages) {
-        val message = messages.firstOrNull() ?: return@LaunchedEffect
-        viewModel.messageShown(message)
-        val text = when (message) {
-            BudgetsMessage.Offline -> resources.getString(R.string.feature_insights_budget_offline).also { haptics.error() }
-            is BudgetsMessage.Deleted -> resources.getString(R.string.feature_insights_deleted, message.name)
+internal fun BudgetsSection(
+    state: InsightsUiState.Ready,
+    budgets: List<BudgetPace>,
+    changing: Boolean,
+    onChanging: (Boolean) -> Unit,
+    format: MoneyFormat,
+    actions: BudgetsActions,
+    navigation: InsightsNavigation,
+    modifier: Modifier = Modifier,
+) {
+    val colors = WalletTheme.colors
+    val edit = changing && budgets.isNotEmpty()
+    Column(modifier.fillMaxWidth().animateContentSize(WalletMotion.pageSpring())) {
+        SectionHeader(stringResource(R.string.feature_insights_budgets)) {
+            when {
+                budgets.isEmpty() -> HeaderLink(stringResource(R.string.feature_insights_set_budget), onClick = actions::create)
+                edit -> HeaderLink(stringResource(DesignSystemR.string.designsystem_done), onClick = { onChanging(false) })
+                else -> HeaderLink(stringResource(R.string.feature_insights_edit), onClick = { onChanging(true) })
+            }
         }
-        snackbar.showSnackbar(text)
+        if (budgets.isEmpty()) return@Column
+        WalletPanel(Modifier.padding(top = 4.dp)) {
+            budgets.forEachIndexed { i, pace ->
+                if (i > 0) RowDivider()
+                BudgetRow(pace, state, edit, format, onClick = {
+                    if (edit) actions.edit(pace.budget) else navigation.openRecords(YearMonth.from(state.period.from), pace.budget.categoryId, null)
+                })
+            }
+        }
+        AnimatedContent(
+            targetState = edit,
+            transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+            modifier = Modifier.fillMaxWidth(),
+            label = "budgets-foot",
+        ) { editing ->
+            val heading = state.heading
+            if (editing) {
+                OutlinedButton(onClick = actions::create, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.feature_insights_new_budget)) }
+            } else if (heading != null && heading > 0) {
+                Column {
+                    RowDivider(start = 0.dp, end = 0.dp)
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            stringResource(R.string.feature_insights_heading_for, format.monthName(YearMonth.from(state.period.from))),
+                            Modifier.weight(1f).alignByBaseline(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.muted,
+                        )
+                        Text(format.money(heading), Modifier.alignByBaseline(), style = MaterialTheme.typography.titleSmall.figures())
+                    }
+                }
+            }
+        }
     }
-
-    BudgetsScreen(state, editor, viewModel, navigation)
 }
 
-/** Monthly spending limits, per category or for everything (docs/design, "budgets"). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BudgetsScreen(state: BudgetsUiState, editor: BudgetEditor?, actions: BudgetsActions, navigation: InsightsNavigation) {
-    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
-    val ready = state as? BudgetsUiState.Ready
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        contentWindowInsets = TopAppBarDefaults.windowInsets,
-        topBar = {
-            WalletTopBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.feature_insights_budgets))
-                        Text(
-                            ready?.let { rememberMoneyFormat(it.wallet.settings).date(it.month.atDay(1), "yMMMM") } ?: " ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WalletTheme.colors.muted,
-                        )
-                    }
-                },
-                onBack = navigation::back,
-                scrollBehavior = scroll,
-            )
-        },
-        floatingActionButton = {
-            AnimatedVisibility(
-                visible = ready != null && ready.budgets.isNotEmpty(),
-                enter = scaleIn(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
-                exit = scaleOut(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
-            ) {
-                ExtendedFloatingActionButton(
-                    onClick = actions::create,
-                    icon = { LineIcon(WalletIcons.plus, contentDescription = null, stroke = 2.2f) },
-                    text = { Text(stringResource(R.string.feature_insights_new_budget)) },
-                    containerColor = WalletTheme.colors.action,
-                    contentColor = WalletTheme.colors.onAction,
-                    shape = RoundedCornerShape(18.dp),
-                    elevation = FloatingActionButtonDefaults.loweredElevation(),
+private fun BudgetRow(pace: BudgetPace, state: InsightsUiState.Ready, edit: Boolean, format: MoneyFormat, onClick: () -> Unit) {
+    val colors = WalletTheme.colors
+    val b = pace.budget
+    val editLabel = stringResource(R.string.feature_insights_edit_budget_named, b.name)
+    Column(
+        Modifier.fillMaxWidth()
+            // TalkBack says what a tap does: "Double tap to edit budget Eating out".
+            .clickable(role = Role.Button, onClickLabel = if (edit) editLabel else null, onClick = onClick)
+            .padding(horizontal = PageMargin, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            BudgetMark(state.wallet.category(b.categoryId))
+            Column(Modifier.weight(1f)) {
+                Text(b.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    stringResource(R.string.feature_insights_of, format.money(pace.spent), format.money(b.amount)),
+                    style = MaterialTheme.typography.bodySmall.figures(),
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        },
-    ) { padding ->
-        AnimatedContent(
-            targetState = ready,
-            contentKey = { r -> when { r == null -> "loading"; r.budgets.isEmpty() -> "empty"; else -> "list" } },
-            transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
-            modifier = Modifier.fillMaxSize().padding(padding),
-            label = "budgets-state",
-        ) { r ->
-            when {
-                r == null -> PageLoading(Modifier.fillMaxSize())
-                r.budgets.isEmpty() -> NoBudgets(actions, Modifier)
-                else -> {
-                    val format = rememberMoneyFormat(r.wallet.settings)
-                    LazyColumn(
-                        Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(r.budgets, key = { it.budget.id }) { row ->
-                            Box(Modifier.animateItem()) { BudgetCard(row, r.wallet, format, actions) }
+            AnimatedContent(
+                targetState = edit,
+                transitionSpec = { fadeIn(WalletMotion.fadeIn()) togetherWith fadeOut(WalletMotion.fadeOut()) },
+                contentAlignment = Alignment.CenterEnd,
+                label = "budget-side",
+            ) { editing ->
+                if (editing) {
+                    LineIcon(WalletIcons.edit, contentDescription = null, tint = colors.muted, size = 20.dp)
+                } else {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            if (pace.over) stringResource(R.string.feature_insights_over, format.money(pace.spent - b.amount)) else stringResource(R.string.feature_insights_left, format.money(b.amount - pace.spent)),
+                            style = MaterialTheme.typography.titleSmall.figures(),
+                            color = if (pace.over) colors.danger else colors.text,
+                            maxLines = 1,
+                        )
+                        pace.perDay?.let {
+                            Text(stringResource(R.string.feature_insights_a_day, format.money(it)), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted, maxLines = 1)
                         }
                     }
                 }
             }
         }
+        BudgetBar(
+            used = if (b.amount > 0) pace.spent.toFloat() / b.amount else 0f,
+            over = pace.over,
+            today = if (state.ongoing) state.days.toFloat() / state.period.lengthInDays else null,
+            name = if (b.categoryId == null) "budget-everything" else "budget-${b.id}",
+        )
     }
-    if (ready != null && editor != null) BudgetSheet(ready.wallet, editor, actions)
 }
 
+/** A budget's mark: its category's or, for all spending, the budgets glyph. */
 @Composable
-private fun NoBudgets(actions: BudgetsActions, modifier: Modifier) {
-    EmptyState(
-        stringResource(R.string.feature_insights_no_budgets_detail),
-        modifier.fillMaxSize(),
-        title = stringResource(R.string.feature_insights_no_budgets),
-        icon = { BudgetMark(null, allSpending = true, size = 56.dp) },
-        action = {
-            Button(
-                onClick = actions::create,
-                colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
-            ) { Text(stringResource(R.string.feature_insights_create_budget)) }
-        },
-    )
-}
-
-/** A budget: its mark, name and category, and how much of it this month has used. Tapping it changes it. */
-@Composable
-private fun BudgetCard(row: BudgetRow, wallet: Wallet, format: MoneyFormat, actions: BudgetsActions) {
-    val b = row.budget
-    val category = wallet.category(b.categoryId)
-    val edit = stringResource(R.string.feature_insights_edit_budget_named, b.name)
-    // TalkBack says what a tap does: "Double tap to edit budget Eating out".
-    WalletPanel(Modifier.fillMaxWidth().semantics { onClick(label = edit) { actions.edit(b); true } }, onClick = { actions.edit(b) }) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                BudgetMark(category, allSpending = b.categoryId == null, size = 40.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(b.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(wallet.categoryPath(category?.id) ?: stringResource(R.string.feature_insights_all_spending), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-                }
-                LineIcon(WalletIcons.chevron, contentDescription = null, tint = WalletTheme.colors.muted, size = 18.dp)
-            }
-            val ofPattern = stringResource(R.string.feature_insights_of)
-            val leftPattern = stringResource(R.string.feature_insights_left)
-            val overPattern = stringResource(R.string.feature_insights_over_by)
-            Meter(
-                spent = row.spent,
-                limit = b.amount,
-                money = format::money,
-                of = { a, c -> String.format(ofPattern, a, c) },
-                left = { String.format(leftPattern, it) },
-                overBy = { String.format(overPattern, it) },
-            )
-        }
-    }
+internal fun BudgetMark(category: Category?, modifier: Modifier = Modifier) {
+    if (category == null) IconCircle(WalletIcons.budgets, categoryColor(null), modifier) else CategoryIcon(category, modifier)
 }
 
 /** Making or changing a budget: its category, monthly limit and name; a budget being changed can be deleted. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BudgetSheet(wallet: Wallet, editor: BudgetEditor, actions: BudgetsActions) {
+internal fun BudgetSheet(wallet: Wallet, editor: BudgetEditor, actions: BudgetsActions) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val format = rememberMoneyFormat(wallet.settings)
     val allSpending = stringResource(R.string.feature_insights_all_spending)
@@ -249,7 +221,7 @@ private fun BudgetSheet(wallet: Wallet, editor: BudgetEditor, actions: BudgetsAc
                     onValueChange = {},
                     readOnly = true,
                     label = { Text(stringResource(R.string.feature_insights_category)) },
-                    leadingIcon = { BudgetMark(chosen, allSpending = chosen == null, size = 28.dp) },
+                    leadingIcon = { BudgetMark(chosen, Modifier.size(28.dp)) },
                     trailingIcon = { LineIcon(WalletIcons.expand, contentDescription = null, size = 18.dp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -308,7 +280,6 @@ private fun BudgetSheet(wallet: Wallet, editor: BudgetEditor, actions: BudgetsAc
                 Button(
                     onClick = { actions.save(defaultName) },
                     enabled = !editor.busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(stringResource(DesignSystemR.string.designsystem_save), Modifier.alpha(if (editor.busy) 0f else 1f))

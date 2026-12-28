@@ -7,31 +7,18 @@ import com.rudnam.wallet.core.data.repository.InsightsRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.BudgetInput
-import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.amountInput
 import com.rudnam.wallet.core.model.parseAmount
-import com.rudnam.wallet.core.model.spentIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.YearMonth
-import javax.inject.Inject
-
-/** A budget and what this month has spent of it. */
-data class BudgetRow(val budget: Budget, val spent: Long)
-
-sealed interface BudgetsUiState {
-    data object Loading : BudgetsUiState
-
-    data class Ready(val wallet: Wallet, val month: YearMonth, val budgets: List<BudgetRow>) : BudgetsUiState
-}
 
 /**
  * The budget being made or changed: [id] null for a new one. [categoryId]
@@ -58,7 +45,7 @@ sealed interface BudgetsMessage {
     data class Deleted(val name: String) : BudgetsMessage
 }
 
-/** What the budgets page's controls do. */
+/** Making, changing and deleting budgets. */
 interface BudgetsActions {
     fun create()
     fun edit(budget: Budget)
@@ -74,17 +61,11 @@ interface BudgetsActions {
 
 @HiltViewModel
 class BudgetsViewModel @Inject constructor(
-    private val wallet: WalletRepository,
+    wallet: WalletRepository,
     private val insights: InsightsRepository,
-    private val clock: Clock,
 ) : ViewModel(), BudgetsActions {
-    private val month = YearMonth.now(clock)
-    private val from = month.atDay(1).atStartOfDay(clock.zone).toInstant()
-    private val to = month.plusMonths(1).atDay(1).atStartOfDay(clock.zone).toInstant()
-
-    val uiState: StateFlow<BudgetsUiState> = combine(wallet.wallet, wallet.budgets, wallet.transactions(from, to)) { w, budgets, records ->
-        if (w == null) BudgetsUiState.Loading else BudgetsUiState.Ready(w, month, budgets.map { BudgetRow(it, it.spentIn(records, w)) })
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetsUiState.Loading)
+    private val budgets = wallet.budgets.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val settings = wallet.wallet.map { it?.settings }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _editor = MutableStateFlow<BudgetEditor?>(null)
     val editor: StateFlow<BudgetEditor?> = _editor.asStateFlow()
@@ -92,11 +73,7 @@ class BudgetsViewModel @Inject constructor(
     private val _messages = MutableStateFlow<List<BudgetsMessage>>(emptyList())
     val messages: StateFlow<List<BudgetsMessage>> = _messages.asStateFlow()
 
-    init {
-        viewModelScope.launch { wallet.refresh(from, to) }
-    }
-
-    private val exponent: Int get() = (uiState.value as? BudgetsUiState.Ready)?.wallet?.settings?.currencyExponent ?: 0
+    private val exponent: Int get() = settings.value?.currencyExponent ?: 0
 
     override fun create() {
         _editor.value = BudgetEditor(id = null, categoryId = null, amount = "", name = "")
@@ -134,7 +111,7 @@ class BudgetsViewModel @Inject constructor(
     override fun delete() {
         val e = _editor.value ?: return
         val id = e.id ?: return
-        val name = (uiState.value as? BudgetsUiState.Ready)?.budgets?.firstOrNull { it.budget.id == id }?.budget?.name.orEmpty()
+        val name = budgets.value.firstOrNull { it.id == id }?.name.orEmpty()
         _editor.value = e.copy(busy = true, confirmingDelete = false)
         viewModelScope.launch {
             val result = insights.deleteBudget(id)

@@ -12,12 +12,12 @@ import com.rudnam.wallet.core.model.RecurringMonth
 import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.testing.SampleWallet
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 /** The periods, trends, month ahead and the chart's running totals. */
 class InsightsTest {
@@ -61,7 +61,7 @@ class InsightsTest {
     }
 
     @Test
-    fun `spending well above the usual average says so, with what moved most`() {
+    fun `spending well above the usual average says so`() {
         val now = stats(30_000, 10L to 20_000, 11L to 10_000)
         val past = listOf(stats(20_000, 10L to 8_000, 11L to 12_000), stats(20_000, 10L to 8_000, 11L to 12_000), stats(0, days = emptyList()))
         val t = trend(now, past) as Trend.Compared
@@ -70,30 +70,44 @@ class InsightsTest {
         assertEquals(20_000, t.usual)
         // The period without records doesn't count towards usual.
         assertEquals(2, t.periods)
-        assertEquals(listOf(Mover(10, 20_000, 8_000)), t.higher)
-        assertTrue(t.lower.isEmpty()) // 10,000 against 12,000 is under a quarter
-        assertEquals(null, t.shareOfIncome)
     }
 
     @Test
     fun `within a tenth of usual is usual, and nothing before is not enough`() {
         assertEquals(Verdict.Usual, (trend(stats(10_500), listOf(stats(10_000))) as Trend.Compared).verdict)
-        assertEquals(Verdict.Less, (trend(stats(5_000, income = 20_000), listOf(stats(10_000))) as Trend.Compared).verdict)
-        assertEquals(25, (trend(stats(5_000, income = 20_000), listOf(stats(10_000))) as Trend.Compared).shareOfIncome)
+        assertEquals(Verdict.Less, (trend(stats(5_000), listOf(stats(10_000))) as Trend.Compared).verdict)
         assertEquals(Trend.NotEnough, trend(stats(5_000), listOf(stats(0, days = emptyList()))))
     }
 
     @Test
-    fun `the rest of the month says where it's heading and what each budget allows a day`() {
+    fun `each category is set against its usual, the largest first, then those usual by now and not there yet`() {
+        val now = stats(30_000, 10L to 20_000, 11L to 10_000)
+        // Without records, the third doesn't count towards usual.
+        val past = listOf(stats(26_000, 11L to 12_000, 12L to 14_000), stats(12_200, 11L to 8_000, 12L to 4_000, 13L to 200), stats(0, days = emptyList()))
+        assertEquals(
+            listOf(TallyItem(10, 20_000, 0), TallyItem(11, 10_000, 10_000), TallyItem(12, 0, 9_000)), // 13's 100 is too little to miss
+            tally(now, CategoryKind.Expense, past),
+        )
+        assertEquals(listOf(TallyItem(10, 20_000, 0), TallyItem(11, 10_000, 0)), tally(now, CategoryKind.Expense, emptyList()))
+    }
+
+    @Test
+    fun `the month says where it's heading and what each budget allows a day`() {
         val month = Period.at(Span.Month, today)
-        val ahead = monthAhead(stats(28_000, 10L to 9_000), listOf(Budget(1, "Everything", null, 60_000), Budget(2, "Eating out", 10, 8_000)), month, today, SampleWallet.wallet)
-        assertEquals(60_000, ahead.heading) // 28,000 over 14 days, for 30
-        assertEquals(17, ahead.daysLeft) // today included
-        val (everything, eating) = ahead.budgets
-        assertEquals(1_882, everything.allowedPerDay) // 32,000 over 17 days, rounded down
-        assertEquals(2_000, everything.perDayNow)
-        assertTrue(everything.tooFast)
+        val budgets = listOf(Budget(1, "Everything", null, 60_000), Budget(2, "Eating out", 10, 8_000), Budget(3, "Groceries", 11, 5_000))
+        val now = stats(28_000, 10L to 9_000, 11L to 5_000)
+        assertEquals(60_000, heading(now, month, today)) // 28,000 over 14 days, for 30
+        val (everything, eating, groceries) = budgetPaces(now, budgets, month, today, SampleWallet.wallet)
+        assertEquals(1_882L, everything.perDay) // 32,000 over the 17 days left, today included, rounded down
         assertTrue(eating.over)
+        assertNull(eating.perDay)
+        // All of it spent isn't over.
+        assertFalse(groceries.over)
+        assertEquals(0L, groceries.perDay)
+
+        // A month that's over allows nothing more.
+        val october = Period.at(Span.Month, LocalDate.of(2026, 10, 1))
+        assertNull(budgetPaces(now, budgets, october, today, SampleWallet.wallet).first().perDay)
     }
 
     @Test
@@ -108,14 +122,12 @@ class InsightsTest {
             suggestions = emptyList(),
             month = RecurringMonth(LocalDate.of(2026, 11, 1), paid = 14_000, upcoming = 8_000, due = emptyList()),
         )
-        val ahead = monthAhead(stats(28_000), emptyList(), month, today, SampleWallet.wallet, recurring)
-        assertEquals(14_000L + 30_000 + 8_000, ahead.heading) // the other 14,000 over 14 days, for 30
-        assertEquals(8_000L, ahead.upcoming)
-        assertEquals(1, ahead.tracked) // the stopped one isn't counted
+        // The other 14,000 over 14 days, for 30.
+        assertEquals(14_000L + 30_000 + 8_000, heading(stats(28_000), month, today, recurring))
 
         // Another month's answer (the app was left open over midnight) isn't used.
         val stale = recurring.copy(month = recurring.month.copy(start = LocalDate.of(2026, 10, 1)))
-        assertEquals(60_000L, monthAhead(stats(28_000), emptyList(), month, today, SampleWallet.wallet, stale).heading)
+        assertEquals(60_000L, heading(stats(28_000), month, today, stale))
     }
 
     @Test
@@ -178,8 +190,8 @@ class InsightsTest {
             categories = SampleWallet.wallet.categories + Category(20, "Cafés", CategoryKind.Expense, "coffee", "#8a5a3c", parentId = 10),
         )
         val now = stats(12_000, 10L to 5_000, 20L to 3_000, 12L to 4_000)
-        val ahead = monthAhead(now, listOf(Budget(2, "Eating out", 10, 9_000), Budget(3, "Cafés", 20, 2_000)), Period.at(Span.Month, today), today, nested)
-        assertEquals(listOf(8_000L, 3_000L), ahead.budgets.map { it.spent })
+        val budgets = budgetPaces(now, listOf(Budget(2, "Eating out", 10, 9_000), Budget(3, "Cafés", 20, 2_000)), Period.at(Span.Month, today), today, nested)
+        assertEquals(listOf(8_000L, 3_000L), budgets.map { it.spent })
         val byMain = now.byMainCategory(nested).categories
         assertEquals(listOf(10L to 8_000L, 12L to 4_000L), byMain.map { it.categoryId to it.amount })
         assertEquals(2, byMain.first().count)

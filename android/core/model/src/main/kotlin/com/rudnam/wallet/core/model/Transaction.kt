@@ -59,6 +59,8 @@ data class Transaction(
     val tags: List<String>,
     /** Added on this phone without a connection, and not on the server yet (its id is below zero). */
     val pending: Pending? = null,
+    /** While it waits for a check without a category: one to offer, from similar shops or a well-known one. */
+    val suggestedCategoryId: Long? = null,
 ) {
     val confirmed: Boolean get() = status == TransactionStatus.Confirmed
 

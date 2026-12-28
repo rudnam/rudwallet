@@ -42,22 +42,17 @@ class WalletScreenshotTest {
         override fun addRecord() {}
     }
 
-    private fun ready(update: AppUpdate? = null, setup: SetupChecklist? = null, empty: Boolean = false, accessLost: Boolean = false, world: Boolean = false, japanese: Boolean = false) = WalletUiState.Ready(
+    private fun ready(update: AppUpdate? = null, setup: SetupChecklist? = null, empty: Boolean = false, accessLost: Boolean = false, world: Boolean = false, japanese: Boolean = false, short: Boolean = false) = WalletUiState.Ready(
         wallet = sample(world, japanese),
         accounts = sample(world, japanese).activeAccounts,
-        month = YearMonth.of(2026, 11),
-        spent = if (empty) 0 else 19_570,
-        headline = if (empty) MonthHeadline.NothingSpent else monthHeadline(SampleWallet.records, SampleWallet.budgets, YearMonth.of(2026, 11), LocalDate.of(2026, 11, 14)),
+        month = monthSoFar(if (empty) emptyList() else SampleWallet.records, if (empty) emptyList() else SampleWallet.budgets, YearMonth.of(2026, 11), LocalDate.of(2026, 11, 14)),
         latest = if (empty) emptyList() else (if (world) SampleWallet.World.records else SampleWallet.records).take(5),
         setup = setup,
         update = update,
         refreshing = false,
         notificationAccessLost = accessLost,
-        // The line that opens Upcoming: this month's card bill in a few days.
-        upcoming = if (world || empty) null else com.rudnam.wallet.core.model.Upcoming(
-            emptyList(),
-            com.rudnam.wallet.core.model.UpcomingSoon(2, 48_360, LocalDate.of(2026, 11, 27), short = false, shortAccountId = null),
-        ),
+        // This month's card bill in a few days, and a subscription.
+        upcoming = if (empty) null else (if (world) SampleWallet.World.upcoming else SampleWallet.upcoming).let { if (short) it.copy(soon = it.soon.copy(short = true, shortAccountId = 2)) else it },
     )
 
     private fun sample(world: Boolean, japanese: Boolean) = when {
@@ -100,6 +95,10 @@ class WalletScreenshotTest {
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
     fun whole() = shot("whole", ready())
+
+    /** An account that won't cover what's coming. */
+    @Test
+    fun runningShort() = shot("short", ready(short = true))
 
     @Test
     @Config(qualifiers = "w411dp-h1400dp-xxhdpi")

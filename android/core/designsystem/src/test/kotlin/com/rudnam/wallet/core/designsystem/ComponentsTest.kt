@@ -2,7 +2,6 @@ package com.rudnam.wallet.core.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,13 +25,11 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.component.EmptyState
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
-import com.rudnam.wallet.core.designsystem.component.FigureSize
 import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
-import com.rudnam.wallet.core.designsystem.component.StatFigure
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
@@ -74,12 +71,6 @@ class ComponentsTest {
                             trailing = { Text("¥1,490") },
                         )
                     }
-                    WalletPanel(Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            StatFigure("Paid this month", "¥8,200", Modifier.weight(1f))
-                            StatFigure("Income", "¥320,000", Modifier.weight(1f), size = FigureSize.Medium, color = WalletTheme.colors.positive)
-                        }
-                    }
                     FieldLabel("How often")
                     Notice("Records from the card are added as to check.")
                     Notice("This looks like a duplicate.", tone = NoticeTone.Attention)
@@ -113,13 +104,5 @@ class ComponentsTest {
         compose.onNodeWithText("Try again").performClick()
         assertEquals(1, backs)
         assertEquals(1, retries)
-    }
-
-    @Test
-    fun `a figure is read as one`() {
-        page()
-        compose.onNodeWithText("Paid this month", useUnmergedTree = false).assert(
-            SemanticsMatcher("merged with its value") { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }?.contains("¥8,200") == true },
-        )
     }
 }

@@ -23,11 +23,9 @@
     <string name="feature_activity_capped">新しい順に%s件を表示しています。言葉を足すか、絞り込みで検索を狭めてください。</string>
     <string name="feature_activity_search_offline">すべての月の検索には接続が必要です。</string>
     <string name="feature_activity_to_check">確認待ち%d件</string>
-    <string name="feature_activity_all_ready">ここのすべての支払いにカテゴリがあります。</string>
     <string name="feature_activity_payment">支払い</string>
     <string name="feature_activity_category_for">%sのカテゴリ</string>
     <string name="feature_activity_choose_category">カテゴリを選ぶ</string>
-    <string name="feature_activity_change_category">カテゴリ: %s。変更する</string>
     <string name="feature_activity_confirm">確定</string>
     <string name="feature_activity_dont_record">記録しない</string>
     <string name="feature_activity_amount_unknown">金額不明</string>
@@ -61,7 +59,6 @@
     <plurals name="feature_activity_confirmed"><item quantity="other">%d件の支払いを確定しました</item></plurals>
     <plurals name="feature_activity_restored"><item quantity="other">%d件の記録を元に戻しました。</item></plurals>
     <plurals name="feature_activity_delete_ask"><item quantity="other">%d件の記録を削除しますか？</item></plurals>
-    <plurals name="feature_activity_some_ready"><item quantity="other">%2$d件中%1$d件にカテゴリがあります。残りはそのまま残ります。</item></plurals>
     <plurals name="feature_activity_confirm_ready"><item quantity="other">カテゴリのある%d件を確定</item></plurals>
     <plurals name="feature_activity_chosen"><item quantity="other">%d件を選択中</item></plurals>
     <plurals name="feature_activity_didnt_fit"><item quantity="other">%d件は対象外のため、そのままです。</item></plurals>
@@ -76,4 +73,9 @@
     <string name="feature_activity_brought_back">%1$sを「確認待ち」に戻しました。</string>
     <plurals name="feature_activity_caught"><item quantity="other">重複の可能性がある%d件を自動で分けました。</item></plurals>
     <string name="feature_activity_review_caught">確認</string>
+    <string name="feature_activity_confirm_all">%d件すべてを確定</string>
+    <string name="feature_activity_other">その他</string>
+    <!-- Filing a payment to check: %1$s is the shop, %2$s the category -->
+    <string name="feature_activity_file">%1$sを「%2$s」に登録</string>
+    <string name="feature_activity_filed_payee">%1$sを「%2$s」に登録しました</string>
 </resources>

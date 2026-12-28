@@ -19,15 +19,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -57,6 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.data.notify.PhoneApp
 import com.rudnam.wallet.core.data.notify.amountIn
+import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
@@ -89,12 +88,12 @@ internal fun Apps(
     WalletPanel(Modifier.fillMaxWidth()) {
         for (app in builtIn) {
             AppRow(app, icon, stringResource(R.string.feature_settings_app_built_in))
-            HorizontalDivider(color = WalletTheme.colors.border)
+            RowDivider()
         }
         for (app in picked) {
             val status = if (app.packageName in learned) R.string.feature_settings_app_learned else R.string.feature_settings_app_learning
             AppRow(app, icon, stringResource(status), Modifier.clickable { onOpen(app) })
-            HorizontalDivider(color = WalletTheme.colors.border)
+            RowDivider()
         }
         WalletListItem(
             modifier = Modifier.clickable(onClick = onAdd),
@@ -371,7 +370,6 @@ internal fun TeachSheet(teaching: Teaching, onTeach: (amount: IntRange, shop: In
                         }
                     },
                     enabled = amount != null && !teaching.busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
                 ) {
                     if (teaching.busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = WalletTheme.colors.onAction) else Text(stringResource(label))
                 }

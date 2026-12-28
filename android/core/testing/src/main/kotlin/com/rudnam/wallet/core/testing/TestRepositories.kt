@@ -104,6 +104,10 @@ class TestActivityRepository : com.rudnam.wallet.core.data.repository.ActivityRe
     override suspend fun tags() = tagList
     override suspend fun match(id: Long, near: java.time.Instant) = matches[id]
     override suspend fun setAside() = setAsideResult
+    val forgotten = mutableListOf<String>()
+    override suspend fun forgetShop(payee: String) {
+        forgotten += payee
+    }
 }
 
 /** An [AccountRepository] that keeps what it's asked. */
