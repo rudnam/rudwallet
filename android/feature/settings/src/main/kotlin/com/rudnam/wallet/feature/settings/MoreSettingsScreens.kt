@@ -155,7 +155,6 @@ internal fun RulesDestination(navigation: SettingsNavigation, snackbar: Snackbar
 @Composable
 internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: RulesActions, navigation: SettingsNavigation) {
     SettingsPage(stringResource(R.string.feature_settings_rules), navigation) {
-        item { Intro(stringResource(R.string.feature_settings_rules_intro)) }
         val ready = (rules as? Loadable.Ready)?.value
         if (wallet == null || ready == null) {
             item { NotReady(rules, actions::reload) }
@@ -196,7 +195,6 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
                 }
             }
         }
-        item { Muted(stringResource(R.string.feature_settings_forget_card_note)) }
     }
 }
 
@@ -407,10 +405,10 @@ internal fun NotificationsScreen(
         )
     }
     teaching?.let { TeachSheet(it, actions::teach, onDismiss = { actions.startTeaching(null) }, step0 = teachStep) }
+    var triedAccess by rememberSaveable { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.feature_settings_notifications), navigation) {
-        // PayPay and Vpass are Japan's: a wallet in another currency is told of Google Wallet.
+        // PayPay and Vpass are Japan's.
         val japan = wallet == null || wallet.settings.currency == "JPY"
-        item { Intro(stringResource(if (japan) R.string.feature_settings_notifications_intro else R.string.feature_settings_notifications_intro_google)) }
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -429,9 +427,13 @@ internal fun NotificationsScreen(
                             }
                         } else {
                             Button(
-                                onClick = onOpenAccess,
+                                onClick = {
+                                    triedAccess = true
+                                    onOpenAccess()
+                                },
                             ) { Text(stringResource(R.string.feature_settings_allow_access)) }
-                            Muted(stringResource(R.string.feature_settings_access_help), Modifier.padding(0.dp))
+                            // Turning it on didn't work: where Android hides the switch.
+                            if (triedAccess) Muted(stringResource(R.string.feature_settings_access_help), Modifier.padding(0.dp))
                         }
                     }
                 }
@@ -452,7 +454,6 @@ internal fun NotificationsScreen(
                 },
             )
         }
-        item { Muted(stringResource(R.string.feature_settings_apps_help)) }
         if (wallet != null) {
             item {
                 WalletPanel(Modifier.fillMaxWidth()) {
@@ -464,17 +465,13 @@ internal fun NotificationsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.feature_settings_confirm_known))
-                            Text(stringResource(R.string.feature_settings_confirm_known_detail), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-                        }
+                        Text(stringResource(R.string.feature_settings_confirm_known), Modifier.weight(1f))
                         Switch(checked = on, onCheckedChange = null)
                     }
                     RowDivider()
                     DefaultAccount(wallet, actions::setDefaultAccount)
                 }
             }
-            item { Muted(stringResource(R.string.feature_settings_card_rules_note), Modifier.clickable { navigation.open("settings?section=rules") }) }
         }
         val list = (recent as? Loadable.Ready)?.value
         if (!list.isNullOrEmpty()) {
@@ -566,12 +563,12 @@ private fun NotificationRow(n: PaymentNotification, onTeach: (() -> Unit)?, offe
 
 // ---------- Home screen widgets ----------
 
-private data class WidgetInfo(val name: Int, val about: Int, val receiver: String)
+private data class WidgetInfo(val name: Int, val receiver: String)
 
 private val widgets = listOf(
-    WidgetInfo(R.string.feature_settings_this_month, R.string.feature_settings_this_month_detail, "com.rudnam.wallet.widget.MonthWidget"),
-    WidgetInfo(R.string.feature_settings_budgets, R.string.feature_settings_budgets_detail, "com.rudnam.wallet.widget.BudgetsWidget"),
-    WidgetInfo(R.string.feature_settings_new_record, R.string.feature_settings_new_record_detail, "com.rudnam.wallet.widget.NewRecordWidget"),
+    WidgetInfo(R.string.feature_settings_this_month, "com.rudnam.wallet.widget.MonthWidget"),
+    WidgetInfo(R.string.feature_settings_budgets, "com.rudnam.wallet.widget.BudgetsWidget"),
+    WidgetInfo(R.string.feature_settings_new_record, "com.rudnam.wallet.widget.NewRecordWidget"),
 )
 
 @Composable
@@ -593,15 +590,12 @@ internal fun WidgetsDestination(navigation: SettingsNavigation) {
 @Composable
 internal fun WidgetsScreen(canPin: Boolean, onPin: (String) -> Unit, navigation: SettingsNavigation) {
     SettingsPage(stringResource(R.string.feature_settings_widgets), navigation) {
-        item { Intro(stringResource(R.string.feature_settings_widgets_intro) + " " + stringResource(R.string.feature_settings_widgets_how)) }
+        item { Intro(stringResource(R.string.feature_settings_widgets_how)) }
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 widgets.forEachIndexed { i, w ->
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                            Text(stringResource(w.name))
-                            Text(stringResource(w.about), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-                        }
+                        Text(stringResource(w.name), Modifier.weight(1f))
                         if (canPin) {
                             val name = stringResource(w.name)
                             val add = stringResource(R.string.feature_settings_add_to_home)
@@ -614,7 +608,6 @@ internal fun WidgetsScreen(canPin: Boolean, onPin: (String) -> Unit, navigation:
                 }
             }
         }
-        item { Muted(stringResource(R.string.feature_settings_widgets_note)) }
     }
 }
 
@@ -656,11 +649,9 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
     SettingsPage(stringResource(R.string.feature_settings_claude), navigation) {
         if (me?.demo == true) {
             // A demo can't make tokens: it would reach outside the app.
-            item { Intro(stringResource(R.string.feature_settings_claude_demo_intro)) }
             item { Text(stringResource(R.string.feature_settings_claude_demo), color = WalletTheme.colors.attention, modifier = Modifier.padding(horizontal = 4.dp)) }
             return@SettingsPage
         }
-        item { Intro(stringResource(R.string.feature_settings_claude_intro)) }
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -792,7 +783,6 @@ private fun HowToConnect(state: ClaudeUiState, onCopy: (String, Boolean) -> Unit
                     Text(desktop, Modifier.weight(1f).horizontalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
                 }
                 TextButton(onClick = { onCopy(desktop, state.fresh != null) }) { Text(stringResource(R.string.feature_settings_copy)) }
-                Muted(stringResource(R.string.feature_settings_claude_then), Modifier.padding(0.dp))
             }
         }
     }

@@ -332,10 +332,9 @@ internal fun AppearanceDestination(navigation: SettingsNavigation, viewModel: Se
 
 @Composable
 internal fun AppearanceScreen(appearance: Appearance, onChoose: (Appearance) -> Unit, navigation: SettingsNavigation) {
-    val automatic = stringResource(R.string.feature_settings_automatic_detail)
     val options = Appearance.entries.map { it to stringResource(appearanceName(it)) }
     SettingsPage(stringResource(R.string.feature_settings_appearance), navigation) {
-        item { Choices(options, appearance, onChoose, detail = { if (it == Appearance.System) automatic else null }) }
+        item { Choices(options, appearance, onChoose) }
     }
 }
 
@@ -372,7 +371,6 @@ internal fun LanguageScreen(chosen: String?, phone: String, onChoose: (String?) 
     )
     SettingsPage(stringResource(R.string.feature_settings_language), navigation) {
         item { Choices(options, chosen, onChoose) }
-        item { Text(stringResource(R.string.feature_settings_language_detail), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, modifier = Modifier.padding(horizontal = 4.dp)) }
     }
 }
 

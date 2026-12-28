@@ -53,17 +53,8 @@ export const ja = {
   Budgets: '予算',
   Settings: '設定',
   '{where}: Settings › Connectors › Add custom connector, paste this address, then allow it here.': '{where}: 設定 › コネクタ › カスタムコネクタを追加 で、このアドレスを貼り付けて、ここで許可してください。',
-  'Any AI assistant that supports MCP (Claude, ChatGPT, Cursor and others) can sort records with no category, fix mistakes and answer questions about your spending.':
-    'MCPに対応したAIアシスタント（Claude、ChatGPT、Cursorなど）は、カテゴリのない記録の整理や間違いの修正、支出についての質問への回答ができます。',
-  'Forget a card, and its payments go to the account set in {notifications}.': 'カードを削除すると、その支払いは{notifications}で選んだ口座に記録されます。',
-  'Confirm a payment once, and its shop\'s category and its card\'s account fill in by themselves next time. A shop\'s branches share its category.': '一度確定すると、次からはお店のカテゴリとカードの口座が自動で入ります。同じお店の別の店舗も同じカテゴリになります。',
-  'No shops yet. Each one you confirm in Activity is added here.': 'まだお店はありません。明細で確定したお店がここに追加されます。',
-  'A card you’ve used before goes to its own account: see {rules}.': '使ったことのあるカードは、その口座に記録されます。{rules}で確認できます。',
   'First account': '最初の口座',
-  'No check when the shop already has a category': 'カテゴリが決まっているお店は確認なしで記録',
-  'Confirm known shops': '知っているお店は自動で確定',
-  'Only PayPay\'s and Google Wallet\'s notifications are read; nothing else leaves your phone.': '読み取るのはPayPayとGoogleウォレットの通知だけで、それ以外はスマホから出ません。',
-  'Pay with PayPay or Google Wallet, and the payment appears in {activity} moments later.': 'PayPayやGoogleウォレットで支払うと、すぐに{activity}に届きます。',
+  'Confirm known shops automatically': '知っているお店は自動で確定',
   'Set a budget': '予算を設定',
   Search: '検索',
   'Recording payments': '支払いの記録',
@@ -72,7 +63,6 @@ export const ja = {
   Automatic: '自動',
   Light: 'ライト',
   Dark: 'ダーク',
-  'Light or dark, as your phone is set': 'スマホの設定に合わせてライトかダーク',
   'Choose a category': 'カテゴリを選んでください',
   'Quick categories': 'よく使うカテゴリ',
   Filters: '絞り込み',
@@ -89,7 +79,6 @@ export const ja = {
   'Nothing recorded in this account this month.': '今月はこの口座の記録がありません。',
   'Counted: {amount}': '数えました: {amount}',
   'Already right: {amount}': '合っています: {amount}',
-  'Enter what’s in your wallet now. The difference from {amount} is recorded for you.': 'いま財布にある金額を入力してください。{amount}との差額が記録されます。',
   Activity: '明細',
   Insights: '分析',
   '{n} to check': '確認待ち{n}件',
@@ -104,15 +93,12 @@ export const ja = {
   'Setting up your demo…': 'デモを準備しています…',
   Demo: 'デモ',
   'This is a demo with sample data.': 'サンプルデータのデモです。',
-  'Change anything you like: nobody else sees it, and it’s deleted within a day.': '自由に変更できます。ほかの人には見えず、1日以内に削除されます。',
   'Create your account': 'アカウントを作成',
   Update: 'アップデート',
   'Just looking?': 'まずは見てみたい方は',
   'Try the demo': 'デモを試す',
   'Sample data, deleted within a day': 'サンプルデータ（1日以内に削除）',
   'End demo': 'デモを終了',
-  'Connect an AI assistant that supports MCP, such as Claude, ChatGPT or Cursor, and it can sort records that have no category and answer questions about your spending.':
-    'Claude、ChatGPT、CursorなどMCPに対応したAIアシスタントをつなぐと、カテゴリのない記録を仕分けたり、支出についての質問に答えたりできます。',
   'Connecting an AI assistant needs an account of your own; it isn’t available in the demo.': 'AIアシスタントをつなぐにはアカウントが必要です。デモでは使えません。',
 
   // Category icons
@@ -194,7 +180,6 @@ export const ja = {
   Confirmed: '確定しました',
   Saved: '保存しました',
   'Added {amount}': '{amount}を追加しました',
-  'Saved on this phone. It’s sent when you’re online.': 'この端末に保存しました。オンラインになると送信されます。',
   'Saved on this phone; it’s sent when you’re online.': 'この端末に保存済み。オンラインになると送信されます。',
   'Not sent yet': '未送信',
   'Couldn’t send': '送信できませんでした',
@@ -215,12 +200,6 @@ export const ja = {
   "Couldn't restore: {error}": '元に戻せませんでした: {error}',
   'Review payment': '支払いを確認',
   'Edit record': '記録を編集',
-  'From a notification ({card}). Check it, pick a category, and confirm. Next time, this shop and card are filled in for you.':
-    '通知から読み取りました（{card}）。内容を確認し、カテゴリを選んで確定してください。次回からはこのお店とカードが自動で入ります。',
-  'From a notification. Check it, pick a category, and confirm. Next time, this shop and card are filled in for you.':
-    '通知から読み取りました。内容を確認し、カテゴリを選んで確定してください。次回からはこのお店とカードが自動で入ります。',
-  "You already have a record of the same amount around this time. If it's the same payment, delete this one.":
-    '同じ時間帯に同じ金額の記録がすでにあります。同じ支払いなら、こちらを削除してください。',
   Type: '種類',
   Expense: '支出',
   Income: '収入',
@@ -251,8 +230,6 @@ export const ja = {
   '{spent} of {limit}': '{spent} / {limit}',
 
   // Home
-  '{amount} a day keeps you within budget': '1日{amount}までなら予算内',
-  '{amount} over budget this month': '今月は予算を{amount}超過',
   'Total balance': '総残高',
   Net: '収支',
   Accounts: '口座',
@@ -265,15 +242,11 @@ export const ja = {
   Hide: '閉じる',
   '(done)': '（完了）',
   'Add your accounts': '口座を登録する',
-  'Your bank, cards and e-money, with what’s in them today.': '銀行、カード、電子マネーを、今日の残高とあわせて。',
   'Add account': '口座を追加',
   'Turn on payment notifications':
     '決済通知をオンにする',
-  'PayPay and Google Wallet payments become records by themselves.':
-    'PayPayやGoogleウォレットの支払いが自動で記録になります。',
   'Set up': '設定する',
   'Set a monthly budget': '月の予算を決める',
-  'See at a glance how much is left.': '残りがひと目でわかります。',
   'Add budget': '予算を追加',
   'Amounts are in {currency}. {change} before your first record. Coming from BudgetBakers? {import}.':
     '金額の単位は{currency}です。変える場合は最初の記録の前に{change}。BudgetBakersから移る方は{import}。',
@@ -376,8 +349,6 @@ export const ja = {
   Recurring: '定期支払い',
   'Found in your records': '記録から見つかったもの',
   'Add all': 'すべて追加',
-  'These come back regularly. Add them to see what’s due and to estimate the month better.':
-    '定期的に支払われているようです。追加すると、次の支払日がわかり、月の見込みもより正確になります。',
   Suggestions: '候補',
   'Review {name}': '{name}を確認',
   'Add {name}': '{name}を追加',
@@ -407,8 +378,6 @@ export const ja = {
   'Next due': '次の支払日',
   'Any account': 'どの口座でも',
   'Records it matches': '対象の記録',
-  'Shop names or notes that mean this payment, separated by commas. Left empty, its name.':
-    'この支払いを表すお店の名前やメモ（カンマ区切り）。空欄なら名前で探します。',
   'Stopped (cancelled, or paid off)': '停止（解約・完済）',
   'Its records': 'この支払いの記録',
   '{amount}, usually {before}': '{amount}（いつもは{before}）',
@@ -459,11 +428,8 @@ export const ja = {
 
   // Settings › Language
   'Automatic ({language})': '自動（{language}）',
-  'Automatic follows the language your phone or browser is set to. Names you gave accounts and categories stay as they are.':
-    '自動にすると、スマホやブラウザの言語に合わせます。口座やカテゴリにつけた名前はそのままです。',
 
   // Settings › Accounts
-  'Everywhere your money lives. Tap one to change it.': 'お金のある場所すべて。タップすると変更できます。',
   'Edit account {name}': '口座「{name}」を編集',
   archived: 'アーカイブ済み',
   'Pick what kind of account it is.': '口座の種類を選んでください。',
@@ -472,7 +438,6 @@ export const ja = {
   'Delete “{name}”?': '「{name}」を削除しますか？',
   'Every record in it goes too, and so do transfers to and from it, which changes the balance of the accounts on their other side. This can’t be undone.':
     '中のすべての記録が削除されます。ほかの口座との振替も消えるため、相手の口座の残高も変わります。元に戻せません。',
-  'Archive it instead to hide it and keep its records.': 'アーカイブすれば、記録を残したまま非表示にできます。',
   'Archive instead': 'アーカイブする',
   'Owed at the start ({currency})': '開始時点の未払い額（{currency}）',
   'Starting balance ({currency})': '開始時点の残高（{currency}）',
@@ -483,12 +448,8 @@ export const ja = {
   'What kind of account?': 'どの種類の口座ですか？',
   Name: '名前',
   'Suggested names': '名前の候補',
-  'Before any records in it. Records change the balance from there.': '記録をつける前の金額です。そこから記録に応じて残高が変わります。',
-  "What you haven't paid off yet. Payments you record add to it.": 'まだ支払っていない金額です。記録した支払いが加算されます。',
-  'Records you add from now on change it.': 'これから追加する記録で変わっていきます。',
   Colour: '色',
   'Any colour': '好きな色',
-  'Archived (hidden from the overview and new records)': 'アーカイブ（ホームや新しい記録に表示しない）',
   'Bank account': '銀行口座',
   'Credit card': 'クレジットカード',
   'E-money': '電子マネー',
@@ -514,8 +475,6 @@ export const ja = {
   'Match the new default categories': '新しい標準カテゴリに合わせる',
   '{n} suggestion': '{n}件の提案',
   '{n} suggestions': '{n}件の提案',
-  'New wallets start with these. Tick what you want; your other categories stay as they are.':
-    '新しいウォレットはこれらで始まります。使いたいものにチェックしてください。ほかのカテゴリはそのままです。',
   Group: 'まとめる',
   '{old} renamed {name}': '{old} → {name}',
   'Names and icons': '名前とアイコン',
@@ -525,8 +484,6 @@ export const ja = {
   'Add a subcategory to {name}': '{name}にサブカテゴリを追加',
   '{name} as a main category': '{name}をメインカテゴリに',
   '{name} under {main}': '{name} → {main}の下へ',
-  "A main category's budgets and totals then include its subcategories.": 'メインカテゴリの予算と集計に、サブカテゴリの分も含まれるようになります。',
-  'What you spend on and earn from. Tap one to rename it or change its icon.': '支出と収入の分類です。タップすると名前やアイコンを変更できます。',
   'Edit category {name}': 'カテゴリ「{name}」を編集',
   'Delete "{name}"? Its records become uncategorised, and its budgets and the shops filed under it are forgotten.':
     '「{name}」を削除しますか？その記録はカテゴリなしになり、このカテゴリの予算と、覚えたお店の振り分けも削除されます。',
@@ -538,16 +495,11 @@ export const ja = {
 
   // Settings › Currency
   'Main currency': 'メインの通貨',
-  'Google Wallet payments become records by themselves.': 'Googleウォレットでの支払いが自動で記録になります。',
-  'PayPay, MUFG, PayPay Bank, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.':
-    'PayPay・MUFG・PayPay銀行・Vpass・交通系ICカードは円建ての日本のサービスのため、通貨が円のウォレットにのみ取り込めます。',
   'Welcome to Wallet': 'Walletへようこそ',
   'Which currency do you use?': 'どの通貨を使いますか？',
-  'One quick question, and your wallet is ready.': 'ひとつだけ質問です。すぐにウォレットの準備ができます。',
   "From your browser's language": 'ブラウザの言語から',
   'Your choice': 'あなたの選択',
   Change: '変更',
-  'You can change it in Settings until your first record.': '最初の記録を追加するまで、設定で変更できます。',
   'Find a currency': '通貨を検索',
   'Currencies found': '見つかった通貨',
   'No currency matches “{q}”.': '「{q}」に一致する通貨はありません。',
@@ -592,14 +544,11 @@ export const ja = {
   "Don't import": '取り込まない',
   // What an import does, undoing it, and the recent imports
   'Any statement': 'どの明細でも',
-  'Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: the app tells whose it is.': 'PayPay、MUFG、PayPay銀行、Vpass、BudgetBakers、どの銀行やカードのCSVでも、選ぶか貼り付けると、どこのものか見分けます。',
   'Choose a file': 'ファイルを選ぶ',
   'Paste': '貼り付け',
   'The file’s rows': 'ファイルの行',
   'Paste the file’s rows, with its header row': '見出しの行も含めて、ファイルの行を貼り付けてください',
   'Read': '読み取る',
-  'Import from a file or a card. Anything already recorded is skipped, and you can undo any import.':
-    'ファイルやカードから取り込みます。すでにある記録は飛ばし、どのインポートも取り消せます。',
   'Undone: {n} record moved to the trash.': '取り消しました。{n}件をゴミ箱に移しました。',
   'Undone: {n} records moved to the trash.': '取り消しました。{n}件をゴミ箱に移しました。',
   'Undoing…': '取り消し中…',
@@ -615,8 +564,6 @@ export const ja = {
   '{n} are already recorded another way (a notification, by hand, or another import)': '{n}件は別の方法で記録済みです（通知、手入力、他のインポート）',
   '{n} is paid in a way you’re not importing': '{n}件は取り込まない支払い方法です',
   '{n} are paid in ways you’re not importing': '{n}件は取り込まない支払い方法です',
-  'Anything already recorded is never added again, and you can undo the import afterwards.':
-    'すでにある記録は二度と追加されず、インポートは後から取り消せます。',
   'To add · {n}': '追加 · {n}',
   'Already imported · {n}': '取り込み済み · {n}',
   'Already recorded another way · {n}': '別の方法で記録済み · {n}',
@@ -676,8 +623,6 @@ export const ja = {
   '{n} row, {from} to {to}. Choose the accounts:': '{n}行（{from}〜{to}）。口座を選んでください:',
   '{n} rows, {from} to {to}. Choose the accounts:': '{n}行（{from}〜{to}）。口座を選んでください:',
   'Also looks like this account: {names}': 'この口座に似た口座もあります: {names}',
-  'Choose a category for each payee, such as your employer for salary. It is remembered for the next statement; payees left without one are imported without a category, to sort later.':
-    '相手ごとにカテゴリを選んでください（給与なら勤務先など）。次の明細でも使われます。選ばなかった相手はカテゴリなしで取り込むので、あとで整理できます。',
   'Statement rows': '明細の行',
   Statement: '明細',
   'Recorded as': '記録のしかた',
@@ -689,8 +634,6 @@ export const ja = {
   'Import {n} rows': '{n}行を取り込む',
   // IC card import
   'IC card': '交通系ICカード',
-  "Hold a Suica, PASMO, ICOCA or other transit IC card to the back of the phone to import its train and bus fares, shop payments and top-ups. The card keeps only its last 20 entries, so read it every week or two. Mobile Suica on this phone can't be read this way.":
-    'Suica・PASMO・ICOCAなどの交通系ICカードをスマホの背面にかざすと、電車やバスの運賃、買い物、チャージを取り込めます。カードには直近20件しか残らないので、1〜2週間ごとに読み取ってください。このスマホのモバイルSuicaは、この方法では読み取れません。',
   'This works in the Android app, on a phone with NFC.': 'NFC対応のスマホで、Androidアプリから使えます。',
   Entry: '内容',
   Balance: '残高',
@@ -699,7 +642,6 @@ export const ja = {
   Imported: '取り込み済み',
   // Reconciling an account
   'What it really holds ({currency})': '実際の残高（{currency}）',
-  'The app has {balance}. The difference is recorded as one untracked expense (or income).': 'アプリでは{balance}です。差額を記録漏れの支出（または収入）として1件記録します。',
   Reconcile: '残高を合わせる',
   'Recorded {amount} as untracked': '{amount}を記録漏れとして記録しました',
   'The balance already matches': '残高はすでに一致しています',
@@ -707,8 +649,6 @@ export const ja = {
   'CSV file': 'CSVファイル',
 
   // Settings › Import: choosing where records go
-  "In BudgetBakers' Wallet app, export your records as CSV (on the web app: Records → Export), then choose the file here. You can choose where its accounts and categories go before anything is imported. Importing the same file twice adds nothing new.":
-    'BudgetBakersのWalletアプリで記録をCSVに書き出し（Web版: Records → Export）、ここでそのファイルを選んでください。取り込む前に、口座とカテゴリの行き先を選べます。同じファイルを2回取り込んでも重複はしません。',
   'There are no records in this file.': 'このファイルには記録がありません。',
   "{n} record. Choose where each account's records go:": '記録{n}件。口座ごとに記録先を選んでください:',
   "{n} records. Choose where each account's records go:": '記録{n}件。口座ごとに記録先を選んでください:',
@@ -716,18 +656,12 @@ export const ja = {
   "{n} records on {day}. Choose where each account's records go:": '{day}の記録{n}件。口座ごとに記録先を選んでください:',
   "{n} record, {from} to {to}. Choose where each account's records go:": '{from}〜{to}の記録{n}件。口座ごとに記録先を選んでください:',
   "{n} records, {from} to {to}. Choose where each account's records go:": '{from}〜{to}の記録{n}件。口座ごとに記録先を選んでください:',
-  "And where each category's records go. Close matches are picked; BudgetBakers' categories that fit none of yours can be added as they are.":
-    'カテゴリごとの行き先も選んでください。近いものを選んであります。どれにも合わないBudgetBakersのカテゴリは、そのまま追加できます。',
-  "Choose a category for each shop. A shop's category is remembered, so its next payments are sorted too.":
-    'お店ごとにカテゴリを選んでください。お店のカテゴリは記憶され、次からの支払いも仕分けられます。',
   'Import {n} record': '{n}件を取り込む',
   'Import {n} records': '{n}件を取り込む',
   'Chosen shops': '選択したお店',
   'Chosen categories': '選択したカテゴリ',
   'Choose all shops': 'すべてのお店を選択',
   'Choose all categories': 'すべてのカテゴリを選択',
-  'Tick shops to set several at once': 'お店にチェックを入れると、まとめて設定できます',
-  'Tick categories to set several at once': 'カテゴリにチェックを入れると、まとめて設定できます',
   'Set category for chosen': '選択した項目のカテゴリを設定',
   'Set category…': 'カテゴリを設定…',
   'Categories by shop': 'お店ごとのカテゴリ',
@@ -746,8 +680,7 @@ export const ja = {
   'Needs you': '要確認',
 
   // Settings › Payment notifications
-  "This works in the Android app, which reads your phone's payment notifications. Open {where} there to switch it on.":
-    'これはAndroidアプリで使えます。アプリがスマホの決済通知を読み取ります。アプリで{where}を開いてオンにしてください。',
+  'Turn it on in the Android app: {where}': 'Androidアプリの{where}でオンにしてください',
   'Settings › Payment notifications': '設定 › 決済通知',
   'Recent notifications': '最近の通知',
   'Already recorded': '記録済みと照合',
@@ -768,7 +701,6 @@ export const ja = {
   'run (tap to copy)': '次を実行（タップでコピー）',
   'open Settings → Developer → Edit Config, and add this to {file} (it needs Node.js). Then restart Claude Desktop.':
     '設定 → 開発者 → 構成を編集 を開き、{file} に次を追加します（Node.jsが必要です）。その後Claude Desktopを再起動してください。',
-  'Then ask, for example: "Sort my records that have no category."': 'あとは、たとえば「カテゴリのない記録を仕分けて」と頼んでみてください。',
   Connections: '接続',
   'Made {day}': '{day}に発行',
   'last used {day}': '最終利用 {day}',
@@ -788,7 +720,6 @@ export const ja = {
   'Category for the new shop': '新しいお店のカテゴリ',
   Add: '追加',
   Cards: 'カード',
-  'No cards yet. A card is remembered when you confirm its first payment.': 'まだカードはありません。最初の支払いを確定すると、そのカードを覚えます。',
   'Account for {name}': '{name}の口座',
   'Archived account': 'アーカイブ済みの口座',
   'Pick a category': 'カテゴリを選択',
@@ -821,32 +752,20 @@ export const ja = {
   'Remember for this shop': '今後もこのお店に使う',
 
   // Settings › Home screen widgets
-  'The Android app keeps this month in view from your home screen.': 'Androidアプリなら、今月の様子をホーム画面からいつでも確認できます。',
   'Touch and hold an empty part of the home screen, tap {widgets}, and find {wallet}:':
     'ホーム画面の何もないところを長押しして{widgets}をタップし、{wallet}を探してください:',
   Widgets: 'ウィジェット',
-  'They show what this app is signed in to, and update about every half hour and whenever you leave the app.':
-    'このアプリでログインしているアカウントの内容を表示し、30分ごとと、アプリを離れたときに更新されます。',
   'This month': '今月',
-  'Spent so far, what’s left of your budget, and payments to review.': 'ここまでの支出、予算の残り、確認待ちの支払い。',
-  'Each monthly budget: what’s spent, and what’s left.': '月の予算ごとの、使った額と残り。',
-  'One tap to add a record.': 'ワンタップで記録を追加。',
   // Caught duplicates
   'Caught duplicates': '検出された重複',
-  'Payments from notifications that looked like a record you already have (the same amount within a day) are set aside here instead of waiting for review. They’re kept for 60 days. If one was a separate payment, bring it back.':
-    '通知から読み取った支払いのうち、すでにある記録と同じ金額で1日以内のものは、確認待ちに入れずここに分けておきます。60日間保管されます。別の支払いだった場合は元に戻してください。',
   'No duplicates caught lately.': '最近検出された重複はありません。',
-  'Looked like this record you already have:': 'すでにある次の記録と同じに見えました:',
   'The record it looked like has since been deleted.': '同じに見えた記録はその後削除されました。',
   'Not a duplicate': '重複ではない',
   '{payee} is back in review': '{payee}を確認待ちに戻しました',
-  '1 possible duplicate was set aside automatically.': '重複の可能性がある1件を自動で分けました。',
-  '{n} possible duplicates were set aside automatically.': '重複の可能性がある{n}件を自動で分けました。',
   // Another bank's or card's file
   'Another bank or card': 'ほかの銀行・カード',
   'A CSV file from any bank or card': 'どの銀行やカードのCSVファイルでも',
   'Bank or card file': '銀行・カードのファイル',
-  "On your bank's or card's website, download your transactions as a CSV file. The app reads it, shows you a few rows to check, and remembers how for next time.": '銀行やカードのウェブサイトで、明細をCSVファイルでダウンロードしてください。アプリが読み取って数件を確認のために表示し、次回のために読み方を覚えます。',
   'Tap the column with the dates.': '日付の列をタップしてください。',
   'Tap the column with the amounts.': '金額の列をタップしてください。',
   'Tap the column with the money that went out.': '出金の列をタップしてください。',
@@ -873,8 +792,6 @@ export const ja = {
   '{account} won’t cover what’s coming up': '{account}の残高が予定の支払いに足りません',
   'An account': '口座',
   'Nothing coming up yet': '予定の支払いはまだありません',
-  'Add a card’s bill, a transfer you plan, or what repeats (subscriptions, bills, salary) to see what’s due and what each account has left after it.':
-    'カードの請求や予定の振替、繰り返す支払い（サブスク、公共料金、給料）を追加すると、期日と支払い後の各口座の残高がわかります。',
   'Add a payment': '支払いを追加',
   'New upcoming payment': '予定の支払いを追加',
   'Edit upcoming payment': '予定の支払いを編集',
@@ -886,7 +803,6 @@ export const ja = {
   'Choose an account': '口座を選択',
   'Choose an account.': '口座を選んでください。',
   'Paid · was due {date}': '支払い済み · 期日 {date}',
-  'Paid: a record for it turned up.': '支払い済み: 対応する記録が見つかりました。',
   '{account} would be short': '{account}の残高が不足',
 
   // How things stand: budgets, what's usual, and what a tap files
@@ -922,6 +838,21 @@ export const ja = {
   'last {n} years': '過去{n}年',
   'last {len}-day period': '直前の{len}日間',
   'last {n} {len}-day periods': '直前の{len}日間×{n}回',
+  'It’s deleted within a day.': '1日以内に削除されます。',
+  'In the app: {amount}': 'アプリの残高：{amount}',
+  'It can’t be changed after your first record.': '最初の記録をつけると変更できません。',
+  'Separate names with commas': '複数の名前はカンマで区切る',
+  'Paid': '支払い済み',
+  "Download your transactions as a CSV file from your bank's or card's website.": '銀行やカードのウェブサイトで、明細をCSVファイルでダウンロードしてください。',
+  'No shops yet': 'お店はまだありません',
+  'No cards yet': 'カードはまだありません',
+  'Archived': 'アーカイブ済み',
+  'Japanese services need a wallet in yen.': '日本のサービスは、通貨が円のウォレットでのみ使えます。',
+  "In BudgetBakers' Wallet app, export your records as CSV (on the web app: Records → Export).": 'BudgetBakersのWalletアプリで、記録をCSVで書き出してください（ウェブ版：Records → Export）。',
+  '{n} possible duplicate': '重複の可能性{n}件',
+  '{n} possible duplicates': '重複の可能性{n}件',
+  'Saved on this phone': 'この端末に保存しました',
+  'Choose all': 'すべて選択',
 } as const satisfies Record<string, string>;
 
 /**

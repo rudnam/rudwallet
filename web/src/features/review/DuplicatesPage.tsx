@@ -9,7 +9,7 @@ import { formatDay, formatTime } from '../../money';
 import { href } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
-import { t } from '../../i18n';
+import { t, tn } from '../../i18n';
 
 export function DuplicatesPage() {
   const w = useWallet();
@@ -53,14 +53,7 @@ export function DuplicatesPage() {
         <Icon d={icons.back} />
         {t('Activity')}
       </a>
-      <header className="stack tight">
-        <h1>{t('Caught duplicates')}</h1>
-        <p className="muted lede">
-          {t(
-            'Payments from notifications that looked like a record you already have (the same amount within a day) are set aside here instead of waiting for review. They’re kept for 60 days. If one was a separate payment, bring it back.',
-          )}
-        </p>
-      </header>
+      <h1>{t('Caught duplicates')}</h1>
       {error && (
         <p role="alert" className="error">
           {error}
@@ -99,10 +92,7 @@ export function DuplicatesPage() {
                   <span className="grow">
                     {m ? (
                       <>
-                        {t('Looked like this record you already have:')}
-                        <span className="block">
-                          <strong>{m.payee || t('Payment')}</strong> · {money(m)} · {when(m.occurred_at)} · {w.account(m.account_id)?.name}
-                        </span>
+                        <strong>{m.payee || t('Payment')}</strong> · {money(m)} · {when(m.occurred_at)} · {w.account(m.account_id)?.name}
                       </>
                     ) : (
                       t('The record it looked like has since been deleted.')
@@ -129,7 +119,7 @@ export function CaughtNote() {
   return (
     <p className="row muted small caught-note">
       <span className="grow">
-        {n === 1 ? t('1 possible duplicate was set aside automatically.') : t('{n} possible duplicates were set aside automatically.', { n })}
+        {tn(n, '{n} possible duplicate', '{n} possible duplicates')}
       </span>
       <a href={href('duplicates')}>{t('Review')}</a>
     </p>

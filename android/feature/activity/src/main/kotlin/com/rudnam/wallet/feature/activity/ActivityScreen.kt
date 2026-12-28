@@ -285,7 +285,7 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
     }
 }
 
-/** "N possible duplicates were set aside automatically", leading to them. */
+/** "N possible duplicates", leading to them. */
 @Composable
 private fun Caught(count: Int, navigation: ActivityNavigation) {
     Row(verticalAlignment = Alignment.CenterVertically) {

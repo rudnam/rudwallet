@@ -321,7 +321,18 @@ private fun Month(month: MonthSoFar, format: MoneyFormat, modifier: Modifier = M
     WalletPanel(modifier.fillMaxWidth(), onClick = onOpen) {
         Column(Modifier.padding(horizontal = PageMargin).padding(top = SectionSpace, bottom = 4.dp)) {
             SectionHeader(format.monthName(month.month)) {
-                Text(pluralStringResource(R.plurals.feature_wallet_days_left, month.daysLeft, month.daysLeft), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                val days = pluralStringResource(R.plurals.feature_wallet_days_left, month.daysLeft, month.daysLeft)
+                Row {
+                    if (month.budget != null) {
+                        Text(
+                            if (month.over > 0) stringResource(R.string.feature_wallet_over_budget, format.money(month.over))
+                            else stringResource(R.string.feature_wallet_per_day, format.money(month.perDay)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (month.over > 0) colors.danger else colors.muted,
+                        )
+                    }
+                    Text(if (month.budget != null) " · $days" else days, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                }
             }
             FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RollingAmount(month.spent, format::money, MaterialTheme.typography.headlineMedium.figures(), Modifier.alignByBaseline(), name = "month")
@@ -339,12 +350,6 @@ private fun Month(month: MonthSoFar, format: MoneyFormat, modifier: Modifier = M
                     Modifier.padding(top = 8.dp, bottom = 6.dp),
                     today = month.gone,
                     name = "budget-everything",
-                )
-                Text(
-                    if (month.over > 0) stringResource(R.string.feature_wallet_over_budget, format.money(month.over))
-                    else stringResource(R.string.feature_wallet_per_day, format.money(month.perDay)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (month.over > 0) colors.danger else colors.muted,
                 )
             }
         }
@@ -490,19 +495,13 @@ private fun SetupCard(setup: SetupChecklist, currency: String, openPage: (String
                 Text(stringResource(R.string.feature_wallet_setup_progress, setup.done, setup.total), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted)
                 TextButton(onClick = onHide) { Text(stringResource(R.string.feature_wallet_setup_hide)) }
             }
-            SetupStep(setup.accountsAdded, R.string.feature_wallet_setup_accounts, R.string.feature_wallet_setup_accounts_detail, R.string.feature_wallet_setup_accounts_action) {
+            SetupStep(setup.accountsAdded, R.string.feature_wallet_setup_accounts, R.string.feature_wallet_setup_accounts_action) {
                 openPage("settings?section=accounts")
             }
-            SetupStep(
-                setup.notificationsOn,
-                R.string.feature_wallet_setup_notifications,
-                // PayPay and Vpass are Japan's; Google Wallet is everywhere.
-                if (currency == "JPY") R.string.feature_wallet_setup_notifications_detail else R.string.feature_wallet_setup_notifications_detail_google,
-                R.string.feature_wallet_setup_notifications_action,
-            ) {
+            SetupStep(setup.notificationsOn, R.string.feature_wallet_setup_notifications, R.string.feature_wallet_setup_notifications_action) {
                 openPage("settings?section=notifications")
             }
-            SetupStep(setup.budgetSet, R.string.feature_wallet_setup_budget, R.string.feature_wallet_setup_budget_detail, R.string.feature_wallet_setup_budget_action) {
+            SetupStep(setup.budgetSet, R.string.feature_wallet_setup_budget, R.string.feature_wallet_setup_budget_action) {
                 openPage("budgets")
             }
             AnimatedVisibility(setup.noRecordsYet) {
@@ -520,7 +519,7 @@ private fun SetupCard(setup: SetupChecklist, currency: String, openPage: (String
 }
 
 @Composable
-private fun SetupStep(done: Boolean, title: Int, detail: Int, action: Int, onAction: () -> Unit) {
+private fun SetupStep(done: Boolean, title: Int, action: Int, onAction: () -> Unit) {
     val colors = WalletTheme.colors
     val doneLabel = stringResource(R.string.feature_wallet_setup_done)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -528,10 +527,12 @@ private fun SetupStep(done: Boolean, title: Int, detail: Int, action: Int, onAct
             if (done) LineIcon(WalletIcons.check, contentDescription = doneLabel, tint = colors.positive, size = 18.dp, stroke = 2.4f)
             else LineIcon(WalletIcons.dot, contentDescription = null, tint = colors.muted, size = 18.dp, stroke = 6f)
         }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.bodyMedium, color = if (done) colors.muted else colors.text)
-            Text(stringResource(detail), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-        }
+        Text(
+            stringResource(title),
+            Modifier.weight(1f).padding(horizontal = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (done) colors.muted else colors.text,
+        )
         if (!done) TextButton(onClick = onAction) { Text(stringResource(action)) }
     }
 }

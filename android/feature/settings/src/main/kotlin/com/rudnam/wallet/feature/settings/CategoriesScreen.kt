@@ -192,7 +192,6 @@ internal fun CategoriesScreen(
             )
         },
     ) {
-        item { Intro(stringResource(R.string.feature_settings_categories_intro)) }
         if (wallet != null) {
             for (kind in CategoryKind.entries) {
                 item(key = "list:$kind") { CategoryList(wallet, kind, actions) }
@@ -352,7 +351,6 @@ private fun DefaultsSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.feature_settings_defaults_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.feature_settings_defaults_intro), style = MaterialTheme.typography.bodyMedium)
             if (regroup.isNotEmpty()) {
                 SectionHeader(stringResource(R.string.feature_settings_defaults_move), Modifier.padding(top = 8.dp))
                 for (c in regroup) {
@@ -363,7 +361,6 @@ private fun DefaultsSheet(
                         if (on) moves += c.id else moves -= c.id
                     }
                 }
-                Text(stringResource(R.string.feature_settings_regroup_note), style = MaterialTheme.typography.bodySmall, color = colors.muted)
             }
             if (refresh.isNotEmpty()) {
                 SectionHeader(stringResource(R.string.feature_settings_defaults_refresh), Modifier.padding(top = 8.dp))
@@ -462,11 +459,7 @@ private fun CategorySheet(editor: CategoryEditor, wallet: Wallet?, actions: Cate
                 }
             }
             if (wallet != null) ParentPicker(editor, wallet, actions)
-            if (parent == null) {
-                ColourPicker(editor.color, actions::setColor)
-            } else {
-                Text(stringResource(R.string.feature_settings_main_colour), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-            }
+            if (parent == null) ColourPicker(editor.color, actions::setColor)
             FieldLabel(stringResource(R.string.feature_settings_icon))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconChoice(editor.icon.isEmpty(), stringResource(R.string.feature_settings_initial_only), onClick = { actions.setIcon("") }) {

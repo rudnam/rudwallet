@@ -181,18 +181,7 @@ private fun LazyListScope.review(
     }
     if (p.categories.isNotEmpty()) {
         item {
-            Text(
-                stringResource(
-                    when (p.source) {
-                        ImportSource.PayPay, ImportSource.Vpass -> R.string.feature_imports_paypay_categories
-                        ImportSource.Mufg, ImportSource.PayPayBank -> R.string.feature_imports_mufg_categories
-                        ImportSource.BudgetBakers -> R.string.feature_imports_budgetbakers_categories
-                        ImportSource.Bank -> R.string.feature_imports_bank_categories
-                        ImportSource.IcCard -> R.string.feature_imports_ic_categories
-                    },
-                ),
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            SectionHeader(stringResource(R.string.feature_imports_categories), Modifier.padding(top = 8.dp))
         }
         item(key = "categories") { CategoryGroups(p, wallet, stage, actions) }
     }
@@ -311,7 +300,6 @@ private fun Summary(p: ImportPreview, wallet: Wallet, checking: Boolean) {
                     Text(text, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Text(stringResource(R.string.feature_imports_summary_safe), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
         }
     }
 }
@@ -462,7 +450,7 @@ private fun BulkBar(p: ImportPreview, wallet: Wallet, stage: ReviewStage.Ready, 
         TriStateCheckbox(state = state, onClick = actions::toggleAll)
         Text(
             if (picked.isEmpty()) {
-                stringResource(if (shops) R.string.feature_imports_tick_shops else R.string.feature_imports_tick_categories)
+                stringResource(R.string.feature_imports_choose_all)
             } else {
                 pluralStringResource(R.plurals.feature_imports_chosen, picked.size, picked.size)
             },
@@ -763,13 +751,5 @@ internal fun ImportSummary(result: ImportResult, navigation: ImportsNavigation) 
             Text(parts.joinToString(", ") + ".")
         }
         for (problem in result.problems) Text("• " + serverText(problem), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-        if (result.imported > 0) {
-            Text(
-                stringResource(R.string.feature_imports_sort_with_claude),
-                style = MaterialTheme.typography.bodySmall,
-                color = WalletTheme.colors.muted,
-                modifier = Modifier.clickable { navigation.open("settings?section=claude") },
-            )
-        }
     }
 }

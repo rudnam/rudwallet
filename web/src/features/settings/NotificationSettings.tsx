@@ -5,7 +5,6 @@
 import { useEffect, useState } from 'react';
 import { api, errorMessage, type PaymentNotification } from '../../api';
 import { formatDay, formatTime } from '../../money';
-import { href } from '../../router';
 import { useWallet } from '../../wallet';
 import { serverText, t, tx, type Key } from '../../i18n';
 
@@ -40,50 +39,32 @@ export function NotificationSettings() {
 
   return (
     <div className="card stack">
-      <p className="small">
-        {tx('Pay with PayPay or Google Wallet, and the payment appears in {activity} moments later.', {
-          activity: <a href={href('records')}>{t('Activity')}</a>,
-        })}
-      </p>
-
       <p className="notice small">
-        {tx("This works in the Android app, which reads your phone's payment notifications. Open {where} there to switch it on.", {
+        {tx('Turn it on in the Android app: {where}', {
           where: <strong>{t('Settings › Payment notifications')}</strong>,
         })}
       </p>
 
-      <p className="muted small">{t("Only PayPay's and Google Wallet's notifications are read; nothing else leaves your phone.")}</p>
-
-      <div className="stack tight">
-        <label className="check">
-          <input type="checkbox" checked={autoConfirm} onChange={(e) => setSetting({ auto_confirm: e.target.checked })} />
-          <span className="grow">
-            {t('Confirm known shops')}
-            <span className="muted small block">{t('No check when the shop already has a category')}</span>
-          </span>
-        </label>
-        <label className="field">
-          {t('Payments go to')}
-          <select
-            value={w.settings.default_account_id ?? ''}
-            onChange={(e) => setSetting({ default_account_id: e.target.value ? Number(e.target.value) : null })}
-          >
-            <option value="">{t('First account')}</option>
-            {w.accounts
-              .filter((a) => !a.archived)
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <p className="muted small">
-          {tx('A card you’ve used before goes to its own account: see {rules}.', {
-            rules: <a href={href('settings', { section: 'rules' })}>{t('Shops and cards')}</a>,
-          })}
-        </p>
-      </div>
+      <label className="check with-icon">
+        <input type="checkbox" checked={autoConfirm} onChange={(e) => setSetting({ auto_confirm: e.target.checked })} />
+        <span className="grow">{t('Confirm known shops automatically')}</span>
+      </label>
+      <label className="field">
+        {t('Payments go to')}
+        <select
+          value={w.settings.default_account_id ?? ''}
+          onChange={(e) => setSetting({ default_account_id: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">{t('First account')}</option>
+          {w.accounts
+            .filter((a) => !a.archived)
+            .map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+        </select>
+      </label>
 
       {error && (
         <p role="alert" className="error">

@@ -141,7 +141,6 @@ export function RecurringPage() {
                   </button>
                 )}
               </div>
-              <p className="muted small">{t('These come back regularly. Add them to see what’s due and to estimate the month better.')}</p>
               <ul className="list flush rows" aria-label={t('Suggestions')}>
                 {suggestions.map((s) => {
                   const c = w.category(s.category_id);
@@ -186,9 +185,6 @@ export function RecurringPage() {
                 <Icon d={icons.repeat} className="glyph" />
               </span>
               <h2>{t('Nothing coming up yet')}</h2>
-              <p className="muted small">
-                {t('Add a card’s bill, a transfer you plan, or what repeats (subscriptions, bills, salary) to see what’s due and what each account has left after it.')}
-              </p>
               <button type="button" onClick={() => setOneOff('new')}>
                 {t('Add a payment')}
               </button>
@@ -429,7 +425,7 @@ function RecurringForm({
           <label className="field">
             {t('Records it matches')}
             <input value={matches} placeholder={name} onChange={(e) => setMatches(e.target.value)} />
-            <span className="muted small">{t('Shop names or notes that mean this payment, separated by commas. Left empty, its name.')}</span>
+            <span className="muted small">{t('Separate names with commas')}</span>
           </label>
           {saved && (
             <label className="check">
@@ -746,7 +742,7 @@ function OneOffForm({
             {t('Note')}
             <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          {item?.status === 'paid' && <p className="muted small">{t('Paid: a record for it turned up.')}</p>}
+          {item?.status === 'paid' && <p className="muted small">{t('Paid')}</p>}
           {error && (
             <p role="alert" className="error">
               {error}

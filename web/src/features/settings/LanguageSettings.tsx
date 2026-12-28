@@ -33,9 +33,6 @@ export function LanguageSettings() {
           </label>
         ))}
       </div>
-      <p className="muted small lede">
-        {t('Automatic follows the language your phone or browser is set to. Names you gave accounts and categories stay as they are.')}
-      </p>
     </>
   );
 }

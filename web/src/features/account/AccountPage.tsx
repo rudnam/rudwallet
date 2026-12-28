@@ -142,7 +142,7 @@ function CountCash({ id, onClose, onCounted }: { id: number; onClose: () => void
   return (
     <Dialog title={t('Count cash')} onClose={onClose}>
       <form className="stack" onSubmit={save}>
-        <p className="muted">{t('Enter what’s in your wallet now. The difference from {amount} is recorded for you.', { amount: w.money(account.balance) })}</p>
+        <p className="muted">{t('In the app: {amount}', { amount: w.money(account.balance) })}</p>
         <label className="amount-field">
           <span className="sr-only">{t('Amount ({currency})', { currency: w.settings.currency })}</span>
           <span className="currency" aria-hidden="true">

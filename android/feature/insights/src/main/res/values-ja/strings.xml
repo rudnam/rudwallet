@@ -83,7 +83,6 @@
     <string name="feature_insights_this_month">今月</string>
     <string name="feature_insights_was_due">%sが支払日でした</string>
     <string name="feature_insights_found">記録から見つかったもの</string>
-    <string name="feature_insights_found_detail">定期的に支払われているようです。追加すると、次の支払日がわかり、月の見込みもより正確になります。</string>
     <string name="feature_insights_add_all">すべて追加</string>
     <string name="feature_insights_add_named">%sを追加</string>
     <string name="feature_insights_review_named">%sを確認</string>
@@ -96,7 +95,6 @@
         <item quantity="other">定期支払いを%d件追加しました。</item>
     </plurals>
     <string name="feature_insights_no_recurring">定期支払いはまだありません</string>
-    <string name="feature_insights_no_recurring_detail">ここに追加したサブスクや請求は毎月の支払いとして見込まれ、分析で月末の見込みがわかります。</string>
     <string name="feature_insights_add_recurring">定期支払いを追加</string>
     <string name="feature_insights_subscriptions">サブスク</string>
     <string name="feature_insights_bills">公共料金・請求</string>
@@ -120,7 +118,7 @@
     <string name="feature_insights_next_due">次の支払日</string>
     <string name="feature_insights_any_account">どの口座でも</string>
     <string name="feature_insights_matches">対象の記録</string>
-    <string name="feature_insights_matches_detail">この支払いを表すお店の名前やメモ（カンマ区切り）。空欄なら名前で探します。</string>
+    <string name="feature_insights_matches_detail">複数の名前はカンマで区切る</string>
     <string name="feature_insights_stopped_detail">停止（解約・完済）</string>
     <string name="feature_insights_its_records">この支払いの記録</string>
     <string name="feature_insights_delete_recurring_question">「%s」を削除しますか？記録は残ります。</string>
@@ -143,7 +141,7 @@
     <string name="feature_insights_to">振替先</string>
     <string name="feature_insights_note">メモ</string>
     <string name="feature_insights_choose_account">口座を選択</string>
-    <string name="feature_insights_paid_record_found">支払い済み: 対応する記録が見つかりました。</string>
+    <string name="feature_insights_paid_record_found">支払い済み</string>
     <string name="feature_insights_show_all">すべて表示（%1$d件）</string>
     <string name="feature_insights_show_less">閉じる</string>
 </resources>

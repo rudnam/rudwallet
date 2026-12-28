@@ -181,7 +181,7 @@ test('Stats says where the month is heading, and what budgets leave per day', as
   await page.goto('/app/#/');
   await expect(page.locator('.month-now')).toContainText('¥54,000');
   await expect(page.locator('.month-now')).toContainText('spent of ¥50,000');
-  await expect(page.locator('.month-now')).toContainText('¥4,000 over budget this month');
+  await expect(page.locator('.month-now')).toContainText('¥4,000 over');
 });
 
 test('deleting an account says what goes with it, and offers to archive it', async ({ page }) => {
@@ -254,10 +254,7 @@ test('a wallet outside yen is offered the imports that work for it', async ({ pa
   await page.goto('/app/#/settings?section=import');
   await expect(page.getByRole('button', { name: /^BudgetBakers/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^PayPay/ })).toHaveCount(0);
-  await expect(page.getByText('PayPay, MUFG, PayPay Bank, Vpass and transit IC cards are Japanese services in yen')).toBeVisible();
-  // Its checklist names the payment app that works everywhere.
-  await page.goto('/app/#/');
-  await expect(page.getByLabel('Get set up')).toContainText('Google Wallet payments become records by themselves.');
+  await expect(page.getByText('Japanese services need a wallet in yen.')).toBeVisible();
 });
 
 test('import records exported from Wallet by BudgetBakers', async ({ page }) => {
@@ -880,7 +877,7 @@ test('a record added offline is kept on the phone and sent once back online', as
   await dialog.getByLabel('Payee').fill('Ramen Taro');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('Saved on this phone. It’s sent when you’re online.')).toBeVisible();
+  await expect(page.getByText('Saved on this phone')).toBeVisible();
   await expect(latest).toContainText('Ramen Taro');
   await expect(latest).toContainText('Not sent yet');
   await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
@@ -888,7 +885,7 @@ test('a record added offline is kept on the phone and sent once back online', as
   // It can still be changed before it goes.
   await latest.getByRole('button', { name: /Ramen Taro/ }).click();
   const edit = page.getByRole('dialog', { name: 'Edit record' });
-  await expect(edit).toContainText('Saved on this phone.');
+  await expect(edit).toContainText('Not sent yet');
   await edit.getByLabel('Amount (JPY)').fill('980');
   await edit.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();

@@ -371,12 +371,6 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
 @Composable
 private fun Notices(state: RecordUiState.Ready) {
     val record = state.record ?: return
-    if (state.reviewing) {
-        Notice(
-            if (record.sourceLabel.isNotEmpty()) stringResource(R.string.feature_record_notice_card, record.sourceLabel)
-            else stringResource(R.string.feature_record_notice),
-        )
-    }
     if (record.duplicateOfId != null) Notice(stringResource(R.string.feature_record_duplicate), tone = NoticeTone.Attention)
     if (record.pending != null) {
         val refused = record.refusal

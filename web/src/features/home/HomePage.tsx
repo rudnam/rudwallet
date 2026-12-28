@@ -145,7 +145,19 @@ function MonthNow({
       <a className="month-now" href={href('stats')}>
         <div className="section-head">
           <h2>{name}</h2>
-          <span className="muted small">{tn(left, '{n} day left', '{n} days left')}</span>
+          <span className="muted small">
+            {overall && spent !== null && (
+              <>
+                {used > overall.amount ? (
+                  <span className="over">{t('{amount} over', { amount: w.money(used - overall.amount) })}</span>
+                ) : (
+                  t('{amount} a day', { amount: w.money(Math.floor((overall.amount - used) / left)) })
+                )}
+                {' · '}
+              </>
+            )}
+            {tn(left, '{n} day left', '{n} days left')}
+          </span>
         </div>
         <p className={spent === null ? 'spent-line pending' : 'spent-line'}>
           <span className="month-figure">
@@ -153,16 +165,7 @@ function MonthNow({
           </span>
           <span>{overall ? t('spent of {amount}', { amount: w.money(overall.amount) }) : t('spent')}</span>
         </p>
-        {overall && (
-          <>
-            <BudgetBar id="everything" spent={used} limit={overall.amount} format={(n) => w.money(n)} today={today / days} />
-            <p className={used > overall.amount ? 'over' : spent === null ? 'pending' : undefined}>
-              {used > overall.amount
-                ? t('{amount} over budget this month', { amount: w.money(used - overall.amount) })
-                : t('{amount} a day keeps you within budget', { amount: w.money(Math.floor((overall.amount - used) / left)) })}
-            </p>
-          </>
-        )}
+        {overall && <BudgetBar id="everything" spent={used} limit={overall.amount} format={(n) => w.money(n)} today={today / days} />}
       </a>
     </section>
   );
@@ -241,7 +244,6 @@ function WelcomeCurrency() {
           <p className="welcome-title" aria-hidden="true">
             {t('Welcome to Wallet')}
           </p>
-          <p className="muted">{t('One quick question, and your wallet is ready.')}</p>
         </div>
         {!choosing && <WelcomePreview currency={currency} />}
         {choosing ? (
@@ -277,7 +279,7 @@ function WelcomeCurrency() {
         <button type="submit" className="welcome-continue" disabled={busy || choosing} data-autofocus>
           {t('Continue')}
         </button>
-        <p className="muted small welcome-later">{t('You can change it in Settings until your first record.')}</p>
+        <p className="muted small welcome-later">{t('It can’t be changed after your first record.')}</p>
       </form>
     </Dialog>
   );
@@ -415,7 +417,6 @@ function SetUp({ hasRecords, hasBudget }: { hasRecords: boolean; hasBudget: bool
     {
       done: w.accounts.length > 1,
       title: t('Add your accounts'),
-      detail: t('Your bank, cards and e-money, with what’s in them today.'),
       action: (
         <button type="button" className="link" onClick={() => setAddingAccount(true)}>
           {t('Add account')}
@@ -425,17 +426,11 @@ function SetUp({ hasRecords, hasBudget }: { hasRecords: boolean; hasBudget: bool
     {
       done: !!notified,
       title: t('Turn on payment notifications'),
-      // PayPay is Japan's; Google Wallet is everywhere.
-      detail:
-        w.settings.currency === 'JPY'
-          ? t('PayPay and Google Wallet payments become records by themselves.')
-          : t('Google Wallet payments become records by themselves.'),
       action: <a href={href('settings', { section: 'notifications' })}>{t('Set up')}</a>,
     },
     {
       done: hasBudget,
       title: t('Set a monthly budget'),
-      detail: t('See at a glance how much is left.'),
       action: <a href={href('budgets')}>{t('Add budget')}</a>,
     },
   ];
@@ -467,7 +462,6 @@ function SetUp({ hasRecords, hasBudget }: { hasRecords: boolean; hasBudget: bool
             <span className="grow">
               <strong>{s.title}</strong>
               {s.done && <span className="sr-only"> {t('(done)')}</span>}
-              <span className="muted small block">{s.detail}</span>
             </span>
             {!s.done && s.action}
           </li>

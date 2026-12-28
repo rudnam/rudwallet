@@ -7,7 +7,7 @@
     <string name="feature_account_out">Out in %s</string>
     <string name="feature_account_in">In</string>
     <string name="feature_account_nothing">Nothing recorded in this account this month.</string>
-    <string name="feature_account_count_explain">Enter what’s in your wallet now. The difference from %s is recorded for you.</string>
+    <string name="feature_account_count_explain">In the app: %s</string>
     <string name="feature_account_amount">Amount (%s)</string>
     <string name="feature_account_counted">Counted: %s</string>
     <string name="feature_account_already_right">Already right: %s</string>

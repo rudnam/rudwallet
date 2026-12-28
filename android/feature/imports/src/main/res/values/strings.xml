@@ -2,11 +2,11 @@
 <!-- Worded as the website words them; web/src/locales/ja.ts has the Japanese. -->
 <resources>
     <string name="feature_imports_title">Import records</string>
-    <string name="feature_imports_paypay_how">In the PayPay app, open 取引履歴 (transaction history), tap the download button, pick a period of up to a year, and save the CSV file. Payments already recorded from their emails are skipped, and importing an overlapping period adds each payment once.</string>
-    <string name="feature_imports_mufg_how">In 三菱UFJダイレクト, open 入出金明細, pick the period, and download the CSV file. Rows already imported, or already recorded from notifications, are skipped.</string>
-    <string name="feature_imports_vpass_how">In Vpass (三井住友カード), open ご利用明細, pick the month, and download the CSV file. Each card gets an account, and purchases already recorded from their notifications are skipped.</string>
-    <string name="feature_imports_budgetbakers_how">In BudgetBakers’ Wallet app, export your records as CSV (on the web app: Records → Export), then choose the file here. You can choose where its accounts and categories go before anything is imported. Importing the same file twice adds nothing new.</string>
-    <string name="feature_imports_ic_how">Hold a Suica, PASMO, ICOCA or other transit IC card to the back of the phone to import its train and bus fares, shop payments and top-ups. The card keeps only its last 20 entries, so read it every week or two. Mobile Suica on this phone can’t be read this way.</string>
+    <string name="feature_imports_paypay_how">In the PayPay app, open 取引履歴 (transaction history), tap the download button, pick a period of up to a year, and save the CSV file.</string>
+    <string name="feature_imports_mufg_how">In 三菱UFJダイレクト, open 入出金明細, pick the period, and download the CSV file.</string>
+    <string name="feature_imports_vpass_how">In Vpass (三井住友カード), open ご利用明細, pick the month, and download the CSV file.</string>
+    <string name="feature_imports_budgetbakers_how">In BudgetBakers’ Wallet app, export your records as CSV (on the web app: Records → Export).</string>
+    <string name="feature_imports_ic_how">Hold the card to the back of the phone. It keeps only its last 20 entries. Mobile Suica on this phone can’t be read.</string>
     <string name="feature_imports_choose_file">Choose the CSV file</string>
     <string name="feature_imports_unreadable">Couldn’t read that file.</string>
     <string name="feature_imports_no_payments">There are no payments in this file.</string>
@@ -14,11 +14,6 @@
     <string name="feature_imports_choose_another">Choose another file</string>
     <string name="feature_imports_reading_file">Reading the file…</string>
     <string name="feature_imports_importing">Importing…</string>
-    <string name="feature_imports_import_rest">Import the rest</string>
-    <string name="feature_imports_paypay_categories">Choose a category for each shop. A shop’s category is remembered, so its next payments are sorted too.</string>
-    <string name="feature_imports_mufg_categories">Choose a category for each payee, such as your employer for salary. It is remembered for the next statement; payees left without one are imported without a category, to sort later.</string>
-    <string name="feature_imports_budgetbakers_categories">And where each category’s records go. Close matches are picked; BudgetBakers’ categories that fit none of yours can be added as they are.</string>
-    <string name="feature_imports_ic_categories">Choose a category for each kind of entry. It is remembered for the next time you read a card.</string>
     <string name="feature_imports_problems">These rows can’t be read and will be left out:</string>
     <string name="feature_imports_role_bank">The MUFG account this statement is for</string>
     <string name="feature_imports_role_paypaybank">The PayPay Bank account this statement is for</string>
@@ -59,8 +54,6 @@
     <string name="feature_imports_dont_import">Don’t import</string>
     <string name="feature_imports_new_account_name">New account name</string>
     <string name="feature_imports_existing_account">You already have an account named %s; its records go there.</string>
-    <string name="feature_imports_tick_shops">Tick shops to set several at once</string>
-    <string name="feature_imports_tick_categories">Tick categories to set several at once</string>
     <string name="feature_imports_set_category">Set category</string>
     <string name="feature_imports_no_category">No category</string>
     <string name="feature_imports_new_category_named">New category: %s</string>
@@ -68,8 +61,6 @@
     <string name="feature_imports_new_category">new category</string>
     <string name="feature_imports_income_badge">income</string>
     <string name="feature_imports_choose_named">Choose %s</string>
-    <string name="feature_imports_category_for">Category for %s</string>
-    <string name="feature_imports_sort_with_claude">Records without a category can be sorted by Claude.</string>
     <string name="feature_imports_ic_card">IC card</string>
     <string name="feature_imports_read_card">Read a card</string>
     <string name="feature_imports_hold_card">Hold the card to the back of the phone…</string>
@@ -192,7 +183,6 @@
         <item quantity="one">%d is paid in a way you’re not importing</item>
         <item quantity="other">%d are paid in ways you’re not importing</item>
     </plurals>
-    <string name="feature_imports_summary_safe">Anything already recorded is never added again, and you can undo the import afterwards.</string>
     <string name="feature_imports_where_they_go">Where they go</string>
     <string name="feature_imports_group_new">To add · %d</string>
     <string name="feature_imports_group_imported">Already imported · %d</string>
@@ -214,12 +204,11 @@
     <string name="feature_imports_restore">Bring them back</string>
     <string name="feature_imports_undo_failed">Couldn’t undo the import: %s</string>
     <!-- The import page: sources and recent imports. -->
-    <string name="feature_imports_sources_intro">Import from a file or a card. Anything already recorded is skipped, and you can undo any import.</string>
     <string name="feature_imports_paypay_hint">取引履歴 (transaction history) CSV from the PayPay app</string>
     <string name="feature_imports_mufg_hint">入出金明細 CSV from 三菱UFJダイレクト</string>
     <string name="feature_imports_paypaybank">PayPay Bank</string>
     <string name="feature_imports_paypaybank_hint">入出金明細 CSV from PayPay銀行</string>
-    <string name="feature_imports_paypaybank_how">In PayPay銀行, open 入出金明細, pick the period, and download the CSV file. Money to and from PayPay is recorded as transfers, and rows already imported, or already recorded from notifications, are skipped.</string>
+    <string name="feature_imports_paypaybank_how">In PayPay銀行, open 入出金明細, pick the period, and download the CSV file.</string>
     <string name="feature_imports_vpass_hint">ご利用明細 (statement) CSV from Vpass (三井住友カード)</string>
     <string name="feature_imports_ic_hint">Suica, PASMO, ICOCA… held to the back of the phone</string>
     <string name="feature_imports_budgetbakers_hint">CSV export from BudgetBakers’ Wallet</string>
@@ -243,11 +232,10 @@
     </plurals>
     <string name="feature_imports_rechecking">Counting again for your choices…</string>
     <string name="feature_imports_file_rows">In the file</string>
-    <string name="feature_imports_japan_only">PayPay, MUFG, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.</string>
+    <string name="feature_imports_japan_only">Japanese services need a wallet in yen.</string>
     <string name="feature_imports_bank">Another bank or card</string>
     <string name="feature_imports_bank_hint">A CSV file from any bank or card</string>
-    <string name="feature_imports_bank_how">On your bank’s or card’s website, download your transactions as a CSV file. The app reads it, shows you a few records to check, and remembers how for next time.</string>
-    <string name="feature_imports_bank_categories">And a category for each shop or payee. It’s remembered, so their next records are sorted too.</string>
+    <string name="feature_imports_bank_how">Download your transactions as a CSV file from your bank’s or card’s website.</string>
     <string name="feature_imports_bank_check">Does this match your file?</string>
     <string name="feature_imports_bank_none_read">No records were found in the file. Check the date’s and the amount’s columns.</string>
     <string name="feature_imports_bank_which_date">Which date is the first one?</string>
@@ -269,8 +257,9 @@
     <string name="feature_imports_bank_role_in">Money in</string>
     <string name="feature_imports_bank_account">This file’s account</string>
     <string name="feature_imports_any_file">Any statement</string>
-    <string name="feature_imports_any_file_hint">Choose or paste a CSV from PayPay, MUFG, Vpass, BudgetBakers or any bank or card: the app tells whose it is. You can also share a file to the app.</string>
     <string name="feature_imports_choose_any_file">Choose a file</string>
     <string name="feature_imports_paste">Paste</string>
     <string name="feature_imports_nothing_to_paste">Nothing to paste. Copy the file’s rows first.</string>
+    <string name="feature_imports_categories">Categories</string>
+    <string name="feature_imports_choose_all">Choose all</string>
 </resources>

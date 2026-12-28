@@ -128,11 +128,13 @@ internal fun AppSheet(app: PhoneApp, learned: Boolean, icon: (String) -> ImageBi
                 AppIcon(app, icon)
                 Text(app.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             }
-            Text(
-                stringResource(if (learned) R.string.feature_settings_app_learned_help else R.string.feature_settings_app_learning_help, app.label),
-                style = MaterialTheme.typography.bodyMedium,
-                color = WalletTheme.colors.muted,
-            )
+            if (!learned) {
+                Text(
+                    stringResource(R.string.feature_settings_app_learning_help),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = WalletTheme.colors.muted,
+                )
+            }
             if (learned) OutlinedButton(onClick = onForget) { Text(stringResource(R.string.feature_settings_app_forget)) }
             OutlinedButton(onClick = onRemove) { Text(stringResource(R.string.feature_settings_app_remove, app.label)) }
         }
@@ -148,7 +150,6 @@ internal fun AddAppSheet(apps: List<PhoneApp>?, icon: (String) -> ImageBitmap?, 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.feature_settings_app_add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.feature_settings_app_add_help), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted)
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },

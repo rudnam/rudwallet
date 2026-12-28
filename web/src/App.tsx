@@ -392,7 +392,7 @@ function DemoBanner({ onCreateAccount }: { onCreateAccount: () => void }) {
       <Icon d={icons.spark} className="inline-icon" />
       <span className="grow">
         <strong>{t('This is a demo with sample data.')}</strong>{' '}
-        {t('Change anything you like: nobody else sees it, and it’s deleted within a day.')}
+        {t('It’s deleted within a day.')}
       </span>
       <button type="button" className="secondary" onClick={onCreateAccount}>
         {t('Create your account')}

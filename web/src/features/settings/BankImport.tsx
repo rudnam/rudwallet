@@ -226,7 +226,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
       <h2>{t('Another bank or card')}</h2>
       {stage === 'file' && (
         <>
-          <p className="small muted">{t("On your bank's or card's website, download your transactions as a CSV file. The app reads it, shows you a few rows to check, and remembers how for next time.")}</p>
+          <p className="small muted">{t("Download your transactions as a CSV file from your bank's or card's website.")}</p>
           <label className="field">
             {t('CSV file')}
             <input key={fileKey} type="file" accept=".csv,.txt,text/csv,text/plain" disabled={busy} onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
@@ -366,7 +366,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
           />
           {preview.categories.length > 0 && (
             <>
-              <p>{t("Choose a category for each shop. A shop's category is remembered, so its next payments are sorted too.")}</p>
+              <h3>{t('Categories')}</h3>
               <ImportCategories groups={preview.categories} newCategories={preview.new_categories} choices={cats} onChange={setCats} by="shop" />
             </>
           )}

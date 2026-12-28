@@ -514,7 +514,6 @@ private fun ChooseAccount(wallet: Wallet, label: String, accountId: Long?, exclu
 @Composable
 private fun NoRecurring(actions: RecurringActions) {
     EmptyState(
-        stringResource(R.string.feature_insights_no_recurring_detail),
         title = stringResource(R.string.feature_insights_no_recurring),
         icon = { LineIcon(WalletIcons.repeat, contentDescription = null, tint = WalletTheme.colors.muted, size = 40.dp) },
         action = {
@@ -552,7 +551,6 @@ private fun Suggestions(suggestions: List<RecurringSuggestion>, wallet: Wallet, 
             null
         },
     ) {
-        Text(stringResource(R.string.feature_insights_found_detail), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
         suggestions.forEachIndexed { i, s ->
             if (i > 0) RowDivider(start = 0.dp, end = 0.dp)
             val review = stringResource(R.string.feature_insights_review_named, s.input.name)

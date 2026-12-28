@@ -102,9 +102,6 @@ internal fun DuplicatesScreen(state: DuplicatesUiState.Ready, actions: Duplicate
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "about") {
-                Text(stringResource(R.string.feature_activity_duplicates_about), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted)
-            }
             val records = state.records
             when {
                 records == null -> item(key = "offline") {
@@ -149,7 +146,6 @@ private fun CaughtRow(r: SetAsideRecord, state: DuplicatesUiState.Ready, format:
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val m = r.duplicateOf
                 if (m != null) {
-                    Text(stringResource(R.string.feature_activity_looked_like), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     Text(
                         listOfNotNull(
                             m.payee.ifEmpty { stringResource(R.string.feature_activity_payment) },

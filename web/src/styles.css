@@ -432,7 +432,7 @@ button.text-button:hover:not(:disabled) { background: none; color: var(--accent)
 .month-now .spent-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-top: 4px; color: var(--muted); }
 .month-now .month-figure { color: var(--text); }
 .month-now p { margin: 0; font-size: var(--text-sm); color: var(--muted); }
-.month-now p.over { color: var(--status-critical); }
+.month-now .over { color: var(--status-critical); }
 .pending { visibility: hidden; }
 
 /* How much of a budget is spent, with a mark for how far along the month is. */
@@ -986,8 +986,6 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); fo
 .chev-icon { color: var(--muted); }
 .back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; text-decoration: none; font-weight: 500; margin-left: -4px; }
 .back:hover { text-decoration: underline; }
-.intro { display: flex; align-items: center; gap: 16px; }
-@media (max-width: 480px) { .intro { flex-direction: column; align-items: stretch; } }
 
 /* Picking an account's kind and colour. */
 .kind-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

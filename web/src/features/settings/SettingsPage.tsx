@@ -74,19 +74,25 @@ export function SettingsPage({
   const open = sections.find((s) => s.id === route.params.get('section'));
 
   if (open) {
+    const head = (action?: ReactNode) => (
+      <header className="stack tight">
+        <a className="back" href={href('settings')}>
+          <Icon d={icons.back} /> {t('Settings')}
+        </a>
+        <div className="page-head">
+          <h1>{t(open.title)}</h1>
+          {action}
+        </div>
+      </header>
+    );
     return (
       <section className="stack loose">
-        <header className="stack tight">
-          <a className="back" href={href('settings')}>
-            <Icon d={icons.back} /> {t('Settings')}
-          </a>
-          <h1>{t(open.title)}</h1>
-        </header>
+        {open.id !== 'accounts' && open.id !== 'categories' && head()}
         {open.id === 'notifications' && <NotificationSettings />}
         {open.id === 'rules' && <RulesSettings />}
         {open.id === 'claude' && <ClaudeSettings />}
-        {open.id === 'accounts' && <Accounts />}
-        {open.id === 'categories' && <Categories />}
+        {open.id === 'accounts' && <Accounts head={head} />}
+        {open.id === 'categories' && <Categories head={head} />}
         {open.id === 'general' && <General />}
         {open.id === 'import' && <Import />}
         {open.id === 'widgets' && <WidgetSettings />}
@@ -217,32 +223,21 @@ function DeleteAccount({ me, onClose, onDeleted }: { me: Me; onClose: () => void
   );
 }
 
-/** A section's toolbar: a sentence about it and its main action. */
-function Intro({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="intro">
-      <p className="muted lede grow">{children}</p>
-      {action}
-    </div>
-  );
-}
+/** Draws a section's heading, with its main action beside the title. */
+type Head = (action: ReactNode) => ReactNode;
 
 // ---------- Accounts ----------
 
-function Accounts() {
+function Accounts({ head }: { head: Head }) {
   const w = useWallet();
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   return (
     <>
-      <Intro
-        action={
-          <button type="button" onClick={() => setEditing('new')}>
-            {t('Add account')}
-          </button>
-        }
-      >
-        {t('Everywhere your money lives. Tap one to change it.')}
-      </Intro>
+      {head(
+        <button type="button" className="secondary" onClick={() => setEditing('new')}>
+          {t('Add account')}
+        </button>,
+      )}
       <ul className="list card flush" aria-label={t('Accounts')}>
         {w.accounts.map((a) => (
           <li key={a.id}>
@@ -298,7 +293,7 @@ function ReconcileForm({ account, onDone }: { account: Account; onDone: () => vo
       <label className="field">
         {t('What it really holds ({currency})', { currency: w.settings.currency })}
         <input inputMode="decimal" placeholder={amountInput(Math.max(account.balance, 0), exp)} value={counted} onChange={(e) => setCounted(e.target.value)} />
-        <span className="muted small">{t('The app has {balance}. The difference is recorded as one untracked expense (or income).', { balance: w.money(account.balance) })}</span>
+        <span className="muted small">{t('In the app: {amount}', { amount: w.money(account.balance) })}</span>
       </label>
       {error && (
         <p role="alert" className="error">
@@ -419,13 +414,6 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
             <label className="field">
               {balanceLabel}
               <input inputMode="decimal" placeholder="0" value={balance} onChange={(e) => setBalance(e.target.value)} />
-              <span className="muted small">
-                {account
-                  ? t('Before any records in it. Records change the balance from there.')
-                  : card
-                    ? t("What you haven't paid off yet. Payments you record add to it.")
-                    : t('Records you add from now on change it.')}
-              </span>
             </label>
             <fieldset className="chip-pick">
               <legend>{t('Colour')}</legend>
@@ -447,7 +435,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
             {account && (
               <label className="check">
                 <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-                {t('Archived (hidden from the overview and new records)')}
+                {t('Archived')}
               </label>
             )}
           </div>
@@ -492,7 +480,6 @@ function AskDeleteAccount({ account, onClose, onArchive, onDelete }: { account: 
             'Every record in it goes too, and so do transfers to and from it, which changes the balance of the accounts on their other side. This can’t be undone.',
           )}
         </p>
-        {!account.archived && <p className="muted">{t('Archive it instead to hide it and keep its records.')}</p>}
         <div className="row end">
           <button type="button" className="link danger" onClick={onDelete}>
             {t('Delete')}
@@ -515,7 +502,7 @@ function AskDeleteAccount({ account, onClose, onArchive, onDelete }: { account: 
 
 // ---------- Categories ----------
 
-function Categories() {
+function Categories({ head }: { head: Head }) {
   const w = useWallet();
   // The category being changed, or a new one ('new', or under a main category).
   const [editing, setEditing] = useState<Category | 'new' | { under: Category } | null>(null);
@@ -536,15 +523,11 @@ function Categories() {
 
   return (
     <>
-      <Intro
-        action={
-          <button type="button" onClick={() => setEditing('new')}>
-            {t('Add category')}
-          </button>
-        }
-      >
-        {t('What you spend on and earn from. Tap one to rename it or change its icon.')}
-      </Intro>
+      {head(
+        <button type="button" className="secondary" onClick={() => setEditing('new')}>
+          {t('Add category')}
+        </button>,
+      )}
       {(['expense', 'income'] as const).map((kind) => {
         const mains = inOrder(w.categories).filter((c) => c.kind === kind && !isSubcategory(c, w.categories));
         const title = kind === 'expense' ? t('Expenses') : t('Income');
@@ -690,7 +673,6 @@ function DefaultsDialog({
   return (
     <Dialog title={t('Match the new default categories')} onClose={onClose}>
       <form className="stack" onSubmit={apply}>
-        <p className="small">{t('New wallets start with these. Tick what you want; your other categories stay as they are.')}</p>
         {regroup.length > 0 && (
           <fieldset className="stack tight">
             <legend className="muted small">{t('Group')}</legend>
@@ -703,7 +685,6 @@ function DefaultsDialog({
                   : t('{name} as a main category', { name: c.name })}
               </label>
             ))}
-            <p className="muted small">{t("A main category's budgets and totals then include its subcategories.")}</p>
           </fieldset>
         )}
         {refresh.length > 0 && (
@@ -1010,7 +991,6 @@ function Import() {
 
   return (
     <div className="stack step-in-left">
-      <p className="muted">{t('Import from a file or a card. Anything already recorded is skipped, and you can undo any import.')}</p>
       <AnyStatement onText={(text) => open('bank', text)} />
       <div className="card flush import-sources">
         <div className="import-search">
@@ -1045,7 +1025,7 @@ function Import() {
       </div>
       {japanOnly && (
         <p className="muted small">
-          {t('PayPay, MUFG, PayPay Bank, Vpass and transit IC cards are Japanese services in yen, so they can only be imported into a wallet in yen.')}
+          {t('Japanese services need a wallet in yen.')}
         </p>
       )}
       <RecentImports />
@@ -1120,7 +1100,6 @@ function AnyStatement({ onText }: { onText: (text: string) => void }) {
   return (
     <div className="card stack">
       <h2>{t('Any statement')}</h2>
-      <p className="small muted">{t('Choose or paste a CSV from PayPay, MUFG, PayPay Bank, Vpass, BudgetBakers or any bank or card: the app tells whose it is.')}</p>
       <div className="row wrap">
         <input
           type="file"
@@ -1297,7 +1276,7 @@ function PaymentsImport({ source, initial }: { source: PaymentsFile; initial?: s
           ))}
           {preview.categories.length > 0 && (
             <>
-              <p>{t("Choose a category for each shop. A shop's category is remembered, so its next payments are sorted too.")}</p>
+              <h3>{t('Categories')}</h3>
               <ImportCategories groups={preview.categories} newCategories={preview.new_categories} choices={cats} onChange={setCats} by="shop" />
             </>
           )}
@@ -1531,7 +1510,7 @@ function StatementImport({ source, initial }: { source: StatementSource; initial
           ))}
           {preview.categories.length > 0 && (
             <>
-              <p>{t('Choose a category for each payee, such as your employer for salary. It is remembered for the next statement; payees left without one are imported without a category, to sort later.')}</p>
+              <h3>{t('Categories')}</h3>
               <ImportCategories groups={preview.categories} newCategories={preview.new_categories} choices={cats} onChange={setCats} by="shop" />
             </>
           )}
@@ -1684,7 +1663,7 @@ function BudgetBakersImport({ initial }: { initial?: string }) {
       <h2>BudgetBakers</h2>
       <p className="small muted">
         {t(
-          "In BudgetBakers' Wallet app, export your records as CSV (on the web app: Records → Export), then choose the file here. You can choose where its accounts and categories go before anything is imported. Importing the same file twice adds nothing new.",
+          "In BudgetBakers' Wallet app, export your records as CSV (on the web app: Records → Export).",
         )}
       </p>
       {!preview && (
@@ -1736,7 +1715,7 @@ function BudgetBakersImport({ initial }: { initial?: string }) {
           ))}
           {preview.categories.length > 0 && (
             <>
-              <p>{t("And where each category's records go. Close matches are picked; BudgetBakers' categories that fit none of yours can be added as they are.")}</p>
+              <h3>{t('Categories')}</h3>
               <ImportCategories groups={preview.categories} newCategories={preview.new_categories} choices={cats} onChange={setCats} by="category" />
             </>
           )}
@@ -1790,7 +1769,6 @@ function AppearanceSettings() {
           />
           <span className="grow">
             {t(appearanceNames[a])}
-            {a === 'auto' && <span className="muted small block">{t('Light or dark, as your phone is set')}</span>}
           </span>
         </label>
       ))}

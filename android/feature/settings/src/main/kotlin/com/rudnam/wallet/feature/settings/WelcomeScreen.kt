@@ -159,13 +159,6 @@ internal fun WelcomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.feature_settings_welcome_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = WalletTheme.colors.muted,
-                textAlign = TextAlign.Center,
-            )
             Spacer(Modifier.height(32.dp))
             current?.let { CardsIn(it, locale) }
             Spacer(Modifier.height(32.dp))

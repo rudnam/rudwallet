@@ -14,9 +14,6 @@ export function ClaudeSettings() {
     // A demo can't make tokens: it would reach outside the app.
     return (
       <div className="card stack">
-        <p className="small">
-          {t('Connect an AI assistant that supports MCP, such as Claude, ChatGPT or Cursor, and it can sort records that have no category and answer questions about your spending.')}
-        </p>
         <p className="notice small">{t('Connecting an AI assistant needs an account of your own; it isn’t available in the demo.')}</p>
       </div>
     );
@@ -90,7 +87,6 @@ function Connections() {
 
   return (
     <div className="card stack">
-      <p className="small">{t('Any AI assistant that supports MCP (Claude, ChatGPT, Cursor and others) can sort records with no category, fix mistakes and answer questions about your spending.')}</p>
       <p className="small">
         {tx('{where}: Settings › Connectors › Add custom connector, paste this address, then allow it here.', {
           where: <strong>{t('In the Claude app')}</strong>,
@@ -144,7 +140,6 @@ function Connections() {
           <pre className="small">{desktop}</pre>
           <Icon d={copied === 'desktop' ? icons.check : icons.copy} className="inline-icon" />
         </button>
-        <p className="small muted">{t('Then ask, for example: "Sort my records that have no category."')}</p>
       </details>
 
       {tokens && tokens.length > 0 && (

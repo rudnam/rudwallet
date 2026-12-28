@@ -212,13 +212,9 @@ internal fun ImportScreen(
     }
     ImportPage(stringResource(R.string.feature_imports_title), navigation) {
         item {
-            Text(stringResource(R.string.feature_imports_sources_intro), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp))
-        }
-        item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.feature_imports_any_file), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                    Text(stringResource(R.string.feature_imports_any_file_hint), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = onPickAny,
