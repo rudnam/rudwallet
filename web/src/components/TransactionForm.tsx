@@ -191,7 +191,7 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
       if (saved.unsent) void w.refresh();
       else await w.refresh();
       if (record && !reviewing) toast(t('Saved'), { label: t('Undo'), run: () => undo(record) });
-      else if (saved.unsent) toast(t('Saved on this phone. It’s sent when you’re online.'));
+      else if (saved.unsent) toast(t('Saved on this phone'));
       else toast(reviewing ? t('Confirmed') : t('Added {amount}', { amount: w.money(input.amount) }));
       onSaved();
       onClose();
@@ -352,23 +352,16 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
           onFocus={(e) => setTyping(isTextField(e.target))}
           onBlur={(e) => setTyping(isTextField(e.relatedTarget))}
         >
-        {reviewing && (
-          <p className="notice small">
-            {record.source_label
-              ? t('From a notification ({card}). Check it, pick a category, and confirm. Next time, this shop and card are filled in for you.', { card: record.source_label })
-              : t('From a notification. Check it, pick a category, and confirm. Next time, this shop and card are filled in for you.')}
-          </p>
-        )}
         {duplicate && (
           <p className="notice warn small" role="status">
-            <Icon d={icons.warning} className="inline-icon" /> {t("You already have a record of the same amount around this time. If it's the same payment, delete this one.")}
+            <Icon d={icons.warning} className="inline-icon" /> {t('Possible duplicate: you already have a record of this amount around this time.')}
           </p>
         )}
         {record?.unsent && (
           <p className={record.unsent.error ? 'notice warn small' : 'notice small'}>
             {record.unsent.error
               ? t('The server didn’t take this record: {error}. Change it and save, or delete it.', { error: record.unsent.error })
-              : t('Saved on this phone. It’s sent when you’re online.')}
+              : t('Not sent yet')}
           </p>
         )}
         <div

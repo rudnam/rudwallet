@@ -6,10 +6,9 @@ import { categoryPath } from '../../categories';
 import { api, errorMessage, type Category, type Rules } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
-import { href } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
-import { t, tn, tx } from '../../i18n';
+import { t, tn } from '../../i18n';
 
 export function RulesSettings() {
   const w = useWallet();
@@ -49,11 +48,6 @@ export function RulesSettings() {
   return (
     <div className="stack loose">
       <div className="card stack">
-        <p className="small">
-          {t(
-            "Confirm a payment once, and its shop's category and its card's account fill in by themselves next time. A shop's branches share its category.",
-          )}
-        </p>
         {error && (
           <p role="alert" className="error">
             {error}
@@ -65,7 +59,7 @@ export function RulesSettings() {
           <p className="muted">{t('Loading…')}</p>
         ) : rules.payees.length === 0 ? (
           <p className="muted small">
-            {t('No shops yet. Each one you confirm in Activity is added here.')}
+            {t('No shops yet')}
           </p>
         ) : (
           <ul className="list rows" aria-label={t('Shops')}>
@@ -112,7 +106,7 @@ export function RulesSettings() {
         {rules === null ? (
           <p className="muted">{t('Loading…')}</p>
         ) : rules.cards.length === 0 ? (
-          <p className="muted small">{t('No cards yet. A card is remembered when you confirm its first payment.')}</p>
+          <p className="muted small">{t('No cards yet')}</p>
         ) : (
           <ul className="list rows" aria-label={t('Cards')}>
             {rules.cards.map((c) => (
@@ -142,11 +136,6 @@ export function RulesSettings() {
             ))}
           </ul>
         )}
-        <p className="muted small">
-          {tx('Forget a card, and its payments go to the account set in {notifications}.', {
-            notifications: <a href={href('settings', { section: 'notifications' })}>{t('Payment notifications')}</a>,
-          })}
-        </p>
       </div>
     </div>
   );

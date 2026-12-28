@@ -11,7 +11,6 @@
     <string name="feature_record_amount_label">金額</string>
     <string name="feature_record_category">カテゴリ</string>
     <string name="feature_record_all">すべて</string>
-    <string name="feature_record_choose_category">カテゴリを選んでください</string>
     <string name="feature_record_payee">支払先</string>
     <string name="feature_record_from_whom">入金元</string>
     <string name="feature_record_payee_hint">お店や相手</string>
@@ -30,7 +29,6 @@
         <item quantity="other">タグは%d個までです</item>
     </plurals>
     <string name="feature_record_remove_tag">タグ「%s」を外す</string>
-    <string name="feature_record_save">保存</string>
     <string name="feature_record_confirm">確定</string>
     <string name="feature_record_delete_ask">この記録を削除しますか？</string>
     <string name="feature_record_changes_title">変更を保存しますか？</string>
@@ -45,9 +43,7 @@
     <string name="feature_record_signed_out">ログアウトされました。保存するにはもう一度ログインしてください。</string>
     <string name="feature_record_delete_digit">1桁消す</string>
     <string name="feature_record_number_pad">テンキー</string>
-    <string name="feature_record_notice_card">通知から読み取りました（%s）。内容を確認し、カテゴリを選んで確定してください。次回からはこのお店とカードが自動で入ります。</string>
-    <string name="feature_record_notice">通知から読み取りました。内容を確認し、カテゴリを選んで確定してください。次回からはこのお店とカードが自動で入ります。</string>
-    <string name="feature_record_duplicate">同じ時間帯に同じ金額の記録がすでにあります。同じ支払いなら、こちらを削除してください。</string>
-    <string name="feature_record_waiting">この端末に保存しました。オンラインになると送信されます。</string>
+    <string name="feature_record_duplicate">重複の可能性：同じ時間帯に同じ金額の記録がすでにあります。</string>
+    <string name="feature_record_waiting">未送信</string>
     <string name="feature_record_refused">サーバーがこの記録を受け付けませんでした: %s。修正して保存するか、削除してください。</string>
 </resources>

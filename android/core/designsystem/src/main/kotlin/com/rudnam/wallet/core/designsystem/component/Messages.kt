@@ -48,7 +48,7 @@ fun ProblemMessage(text: String, modifier: Modifier = Modifier, onRetry: (() -> 
  */
 @Composable
 fun EmptyState(
-    text: String,
+    text: String? = null,
     modifier: Modifier = Modifier,
     title: String? = null,
     icon: (@Composable () -> Unit)? = null,
@@ -61,7 +61,7 @@ fun EmptyState(
     ) {
         icon?.let { Box(contentAlignment = Alignment.Center) { it() } }
         title?.let { Text(it, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() }) }
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted, textAlign = TextAlign.Center)
+        if (text != null) Text(text, style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted, textAlign = TextAlign.Center)
         action?.invoke()
     }
 }

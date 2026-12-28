@@ -5,7 +5,6 @@
 import { useEffect, useState } from 'react';
 import { api, errorMessage, type PaymentNotification } from '../../api';
 import { formatDay, formatTime } from '../../money';
-import { href } from '../../router';
 import { useWallet } from '../../wallet';
 import { serverText, t, tx, type Key } from '../../i18n';
 
@@ -40,19 +39,11 @@ export function NotificationSettings() {
 
   return (
     <div className="card stack">
-      <p className="small">
-        {tx('Pay with PayPay or Google Wallet, and the payment appears in {activity} moments later.', {
-          activity: <a href={href('records')}>{t('Activity')}</a>,
-        })}
-      </p>
-
       <p className="notice small">
-        {tx("This works in the Android app, which reads your phone's payment notifications. Open {where} there to switch it on.", {
+        {tx('Turn it on in the Android app: {where}', {
           where: <strong>{t('Settings › Payment notifications')}</strong>,
         })}
       </p>
-
-      <p className="muted small">{t("Only PayPay's and Google Wallet's notifications are read; nothing else leaves your phone.")}</p>
 
       <div className="stack tight">
         <label className="check">
@@ -78,11 +69,6 @@ export function NotificationSettings() {
               ))}
           </select>
         </label>
-        <p className="muted small">
-          {tx('A card you’ve used before goes to its own account: see {rules}.', {
-            rules: <a href={href('settings', { section: 'rules' })}>{t('Shops and cards')}</a>,
-          })}
-        </p>
       </div>
 
       {error && (

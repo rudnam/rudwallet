@@ -4,11 +4,10 @@
     <string name="feature_wallet_search">記録を検索</string>
     <string name="feature_wallet_hide_amounts">金額を隠す</string>
     <string name="feature_wallet_show_amounts">金額を表示</string>
-    <string name="feature_wallet_add_record">記録を追加</string>
     <string name="feature_wallet_total_balance">総残高</string>
     <string name="feature_wallet_accounts">口座</string>
-    <string name="feature_wallet_per_day">1日%sまでなら予算内</string>
-    <string name="feature_wallet_over_budget">今月は予算を%s超過</string>
+    <string name="feature_wallet_per_day">1日あたり%s</string>
+    <string name="feature_wallet_over_budget">%s超過</string>
     <string name="feature_wallet_latest_records">最近の記録</string>
     <string name="feature_wallet_all_records">すべての記録</string>
     <string name="feature_wallet_nothing_recorded">今月の記録はまだありません。</string>
@@ -24,20 +23,17 @@
     <string name="feature_wallet_setup_progress">%1$d / %2$d</string>
     <string name="feature_wallet_setup_hide">閉じる</string>
     <string name="feature_wallet_setup_accounts">口座を登録する</string>
-    <string name="feature_wallet_setup_accounts_detail">銀行、カード、電子マネーを、今日の残高とあわせて。</string>
     <string name="feature_wallet_setup_accounts_action">口座を追加</string>
     <string name="feature_wallet_setup_notifications">決済通知をオンにする</string>
-    <string name="feature_wallet_setup_notifications_detail">PayPay、Googleウォレット、Vpass（三井住友カード）の支払いが自動で記録になります。</string>
     <string name="feature_wallet_setup_notifications_action">設定する</string>
     <string name="feature_wallet_setup_budget">月の予算を決める</string>
-    <string name="feature_wallet_setup_budget_detail">残りがひと目でわかります。</string>
     <string name="feature_wallet_setup_budget_action">予算を追加</string>
     <string name="feature_wallet_setup_done">完了</string>
     <string name="feature_wallet_setup_currency">金額の単位は%sです。</string>
     <string name="feature_wallet_setup_change_currency">通貨を変更</string>
     <string name="feature_wallet_setup_import">履歴を取り込む</string>
     <string name="feature_wallet_demo">サンプルデータのデモです。</string>
-    <string name="feature_wallet_demo_detail">自由に変更できます。ほかの人には見えず、1日以内に削除されます。</string>
+    <string name="feature_wallet_demo_detail">1日以内に削除されます。</string>
     <string name="feature_wallet_demo_create">アカウントを作成</string>
     <string name="feature_wallet_confirm">メールアドレスの確認: %s にお送りしたリンクを開いてください。</string>
     <string name="feature_wallet_confirm_sent">送信しました。%s の受信箱をご確認ください。</string>
@@ -45,7 +41,6 @@
     <string name="feature_wallet_notifications_off">支払いが記録されていません</string>
     <string name="feature_wallet_notifications_off_detail">通知へのアクセスがオフです。</string>
     <string name="feature_wallet_notifications_turn_on">オンにする</string>
-    <string name="feature_wallet_setup_notifications_detail_google">Googleウォレットでの支払いが自動で記録になります。</string>
     <!-- Coming up -->
     <string name="feature_wallet_upcoming_short">%1$sの残高が予定の支払いに足りません</string>
     <string name="feature_wallet_an_account">口座</string>

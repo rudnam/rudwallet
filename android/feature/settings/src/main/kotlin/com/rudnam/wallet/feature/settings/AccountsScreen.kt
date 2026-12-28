@@ -144,7 +144,6 @@ internal fun AccountsScreen(wallet: Wallet?, editor: AccountEditor?, actions: Ac
             )
         },
     ) {
-        item { Intro(stringResource(R.string.feature_settings_accounts_intro)) }
         if (wallet != null) {
             item {
                 val format = rememberMoneyFormat(wallet.settings)
@@ -251,11 +250,6 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                     card -> R.string.feature_settings_owed_today
                     else -> R.string.feature_settings_balance_today
                 }
-                val detail = when {
-                    editor.id != null -> R.string.feature_settings_balance_start_detail
-                    card -> R.string.feature_settings_owed_today_detail
-                    else -> R.string.feature_settings_balance_today_detail
-                }
                 OutlinedTextField(
                     value = editor.balance,
                     onValueChange = actions::setBalance,
@@ -264,7 +258,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.figures(),
                     isError = editor.problem == AccountProblem.BadBalance,
-                    supportingText = { Text(stringResource(if (editor.problem == AccountProblem.BadBalance) R.string.feature_settings_enter_balance else detail)) },
+                    supportingText = if (editor.problem == AccountProblem.BadBalance) { { Text(stringResource(R.string.feature_settings_enter_balance)) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -277,7 +271,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(stringResource(R.string.feature_settings_archived_detail), Modifier.weight(1f))
+                        Text(stringResource(R.string.feature_settings_archived), Modifier.weight(1f))
                         Switch(checked = editor.archived, onCheckedChange = null)
                     }
                 }
@@ -330,7 +324,6 @@ internal fun DeleteAccountDialog(name: String, archived: Boolean, onArchive: () 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.feature_settings_delete_account_effect), color = WalletTheme.colors.text)
-                if (!archived) Text(stringResource(R.string.feature_settings_archive_instead_detail), color = WalletTheme.colors.muted)
             }
         },
         confirmButton = {

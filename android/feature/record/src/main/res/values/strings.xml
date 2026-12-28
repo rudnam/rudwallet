@@ -12,7 +12,6 @@
     <string name="feature_record_amount_label">Amount</string>
     <string name="feature_record_category">Category</string>
     <string name="feature_record_all">All</string>
-    <string name="feature_record_choose_category">Choose a category</string>
     <string name="feature_record_payee">Payee</string>
     <string name="feature_record_from_whom">From whom</string>
     <string name="feature_record_payee_hint">Shop or person</string>
@@ -32,7 +31,6 @@
         <item quantity="other">At most %d tags</item>
     </plurals>
     <string name="feature_record_remove_tag">Remove tag %s</string>
-    <string name="feature_record_save">Save</string>
     <string name="feature_record_confirm">Confirm</string>
     <string name="feature_record_delete_ask">Delete this record?</string>
     <string name="feature_record_changes_title">Save changes?</string>
@@ -47,9 +45,7 @@
     <string name="feature_record_signed_out">You’ve been signed out. Sign in again to save.</string>
     <string name="feature_record_delete_digit">Delete last digit</string>
     <string name="feature_record_number_pad">Number pad</string>
-    <string name="feature_record_notice_card">From a notification (%s). Check it, pick a category, and confirm. Next time, this shop and card are filled in for you.</string>
-    <string name="feature_record_notice">From a notification. Check it, pick a category, and confirm. Next time, this shop and card are filled in for you.</string>
-    <string name="feature_record_duplicate">You already have a record of the same amount around this time. If it’s the same payment, delete this one.</string>
-    <string name="feature_record_waiting">Saved on this phone. It’s sent when you’re online.</string>
+    <string name="feature_record_duplicate">Possible duplicate: you already have a record of this amount around this time.</string>
+    <string name="feature_record_waiting">Not sent yet</string>
     <string name="feature_record_refused">The server didn’t take this record: %s. Change it and save, or delete it.</string>
 </resources>

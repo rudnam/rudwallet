@@ -170,7 +170,7 @@ for (const [name, viewport] of [
 
     await page.goto('/app/#/records');
     await expect(page.getByRole('button', { name: /Rent/ })).toBeVisible();
-    await expect(page.getByText('1 possible duplicate was set aside automatically.')).toBeVisible();
+    await expect(page.getByText('1 possible duplicate')).toBeVisible();
     const recordsGap = await page.getByRole('button', { name: 'Select' }).evaluate((el) => {
       const head = el.closest('.page-head');
       return Math.abs(head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight) - el.getBoundingClientRect().right);

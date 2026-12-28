@@ -89,7 +89,6 @@
     <string name="feature_insights_this_month">This month</string>
     <string name="feature_insights_was_due">Was due %s</string>
     <string name="feature_insights_found">Found in your records</string>
-    <string name="feature_insights_found_detail">These come back regularly. Add them to see what’s due and to estimate the month better.</string>
     <string name="feature_insights_add_all">Add all</string>
     <string name="feature_insights_add_named">Add %s</string>
     <string name="feature_insights_review_named">Review %s</string>
@@ -104,7 +103,6 @@
         <item quantity="other">Added %d recurring payments.</item>
     </plurals>
     <string name="feature_insights_no_recurring">No recurring payments yet</string>
-    <string name="feature_insights_no_recurring_detail">Subscriptions and bills you add here are expected every month, so Insights can tell where the month is heading.</string>
     <string name="feature_insights_add_recurring">Add a recurring payment</string>
     <string name="feature_insights_subscriptions">Subscriptions</string>
     <string name="feature_insights_bills">Bills and utilities</string>
@@ -128,7 +126,7 @@
     <string name="feature_insights_next_due">Next due</string>
     <string name="feature_insights_any_account">Any account</string>
     <string name="feature_insights_matches">Records it matches</string>
-    <string name="feature_insights_matches_detail">Shop names or notes that mean this payment, separated by commas. Left empty, its name.</string>
+    <string name="feature_insights_matches_detail">Separate names with commas</string>
     <string name="feature_insights_stopped_detail">Stopped (cancelled, or paid off)</string>
     <string name="feature_insights_its_records">Its records</string>
     <string name="feature_insights_delete_recurring_question">Delete “%s”? Its records stay.</string>
@@ -151,7 +149,7 @@
     <string name="feature_insights_to">To</string>
     <string name="feature_insights_note">Note</string>
     <string name="feature_insights_choose_account">Choose an account</string>
-    <string name="feature_insights_paid_record_found">Paid: a record for it turned up.</string>
+    <string name="feature_insights_paid_record_found">Paid</string>
     <string name="feature_insights_show_all">Show all %1$d</string>
     <string name="feature_insights_show_less">Show less</string>
 </resources>

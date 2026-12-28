@@ -24,7 +24,7 @@ test('a Google Wallet payment waits for review, once', async ({ page }) => {
 
   await page.goto('/app/#/settings');
   await page.getByRole('link', { name: /Payment notifications/ }).click();
-  await expect(page.getByText('This works in the Android app')).toBeVisible();
+  await expect(page.getByText('Turn it on in the Android app')).toBeVisible();
   const list = page.getByRole('list', { name: 'Recent notifications' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await expect(list.getByRole('listitem').filter({ hasText: 'Lawson' })).toContainText('Recorded');
@@ -72,11 +72,10 @@ test('a possible duplicate is set aside automatically, and can be brought back',
   // Nothing to check: Activity says what was caught instead.
   await page.goto('/app/#/records');
   await expect(page.getByRole('region', { name: 'Payments to review' })).toHaveCount(0);
-  await expect(page.getByText('1 possible duplicate was set aside automatically.')).toBeVisible();
+  await expect(page.getByText('1 possible duplicate')).toBeVisible();
   await page.getByRole('link', { name: 'Review', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Caught duplicates' })).toBeVisible();
   const card = page.getByRole('listitem', { name: '大戸屋' });
-  await expect(card.getByRole('status')).toContainText('Looked like this record you already have:');
   await expect(card.getByRole('status')).toContainText(/Lunch · −¥1,820/);
 
   // Not a duplicate after all: back to review, no longer flagged.

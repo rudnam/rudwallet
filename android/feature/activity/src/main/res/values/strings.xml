@@ -3,7 +3,6 @@
 <resources>
     <string name="feature_activity_title">Activity</string>
     <string name="feature_activity_select">Select</string>
-    <string name="feature_activity_add_record">Add record</string>
     <string name="feature_activity_every_month">Results from every month</string>
     <string name="feature_activity_tag_every_month">#%s in every month</string>
     <string name="feature_activity_back_to">Back to %s</string>
@@ -97,18 +96,13 @@
         <item quantity="other">%d didn’t fit and stayed as they were.</item>
     </plurals>
     <string name="feature_activity_duplicates_title">Caught duplicates</string>
-    <string name="feature_activity_duplicates_about">Payments from notifications that looked like a record you already have (the same amount within a day) are set aside here instead of waiting in “to check”. They’re kept for 60 days. If one was a separate payment, bring it back.</string>
     <string name="feature_activity_duplicates_none">No duplicates caught lately.</string>
     <string name="feature_activity_duplicates_offline">Can’t reach the server. The caught duplicates need a connection.</string>
     <string name="feature_activity_duplicates_failed">Couldn’t load the caught duplicates.</string>
-    <string name="feature_activity_looked_like">Looked like this record you already have:</string>
     <string name="feature_activity_match_gone">The record it looked like has since been deleted.</string>
     <string name="feature_activity_not_duplicate">Not a duplicate</string>
     <string name="feature_activity_brought_back">%1$s is back in “to check”.</string>
-    <plurals name="feature_activity_caught">
-        <item quantity="one">%d possible duplicate was set aside automatically.</item>
-        <item quantity="other">%d possible duplicates were set aside automatically.</item>
-    </plurals>
+    <plurals name="feature_activity_caught"><item quantity="one">%d possible duplicate</item><item quantity="other">%d possible duplicates</item></plurals>
     <string name="feature_activity_review_caught">Review</string>
     <string name="feature_activity_confirm_all">Confirm all %d</string>
     <string name="feature_activity_other">Other</string>

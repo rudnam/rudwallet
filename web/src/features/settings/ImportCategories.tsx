@@ -149,7 +149,7 @@ export function ImportCategories({
             <span className="bulk-count" aria-live="polite">
               {picked.size === 0 ? (
                 <span className="muted small">
-                  {shops ? t("Tick shops to set several at once") : t("Tick categories to set several at once")}
+                  {t("Choose all")}
                 </span>
               ) : (
                 t("{n} chosen", { n: picked.size })
@@ -386,7 +386,6 @@ export function ImportOutlookCard({ outlook, from, to, checking }: { outlook: Im
         {outlook.matched > 0 && <li className="done">{tn(outlook.matched, '{n} is already recorded another way (a notification, by hand, or another import)', '{n} are already recorded another way (a notification, by hand, or another import)')}</li>}
         {skipped > 0 && <li className="out">{tn(skipped, '{n} is paid in a way you’re not importing', '{n} are paid in ways you’re not importing')}</li>}
       </ul>
-      <p className="small muted">{t('Anything already recorded is never added again, and you can undo the import afterwards.')}</p>
     </div>
   );
 }

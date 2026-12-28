@@ -6,7 +6,7 @@
     <string name="feature_account_out">%sの出金</string>
     <string name="feature_account_in">入金</string>
     <string name="feature_account_nothing">今月はこの口座の記録がありません。</string>
-    <string name="feature_account_count_explain">いま財布にある金額を入力してください。%sとの差額が記録されます。</string>
+    <string name="feature_account_count_explain">アプリの残高：%s</string>
     <string name="feature_account_amount">金額（%s）</string>
     <string name="feature_account_counted">数えました: %s</string>
     <string name="feature_account_already_right">合っています: %s</string>
