@@ -31,8 +31,11 @@ const dateOf = (day: string) => {
   return new Date(y, m - 1, d);
 };
 
-/** Names the months under the points where they start, as far apart as they fit. */
-function monthTicks(days: Date[], width: number): (i: number, step: number) => string | null {
+/**
+ * Names the months under the points where they start: all of them, or every
+ * second, third... where they don't fit, and only years once those are a year apart.
+ */
+function monthTicks(days: Date[]): (i: number, step: number) => string | null {
   const starts = days.map((d, i) => i > 0 && d.getMonth() !== days[i - 1].getMonth());
   if (!starts.some(Boolean)) {
     // Within one month: its first and last day.
@@ -40,12 +43,11 @@ function monthTicks(days: Date[], width: number): (i: number, step: number) => s
     return (i) => (i === 0 || i === days.length - 1 ? day(days[i]) : null);
   }
   return (i, step) => {
-    let last = -Infinity;
-    for (let j = 0; j <= i; j++) {
-      if (!starts[j] || (j - last) * step < width) continue;
-      last = j;
-    }
-    return last === i ? days[i].toLocaleDateString(locale(), { month: 'short' }) : null;
+    if (!starts[i]) return null;
+    const every = [1, 2, 3, 6, 12, 24].find((n) => n * 30 * step >= 44) ?? 60;
+    const d = days[i];
+    if ((d.getFullYear() * 12 + d.getMonth()) % every !== 0) return null;
+    return d.toLocaleDateString(locale(), every < 12 ? { month: 'short' } : { year: 'numeric' });
   };
 }
 
@@ -54,7 +56,7 @@ export function InvestmentDetails({ accountId, data, error, onChanged }: { accou
   const [editing, setEditing] = useState<Fund | null>(null);
   const [adding, setAdding] = useState(false);
   const days = data?.history.map((p) => dateOf(p.day)) ?? [];
-  const ticks = monthTicks(days, 56);
+  const ticks = monthTicks(days);
   return (
     <>
       <p className="figs">

@@ -62,20 +62,22 @@ internal fun ValueOverTime(history: List<ValuePoint>, format: MoneyFormat) {
 }
 
 /**
- * How day [i] is written under the chart, or null for none: each month's
- * name where it starts, as far apart as they fit, or, within one month, its
- * first and last day.
+ * How day [i] is written under the chart, or null for none: each month's name
+ * where it starts (every second, third... where they don't all fit, and only
+ * years once those are a year apart), or, within one month, its first and
+ * last day.
  */
 internal fun tickAt(days: List<LocalDate>, i: Int, dayDp: Float): String? {
     fun starts(j: Int) = j > 0 && days[j].month != days[j - 1].month
     if (days.indices.none(::starts)) return if (i == 0 || i == days.lastIndex) "MMMd" else null
-    var last: Int? = null
-    for (j in 0..i) if (starts(j) && (last == null || (j - last) * dayDp >= MONTH_DP)) last = j
-    return if (last == i) "MMM" else null
+    if (!starts(i)) return null
+    val every = listOf(1, 2, 3, 6, 12, 24).find { it * 30 * dayDp >= MONTH_DP } ?: 60
+    if ((days[i].year * 12 + days[i].monthValue - 1) % every != 0) return null
+    return if (every < 12) "MMM" else "y"
 }
 
 /** The room a month's name takes under the chart. */
-private const val MONTH_DP = 56
+private const val MONTH_DP = 44
 
 /** What the account holds, a row each, and Add fund. */
 @Composable

@@ -105,12 +105,18 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun `months are named where they start, as far apart as they fit`() {
-        val days = (0L..75L).map { LocalDate.of(2026, 9, 1).plusDays(it) }
-        assertEquals(listOf(30, 61), days.indices.filter { tickAt(days, it, 4f) != null })
-        assertEquals(listOf(30), days.indices.filter { tickAt(days, it, 1.5f) != null })
+    fun `months are named where they start, evenly where they don't all fit`() {
+        val from = LocalDate.of(2026, 7, 30)
+        fun named(count: Long, dayDp: Float) = (0L..count).map { from.plusDays(it) }.let { days ->
+            days.indices.mapNotNull { i -> tickAt(days, i, dayDp)?.let { days[i].toString().take(7) to it } }
+        }
+        // A phone's width: every month, however many days it has.
+        assertEquals(listOf("2026-08", "2026-09", "2026-10", "2026-11", "2026-12"), named(150, 1.8f).map { it.first })
+        assertEquals(listOf("2026-09", "2026-11", "2027-01", "2027-03"), named(240, 1f).map { it.first })
+        assertEquals(listOf("2027-01" to "y", "2028-01" to "y"), named(800, 0.2f))
+        val days = (0L..9L).map { LocalDate.of(2026, 9, 1).plusDays(it) }
         // Within a month: its first and last day.
-        assertEquals(listOf(0, 9), (0..9).filter { tickAt(days.take(10), it, 30f) == "MMMd" })
+        assertEquals(listOf(0, 9), (0..9).filter { tickAt(days, it, 30f) == "MMMd" })
     }
 
     @Test
