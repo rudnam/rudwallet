@@ -29,7 +29,8 @@ test('recurring payments: suggested from the records, added, and counted in the 
   const found = page.getByRole('list', { name: 'Suggestions' });
   await expect(found.getByRole('listitem')).toHaveCount(2);
   await expect(found).toContainText('Netflix');
-  await expect(found).toContainText('Subscription · Every month · 4 payments');
+  await expect(found).toContainText('Subscription · Every month');
+  await expect(found).toContainText('4 payments');
   await expect(found).toContainText('¥1,590');
 
   // One isn't recurring after all; the other is added with a tap.

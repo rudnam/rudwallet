@@ -87,7 +87,7 @@ export function DuplicatesPage() {
                     <strong className="review-title">{title}</strong>
                     <span className="muted small">
                       {when(r.occurred_at)}
-                      {r.source_label && ` · ${r.source_label}`}
+                      {r.source_label && r.source_label !== w.account(r.account_id)?.name && ` · ${r.source_label}`}
                     </span>
                   </div>
                   <span className="record-side">

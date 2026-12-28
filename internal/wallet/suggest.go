@@ -110,7 +110,7 @@ func sharedName(a, b string) int {
 	for n < len(ra) && n < len(rb) && ra[n] == rb[n] {
 		n++
 	}
-	for n > 0 && !(wordEnds(ra, n) && wordEnds(rb, n)) {
+	for n > 0 && (!wordEnds(ra, n) || !wordEnds(rb, n)) {
 		n--
 	}
 	word := strings.TrimFunc(string(ra[:n]), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
