@@ -510,8 +510,9 @@ button.text-button:hover:not(:disabled) { background: none; color: var(--accent)
 .pace-keys strong { color: var(--text); }
 
 /* ---------- Records ---------- */
-.month-picker { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.month-picker { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; min-height: 40px; }
 .month-picker h2 { min-width: 0; }
+.month-picker .link { margin: 0 -8px; }
 .month-picker .steps-buttons { display: flex; gap: 2px; margin-right: -8px; }
 .select-toggle { min-width: 3.4rem; justify-content: flex-end; }
 .invisible { visibility: hidden; pointer-events: none; }

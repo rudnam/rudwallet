@@ -78,7 +78,7 @@ for (const [lang, locale, tryIt] of [
         const shot = async (label) => {
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           expect(overflow, `${label} overflows sideways`).toBeLessThanOrEqual(0);
-          await page.screenshot({ path: test.info().outputPath(`demo-${lang}-${name}-${label}.png`), fullPage: true });
+          await page.screenshot({ path: test.info().outputPath(`demo-${lang}-${name}-${label}.png`), fullPage: true, animations: 'disabled' });
         };
         await page.goto('/app/');
         await expect(page.getByRole('button', { name: tryIt })).toBeVisible();

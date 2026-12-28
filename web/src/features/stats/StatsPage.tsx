@@ -227,7 +227,7 @@ export function StatsPage({ route }: { route: Route }) {
             <div className={loading && stats ? 'insight-figure loading-stale' : 'insight-figure'}>
               <span className="muted small">{t('Spent')}</span>
               <span className={s ? 'hero-figure' : 'hero-figure pending'}>
-                <Figure id={s ? 'insights' : undefined} amount={s?.spent ?? 0} />
+                <Figure key={s ? 'known' : 'loading'} id={s ? 'insights' : undefined} amount={s?.spent ?? 0} />
               </span>
               <Verdict spent={s?.spent} usual={usual} ongoing={ongoing} loading={!stats} />
             </div>

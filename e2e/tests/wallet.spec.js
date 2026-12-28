@@ -3,7 +3,7 @@ const { test, expect, signUp } = require('./fixtures');
 test('add, edit and delete a record', async ({ page }) => {
   await signUp(page);
   await expect(page.getByText('Total balance')).toBeVisible();
-  await expect(page.getByText('No spending recorded this month yet.')).toBeVisible();
+  await expect(page.getByText('Nothing recorded this month yet.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add record' }).click();
   const dialog = page.getByRole('dialog', { name: 'New record' });
@@ -927,7 +927,7 @@ test('searching records looks through every month', async ({ page }) => {
   await expect(page.getByText('Results from every month')).toBeVisible();
   await expect(page.getByRole('button', { name: /Blue Bottle/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: /Lawson/ })).toHaveCount(0);
-  await expect(page.locator('.summary')).toContainText('¥1,370');
+  await expect(page.locator('.figs')).toContainText('Spent¥1,370');
   await page.screenshot({ path: test.info().outputPath('records-search.png'), fullPage: true });
 
   await page.getByRole('button', { name: /^Back to / }).click();

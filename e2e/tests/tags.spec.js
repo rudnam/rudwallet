@@ -41,7 +41,7 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await expect(page.getByText('#Osaka trip in every month')).toBeVisible();
   await expect(page.getByRole('button', { name: /Hotel/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Takoyaki/ })).toBeVisible();
-  await expect(page.locator('.summary')).toContainText('¥4,200');
+  await expect(page.locator('.figs')).toContainText('Spent¥4,200');
   await page.getByRole('button', { name: /Back to/ }).click();
   await expect(page.getByRole('button', { name: /Hotel/ })).toHaveCount(0);
 

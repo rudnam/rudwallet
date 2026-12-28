@@ -154,7 +154,7 @@ for (const [name, viewport] of [
     await shot('2-stats-year');
 
     await page.goto('/app/#/review');
-    await expect(page.getByRole('button', { name: 'Confirm 2 with a category' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Confirm all 2' })).toBeVisible();
     // A category other than the shop's rule asks whether to keep it. (The
     // notification's full-width dash is read as a plain one.)
     await page.getByLabel('Category for セブン-イレブン').click();

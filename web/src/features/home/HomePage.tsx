@@ -149,7 +149,7 @@ function MonthNow({
         </div>
         <p className={spent === null ? 'spent-line pending' : 'spent-line'}>
           <span className="month-figure">
-            <Figure id={spent === null ? undefined : 'month'} amount={spent ?? 0} />
+            <Figure key={spent === null ? 'loading' : 'known'} id={spent === null ? undefined : 'month'} amount={spent ?? 0} />
           </span>
           <span>{overall ? t('spent of {amount}', { amount: w.money(overall.amount) }) : t('spent')}</span>
         </p>
