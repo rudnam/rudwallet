@@ -405,7 +405,6 @@ function Shell({
 function DemoBanner({ onCreateAccount }: { onCreateAccount: () => void }) {
   return (
     <div className="notice demo-banner" role="note">
-      <Icon d={icons.spark} className="inline-icon" />
       <span className="grow">
         <strong>{t('This is a demo with sample data.')}</strong>{' '}
         {t('It’s deleted within a day.')}

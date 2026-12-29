@@ -114,7 +114,7 @@ export function Budgets({
         </ul>
       )}
       {changing && budgets.length > 0 && (
-        <button type="button" className="secondary panel-reveal" onClick={() => setEditing('new')}>
+        <button type="button" className="secondary panel-reveal new-budget" onClick={() => setEditing('new')}>
           {t('New budget')}
         </button>
       )}

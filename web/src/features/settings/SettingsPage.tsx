@@ -44,7 +44,7 @@ const sections: { id: string; label: Key; title: Key; glyph: string; group: Key;
   { id: 'general', label: 'Currency', title: 'Currency', glyph: 'money', group: 'App', hidden: true },
   { id: 'widgets', label: 'Home screen widgets', title: 'Home screen widgets', glyph: 'phone', group: 'App', app: true },
   // 'claude' stays the id: links and older Android builds open it by that name.
-  { id: 'claude', label: 'AI assistants', title: 'AI assistants', glyph: 'spark', group: 'App' },
+  { id: 'claude', label: 'AI assistants', title: 'AI assistants', glyph: 'link', group: 'App' },
 ];
 const groups: Key[] = ['Money', 'Recording payments', 'App'];
 const appearanceNames: Record<Appearance, Key> = { auto: 'Automatic', light: 'Light', dark: 'Dark' };

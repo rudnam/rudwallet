@@ -524,6 +524,8 @@ button.add-first:hover:not(:disabled) { background: var(--accent-soft); }
 .tally-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 .tally-line > :last-child { flex: none; }
 .record.budget { flex-wrap: wrap; }
+.record.budget .muted { white-space: nowrap; }
+.new-budget { margin-top: 12px; }
 .record.budget .budget-bar { flex: 1 0 100%; height: 6px; margin: -2px 0 3px; }
 .over-text { color: var(--status-critical); }
 .heading-for { margin: 12px 4px 0; color: var(--muted); }
@@ -576,6 +578,7 @@ button.quiet-icon:hover:not(:disabled) { background: var(--sunken); color: var(-
 .month-card { padding: 10px var(--inset) 15px; }
 .month-card .card-head h2 { font-size: var(--text-lg); font-weight: 660; }
 .month-card .figs { margin-top: 6px; }
+@media (max-width: 400px) { .month-card .figs { column-gap: 20px; } .month-card .figs strong { font-size: 1.05rem; } }
 .search-bar input[type='search'] { border: 0; background: var(--surface); border-radius: var(--radius-full); padding: 12px 18px; box-shadow: var(--shadow); }
 .filters { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 8px; }
 .filters.two { grid-template-columns: 1fr 1fr; }
@@ -1283,6 +1286,8 @@ button.link.review-dismiss:hover:not(:disabled) { color: var(--danger); backgrou
   display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 9px var(--inset);
   border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; font-weight: 400;
 }
+.import-source-row > .stack { min-width: 0; }
+.import-source-row .muted { white-space: normal; overflow-wrap: anywhere; }
 .import-source-row:hover:not(:disabled) { background-color: var(--sunken); }
 .import-empty { margin: 0; padding: 12px; }
 /* The import's buttons stay in view at the bottom while the review scrolls. */
