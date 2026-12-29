@@ -243,12 +243,8 @@ func TestBudgets(t *testing.T) {
 	o := overview(t, c)
 	food := categoryID(t, o, "Food & Drinks")
 	var b wallet.Budget
-	if code := c.do("POST", "/api/budgets", map[string]any{"name": "Eating out", "category_id": food, "amount": 30000}, &b); code != 201 {
-		t.Fatalf("create: %d", code)
-	}
-	if code := c.do("POST", "/api/budgets", map[string]any{"name": "Everything", "amount": 150000}, nil); code != 201 {
-		t.Fatalf("create all-expenses budget: %d", code)
-	}
+	c.mustDo("POST", "/api/budgets", 201, map[string]any{"name": "Eating out", "category_id": food, "amount": 30000}, &b)
+	c.mustDo("POST", "/api/budgets", 201, map[string]any{"name": "Everything", "amount": 150000}, nil)
 	if code := c.do("POST", "/api/budgets", map[string]any{"name": "Pay", "category_id": categoryID(t, o, "Salary"), "amount": 1}, nil); code != 400 {
 		t.Errorf("income category budget: %d", code)
 	}
