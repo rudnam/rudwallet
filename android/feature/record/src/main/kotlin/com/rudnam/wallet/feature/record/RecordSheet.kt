@@ -1,11 +1,9 @@
 package com.rudnam.wallet.feature.record
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -14,38 +12,26 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -70,43 +56,41 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.Cta
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
+import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
-import com.rudnam.wallet.core.designsystem.theme.parseHexColor
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.FundInput
@@ -114,11 +98,11 @@ import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.unitsInput
-import com.rudnam.wallet.core.ui.AddFundSheet
+import com.rudnam.wallet.core.ui.AmountSheet
+import com.rudnam.wallet.core.ui.BigAmount
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
-import com.rudnam.wallet.core.ui.DetailLabelWidth
 import com.rudnam.wallet.core.ui.DetailRow
 import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.core.ui.InlineField
@@ -126,6 +110,7 @@ import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.R as UiR
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
+import com.rudnam.wallet.core.ui.typedAmount
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -145,7 +130,7 @@ internal fun RecordSheetDestination(onDone: () -> Unit, viewModel: RecordViewMod
         state = ready,
         actions = object : RecordActions {
             override fun kind(kind: TransactionKind) { haptics.select(); viewModel.setKind(kind) }
-            override fun press(key: PadKey) { haptics.key(); viewModel.press(key) }
+            override fun amount(amount: String) = viewModel.setAmount(amount)
             override fun pickCategory(id: Long?) { haptics.select(); viewModel.pickCategory(id) }
             override fun allCategories(show: Boolean) = viewModel.showAllCategories(show)
             override fun payee(payee: String) = viewModel.setPayee(payee)
@@ -173,7 +158,8 @@ internal fun RecordSheetDestination(onDone: () -> Unit, viewModel: RecordViewMod
 /** What the sheet's controls do. */
 internal interface RecordActions {
     fun kind(kind: TransactionKind)
-    fun press(key: PadKey)
+    /** As typed, or empty for none. */
+    fun amount(amount: String)
     /** A category picked from the picker (or null to clear it). */
     fun pickCategory(id: Long?)
     /** Opens or closes the picker with all the categories. */
@@ -198,10 +184,7 @@ internal interface RecordActions {
     fun delete()
 }
 
-/**
- * The record sheet (docs/design, "add"): the amount on a docked number pad,
- * a category, Save, in three taps; the rest below for when it's wanted.
- */
+/** A record's form: everything about it, to change, or to check before it counts. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun RecordSheet(state: RecordUiState.Ready, actions: RecordActions, onDismiss: () -> Unit) {
@@ -282,7 +265,6 @@ internal fun RecordSheet(state: RecordUiState.Ready, actions: RecordActions, onD
 internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActions, onClose: () -> Unit = {}) {
     val format = rememberMoneyFormat(state.wallet.settings)
     val colors = WalletTheme.colors
-    val typing = WindowInsets.isImeVisible
     val scrollState = rememberScrollState()
     val preventAccidentalDismiss = remember(scrollState) {
         object : NestedScrollConnection {
@@ -310,20 +292,12 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                stringResource(
-                    when {
-                        state.reviewing -> R.string.feature_record_review
-                        state.isNew -> R.string.feature_record_new
-                        else -> R.string.feature_record_edit
-                    },
-                ),
+                stringResource(if (state.reviewing) R.string.feature_record_review else R.string.feature_record_edit),
                 Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (!state.isNew) {
-                TextButton(onClick = actions::askDelete, enabled = !state.busy) {
-                    Text(stringResource(DesignSystemR.string.designsystem_delete), color = colors.danger)
-                }
+            TextButton(onClick = actions::askDelete, enabled = !state.busy) {
+                Text(stringResource(DesignSystemR.string.designsystem_delete), color = colors.danger)
             }
             Surface(
                 onClick = onClose,
@@ -352,8 +326,15 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Notices(state)
-            KindPicker(state.form.kind, actions::kind)
-            Amount(state, format)
+            Segmented(
+                listOf(
+                    TransactionKind.Expense to stringResource(R.string.feature_record_expense),
+                    TransactionKind.Income to stringResource(R.string.feature_record_income),
+                    TransactionKind.Transfer to stringResource(R.string.feature_record_transfer),
+                ),
+                state.form.kind, actions::kind, description = stringResource(R.string.feature_record_type),
+            )
+            Amount(state, format, actions::amount)
             AnimatedVisibility(
                 visible = state.form.kind != TransactionKind.Transfer,
                 enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
@@ -365,25 +346,18 @@ internal fun RecordSheetContent(state: RecordUiState.Ready, actions: RecordActio
             Spacer(Modifier.height(12.dp))
         }
         Problem(state)
-        Box(Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
-            if (typing) {
-                // The phone's keyboard is up: the pad steps aside, and Save stays in reach.
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    SaveButton(state, actions)
-                }
-            } else {
-                NumberPad(decimal = state.wallet.settings.currencyExponent > 0, state = state, actions = actions)
-            }
-        }
+        Cta(
+            stringResource(if (state.reviewing) R.string.feature_record_confirm else DesignSystemR.string.designsystem_save),
+            actions::save,
+            Modifier.navigationBarsPadding().imePadding().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 14.dp),
+            enabled = !state.busy,
+        )
     }
 }
 
 @Composable
 private fun Notices(state: RecordUiState.Ready) {
-    val record = state.record ?: return
+    val record = state.record
     if (record.duplicateOfId != null) Notice(stringResource(R.string.feature_record_duplicate), tone = NoticeTone.Attention)
     if (record.pending != null) {
         val refused = record.refusal
@@ -394,83 +368,23 @@ private fun Notices(state: RecordUiState.Ready) {
     }
 }
 
+/** The amount; a tap types another. */
 @Composable
-private fun KindPicker(kind: TransactionKind, onKind: (TransactionKind) -> Unit) {
-    val colors = WalletTheme.colors
-    val kinds = listOf(
-        TransactionKind.Expense to R.string.feature_record_expense,
-        TransactionKind.Income to R.string.feature_record_income,
-        TransactionKind.Transfer to R.string.feature_record_transfer,
+private fun Amount(state: RecordUiState.Ready, format: MoneyFormat, onAmount: (String) -> Unit) {
+    val settings = state.wallet.settings
+    // A payment that came without one: that's the first thing to say.
+    var typing by rememberSaveable { mutableStateOf(state.form.amount.isEmpty()) }
+    val label = stringResource(R.string.feature_record_amount, settings.currency)
+    BigAmount(
+        state.form.amount, format, label,
+        Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button) { typing = true },
+        size = 43f,
     )
-    val label = stringResource(R.string.feature_record_type)
-    val selectedIndex = kinds.indexOfFirst { it.first == kind }.coerceAtLeast(0)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = colors.sunken,
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(3.dp).selectableGroup().semantics { contentDescription = label }) {
-            val count = kinds.size
-            val gap = 2.dp
-            val segmentWidth = (maxWidth - gap * (count - 1)) / count
-            val pillOffset by animateDpAsState(
-                targetValue = (segmentWidth + gap) * selectedIndex,
-                animationSpec = WalletMotion.pageSpring(),
-                label = "kind-pill",
-            )
-            Box(
-                Modifier
-                    .offset(x = pillOffset)
-                    .width(segmentWidth)
-                    .height(38.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(raised()),
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                for ((k, name) in kinds) {
-                    val selected = kind == k
-                    val textColor by animateColorAsState(if (selected) colors.text else colors.muted, label = "kind-text")
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(38.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .selectable(selected = selected, role = Role.RadioButton, onClick = { onKind(k) }),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            stringResource(name),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = textColor,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Amount(state: RecordUiState.Ready, format: MoneyFormat) {
-    val colors = WalletTheme.colors
-    val label = stringResource(R.string.feature_record_amount, state.wallet.settings.currency)
-    val amount = state.form.amount
-    Row(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label ${amount.ifEmpty { "0" }}" },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Text(format.symbol, style = MaterialTheme.typography.headlineMedium, color = colors.muted, modifier = Modifier.padding(end = 4.dp, bottom = 4.dp))
-        Text(
-            amount.ifEmpty { "0" },
-            style = MaterialTheme.typography.displayMedium.figures(),
-            color = if (amount.isEmpty()) colors.muted.copy(alpha = 0.45f) else colors.text,
-            maxLines = 1,
+    if (typing) {
+        AmountSheet(
+            stringResource(R.string.feature_record_amount_label), state.form.minorAmount(settings.currencyExponent), settings,
+            onDone = { onAmount(typedAmount(it ?: 0, settings.currencyExponent)) },
+            onDismiss = { typing = false },
         )
     }
 }
@@ -538,110 +452,29 @@ private fun CategoryRail(state: RecordUiState.Ready, actions: RecordActions) {
 private fun Details(state: RecordUiState.Ready, format: MoneyFormat, actions: RecordActions) {
     val form = state.form
     val colors = WalletTheme.colors
+    var tag by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
         HorizontalDivider(color = colors.border)
         if (form.kind != TransactionKind.Transfer) {
-            CompactPayeeRow(state, actions)
+            PayeeRow(form.kind, form.payee, state.payeeSuggestions, actions::payee)
             HorizontalDivider(color = colors.border)
-            CompactAccountRow(stringResource(R.string.feature_record_account), state.wallet, form.accountId, actions::account)
+            AccountRow(stringResource(R.string.feature_record_account), state.wallet, form.accountId, actions::account)
         } else {
-            CompactAccountRow(stringResource(R.string.feature_record_from), state.wallet, form.accountId, actions::account)
+            AccountRow(stringResource(R.string.feature_record_from), state.wallet, form.accountId, actions::account)
             HorizontalDivider(color = colors.border)
-            CompactAccountRow(stringResource(R.string.feature_record_to), state.wallet, form.toAccountId, actions::toAccount)
+            AccountRow(stringResource(R.string.feature_record_to), state.wallet, form.toAccountId, actions::toAccount)
         }
         state.invested?.let { FundRows(it, state, actions) }
         HorizontalDivider(color = colors.border)
         DateTimeRow(form.occurredAt, format, actions::time) { formatted, open ->
-            DetailRow(stringResource(R.string.feature_record_date), Modifier.clickable(onClick = open)) {
+            DetailRow(stringResource(R.string.feature_record_date), Modifier.clickable(role = Role.Button, onClick = open)) {
                 Text(formatted, style = MaterialTheme.typography.bodyMedium, color = colors.text)
             }
         }
         HorizontalDivider(color = colors.border)
-        DetailRow(stringResource(R.string.feature_record_note)) {
-            InlineField(
-                form.note, actions::note, stringResource(R.string.feature_record_note), stringResource(R.string.feature_record_optional),
-                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            )
-        }
+        NoteRow(form.note, actions::note)
         HorizontalDivider(color = colors.border)
-        TagRow(state, actions)
-    }
-}
-
-/** What stands on a sunken part of the sheet (a key, the chosen kind): white, or in the dark a lighter grey. */
-@Composable
-private fun raised(): Color = if (WalletTheme.colors.isDark) WalletTheme.colors.border else WalletTheme.colors.surface
-
-/** Something offered under a field, filled in with a tap. */
-@Composable
-private fun Offered(text: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = WalletTheme.colors.sunken) {
-        Text(text, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, color = WalletTheme.colors.text, maxLines = 1)
-    }
-}
-
-/** One line of them, starting in line with the field; it scrolls sideways past the sheet's edge. */
-@Composable
-private fun OfferedRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = DetailLabelWidth, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) { content() }
-}
-
-@Composable
-private fun CompactPayeeRow(state: RecordUiState.Ready, actions: RecordActions) {
-    val income = state.form.kind == TransactionKind.Income
-    val label = stringResource(if (income) R.string.feature_record_from_whom else R.string.feature_record_payee)
-    val offered = state.recentPayees.ifEmpty { state.payeeSuggestions }
-    Column {
-        DetailRow(label) {
-            InlineField(
-                state.form.payee, actions::payee, label,
-                stringResource(if (income) R.string.feature_record_from_whom_hint else R.string.feature_record_payee_hint),
-                KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-            )
-        }
-        if (offered.isNotEmpty()) {
-            val recentLabel = stringResource(R.string.feature_record_recently_paid)
-            OfferedRow(Modifier.semantics { contentDescription = recentLabel }) {
-                for (p in offered.take(4)) Offered(p) { actions.payee(p) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactAccountRow(label: String, wallet: Wallet, chosen: Long, onChoose: (Long) -> Unit) {
-    val colors = WalletTheme.colors
-    val accounts: List<Account> = wallet.accounts.filter { !it.archived || it.id == chosen }
-    val current = accounts.firstOrNull { it.id == chosen }
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        DetailRow(label, Modifier.clickable { open = true }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (current != null) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(parseHexColor(current.color) ?: colors.muted))
-                }
-                Text(current?.name ?: "", style = MaterialTheme.typography.bodyMedium, color = colors.text)
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (a in accounts) {
-                DropdownMenuItem(
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(parseHexColor(a.color) ?: colors.muted))
-                            Text(a.name)
-                        }
-                    },
-                    onClick = {
-                        open = false
-                        onChoose(a.id)
-                    },
-                )
-            }
-        }
+        TagRow(form.tags, state.tagSuggestions, tag, { tag = it }, actions::addTag, actions::removeTag)
     }
 }
 
@@ -649,31 +482,16 @@ private fun CompactAccountRow(label: String, wallet: Wallet, chosen: Long, onCho
 @Composable
 private fun FundRows(account: Account, state: RecordUiState.Ready, actions: RecordActions) {
     val colors = WalletTheme.colors
-    val label = stringResource(UiR.string.core_ui_fund)
-    val none = stringResource(UiR.string.core_ui_no_fund)
     var open by rememberSaveable { mutableStateOf(false) }
-    var adding by rememberSaveable { mutableStateOf(false) }
     HorizontalDivider(color = colors.border)
-    Box {
-        DetailRow(label, Modifier.clickable { open = true }) {
-            Text(state.fund?.name ?: none, style = MaterialTheme.typography.bodyMedium, color = if (state.fund == null) colors.muted else colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            fun choose(id: Long?) {
-                open = false
-                actions.fund(id)
-            }
-            for (f in state.wallet.fundsIn(account.id)) DropdownMenuItem(text = { Text(f.name) }, onClick = { choose(f.id) })
-            DropdownMenuItem(text = { Text(none) }, onClick = { choose(null) })
-            HorizontalDivider(color = colors.border)
-            DropdownMenuItem(
-                text = { Text(stringResource(UiR.string.core_ui_add_fund)) },
-                onClick = {
-                    open = false
-                    adding = true
-                },
-            )
-        }
+    DetailRow(stringResource(UiR.string.core_ui_fund), Modifier.clickable(role = Role.Button) { open = true }) {
+        Text(
+            state.fund?.name ?: stringResource(UiR.string.core_ui_no_fund),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (state.fund == null) colors.muted else colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
     if (state.fund?.priced == true) {
         val units = stringResource(UiR.string.core_ui_units)
@@ -682,170 +500,23 @@ private fun FundRows(account: Account, state: RecordUiState.Ready, actions: Reco
             InlineField(state.form.units, actions::units, units, stringResource(R.string.feature_record_optional), KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done))
         }
     }
-    if (adding) AddFundSheet(state.wallet.settings, actions::searchFunds, actions::addFund, onDismiss = { adding = false })
-}
-
-/** The tags it has, each taken off with a tap, a field for another, and the ones used lately. */
-@Composable
-private fun TagRow(state: RecordUiState.Ready, actions: RecordActions) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val tags = state.form.tags
-    val full = tags.size >= MAX_TAGS
-    val label = stringResource(R.string.feature_record_tags)
-    fun add(tag: String) {
-        actions.addTag(tag)
-        text = ""
-    }
-    Column {
-        DetailRow(label) {
-            InlineField(
-                text,
-                { v ->
-                    // A comma ends a tag, as on the website.
-                    if (',' in v || '、' in v) {
-                        v.split(',', '、').dropLast(1).forEach(actions::addTag)
-                        text = v.substringAfterLast(',').substringAfterLast('、')
-                    } else {
-                        text = v
-                    }
-                },
-                label,
-                when {
-                    full -> pluralStringResource(R.plurals.feature_record_tag_full, MAX_TAGS, MAX_TAGS)
-                    tags.isNotEmpty() -> stringResource(R.string.feature_record_tag_another)
-                    else -> stringResource(R.string.feature_record_tag_hint)
-                },
-                KeyboardOptions(imeAction = ImeAction.Done),
-                enabled = !full,
-                onDone = { add(text) },
-            )
-        }
-        val offered = if (full) emptyList() else state.tagSuggestions.filter { text.isEmpty() || it.contains(text.trim().trimStart('#'), ignoreCase = true) }.take(6)
-        if (tags.isNotEmpty() || offered.isNotEmpty()) {
-            OfferedRow {
-                for (tag in tags) {
-                    val remove = stringResource(R.string.feature_record_remove_tag, tag)
-                    Surface(onClick = { actions.removeTag(tag) }, shape = CircleShape, color = WalletTheme.colors.actionSoft, contentColor = WalletTheme.colors.action) {
-                        Row(Modifier.padding(start = 11.dp, end = 8.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("#$tag", style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            LineIcon(WalletIcons.close, contentDescription = remove, size = 14.dp)
-                        }
-                    }
-                }
-                for (tag in offered) Offered("#$tag") { add(tag) }
-            }
-        }
-    }
+    FundChoice(open, account, state.wallet, state.fund?.id, actions::fund, actions::searchFunds, actions::addFund, onClose = { open = false })
 }
 
 @Composable
 private fun Problem(state: RecordUiState.Ready) {
-    val text = state.serverMessage?.let { serverText(it) } ?: when (state.problem) {
-        RecordProblem.NoAmount -> stringResource(
-            if (state.wallet.settings.currencyExponent == 0) R.string.feature_record_no_amount_yen else R.string.feature_record_no_amount_cents,
-        )
-        RecordProblem.BadUnits -> stringResource(UiR.string.core_ui_bad_units)
-        RecordProblem.Offline -> stringResource(R.string.feature_record_offline)
-        RecordProblem.SentMeanwhile -> stringResource(R.string.feature_record_sent_meanwhile)
-        RecordProblem.SignedOut -> stringResource(R.string.feature_record_signed_out)
-        null -> null
-    }
+    val text = problemText(state.problem, state.serverMessage, state.wallet.settings.currencyExponent)
     AnimatedVisibility(
         visible = text != null,
         enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
         exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
     ) {
-        val msg = text.orEmpty()
         Text(
-            msg,
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).semantics { this.contentDescription = msg },
+            text.orEmpty(),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
             color = WalletTheme.colors.danger,
             style = MaterialTheme.typography.bodySmall,
         )
-    }
-}
-
-@Composable
-private fun SaveButton(state: RecordUiState.Ready, actions: RecordActions, modifier: Modifier = Modifier, shape: Shape = CircleShape) {
-    Button(
-        onClick = actions::save,
-        modifier = modifier,
-        enabled = !state.busy,
-        shape = shape,
-        // A pad key is narrow: the word keeps to one line ("Confirm", "確定").
-        contentPadding = PaddingValues(horizontal = 4.dp),
-    ) {
-        Text(
-            stringResource(if (state.reviewing) R.string.feature_record_confirm else DesignSystemR.string.designsystem_save),
-            maxLines = 1,
-            softWrap = false,
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}
-
-/**
- * The number pad, docked at the bottom like the phone's own keyboard, with
- * Save beside the digits: amount, category, Save, with one thumb.
- */
-@Composable
-private fun NumberPad(decimal: Boolean, state: RecordUiState.Ready, actions: RecordActions) {
-    val colors = WalletTheme.colors
-    val label = stringResource(R.string.feature_record_number_pad)
-    val padBackground = if (colors.isDark) colors.ground else colors.sunken
-    val keyColor = raised()
-    HorizontalDivider(color = colors.border)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(padBackground)
-            .navigationBarsPadding()
-            .draggable(state = rememberDraggableState {}, orientation = Orientation.Vertical)
-            .padding(8.dp)
-            .semantics { contentDescription = label },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"))) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (k in row) PadButton(k, Modifier.weight(1f), keyColor) { actions.press(PadKey.Digits(k)) }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PadButton("0", Modifier.weight(2f), keyColor) { actions.press(PadKey.Digits("0")) }
-                // Yen amounts are mostly round thousands; other currencies need cents.
-                if (decimal) PadButton(".", Modifier.weight(1f), keyColor) { actions.press(PadKey.Point) }
-                else PadButton("000", Modifier.weight(1f), keyColor) { actions.press(PadKey.Digits("000")) }
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val delete = stringResource(R.string.feature_record_delete_digit)
-            Surface(
-                onClick = { actions.press(PadKey.Back) },
-                modifier = Modifier.fillMaxWidth().height(KeyHeight).semantics { contentDescription = delete },
-                shape = MaterialTheme.shapes.small,
-                color = Color.Transparent,
-            ) {
-                Box(contentAlignment = Alignment.Center) { LineIcon(WalletIcons.backspace, contentDescription = null, tint = colors.muted, size = 26.dp) }
-            }
-            SaveButton(state, actions, Modifier.fillMaxWidth().height(KeyHeight * 3 + 12.dp), MaterialTheme.shapes.small)
-        }
-    }
-}
-
-private val KeyHeight = 52.dp
-
-@Composable
-private fun PadButton(key: String, modifier: Modifier, color: Color, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(KeyHeight),
-        shape = MaterialTheme.shapes.small,
-        color = color,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(key, style = MaterialTheme.typography.titleLarge.figures(), fontSize = 24.sp, fontWeight = FontWeight.Normal)
-        }
     }
 }
 

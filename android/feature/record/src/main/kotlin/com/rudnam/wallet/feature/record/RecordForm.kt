@@ -8,10 +8,10 @@ import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.TransactionStatus
 import com.rudnam.wallet.core.model.Wallet
-import com.rudnam.wallet.core.model.grouped
 import com.rudnam.wallet.core.model.parseUnits
 import com.rudnam.wallet.core.model.unitsInput
-import java.math.BigDecimal
+import com.rudnam.wallet.core.ui.typedAmount
+import com.rudnam.wallet.core.ui.typedMinor
 import java.time.Instant
 
 /** The most tags a record has, and the longest one (maxTags, maxTag in internal/wallet). */
@@ -52,14 +52,13 @@ data class RecordForm(
 
     private fun minorUnits(fund: Fund?): Long? = if (fund?.priced == true) parseUnits(units)?.takeIf { it > 0 } else null
 
+    /** Paid from another account; choosing the other side's of a transfer swaps them. */
+    fun from(id: Long) = copy(accountId = id, toAccountId = if (id == toAccountId) accountId else toAccountId)
+
+    fun to(id: Long) = copy(toAccountId = id, accountId = if (id == accountId) toAccountId else accountId)
+
     /** The amount in minor units, or null if there's none (or it isn't one). */
-    fun minorAmount(exponent: Int): Long? {
-        val plain = amount.replace(",", "")
-        if (plain.isEmpty() || plain == ".") return null
-        val value = plain.toBigDecimalOrNull() ?: return null
-        if (value.scale() > exponent) return null
-        return value.movePointRight(exponent).toLong()
-    }
+    fun minorAmount(exponent: Int): Long? = typedMinor(amount, exponent)
 
     /** What's sent to save it. [record]: the record being changed, if it is one; [fund]: what [fund] says. */
     fun toInput(exponent: Int, record: Transaction?, fund: Fund? = null): RecordInput? {
@@ -88,7 +87,7 @@ data class RecordForm(
     companion object {
         fun from(record: Transaction, exponent: Int) = RecordForm(
             kind = record.kind,
-            amount = if (record.amount > 0) amountText(record.amount, exponent) else "",
+            amount = typedAmount(record.amount, exponent),
             categoryId = record.categoryId,
             accountId = record.accountId,
             toAccountId = record.toAccountId ?: 0,
@@ -100,38 +99,6 @@ data class RecordForm(
             fundChosen = true,
             units = record.units?.let(::unitsInput).orEmpty(),
         )
-
-        /** 1250 → "1,250" (yen) or "12.50" (dollars), as the pad shows it. */
-        fun amountText(minor: Long, exponent: Int): String = grouped(BigDecimal.valueOf(minor, exponent).toPlainString())
-    }
-}
-
-/** A key on the number pad. */
-sealed interface PadKey {
-    /** A digit, or "000" (round thousands, for currencies without decimals). */
-    data class Digits(val digits: String) : PadKey
-
-    data object Point : PadKey
-
-    data object Back : PadKey
-}
-
-/** The amount after a key on the pad (web: press() in TransactionForm.tsx). */
-fun pressKey(amount: String, key: PadKey, exponent: Int): String {
-    val plain = amount.replace(",", "")
-    return when (key) {
-        PadKey.Back -> grouped(plain.dropLast(1))
-        PadKey.Point -> if (exponent == 0 || '.' in plain) amount else grouped(plain.ifEmpty { "0" } + ".")
-        is PadKey.Digits -> {
-            val fraction = plain.substringAfter('.', missingDelimiterValue = "")
-            when {
-                '.' in plain && fraction.length + key.digits.length > exponent -> amount
-                plain.replace(".", "").length + key.digits.length > 12 -> amount
-                // No leading zeros: 0 and 000 on nothing leave it as it is.
-                plain == "0" || plain.isEmpty() -> if (key.digits.all { it == '0' }) plain else key.digits
-                else -> grouped(plain + key.digits)
-            }
-        }
     }
 }
 

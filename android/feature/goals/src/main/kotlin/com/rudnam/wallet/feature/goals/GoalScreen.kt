@@ -1,8 +1,6 @@
 package com.rudnam.wallet.feature.goals
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,19 +13,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -37,11 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,7 +38,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.EmptyState
+import com.rudnam.wallet.core.designsystem.component.FactRow
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.Ring
@@ -66,7 +55,6 @@ import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
-import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
@@ -77,6 +65,8 @@ import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.model.GoalFollows
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.MoneyScale
+import com.rudnam.wallet.core.ui.MoneySlider
 import com.rudnam.wallet.core.ui.goalKey
 import com.rudnam.wallet.core.ui.goalTileKey
 import com.rudnam.wallet.core.ui.percent
@@ -84,11 +74,6 @@ import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.sharedPicture
 import com.rudnam.wallet.core.ui.whenReady
 import java.time.Instant
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.log10
-import kotlin.math.pow
-import kotlin.math.roundToLong
 @Composable
 internal fun GoalDestination(id: Long, navigation: GoalsNavigation, snackbar: SnackbarHostState, viewModel: GoalsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -205,83 +190,24 @@ private fun OneGoal(goal: Goal, plan: Plan, state: GoalsUiState.Ready, actions: 
     }
 }
 
-/** One thing about the goal: its name on the left and what it is on the right. */
+/** One thing about the goal. */
 @Composable
-private fun Fact(name: String, value: String, modifier: Modifier = Modifier, opens: Boolean = false) {
-    Row(
-        modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 54.dp).padding(horizontal = PageMargin),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.titleSmall.figures())
-        if (opens) LineIcon(WalletIcons.chevron, contentDescription = null, tint = WalletTheme.colors.muted, size = 16.dp)
-    }
-}
+private fun Fact(name: String, value: String, modifier: Modifier = Modifier, opens: Boolean = false) =
+    FactRow(name, value, modifier) { if (opens) LineIcon(WalletIcons.chevron, contentDescription = null, tint = WalletTheme.colors.muted, size = 16.dp) }
 
 /** What goes towards it each month, on a slider: the month it's ready follows. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Monthly(goal: Goal, monthly: Long, format: MoneyFormat, onMove: (Long) -> Unit, onDone: () -> Unit) {
-    val colors = WalletTheme.colors
-    val haptics = rememberHaptics()
     // The scale stays put while it's moved, and after.
-    val scale = remember(goal.id) { MonthlyScale.of(goal) }
-    val max = scale.upTo(goal.monthly)
-    val name = stringResource(R.string.feature_goals_each_month)
-    val shown = format.money(monthly)
-    val slider = remember(goal.id, max) { SliderState(monthly.toFloat(), (max / scale.step - 1).toInt().coerceAtLeast(0), 0f..max.toFloat()) }
-    LaunchedEffect(slider, monthly) { slider.value = monthly.toFloat() }
-    WalletPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = PageMargin, top = 15.dp, end = PageMargin, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text(shown, style = MaterialTheme.typography.titleSmall.figures())
-            }
-            Slider(
-                state = slider,
-                onValueChange = {
-                    val to = (it / scale.step).roundToLong() * scale.step
-                    slider.value = to.toFloat()
-                    if (to != monthly) {
-                        haptics.select()
-                        onMove(to)
-                    }
-                },
-                onValueChangeFinished = onDone,
-                modifier = Modifier.semantics {
-                    contentDescription = name
-                    stateDescription = shown
-                },
-                thumb = { Box(Modifier.size(28.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape)) },
-                track = { s ->
-                    // Material leaves half a thumb at each end; the line runs to the card's margins all the same.
-                    Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-                        val out = 14.dp.toPx()
-                        val round = CornerRadius(size.height / 2)
-                        drawRoundRect(colors.fill, Offset(-out, 0f), Size(size.width + out * 2, size.height), round)
-                        drawRoundRect(colors.goalFill, Offset(-out, 0f), Size(out + size.width * s.coercedValueAsFraction, size.height), round)
-                    }
-                },
-            )
-        }
-    }
+    val scale = remember(goal.id) { monthlyScale(goal) }
+    MoneySlider(stringResource(R.string.feature_goals_each_month), monthly, scale.upTo(goal.monthly), scale.step, format, onMove, onDone = onDone)
 }
 
-/** The slider's: up to twice what's put in now, or enough to be ready in half a year, in round steps. */
-internal data class MonthlyScale(val max: Long, val step: Long) {
-    /** Far enough for [monthly], should it have been set past the end. */
-    fun upTo(monthly: Long): Long = maxOf(max, (monthly + step - 1) / step * step)
+/** Up to twice what's put in now, or enough to be ready in half a year. */
+internal fun monthlyScale(goal: Goal): MoneyScale = MoneyScale.reaching(maxOf(goal.monthly * 2.0, (goal.amount - goal.saved) / 6.0))
 
-    companion object {
-        fun of(goal: Goal): MonthlyScale {
-            val reach = maxOf(goal.monthly * 2.0, (goal.amount - goal.saved) / 6.0, 40.0)
-            val tenth = 10.0.pow(floor(log10(reach / 40))).toLong()
-            val step = listOf(1, 2, 5, 10).map { it * tenth }.first { it * 50 >= reach }
-            return MonthlyScale(ceil(reach / step).toLong() * step, step)
-        }
-    }
-}
+/** Far enough for [monthly], should it have been set past the end. */
+internal fun MoneyScale.upTo(monthly: Long): Long = maxOf(max, (monthly + step - 1) / step * step)
 
 /** What was put aside for it, newest first. */
 @Composable

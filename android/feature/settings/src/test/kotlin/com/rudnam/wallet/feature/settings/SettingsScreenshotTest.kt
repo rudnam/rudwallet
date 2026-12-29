@@ -236,7 +236,7 @@ class SettingsScreenshotTest {
         override fun setDefaultAccount(accountId: Long?) {}
         override fun findApps() {}
         override fun setAppOn(packageName: String, on: Boolean) {}
-        override fun pickApp(app: com.rudnam.wallet.core.data.notify.PhoneApp) {}
+        override fun pickApp(app: com.rudnam.wallet.core.model.PhoneApp) {}
         override fun unpickApp(packageName: String) {}
         override fun forgetLearned(packageName: String) {}
         override fun startTeaching(notification: PaymentNotification?) {}

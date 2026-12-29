@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_check_title">確認する支払い</string>
+    <string name="feature_check_to_check">確認待ち%d件</string>
+    <string name="feature_check_first">最初の支払い</string>
+    <string name="feature_check_all">すべて</string>
+    <string name="feature_check_check_all">%d件を確認する</string>
+    <string name="feature_check_check">確認する</string>
+    <string name="feature_check_amount_unknown">金額不明</string>
+    <string name="feature_check_payment">支払い</string>
+    <string name="feature_check_left">残り%d件</string>
+    <string name="feature_check_edit">%sを編集</string>
+    <string name="feature_check_dont_record">記録しない</string>
+    <string name="feature_check_confirm">確定</string>
+    <string name="feature_check_confirm_all">%d件すべてを確定</string>
+    <string name="feature_check_confirm_some">カテゴリのある%d件を確定</string>
+    <string name="feature_check_enter_amount">金額を入力</string>
+    <string name="feature_check_recorded_already">もう記録済み？</string>
+    <string name="feature_check_same_payment">同じ支払い</string>
+    <string name="feature_check_keep_both">両方残す</string>
+    <string name="feature_check_keep_too">%sも残す</string>
+    <string name="feature_check_file_under">%1$sを「%2$s」に登録</string>
+    <string name="feature_check_category_for">%sのカテゴリ</string>
+    <string name="feature_check_other">その他</string>
+    <string name="feature_check_choose_category">カテゴリを選んでください</string>
+    <string name="feature_check_from_now_on">今後も「%s」にしますか？</string>
+    <string name="feature_check_all_checked">確認が終わりました</string>
+    <string name="feature_check_left_until">%sまでの残り</string>
+</resources>

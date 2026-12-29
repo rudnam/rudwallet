@@ -15,21 +15,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -47,7 +42,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -60,7 +54,7 @@ import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.SelectField
-import com.rudnam.wallet.core.designsystem.component.WalletSheet
+import com.rudnam.wallet.core.designsystem.component.TitledSheet
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
@@ -88,7 +82,7 @@ private val goalIcons = listOf("car", "home", "travel", "savings", "bank", "scho
 /** A new goal, or [goal] to change or delete. */
 @Composable
 internal fun GoalSheet(goal: Goal?, wallet: Wallet, actions: GoalsActions, onDone: () -> Unit, onDeleting: () -> Unit = {}, onDeleted: () -> Unit) =
-    Sheet(stringResource(if (goal == null) R.string.feature_goals_new else R.string.feature_goals_edit), onDone) { GoalForm(goal, wallet, actions, onDone, onDeleting, onDeleted) }
+    TitledSheet(stringResource(if (goal == null) R.string.feature_goals_new else R.string.feature_goals_edit), onDone) { GoalForm(goal, wallet, actions, onDone, onDeleting, onDeleted) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -208,7 +202,7 @@ internal fun ColumnScope.GoalForm(goal: Goal?, wallet: Wallet, actions: GoalsAct
 
 /** Money put aside for a goal, now. */
 @Composable
-internal fun AddMoneySheet(goal: Goal, settings: WalletSettings, actions: GoalsActions, onDone: () -> Unit) = Sheet(stringResource(R.string.feature_goals_add_money), onDone) {
+internal fun AddMoneySheet(goal: Goal, settings: WalletSettings, actions: GoalsActions, onDone: () -> Unit) = TitledSheet(stringResource(R.string.feature_goals_add_money), onDone) {
     var amount by rememberSaveable { mutableStateOf("") }
     var checked by rememberSaveable { mutableStateOf(false) }
     val saving = rememberSaving(onDone)
@@ -228,7 +222,7 @@ internal fun AddMoneySheet(goal: Goal, settings: WalletSettings, actions: GoalsA
 
 /** What's saved each month, how it grows, and when the user was born (for their age beside a year). */
 @Composable
-internal fun PlanSheet(plan: PlanSettings, settings: WalletSettings, now: YearMonth, actions: GoalsActions, onDone: () -> Unit) = Sheet(stringResource(R.string.feature_goals_plan), onDone) {
+internal fun PlanSheet(plan: PlanSettings, settings: WalletSettings, now: YearMonth, actions: GoalsActions, onDone: () -> Unit) = TitledSheet(stringResource(R.string.feature_goals_plan), onDone) {
     val exponent = settings.currencyExponent
     var monthly by rememberSaveable { mutableStateOf(plan.monthly?.let { amountInput(it, exponent) }.orEmpty()) }
     var growth by rememberSaveable { mutableStateOf(BigDecimal.valueOf(plan.growth.toLong(), 2).stripTrailingZeros().toPlainString()) }
@@ -269,24 +263,6 @@ internal fun PlanSheet(plan: PlanSettings, settings: WalletSettings, now: YearMo
         keyboardActions = KeyboardActions(onDone = { save() }),
     )
     SheetEnd(saving, stringResource(DesignSystemR.string.designsystem_save), onSave = ::save)
-}
-
-/** A sheet with a title and a form. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    WalletSheet(onDismiss, rememberModalBottomSheetState(skipPartiallyExpanded = true)) { SheetContent(title, content) }
-}
-
-@Composable
-internal fun SheetContent(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        content()
-    }
 }
 
 /** A field that's only asked for sometimes: it opens and closes in place. */

@@ -153,21 +153,8 @@
     <plurals name="feature_settings_defaults_count">
         <item quantity="other">%d件の提案</item>
     </plurals>
-    <string name="feature_settings_welcome_title">Saveへようこそ</string>
-    <string name="feature_settings_welcome_question">どの通貨を使いますか？</string>
-    <string name="feature_settings_welcome_continue">続ける</string>
-    <string name="feature_settings_find_currency">通貨を検索</string>
-    <string name="feature_settings_currency_suggested">おすすめ</string>
-    <string name="feature_settings_currency_all">すべての通貨</string>
-    <string name="feature_settings_currency_none">「%s」に一致する通貨はありません。</string>
-    <string name="feature_settings_welcome_later">最初の記録をつけると変更できません。</string>
-    <string name="feature_settings_welcome_change">変更</string>
-    <string name="feature_settings_welcome_choose">通貨を選ぶ</string>
     <string name="feature_settings_only_payments">読み取るのは下のアプリの通知だけで、それ以外はスマホから出ません。</string>
     <string name="feature_settings_apps">アプリ</string>
-    <string name="feature_settings_app_add">アプリを追加</string>
-    <string name="feature_settings_app_find">アプリを検索</string>
-    <string name="feature_settings_app_none">「%1$s」というアプリはありません</string>
     <string name="feature_settings_app_learning">学習中</string>
     <string name="feature_settings_app_learning_help">「最近の通知」からこのアプリの支払いを選んで教えてください。</string>
     <string name="feature_settings_app_forget">覚えた内容を消す</string>

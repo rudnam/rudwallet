@@ -165,7 +165,7 @@ internal class OfflineFirstRecordRepository @Inject constructor(
     }
 
     override suspend fun shop(payee: String, kind: TransactionKind, zone: ZoneId): Shop? =
-        (fetch(io) { network.shop(payee, kind.apiName, zone.id).asModel() } as? Fetched.Done)?.value
+        (fetch(io) { network.shop(payee, kind.apiName, zone.id).asModel().also { shop -> transactionDao.upsert(shop.latest.map { it.asEntity() }) } } as? Fetched.Done)?.value
 
     override suspend fun fileShop(payee: String, categoryId: Long): Fetched<Int> = fetch(io) {
         network.fileShop(NetworkShopCategory(payee, categoryId)).changed.also {

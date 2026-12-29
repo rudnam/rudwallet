@@ -83,4 +83,4 @@ internal val TransferColor = Color(0xFF7C7A85)
 
 /** What stands for a category on a transfer, which has none. */
 @Composable
-fun TransferIcon() = IconCircle(WalletIcons.transfer, TransferColor.mixedWith(Color.Black, WalletTheme.colors.categoryMix))
+fun TransferIcon(modifier: Modifier = Modifier) = IconCircle(WalletIcons.transfer, TransferColor.mixedWith(Color.Black, WalletTheme.colors.categoryMix), modifier)

@@ -156,21 +156,8 @@
         <item quantity="one">%d suggestion</item>
         <item quantity="other">%d suggestions</item>
     </plurals>
-    <string name="feature_settings_welcome_title">Welcome to Save</string>
-    <string name="feature_settings_welcome_question">Which currency do you use?</string>
-    <string name="feature_settings_welcome_continue">Continue</string>
-    <string name="feature_settings_find_currency">Search currencies</string>
-    <string name="feature_settings_currency_suggested">Suggested</string>
-    <string name="feature_settings_currency_all">All currencies</string>
-    <string name="feature_settings_currency_none">No currency matches “%s”.</string>
-    <string name="feature_settings_welcome_later">It can’t be changed after your first record.</string>
-    <string name="feature_settings_welcome_change">Change</string>
-    <string name="feature_settings_welcome_choose">Choose your currency</string>
     <string name="feature_settings_only_payments">Only the notifications of the apps below are read; nothing else leaves your phone.</string>
     <string name="feature_settings_apps">Apps</string>
-    <string name="feature_settings_app_add">Add an app</string>
-    <string name="feature_settings_app_find">Find an app</string>
-    <string name="feature_settings_app_none">No app called “%1$s”</string>
     <string name="feature_settings_app_learning">Learning</string>
     <string name="feature_settings_app_learning_help">To teach it, pick one of its payments under Recent notifications.</string>
     <string name="feature_settings_app_forget">Forget what it learned</string>

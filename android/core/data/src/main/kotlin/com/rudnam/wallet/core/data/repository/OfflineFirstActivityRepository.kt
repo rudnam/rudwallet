@@ -17,6 +17,10 @@ import com.rudnam.wallet.core.network.SignedOutException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkBulkChange
 import com.rudnam.wallet.core.network.model.asModel
+import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -24,10 +28,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
-import java.io.IOException
-import java.time.Duration
-import java.time.Instant
-import javax.inject.Inject
 
 /** The most records the server sends at once (maxList in internal/wallet). */
 private const val MAX_RECORDS = 2000
@@ -69,6 +69,8 @@ internal class OfflineFirstActivityRepository @Inject constructor(
                 tag = filter.tag.ifEmpty { null },
                 withSubcategories = filter.categoryId != null && filter.categoryId != RecordFilter.NO_CATEGORY,
             ).map { it.asModel() }
+            // On the phone from now on, so they can be opened.
+            transactionDao.upsert(found.map { it.asEntity() })
             // Changes not sent yet show here too; records changed to fit the search aren't added.
             val overlay = changes.overlay.first()
             SearchResult.Found(overlay.apply(found), capped = found.size >= MAX_RECORDS)

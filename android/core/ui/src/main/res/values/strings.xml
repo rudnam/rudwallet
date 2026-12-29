@@ -117,4 +117,17 @@
     <string name="core_ui_glyph_tag">Sale</string>
     <string name="core_ui_glyph_laptop">Work</string>
     <string name="core_ui_list_comma">", "</string>
+    <string name="core_ui_currency">Currency</string>
+    <string name="core_ui_find_currency">Search currencies</string>
+    <string name="core_ui_currency_suggested">Suggested</string>
+    <string name="core_ui_currency_all">All currencies</string>
+    <string name="core_ui_currency_none">No currency matches “%s”.</string>
+    <string name="core_ui_app_add">Add an app</string>
+    <string name="core_ui_app_find">Find an app</string>
+    <string name="core_ui_app_none">No app called “%1$s”</string>
+    <string name="core_ui_number_pad">Number pad</string>
+    <string name="core_ui_delete_digit">Delete last digit</string>
+    <string name="core_ui_all">All</string>
+    <string name="core_ui_all_from">All from %s</string>
+    <string name="core_ui_only_this_one">Only this one</string>
 </resources>

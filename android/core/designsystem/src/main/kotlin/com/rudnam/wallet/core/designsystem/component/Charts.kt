@@ -196,25 +196,34 @@ fun dots(width: Float, apart: Float): Stroke =
 /** One of [PeriodBars]: its [label] under it, and what it is in words. */
 data class PeriodBar(val key: String, val label: String, val amount: Long, val told: String)
 
-/** Spending in each of a few periods, the one being looked at in orange. Each bar opens its period. */
+/** What each of a few periods came to, the one being looked at in [color]. Each bar opens its period, if there's anything to open ([onChoose]). */
 @Composable
-fun PeriodBars(bars: List<PeriodBar>, chosen: Int, onChoose: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun PeriodBars(
+    bars: List<PeriodBar>,
+    chosen: Int,
+    onChoose: ((Int) -> Unit)?,
+    modifier: Modifier = Modifier,
+    color: Color = WalletTheme.colors.spendFill,
+    height: Dp = 118.dp,
+) {
     val colors = WalletTheme.colors
     val max = maxOf(1L, bars.maxOfOrNull { it.amount } ?: 0)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         bars.forEachIndexed { i, bar ->
             Column(
                 Modifier.weight(1f)
-                    .clickable(remember { MutableInteractionSource() }, indication = null) { onChoose(i) }
+                    .then(if (onChoose != null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { onChoose(i) } else Modifier)
                     .clearAndSetSemantics {
                         contentDescription = bar.told
-                        selected = i == chosen
-                        role = Role.Tab
+                        if (onChoose != null) {
+                            selected = i == chosen
+                            role = Role.Tab
+                        }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Bar("period:${bar.key}", bar.amount.toFloat() / max, if (i == chosen) colors.spendFill else colors.fill, 7.dp, Modifier.fillMaxWidth().height(118.dp))
+                Bar("period:${bar.key}", bar.amount.toFloat() / max, if (i == chosen) color else colors.fill, 7.dp, Modifier.fillMaxWidth().height(height))
                 Text(
                     bar.label,
                     style = chartLabelStyle(),
@@ -251,18 +260,20 @@ fun MiniBars(name: String, amounts: List<Long>, modifier: Modifier = Modifier) {
     }
 }
 
-/** How full something is, as a ring; [name] lets it move on from where it last stood. */
+/** How full something is, as a ring; [name] lets it move on from where it last stood. [more]: how full it could be, lighter. */
 @Composable
-fun Ring(name: String, share: Float, size: Dp, stroke: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = {}) {
+fun Ring(name: String, share: Float, size: Dp, stroke: Dp, modifier: Modifier = Modifier, more: Float? = null, content: @Composable BoxScope.() -> Unit = {}) {
     val colors = WalletTheme.colors
     val (move, progress) = moving(share.coerceIn(0f, 1f).toDouble(), "ring:$name")
     val track = colors.goalFill.mixedWith(colors.surface, 0.2f)
+    val could = colors.goalFill.mixedWith(colors.surface, 0.5f)
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = stroke.toPx()
             val topLeft = Offset(w / 2, w / 2)
             val box = Size(this.size.width - w, this.size.height - w)
             drawArc(track, 0f, 360f, false, topLeft, box, style = Stroke(w))
+            if (more != null && more > share) drawArc(could, -90f, 360f * more.coerceAtMost(1f), false, topLeft, box, style = Stroke(w, cap = StrokeCap.Round))
             // Nothing saved is an empty ring, not a dot.
             val at = move.at(progress.value)
             if (at > 0f) drawArc(colors.goalFill, -90f, 360f * at, false, topLeft, box, style = Stroke(w, cap = StrokeCap.Round))

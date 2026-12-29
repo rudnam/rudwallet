@@ -68,7 +68,6 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rudnam.wallet.core.data.notify.PhoneApp
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FormField
@@ -89,9 +88,11 @@ import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.PaymentNotification
+import com.rudnam.wallet.core.model.PhoneApp
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.AccountMark
+import com.rudnam.wallet.core.ui.AddAppSheet
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.ServerText

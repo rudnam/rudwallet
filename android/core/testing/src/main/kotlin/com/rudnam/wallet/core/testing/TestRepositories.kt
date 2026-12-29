@@ -486,17 +486,17 @@ class TestAuthRepository : com.rudnam.wallet.core.data.repository.AuthRepository
 
 /** Payment apps on a pretend phone: [installed] to pick from, none picked yet. */
 class TestPaymentApps(
-    private val phone: List<com.rudnam.wallet.core.data.notify.PhoneApp> = listOf(
-        com.rudnam.wallet.core.data.notify.PhoneApp("com.globe.gcash.android", "GCash"),
-        com.rudnam.wallet.core.data.notify.PhoneApp("com.google.android.apps.messaging", "Messages"),
-        com.rudnam.wallet.core.data.notify.PhoneApp("com.paymaya", "Maya"),
+    private val phone: List<com.rudnam.wallet.core.model.PhoneApp> = listOf(
+        com.rudnam.wallet.core.model.PhoneApp("com.globe.gcash.android", "GCash"),
+        com.rudnam.wallet.core.model.PhoneApp("com.google.android.apps.messaging", "Messages"),
+        com.rudnam.wallet.core.model.PhoneApp("com.paymaya", "Maya"),
     ),
-    picked: List<com.rudnam.wallet.core.data.notify.PhoneApp> = emptyList(),
+    picked: List<com.rudnam.wallet.core.model.PhoneApp> = emptyList(),
 ) : com.rudnam.wallet.core.data.notify.PaymentApps {
     private val state = kotlinx.coroutines.flow.MutableStateFlow(picked)
-    override val picked: kotlinx.coroutines.flow.StateFlow<List<com.rudnam.wallet.core.data.notify.PhoneApp>> = state
+    override val picked: kotlinx.coroutines.flow.StateFlow<List<com.rudnam.wallet.core.model.PhoneApp>> = state
     override fun installed() = phone
-    override fun pick(app: com.rudnam.wallet.core.data.notify.PhoneApp) {
+    override fun pick(app: com.rudnam.wallet.core.model.PhoneApp) {
         state.value = (state.value.filterNot { it.packageName == app.packageName } + app).sortedBy { it.label }
     }
     override fun unpick(packageName: String) {

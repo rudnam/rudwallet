@@ -116,4 +116,17 @@
     <string name="core_ui_glyph_tag">売却</string>
     <string name="core_ui_glyph_laptop">仕事</string>
     <string name="core_ui_list_comma">"、"</string>
+    <string name="core_ui_currency">通貨</string>
+    <string name="core_ui_find_currency">通貨を検索</string>
+    <string name="core_ui_currency_suggested">おすすめ</string>
+    <string name="core_ui_currency_all">すべての通貨</string>
+    <string name="core_ui_currency_none">「%s」に一致する通貨はありません。</string>
+    <string name="core_ui_app_add">アプリを追加</string>
+    <string name="core_ui_app_find">アプリを検索</string>
+    <string name="core_ui_app_none">「%1$s」というアプリはありません</string>
+    <string name="core_ui_number_pad">テンキー</string>
+    <string name="core_ui_delete_digit">1桁消す</string>
+    <string name="core_ui_all">すべて</string>
+    <string name="core_ui_all_from">%sはすべて</string>
+    <string name="core_ui_only_this_one">これだけ</string>
 </resources>
