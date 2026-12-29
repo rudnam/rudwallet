@@ -196,7 +196,7 @@ test('the category picker works consistently across filters, recurring payments,
   // 1. Records filter: All categories, No category, All of Food & Drinks, and a subcategory.
   await page.goto('/app/#/records');
   await expect(page.getByRole('button', { name: /Supermarket/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('button', { name: 'Category' }).click();
   let picker = page.getByRole('dialog', { name: 'Category' });
   await picker.getByRole('button', { name: 'No category' }).click();
@@ -228,7 +228,6 @@ test('the category picker works consistently across filters, recurring payments,
   // 2. Recurring payment form: No category extra and Food & Drinks (general).
   await page.goto('/app/#/recurring');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('dialog', { name: 'New upcoming payment' }).getByText('Repeats', { exact: true }).click();
   const recDialog = page.getByRole('dialog', { name: 'New recurring payment' });
   await recDialog.getByLabel('Category').click();
   picker = page.getByRole('dialog', { name: 'Category' });

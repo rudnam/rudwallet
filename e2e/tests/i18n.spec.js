@@ -15,7 +15,7 @@ test.describe('on a phone set to Japanese', () => {
     await page.getByLabel('メールアドレス').fill(uniqueEmail());
     await page.getByLabel('パスワード').fill(PASSWORD);
     await page.getByRole('button', { name: 'アカウントを作成', exact: true }).click();
-    await expect(page.getByText('総残高')).toBeVisible();
+    await expect(page.getByText('純資産')).toBeVisible();
 
     // The wallet starts with Japanese categories and a 現金 account.
     await page.goto('/app/#/settings?section=categories');

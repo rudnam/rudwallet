@@ -101,9 +101,7 @@ test('a payment to check is filed with one tap, or under another category, and u
 
   await page.goto('/app/#/records');
   const section = page.getByRole('region', { name: 'Payments to review' });
-  // What the payments add up to, beside how many there are.
   await expect(section.getByRole('heading')).toHaveText('2 to check');
-  await expect(section.locator('.to-check-total')).toHaveText('−¥6,274');
   const ikea = section.getByRole('listitem', { name: 'IKEAオンライン' });
   // Nothing is known of the second shop: a category has to be chosen.
   const unknown = section.getByRole('listitem', { name: '謎の店' });

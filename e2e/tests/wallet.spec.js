@@ -2,8 +2,8 @@ const { test, expect, signUp } = require('./fixtures');
 
 test('add, edit and delete a record', async ({ page }) => {
   await signUp(page);
-  await expect(page.getByText('Total balance')).toBeVisible();
-  await expect(page.getByText('Nothing recorded this month yet.')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Latest' }).getByRole('button', { name: 'Add a record' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add record' }).click();
   const dialog = page.getByRole('dialog', { name: 'New record' });
@@ -28,7 +28,7 @@ test('add, edit and delete a record', async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   // Wallet updates: the balance and the latest records; Insights, where it went.
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
   const latest = page.getByRole('list', { name: 'Latest records' });
   await expect(latest).toContainText('Ramen Taro');
 
@@ -109,7 +109,7 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
   const accounts = page.getByRole('list', { name: 'Accounts' });
   await expect(accounts.getByRole('listitem').filter({ hasText: 'MUFG' })).toContainText('¥40,000');
   await expect(accounts.getByRole('listitem').filter({ hasText: 'Cash' })).toContainText('¥10,000');
-  await expect(page.locator('.hero-figure')).toHaveText('¥50,000');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('¥50,000');
 
   // A food budget of ¥1,000, then a ¥1,200 lunch.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Insights' }).click();
@@ -160,7 +160,7 @@ test('Stats says where the month is heading, and what budgets leave per day', as
   const len = new Date(y, m + 1, 0).getDate();
   const left = len - 9;
   await page.goto('/app/#/stats');
-  await expect(page.locator('.heading-for')).toContainText(`is heading for about${yen(5400 * len)}`);
+  await expect(page.locator('.heading-for')).toContainText(`is heading for about ${yen(5400 * len)}`);
   const budgets = page.getByRole('list', { name: 'Budgets' });
   const eating = budgets.getByRole('listitem').filter({ hasText: 'Eating out' });
   // What's left, and the most a day that keeps within it.
@@ -179,9 +179,7 @@ test('Stats says where the month is heading, and what budgets leave per day', as
 
   // Home says how the month stands against the budget for everything.
   await page.goto('/app/#/');
-  await expect(page.locator('.month-now')).toContainText('¥54,000');
-  await expect(page.locator('.month-now')).toContainText('spent of ¥50,000');
-  await expect(page.locator('.month-now')).toContainText('¥4,000 over');
+  await expect(page.locator('.tiles').getByRole('link').first()).toContainText(/¥4,000over budget/);
 });
 
 test('deleting an account says what goes with it, and offers to archive it', async ({ page }) => {
@@ -239,11 +237,11 @@ test('the currency can change until there are records', async ({ page }) => {
   await page.goto('/app/#/settings?section=general');
   await page.getByLabel('Main currency').selectOption('USD');
   await page.goto('/app/#/');
-  await expect(page.locator('.hero-figure')).toHaveText('$0.00');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('$0.00');
   await page.getByRole('button', { name: 'Add record' }).click();
   await page.getByRole('dialog', { name: 'New record' }).getByLabel('Amount (USD)').fill('12.50');
   await page.getByRole('dialog', { name: 'New record' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.hero-figure')).toHaveText('−$12.50');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('−$12.50');
   await page.goto('/app/#/settings?section=general');
   await page.getByLabel('Main currency').selectOption('EUR');
   await expect(page.getByRole('alert')).toHaveText("the currency can't change once you have records");
@@ -388,7 +386,7 @@ test('a new user is walked through setting up, and daily adding remembers things
   await page.keyboard.press('Escape');
   await setup.getByRole('button', { name: 'Hide' }).click();
   await page.reload();
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await expect(page.getByLabel('Get set up')).toHaveCount(0);
 });
 
@@ -792,7 +790,7 @@ test('a page seen before shows at once while it reloads, unless something change
   await expect(latest).toContainText('−¥980');
   hold();
   await page.goto('/app/#/records?q=ramen');
-  await expect(page.getByText('Loading…')).toBeVisible();
+  await expect(page.locator('.records-column .waiting')).toBeVisible();
   await expect(page.getByText('−¥1,200')).toHaveCount(0);
   release();
   await expect(page.getByRole('button', { name: /Ramen Taro, −¥980/ })).toBeVisible();
@@ -837,7 +835,7 @@ test('the splash stays in the middle of the screen while the app starts', async 
   expect(await logoCentre(page)).toEqual(first);
 
   wallet();
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
 });
 
@@ -853,7 +851,7 @@ test('the app opens on the wallet it showed last time, before the server answers
   // The server is slow (or the phone offline): Home shows what it saw last time.
   const answer = await holdBack(page, '**/api/**');
   await page.reload();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
   await expect(latest).toContainText('Ramen Taro');
   await expect(page.getByRole('status')).toHaveCount(0);
   answer();
@@ -880,7 +878,7 @@ test('a record added offline is kept on the phone and sent once back online', as
   await expect(page.getByText('Saved on this phone')).toBeVisible();
   await expect(latest).toContainText('Ramen Taro');
   await expect(latest).toContainText('Not sent yet');
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
 
   // It can still be changed before it goes.
   await latest.getByRole('button', { name: /Ramen Taro/ }).click();
@@ -889,7 +887,7 @@ test('a record added offline is kept on the phone and sent once back online', as
   await edit.getByLabel('Amount (JPY)').fill('980');
   await edit.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥980/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥980/);
   await page.screenshot({ path: test.info().outputPath('offline-home.png'), animations: 'disabled' });
 
   // Elsewhere in the app too, where the server would list it.
@@ -992,7 +990,7 @@ test('on a phone, the add record sheet drags down to close', async ({ page }) =>
 test('on a wide screen, the sidebar stays put while the page scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await signUp(page);
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await page.mouse.wheel(0, 2000);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -1041,46 +1039,44 @@ test.describe('on a touch screen', () => {
 
     await pad.getByRole('button', { name: 'Save' }).tap();
     await expect(page.getByText('Added ¥1,002')).toBeVisible();
-    await expect(page.locator('.hero-figure')).toHaveText('−¥1,002');
+    await expect(page.locator('.net-worth .big-figure')).toHaveText('−¥1,002');
   });
 });
 
-test('holding a card on Wallet lifts it, and dragging it changes the order', async ({ page }) => {
+test('holding an account on Home lifts it, and dragging it changes the order', async ({ page }) => {
   await signUp(page);
   for (const name of ['Bank', 'Card']) {
     expect((await page.request.post('/api/accounts', { data: { name, kind: 'bank' } })).status()).toBe(201);
   }
   await page.reload();
   const stack = page.getByRole('list', { name: 'Accounts' });
-  const names = () => stack.getByRole('listitem').locator('.wallet-card-head > .ellipsis').allTextContents();
-  // Back to front: the first account is in front.
-  await expect.poll(names).toEqual(['Card', 'Bank', 'Cash']);
+  const names = () => stack.locator('.account-name').allTextContents();
+  await expect.poll(names).toEqual(['Cash', 'Bank', 'Card']);
 
-  // Hold the back card, then drag it down to the front.
-  const back = await stack.getByRole('listitem').filter({ hasText: 'Card' }).boundingBox();
-  await page.mouse.move(back.x + 40, back.y + 20);
+  // Hold the first, then drag it down past the others.
+  const first = await stack.getByRole('listitem').first().boundingBox();
+  await page.mouse.move(first.x + 90, first.y + 28);
   await page.mouse.down();
   await page.waitForTimeout(600);
-  await expect(stack.locator('.wallet-card.lifted')).toHaveCount(1);
-  for (let y = 1; y <= 6; y++) await page.mouse.move(back.x + 40, back.y + 20 + y * 20);
+  await expect(stack.locator('.lifted')).toHaveCount(1);
+  for (let y = 1; y <= 6; y++) await page.mouse.move(first.x + 90, first.y + 28 + (y * first.height * 2) / 6);
   // Letting go saves the order; the reload below waits for it to be saved.
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/accounts/order') && r.request().method() === 'PUT');
   await page.mouse.up();
   expect((await saved).status()).toBe(204);
-  await expect(stack.locator('.wallet-card.lifted')).toHaveCount(0);
-  await expect.poll(names).toEqual(['Bank', 'Cash', 'Card']);
-  // Dropping didn't open the card, and the order is kept.
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(stack.locator('.lifted')).toHaveCount(0);
+  await expect.poll(names).toEqual(['Bank', 'Card', 'Cash']);
+  // Dropping didn't open the account, and the order is kept.
+  await expect(page.getByText('Net worth')).toBeVisible();
   await page.reload();
-  await expect.poll(names).toEqual(['Bank', 'Cash', 'Card']);
-  await expect(stack.locator('.wallet-card.front')).toContainText('Card');
+  await expect.poll(names).toEqual(['Bank', 'Card', 'Cash']);
 
-  // A tap still opens the card.
-  await stack.getByRole('listitem').first().click({ position: { x: 40, y: 20 } }); // Bank's edge, at the back now
+  // A tap still opens the account.
+  await stack.getByRole('listitem').first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bank' })).toBeVisible();
 });
 
-test('a card on Wallet opens its account, and cash can be counted', async ({ page }) => {
+test('an account on Home opens its page, and cash can be counted', async ({ page }) => {
   await signUp(page);
   await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Cash' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
@@ -1090,11 +1086,11 @@ test('a card on Wallet opens its account, and cash can be counted', async ({ pag
   await dialog.getByLabel('Amount (JPY)').fill('5000');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Counted: ¥5,000')).toBeVisible();
-  await expect(page.locator('.wallet-card-big')).toHaveText('¥5,000');
+  await expect(page.locator('.account-hero .big-figure')).toHaveText('¥5,000');
   await expect(page.getByRole('list', { name: 'Records' })).toContainText('¥5,000');
-  // Back to Wallet.
+  // Back to Home.
   await page.getByRole('link', { name: 'Home' }).first().click();
-  await expect(page.locator('.hero-figure')).toHaveText('¥5,000');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('¥5,000');
 });
 
 test('appearance follows the phone, or stays light or dark as chosen', async ({ page }) => {
@@ -1111,30 +1107,30 @@ test('appearance follows the phone, or stays light or dark as chosen', async ({ 
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', /./);
 });
 
-test('moving between pages slides the new page in quickly, and a card grows into its account and back', async ({ page }) => {
+test('moving between pages slides the new page in quickly, and an account travels into its page and back', async ({ page }) => {
   await signUp(page);
   // Each move marks how it moved (router.ts), and is over quickly: a page in a
-  // quarter of a second, a card in a third. (Bars and figures settle after that.)
+  // quarter of a second, an account's row in a third. (Bars and figures settle after that.)
   const moved = async (go, how) => {
     await page.evaluate(() => delete document.documentElement.dataset.nav);
     await go();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.nav ?? null)).toBe(how);
-    const longest = await page.evaluate(() => Math.max(0, ...document.getAnimations().filter((a) => a.effect.target?.matches('.page, .page-content, .wallet-card') && !(a instanceof CSSTransition)).map((a) => Number(a.effect.getComputedTiming().endTime))));
-    expect(longest).toBeLessThanOrEqual(how.startsWith('card') ? 340 : 260);
+    const longest = await page.evaluate(() => Math.max(0, ...document.getAnimations().filter((a) => a.effect.target?.matches('.page, .page-content, [data-move]') && !(a instanceof CSSTransition)).map((a) => Number(a.effect.getComputedTiming().endTime))));
+    expect(longest).toBeLessThanOrEqual(['open', 'close'].includes(how) ? 340 : 260);
   };
   const nav = page.getByRole('navigation', { name: 'Main' });
   await moved(() => nav.getByRole('link', { name: 'Activity' }).click(), 'next');
   await moved(() => nav.getByRole('link', { name: 'Home' }).first().click(), 'prev');
-  await expect(page.locator('.hero-figure')).toBeVisible();
-  await moved(() => page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').first().click(), 'card');
+  await expect(page.locator('.net-worth .big-figure')).toBeVisible();
+  await moved(() => page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').first().click(), 'open');
   await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
-  // And shrinks back into its place on Wallet, whether by the back button or the page's own link.
-  await moved(() => page.goBack(), 'card-back');
-  await expect(page.locator('.hero-figure')).toBeVisible();
+  // And goes back into its place on Home, whether by the back button or the page's own link.
+  await moved(() => page.goBack(), 'close');
+  await expect(page.locator('.net-worth .big-figure')).toBeVisible();
   await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
-  await moved(() => page.getByRole('link', { name: 'Home' }).first().click(), 'card-back');
-  await expect(page.locator('.hero-figure')).toBeVisible();
+  await moved(() => page.getByRole('link', { name: 'Home' }).first().click(), 'close');
+  await expect(page.locator('.net-worth .big-figure')).toBeVisible();
   await moved(() => nav.getByRole('link', { name: 'Settings' }).click(), 'next');
   await moved(() => page.goto('/app/#/settings?section=accounts'), 'forward');
 });
@@ -1188,17 +1184,17 @@ test('amounts can be hidden and shown with the toggle', async ({ page }) => {
     data: { kind: 'expense', amount: 1200, account_id: accounts[0].id, occurred_at: new Date().toISOString(), payee: 'Bakery' },
   })).status()).toBe(201);
   await page.reload();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
 
   await page.getByRole('button', { name: 'Hide amounts' }).first().click();
-  await expect(page.locator('.hero-figure')).toHaveText('••••');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('••••');
   await expect(page.getByRole('list', { name: 'Latest records' })).toContainText('••••');
 
   await page.reload();
-  await expect(page.locator('.hero-figure')).toHaveText('••••');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('••••');
 
   await page.getByRole('button', { name: 'Show amounts' }).first().click();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
 });
 
 test('Activity month stepper and header icons stay aligned across months', async ({ page }) => {

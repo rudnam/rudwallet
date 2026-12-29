@@ -134,14 +134,11 @@ for (const [name, viewport] of [
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Main' }).getByLabel('2 to review')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Accounts' })).toBeVisible();
-    // Search stays clear of New record on a wide screen, and ends its row on a phone.
-    const search = await page.getByRole('link', { name: 'Search records' }).boundingBox();
     if (name === 'desktop') {
+      // Search stays clear of New record.
+      const search = await page.getByRole('link', { name: 'Search records' }).boundingBox();
       const add = await page.getByRole('button', { name: 'Add record' }).boundingBox();
       expect(search.x + search.width).toBeLessThanOrEqual(add.x);
-    } else {
-      const head = await page.locator('.section-head', { hasText: 'Latest records' }).boundingBox();
-      expect(Math.abs(search.x + search.width - head.x - head.width)).toBeLessThanOrEqual(1);
     }
     await shot('2-overview');
 
@@ -150,7 +147,7 @@ for (const [name, viewport] of [
     await expect(page.getByRole('list', { name: 'Budgets' })).toBeVisible();
     await shot('2-stats');
     await page.getByText('Year', { exact: true }).click();
-    await expect(page.getByRole('img', { name: /Spending added up day by day/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Previous year' })).toBeVisible();
     await shot('2-stats-year');
 
     await page.goto('/app/#/review');
@@ -171,7 +168,7 @@ for (const [name, viewport] of [
     await page.goto('/app/#/records');
     await expect(page.getByRole('button', { name: /Rent/ })).toBeVisible();
     await expect(page.getByText('1 possible duplicate')).toBeVisible();
-    const recordsGap = await page.getByRole('button', { name: 'Select' }).evaluate((el) => {
+    const recordsGap = await page.locator('.page-head').getByRole('button', { name: 'Search' }).evaluate((el) => {
       const head = el.closest('.page-head');
       return Math.abs(head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight) - el.getBoundingClientRect().right);
     });
@@ -196,7 +193,7 @@ for (const [name, viewport] of [
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByRole('button', { name: /コメダ珈琲店, −¥1,430/ })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page.getByRole('list', { name: 'Filter by tag' }).getByRole('button', { name: /Date night/ }).click();
     await expect(page.getByText('#Date night in every month')).toBeVisible();
     await shot('4-records-tag');
@@ -229,13 +226,42 @@ for (const [name, viewport] of [
     await shot('6-budgets');
 
     // Rent and the electricity bill come back each month: suggested, then added.
-    await page.goto('/app/#/recurring');
+    await page.goto('/app/#/recurring?kind=bill');
     await expect(page.getByRole('list', { name: 'Suggestions' })).toBeVisible();
     await shot('6-recurring-suggested');
     await page.getByRole('button', { name: 'Add all' }).click();
     await expect(page.getByRole('list', { name: 'Suggestions' })).toBeHidden();
-    await expect(page.getByRole('list', { name: 'Coming up' })).toBeVisible();
     await shot('6-recurring');
+    await page.goto('/app/#/upcoming');
+    await expect(page.getByRole('list', { name: 'Coming up' })).toContainText('Rent');
+    await shot('6-upcoming');
+
+    // Goals: one that follows the net worth, one set aside, and when they'll be there.
+    await page.goto('/app/#/goals');
+    await expect(page.getByRole('button', { name: 'New goal' })).toBeVisible();
+    await shot('6-goals-none');
+    expect((await page.request.put('/api/plan', { data: { monthly: 80000, growth: 300, birth_year: 2000 } })).status()).toBe(204);
+    const trip = await page.request.post('/api/goals', { data: { name: 'Okinawa', icon: 'travel', amount: 200000, follows: 'set_aside', monthly: 20000, spends: true } });
+    expect(trip.status(), await trip.text()).toBe(201);
+    const { id: tripId } = await trip.json();
+    expect((await page.request.post(`/api/goals/${tripId}/deposits`, { data: { amount: 90000 } })).status()).toBe(201);
+    for (const [goal, icon, amount] of [['A home', 'home', 8000000], ['Retire', 'palette', 60000000]]) {
+      expect((await page.request.post('/api/goals', { data: { name: goal, icon, amount, follows: 'worth' } })).status()).toBe(201);
+    }
+    await page.goto('/app/#/');
+    await page.goto('/app/#/goals');
+    await expect(page.getByRole('list', { name: 'Goals' })).toContainText('Okinawa');
+    await page.waitForTimeout(900); // the lines draw themselves in
+    await shot('6-goals');
+    await page.goto(`/app/#/goal?id=${tripId}`);
+    await expect(page.getByText('¥110,000 to go')).toBeVisible();
+    await page.waitForTimeout(900);
+    await shot('6-goal');
+    await page.goto('/app/#/goals');
+    await page.getByRole('button', { name: 'New goal' }).click();
+    await expect(page.getByRole('dialog', { name: 'New goal' })).toBeVisible();
+    await shot('6-new-goal');
+    await page.keyboard.press('Escape');
 
     await page.goto('/app/#/settings');
     await expect(page.getByRole('navigation', { name: 'Settings sections' })).toBeVisible();

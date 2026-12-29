@@ -346,7 +346,7 @@ a.button.secondary:hover { background: var(--accent-soft); }
   .page-content > section.wide > .sub-head { grid-template-columns: 40px auto 40px; justify-content: start; }
 }
 /* Between the sidebar and two columns, a narrow page would run under the tools at the top right. */
-@media (min-width: 800px) and (max-width: 1250px) { .page-content > section:not(.wide) { padding-top: 62px; } }
+@media (min-width: 800px) and (max-width: 1370px) { .page-content > section:not(.wide) { padding-top: 62px; } }
 /* Two columns where there's room. */
 .columns, .columns > * { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
 @media (min-width: 1040px) {

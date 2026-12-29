@@ -7,15 +7,15 @@ test('sign up, sign out and sign in again', async ({ page }) => {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
 
   // A new wallet is asked its currency, starting on the one for the browser's
   // language and region (en-US here); after that it isn't asked again.
   const welcome = page.getByRole('dialog', { name: 'Welcome to Save' });
   await expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText('US Dollar');
-  await expect(welcome.locator('.welcome-cards')).toContainText('$182,400.00');
+  await expect(welcome.locator('.welcome-accounts')).toContainText('$182,400.00');
   await chooseCurrency(page, 'EUR');
-  await expect(page.locator('.hero-figure')).toHaveText('€0.00');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('€0.00');
 
   // Signing out lives at the bottom of Settings, next to who you are.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
@@ -26,10 +26,10 @@ test('sign up, sign out and sign in again', async ({ page }) => {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
 
   await page.reload(); // the session survives a reload
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Welcome to Save' })).toHaveCount(0);
 });
 
@@ -60,7 +60,7 @@ test('a new account is asked to confirm its email, and the emailed link does it'
 
   // Only the newest link works.
   await page.goto(first);
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await expect(page.locator('.toast')).toHaveText('That confirmation link has expired or was already used.');
   await page.goto(await confirmationLink(page.request, email));
   await expect(page.locator('.toast')).toHaveText('Your email address is confirmed.');
@@ -88,7 +88,7 @@ test('a forgotten password is reset with the emailed link, which signs out every
   await page.screenshot({ path: test.info().outputPath('reset-password.png'), fullPage: true });
   await page.getByLabel('New password').fill('a brand new password');
   await page.getByRole('button', { name: 'Save password' }).click();
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await expect(page.locator('.toast')).toHaveText('Your new password is saved.');
   await expect(page).not.toHaveURL(/token=/);
   expect((await request.get('/api/me')).status()).toBe(401);
@@ -99,7 +99,7 @@ test('a forgotten password is reset with the emailed link, which signs out every
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByRole('alert')).toHaveText('this link has expired or was already used; ask for a new one');
   await page.getByRole('button', { name: 'Back to sign in' }).click();
-  await expect(page.getByText('Total balance')).toBeVisible(); // still signed in with the new password
+  await expect(page.getByText('Net worth')).toBeVisible(); // still signed in with the new password
 });
 
 test('Continue with Google sends the browser to Google', async ({ page }) => {

@@ -115,9 +115,9 @@ test('the installed app opens the app, and so does an install from before the mo
   await expect(page).toHaveURL(/\/app\/$/);
 });
 
-test('text selection uses a translucent cool highlight in light and dark themes', async ({ page }) => {
-  const light = 'rgba(56, 139, 253, 0.22)';
-  const dark = 'rgba(110, 175, 255, 0.28)';
+test('text selection uses a translucent highlight in light and dark themes', async ({ page }) => {
+  const light = 'rgba(240, 134, 31, 0.22)';
+  const dark = 'rgba(255, 154, 60, 0.3)';
 
   for (const [colorScheme, expected, oppositeTheme, oppositeExpected] of [
     ['light', light, 'dark', dark],
