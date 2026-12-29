@@ -181,7 +181,9 @@ function ticksFor(points: WorthPoint[], range: Range): { at: number; label: stri
   // Evenly apart, counted back from now.
   const step = Math.max(1, Math.ceil(last / 4));
   const at = dates.map((_, i) => i).filter((i) => (last - i) % step === 0);
-  return at.map((i) => ({ at: i, label: daily ? dates[i].toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : formatMonthShort(dates[i]) }));
+  const ticks = at.map((i) => ({ at: i, label: daily ? dates[i].toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : formatMonthShort(dates[i]) }));
+  // The first point can fall in the same month as the next: said once.
+  return ticks.filter((tick, i) => tick.label !== ticks[i + 1]?.label);
 }
 
 /** The eye beside the total: amounts out of sight, on every page. */

@@ -34,7 +34,7 @@
   --goal: #5a4fd0;
   --goal-fill: #6a5fe0;
   --grow: #1a7f43;
-  --grow-fill: #2fab5e;
+  --grow-fill: #23a862;
   /* Something that needs a look (to check, an account that will run short). */
   --attention: #bf5a00;
   --danger: #c0362c;
@@ -249,7 +249,7 @@ a.button.secondary:hover { background: var(--accent-soft); }
 .auth-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; margin-bottom: 28px; }
 .auth-name { font-size: 2.25rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
 .auth-brand p { margin: 0; color: var(--muted); max-width: 30ch; }
-.logo { width: 48px; height: 48px; border-radius: 14px; flex: none; }
+.logo { width: 48px; height: 48px; border-radius: 14px; flex: none; box-shadow: var(--shadow); }
 .auth .card h1 { font-size: var(--text-xl); }
 .auth .card button[type='submit'] { margin-top: 4px; padding: 12px; }
 .auth .google { padding: 11px; gap: 10px; font-weight: 500; }
