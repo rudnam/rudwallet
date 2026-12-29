@@ -1286,7 +1286,7 @@ button.pill:hover:not(:disabled) { background: var(--accent-soft); }
   .flow-foot { padding: 12px 20px 20px; }
 }
 /* What's said while one is open sits over its buttons. */
-.flow .toast { bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; }
+.flow .toast { bottom: calc(108px + env(safe-area-inset-bottom)); left: 50%; }
 .flow:has(> .number-pad) .toast { bottom: calc(270px + env(safe-area-inset-bottom)); }
 
 /* An amount being typed. */
@@ -1304,7 +1304,7 @@ button.pill:hover:not(:disabled) { background: var(--accent-soft); }
 @media (max-width: 560px) { .dialog.amount-sheet .number-pad { margin: 14px -18px calc(-18px - env(safe-area-inset-bottom)); } }
 
 /* Categories to tap: four across. */
-.cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 4px; }
+.cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 0; }
 .cat-grid > button {
   flex-direction: column; justify-content: flex-start; gap: 6px; min-width: 0; padding: 2px 0; border-radius: 12px; background: none; color: var(--text);
   font-size: 0.8125rem; font-weight: 500; line-height: 1.2;
@@ -1400,7 +1400,7 @@ button.check-what:hover:not(:disabled) { background: none; }
 .month-bar > span { width: 100%; border-radius: 8px; background: var(--fill); transform-origin: bottom; transition: transform 0.6s var(--ease); }
 .month-bars li.on .month-bar > span { background: color-mix(in srgb, var(--cc, var(--accent)) var(--cat-mix), #000); }
 .visits .record { min-height: 54px; }
-.dialog.change-to .cat-grid { padding: 6px 0 8px; }
+.dialog.change-to .cat-grid { margin: 0 -10px; padding: 6px 0 8px; }
 .dialog.one-or-all { text-align: center; }
 .dialog.one-or-all .dialog-head { position: relative; justify-content: center; padding: 4px 36px 6px; }
 .dialog.one-or-all .dialog-head > button { position: absolute; right: -4px; top: 0; }
