@@ -27,8 +27,6 @@ enum class Appearance(val key: String) {
 
 data class UserPreferences(
     val appearance: Appearance,
-    /** Wallet's first-run checklist was put away. */
-    val setupDismissed: Boolean,
     /** The newest update the user said "Later" to: not offered again until a newer one. */
     val updateLaterVersion: Int,
     /** The account the last record was added to: a new one starts there. */
@@ -45,7 +43,6 @@ class UserPreferencesRepository @Inject constructor(
     val preferences: Flow<UserPreferences> = dataStore.data.map { p ->
         UserPreferences(
             appearance = Appearance.fromKey(p[APPEARANCE]),
-            setupDismissed = p[SETUP_DISMISSED] ?: false,
             updateLaterVersion = p[UPDATE_LATER] ?: 0,
             lastAccountId = p[LAST_ACCOUNT],
             hideAmounts = p[HIDE_AMOUNTS] ?: false,
@@ -54,10 +51,6 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setAppearance(appearance: Appearance) {
         dataStore.edit { it[APPEARANCE] = appearance.key }
-    }
-
-    suspend fun dismissSetup() {
-        dataStore.edit { it[SETUP_DISMISSED] = true }
     }
 
     suspend fun updateLater(versionCode: Int) {
@@ -132,7 +125,6 @@ class UserPreferencesRepository @Inject constructor(
         val ME_PASSWORD = booleanPreferencesKey("me_has_password")
         val ME_CONFIRM = booleanPreferencesKey("me_confirm_email")
         val APPEARANCE = stringPreferencesKey("appearance")
-        val SETUP_DISMISSED = booleanPreferencesKey("setup_dismissed")
         val UPDATE_LATER = intPreferencesKey("update_later")
         val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
     }

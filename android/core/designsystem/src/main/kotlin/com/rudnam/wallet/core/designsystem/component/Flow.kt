@@ -1,5 +1,6 @@
 package com.rudnam.wallet.core.designsystem.component
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -142,7 +143,14 @@ fun FlowHeading(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Cta(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     Button(onClick, modifier.fillMaxWidth().height(54.dp), enabled) {
-        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Another thing to press fades in; an amount in it just changes, as fast as it's moved.
+        AnimatedContent(
+            text,
+            contentKey = { it.filterNot(Char::isDigit) },
+            transitionSpec = { ContentTransform(fadeIn(WalletMotion.quick()), fadeOut(WalletMotion.quick()), sizeTransform = null) },
+            contentAlignment = Alignment.Center,
+            label = "cta",
+        ) { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 
 /** The way round it. */
@@ -163,9 +171,11 @@ fun Pill(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = WalletTheme.colors
+    val press = remember { MutableInteractionSource() }
     Surface(
         onClick,
-        modifier.semantics { description?.let { contentDescription = it } },
+        interactionSource = press,
+        modifier = modifier.gives(press).semantics { description?.let { contentDescription = it } },
         shape = CircleShape,
         color = if (LocalOnGroup.current) colors.sunken else colors.surface,
         contentColor = colors.text,

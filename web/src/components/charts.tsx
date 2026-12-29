@@ -2,7 +2,7 @@
 // stays readable on a phone. Every value they show is also written out in
 // words beside them.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { useMoving } from '../motion';
+import { useBend, useMoving } from '../motion';
 import { t } from '../i18n';
 
 type Point = [x: number, y: number];
@@ -77,8 +77,10 @@ export function LineChart({
   const high = Math.max(...all);
   const x = (i: number) => (last > 0 ? 2 + (i * (W - 12)) / last : W / 2);
   // A value that never changes runs along the middle.
-  const y = (v: number) => (high === low ? (top + floor) / 2 : floor - 12 - ((v - low) / (high - low)) * (floor - 12 - top));
-  const line = (list: number[]) => curve(list.map((v, i) => [x(i), y(v)]));
+  const height = (v: number) => (high === low ? 0.5 : (v - low) / (high - low));
+  const bend = useBend(values.map(height));
+  const y = (v: number, i: number) => floor - 12 - bend(height(v), i, last) * (floor - 12 - top);
+  const line = (list: number[]) => curve(list.map((v, i) => [x(i), y(v, i)]));
 
   function point(i: number | null) {
     if (i === at) return;
@@ -122,7 +124,7 @@ export function LineChart({
           <path className="line" d={line(values)} />
         </g>
         {at !== null && <path className="pointer" d={`M${x(at).toFixed(1)} ${top}V${floor}`} />}
-        <circle className="dot" cx={x(marked)} cy={y(values[marked] ?? low)} r={6.5} />
+        <circle className="dot" cx={x(marked)} cy={y(values[marked] ?? low, marked)} r={6.5} />
         {ticks.map((tick) => (
           <text
             key={tick.at}

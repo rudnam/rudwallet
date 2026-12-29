@@ -1,7 +1,6 @@
 package com.rudnam.wallet.feature.insights
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -72,7 +71,7 @@ import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RollingAmount
-import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.SelectField
@@ -239,10 +238,9 @@ private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, today: LocalDate
     var all by rememberSaveable { mutableStateOf(false) }
     val near = items.filter { !it.dueDate.isAfter(today.plusDays(14)) || it.status == UpcomingStatus.Late }
     val shown = if (all) items else if (near.size >= 3) near else items.take(3)
-    Column(Modifier.animateContentSize(WalletMotion.piece()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         WalletPanel(Modifier.fillMaxWidth()) {
-            shown.forEachIndexed { i, it ->
-                if (i > 0) RowDivider(start = IconRowInset)
+            Rows(shown, { "${it.oneOff}-${it.id}-${it.dueDate}" }, IconRowInset) {
                 val edit = stringResource(R.string.feature_insights_edit_named, it.name)
                 val day = format.date(it.dueDate, "MMMd")
                 val whenText = when (it.status) {
@@ -504,9 +502,8 @@ private fun Found(group: RecurringGroup, wallet: Wallet, format: MoneyFormat, ac
         SectionHeader(stringResource(R.string.feature_insights_found)) {
             if (group.found.size > 1) HeaderLink(stringResource(R.string.feature_insights_add_all), onClick = { actions.addAll(group.found) })
         }
-        WalletPanel(Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
-            group.found.forEachIndexed { i, s ->
-                if (i > 0) RowDivider(start = IconRowInset)
+        WalletPanel(Modifier.fillMaxWidth()) {
+            Rows(group.found, { it.key }, IconRowInset) { s ->
                 val review = stringResource(R.string.feature_insights_review_named, s.input.name)
                 WalletListItem(
                     modifier = Modifier.clickable(role = Role.Button, onClickLabel = review) { actions.review(s) },
@@ -541,8 +538,7 @@ private fun AmountEvery(amount: String, months: Int) {
 @Composable
 private fun Group(items: List<Recurring>, state: RecurringUiState.Ready, format: MoneyFormat, actions: RecurringActions) {
     WalletPanel(Modifier.fillMaxWidth()) {
-        items.forEachIndexed { i, r ->
-            if (i > 0) RowDivider(start = IconRowInset)
+        Rows(items, { it.id }, IconRowInset) { r ->
             RecurringRow(r, state, format) { actions.edit(r) }
         }
     }

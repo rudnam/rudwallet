@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.rudnam.wallet.core.designsystem.component.ListLeadingGap
 import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
@@ -172,7 +173,7 @@ internal fun AccountList(accounts: List<Account>, format: MoneyFormat, onOpen: (
                             // Opening the account, its mark and its balance travel to the top of its page, and back.
                             AccountMark(account, Modifier.sharedBounds(accountCardKey(id), AccountMarkShape))
                             Text(account.name, Modifier.weight(1f), style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(format.money(account.balance), Modifier.sharedText(accountBalanceKey(id)), style = type.titleSmall.figures(), maxLines = 1)
+                            RollingAmount(account.balance, format::money, type.titleSmall.figures(), Modifier.sharedText(accountBalanceKey(id)), name = "account-$id")
                         }
                     }
                 }

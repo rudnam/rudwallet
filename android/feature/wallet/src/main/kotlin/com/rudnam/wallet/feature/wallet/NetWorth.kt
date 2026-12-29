@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -119,7 +119,7 @@ internal fun NetWorth(total: Long, worth: Worth?, format: MoneyFormat, onSearch:
         if (worth == null) {
             Spacer(chart.height(170.dp))
         } else {
-            key(range) { LineChart(points.map { it.value }, remember(points, format) { ticksFor(points, range, format) }, { at = it }, stringResource(R.string.feature_wallet_net_worth_over_time), chart) }
+            LineChart(remember(points) { points.map { it.value } }, remember(points, format) { ticksFor(points, range, format) }, { at = it }, stringResource(R.string.feature_wallet_net_worth_over_time), chart)
         }
         Periods(
             WorthRange.entries.map { it to stringResource(it.label) },

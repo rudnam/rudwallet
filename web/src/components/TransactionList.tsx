@@ -1,7 +1,7 @@
 // Records grouped by day, newest first.
 import { useEffect, useRef } from 'react';
 import type { Transaction } from '../api';
-import { comeIn } from '../motion';
+import { comeIn, rows } from '../motion';
 import { t as tr } from '../i18n';
 import { dayKey, dayName, formatTime } from '../money';
 import { useWallet } from '../wallet';
@@ -22,7 +22,7 @@ function useFresh(records: Transaction[]): (id: number) => boolean {
 export function TransactionRows({ records, onOpen, label }: { records: Transaction[]; onOpen: (t: Transaction) => void; label: string }) {
   const fresh = useFresh(records);
   return (
-    <ul className="list flush card" aria-label={label}>
+    <ul ref={rows} className="list flush card" aria-label={label}>
       {records.map((t) => (
         <Row key={t.id} t={t} onOpen={onOpen} fresh={fresh(t.id)} />
       ))}
@@ -59,7 +59,7 @@ export function TransactionList({
   }
 
   return (
-    <div className="stack days" aria-label={label} role="list">
+    <div ref={rows} className="stack days" aria-label={label} role="list">
       {days.map((day) => {
         const net = day.items.reduce((sum, t) => sum + signed(t), 0);
         return (
@@ -76,7 +76,7 @@ export function TransactionList({
               {/* Nothing confirmed yet that day: no total, rather than ¥0. */}
               {net !== 0 && <span className="muted">{w.money(net, true)}</span>}
             </div>
-            <ul className="list flush card">
+            <ul ref={rows} className="list flush card">
               {day.items.map((t) => (
                 <Row key={t.id} t={t} onOpen={onOpen} selected={selected?.has(t.id)} onToggle={selected && onToggle} fresh={fresh(t.id) && !day.items.every((o) => fresh(o.id))} detail={detail} />
               ))}

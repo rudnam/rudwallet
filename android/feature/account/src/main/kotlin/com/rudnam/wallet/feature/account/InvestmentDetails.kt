@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.designsystem.component.LineChart
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.Tick
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -68,14 +69,15 @@ internal fun ticksFor(days: List<LocalDate>, format: MoneyFormat): List<Tick> {
 @Composable
 internal fun Funds(state: AccountUiState.Ready, format: MoneyFormat, onOpen: (Fund) -> Unit, onAdd: () -> Unit) {
     WalletPanel(Modifier.fillMaxWidth()) {
-        for (fund in state.wallet.fundsIn(state.account.id)) {
+        val funds = state.wallet.fundsIn(state.account.id)
+        Rows(funds, { it.id }) { fund ->
             WalletListItem(
                 headline = { Text(fund.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.clickable { onOpen(fund) },
                 trailing = { Text(format.money(fund.value), style = MaterialTheme.typography.titleSmall.figures(), maxLines = 1) },
             )
-            RowDivider()
         }
+        if (funds.isNotEmpty()) RowDivider()
         WalletListItem(
             headline = { Text(stringResource(UiR.string.core_ui_add_fund), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted) },
             modifier = Modifier.clickable(onClick = onAdd),

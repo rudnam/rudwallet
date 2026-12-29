@@ -7,6 +7,7 @@ import { Icon, icons } from '../../components/Icon';
 import { formatDay } from '../../money';
 import { useWallet } from '../../wallet';
 import { t, t as tr, tx } from '../../i18n';
+import { rows } from '../../motion';
 
 export function ClaudeSettings() {
   const { me } = useWallet();
@@ -146,7 +147,7 @@ function Connections() {
       </details>
 
       {tokens && tokens.length > 0 && (
-        <ul className="list rows" aria-label={t('Connections')}>
+        <ul ref={rows} className="list rows" aria-label={t('Connections')}>
           {tokens.map((t) => (
             <li key={t.id} className="row">
               <span className="grow">

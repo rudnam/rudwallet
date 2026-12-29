@@ -55,7 +55,7 @@ import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.component.FilterChip
 import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.QuietButton
-import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -132,8 +132,7 @@ internal fun AccountsScreen(wallet: Wallet?, editor: AccountEditor?, actions: Ac
             item {
                 val format = rememberMoneyFormat(wallet.settings)
                 WalletPanel(Modifier.fillMaxWidth()) {
-                    wallet.accounts.forEachIndexed { i, a ->
-                        if (i > 0) RowDivider(start = AccountRowInset)
+                    Rows(wallet.accounts, { it.id }, AccountRowInset) { a ->
                         AccountRow(a, format, onClick = { actions.edit(a) })
                     }
                 }

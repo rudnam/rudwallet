@@ -1,6 +1,7 @@
 package com.rudnam.wallet.core.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rudnam.wallet.core.designsystem.component.Give
 import com.rudnam.wallet.core.designsystem.component.IconCircle
+import com.rudnam.wallet.core.designsystem.component.gives
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
@@ -95,8 +99,9 @@ fun CategoryGrid(
 
 @Composable
 private fun Choice(name: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier, icon: @Composable () -> Unit) {
+    val press = remember { MutableInteractionSource() }
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 2.dp),
+        modifier.gives(press, Give.Small).clip(RoundedCornerShape(12.dp)).clickable(press, ripple(), enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

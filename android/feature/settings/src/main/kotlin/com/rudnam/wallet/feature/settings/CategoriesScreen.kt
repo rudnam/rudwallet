@@ -63,7 +63,7 @@ import com.rudnam.wallet.core.designsystem.component.ListLeadingGap
 import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.QuietButton
-import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
@@ -169,11 +169,8 @@ private fun CategoryList(wallet: Wallet, kind: CategoryKind, actions: Categories
     Column(Modifier.padding(bottom = 16.dp)) {
         SectionHeader(stringResource(if (kind == CategoryKind.Expense) R.string.feature_settings_expenses else R.string.feature_settings_income))
         WalletPanel(Modifier.fillMaxWidth()) {
-            Column {
-                mains.forEachIndexed { i, main ->
-                    if (i > 0) RowDivider(start = IconRowInset)
-                    MainCategoryRow(wallet, main, open == main.id, onToggle = { open = if (open == main.id) null else main.id }, actions)
-                }
+            Rows(mains, { it.id }, IconRowInset) { main ->
+                MainCategoryRow(wallet, main, open == main.id, onToggle = { open = if (open == main.id) null else main.id }, actions)
             }
         }
     }

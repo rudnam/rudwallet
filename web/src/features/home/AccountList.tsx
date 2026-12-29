@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { api, type Account } from '../../api';
 import { AccountMark } from '../../components/AccountMark';
+import { Figure } from '../../components/Figure';
 import { t } from '../../i18n';
 import { ease, still } from '../../motion';
 import { href } from '../../router';
@@ -121,7 +122,7 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
               <AccountMark account={a} moves />
               <span className="grow account-name">{a.name}</span>
               <span className="amount" data-move={`account-${id}-amount`}>
-                {w.money(a.balance)}
+                <Figure amount={a.balance} id={`account-${id}`} />
               </span>
             </a>
           </li>

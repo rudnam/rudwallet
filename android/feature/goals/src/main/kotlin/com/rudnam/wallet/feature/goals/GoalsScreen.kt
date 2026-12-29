@@ -23,7 +23,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,7 +45,7 @@ import com.rudnam.wallet.core.designsystem.component.IconRowInset
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
-import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.ShareLine
 import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
@@ -197,10 +196,7 @@ private fun Goals(state: GoalsUiState.Ready, plan: Plan, navigation: GoalsNaviga
             AddFirst(stringResource(R.string.feature_goals_set), onAdd)
         } else {
             WalletPanel(Modifier.fillMaxWidth()) {
-                plan.goals.forEachIndexed { i, goal ->
-                    if (i > 0) RowDivider(start = IconRowInset)
-                    key(goal.id) { GoalRow(goal, plan, state.now, format, Modifier.clickable { navigation.openGoal(goal.id) }) }
-                }
+                Rows(plan.goals, { it.id }, IconRowInset) { goal -> GoalRow(goal, plan, state.now, format, Modifier.clickable { navigation.openGoal(goal.id) }) }
             }
         }
     }

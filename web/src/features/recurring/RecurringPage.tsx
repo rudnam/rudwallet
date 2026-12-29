@@ -31,6 +31,7 @@ import { shortDate, TransferIcon } from '../home/HomePage';
 import { useWallet } from '../../wallet';
 import { t, tn, type Key } from '../../i18n';
 import { locale } from '../../language';
+import { rows } from '../../motion';
 
 const kinds: { kind: RecurringKind; label: Key; heading: Key }[] = [
   { kind: 'subscription', label: 'Subscription', heading: 'Subscriptions' },
@@ -198,7 +199,7 @@ export function RecurringPage({ route }: { route: Route }) {
                     </button>
                   )}
                 </div>
-                <ul className="list card flush" aria-label={t('Suggestions')}>
+                <ul ref={rows} className="list card flush" aria-label={t('Suggestions')}>
                   {group.found.map((s) => {
                     const c = w.category(s.category_id);
                     return (
@@ -277,7 +278,7 @@ const notThis: Record<FormKind, Key> = {
 function Group({ title, items, onOpen }: { title: string; items: Recurring[]; onOpen: (r: Recurring) => void }) {
   const w = useWallet();
   return (
-    <ul className="list card flush" aria-label={title}>
+    <ul ref={rows} className="list card flush" aria-label={title}>
       {items.map((r) => {
         const c = w.category(r.category_id);
         return (
@@ -590,7 +591,7 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
   const more = items.length - shown.length;
   return (
     <>
-      <ul className="list card flush" aria-label={t('Coming up')}>
+      <ul ref={rows} className="list card flush" aria-label={t('Coming up')}>
         {shown.map((it) => {
           const c = w.category(it.category_id);
           const from = name(it.account_id);

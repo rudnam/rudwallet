@@ -2,16 +2,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, type Goal, type Plan } from '../../api';
 import { Ring } from '../../components/charts';
+import { Turning } from '../../components/Figure';
 import { Icon, icons } from '../../components/Icon';
 import { MoneySlider, roundScale } from '../../components/MoneySlider';
 import { SubHead } from '../../components/SubHead';
 import { t } from '../../i18n';
 import { formatDay } from '../../money';
+import { ease, rows, still } from '../../motion';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
 import { AddMoney, GoalForm, inputOf, PlanForm } from './forms';
-import { percent, shareOf, usePlan } from './GoalsPage';
+import { percentParts, shareOf, usePlan, wholePercent } from './GoalsPage';
 import { readyAt, whenReady } from './when';
 
 export function GoalPage({ route }: { route: Route }) {
@@ -41,6 +43,14 @@ function OneGoal({ goal, plan, load }: { goal: Goal; plan: Plan; load: () => Pro
   const [monthly, setMonthly] = useState(goal.monthly);
   const [error, setError] = useState('');
   useEffect(() => setMonthly(goal.monthly), [goal.monthly]);
+  // Done, just now: the ring swells once.
+  const middle = useRef<HTMLSpanElement>(null);
+  const done = Boolean(goal.done_at);
+  const wasDone = useRef(done);
+  useEffect(() => {
+    if (done && !wasDone.current && !still()) middle.current?.closest('.ring')?.animate([{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 600, easing: ease });
+    wasDone.current = done;
+  }, [done]);
 
   const share = shareOf(goal);
   const left = goal.amount - goal.saved;
@@ -62,14 +72,16 @@ function OneGoal({ goal, plan, load }: { goal: Goal; plan: Plan; load: () => Pro
   const saveMonthly = (amount: number) => amount !== goal.monthly && act(() => api.updateGoal(goal.id, { ...inputOf(goal), monthly: amount }));
 
   return (
-    <section className="goal-page">
+    <section ref={rows} className="goal-page">
       <SubHead back={href('goals')} from={t('Goals')} title={goal.name}>
         <button type="button" className="round" aria-label={t('Edit {name}', { name: goal.name })} onClick={() => setOpen('edit')}>
           <Icon d={icons.edit} />
         </button>
       </SubHead>
       <Ring name={`goal-${goal.id}`} share={share} size={208} stroke={20} moves={`goal-${goal.id}`}>
-        <span className="ring-figure">{percent(share)}</span>
+        <span ref={middle} className="ring-figure">
+          <Turning value={wholePercent(share)} id={`goal-percent-${goal.id}`} partsOf={percentParts} />
+        </span>
         <span className="muted">{goal.done_at ? t('Done') : reached ? t('Ready') : t('{amount} to go', { amount: w.money(left) })}</span>
       </Ring>
       {error && (
@@ -77,7 +89,7 @@ function OneGoal({ goal, plan, load }: { goal: Goal; plan: Plan; load: () => Pro
           {error}
         </p>
       )}
-      <dl className="card facts">
+      <dl ref={rows} className="card facts">
         <div>
           <dt>{t('Saved so far')}</dt>
           <dd>{w.money(goal.saved)}</dd>
@@ -120,7 +132,7 @@ function OneGoal({ goal, plan, load }: { goal: Goal; plan: Plan; load: () => Pro
               <div className="section-head">
                 <h2>{t('Added')}</h2>
               </div>
-              <ul className="list card flush plain-rows" aria-label={t('Added')}>
+              <ul ref={rows} className="list card flush plain-rows" aria-label={t('Added')}>
                 {goal.deposits.map((d) => {
                   const day = formatDay(new Date(d.at));
                   return (

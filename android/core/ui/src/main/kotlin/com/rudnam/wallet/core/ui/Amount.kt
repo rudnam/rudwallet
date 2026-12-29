@@ -1,8 +1,10 @@
 package com.rudnam.wallet.core.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +21,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -29,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,16 +43,20 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Cta
+import com.rudnam.wallet.core.designsystem.component.Give
 import com.rudnam.wallet.core.designsystem.component.WalletSheet
+import com.rudnam.wallet.core.designsystem.component.gives
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.bigFigures
 import com.rudnam.wallet.core.designsystem.theme.figures
@@ -103,18 +113,40 @@ fun BigAmount(typed: String, format: MoneyFormat, label: String, modifier: Modif
     val text = typed.ifEmpty { "0" }
     val ink by animateColorAsState(if (typed.isEmpty()) colors.muted.copy(alpha = 0.5f) else colors.text, tween(120), label = "amount-ink")
     val fits = size * (9f / (text.length + format.symbol.length).coerceAtLeast(9))
+    val style = MaterialTheme.typography.displayLarge.copy(fontSize = fits.sp, lineHeight = (size * 1.1f).sp, letterSpacing = (-0.03).em).bigFigures()
+    val measurer = rememberTextMeasurer()
+    val width = remember(text, style) { measurer.measure(format.symbol + text, style, softWrap = false, maxLines = 1).size.width }
+    val slide = rememberSlide(text, width)
     Text(
         format.symbol + text,
-        modifier.fillMaxWidth().clearAndSetSemantics {
+        modifier.fillMaxWidth().graphicsLayer { translationX = slide() }.clearAndSetSemantics {
             contentDescription = "$label ${format.symbol}$text"
             liveRegion = LiveRegionMode.Polite
         },
-        style = MaterialTheme.typography.displayLarge.copy(fontSize = fits.sp, lineHeight = (size * 1.1f).sp, letterSpacing = (-0.03).em).bigFigures(),
+        style = style,
         color = ink,
         textAlign = TextAlign.Center,
         maxLines = 1,
         softWrap = false,
     )
+}
+
+/** In the middle, a digit more moves all the others along: they slide to where they go from where they were. */
+@Composable
+private fun rememberSlide(text: String, width: Int): () -> Float {
+    // Where it's drawn now, for the next digit to carry on from.
+    val before = remember { object { var width = width; var at = { 0f } } }
+    val slide = remember(text) {
+        val from = before.at() + (width - before.width) / 2f
+        val progress = Animatable(if (from == 0f) 1f else 0f)
+        progress to { from * (1 - progress.value) }
+    }
+    SideEffect {
+        before.width = width
+        before.at = slide.second
+    }
+    LaunchedEffect(slide) { slide.first.animateTo(1f, WalletMotion.quick()) }
+    return slide.second
 }
 
 /** The number pad, docked at the bottom like the phone's own keyboard. */
@@ -139,7 +171,8 @@ fun NumberPad(decimal: Boolean, onKey: (PadKey) -> Unit, modifier: Modifier = Mo
             // Yen amounts are mostly round thousands; other currencies need cents.
             if (decimal) DigitKey(".", Modifier.weight(1f)) { press(PadKey.Point) } else DigitKey("000", Modifier.weight(1f)) { press(PadKey.Digits("000")) }
             DigitKey("0", Modifier.weight(1f)) { press(PadKey.Digits("0")) }
-            Surface({ press(PadKey.Back) }, Modifier.weight(1f).height(KeyHeight).semantics { contentDescription = delete }, shape = KeyShape, color = Color.Transparent, contentColor = colors.text) {
+            val back = remember { MutableInteractionSource() }
+            Surface({ press(PadKey.Back) }, Modifier.weight(1f).gives(back, Give.Small).height(KeyHeight).semantics { contentDescription = delete }, shape = KeyShape, color = Color.Transparent, contentColor = colors.text, interactionSource = back) {
                 Box(contentAlignment = Alignment.Center) { LineIcon(WalletIcons.backspace, contentDescription = null, size = 26.dp) }
             }
         }
@@ -151,7 +184,8 @@ private val KeyShape = RoundedCornerShape(12.dp)
 
 @Composable
 private fun DigitKey(key: String, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick, modifier.height(KeyHeight), shape = KeyShape, color = WalletTheme.colors.key, contentColor = WalletTheme.colors.text) {
+    val press = remember { MutableInteractionSource() }
+    Surface(onClick, modifier.gives(press, Give.Small).height(KeyHeight), shape = KeyShape, color = WalletTheme.colors.key, contentColor = WalletTheme.colors.text, interactionSource = press) {
         Box(contentAlignment = Alignment.Center) { Text(key, style = MaterialTheme.typography.titleLarge.figures(), fontSize = 24.sp, fontWeight = FontWeight.Medium) }
     }
 }

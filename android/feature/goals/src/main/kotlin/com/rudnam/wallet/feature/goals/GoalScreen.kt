@@ -1,10 +1,15 @@
 package com.rudnam.wallet.feature.goals
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,8 +27,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -39,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -50,7 +57,9 @@ import com.rudnam.wallet.core.designsystem.component.FactRow
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.Ring
+import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -70,6 +79,7 @@ import com.rudnam.wallet.core.ui.MoneySlider
 import com.rudnam.wallet.core.ui.goalKey
 import com.rudnam.wallet.core.ui.goalTileKey
 import com.rudnam.wallet.core.ui.percent
+import com.rudnam.wallet.core.ui.percentText
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.sharedPicture
 import com.rudnam.wallet.core.ui.whenReady
@@ -138,16 +148,25 @@ private fun OneGoal(goal: Goal, plan: Plan, state: GoalsUiState.Ready, actions: 
     // While the slider moves, the answer moves with it; let go, the server's own takes over.
     val ready = if (monthly == goal.monthly) goal.ready else goal.readyAt(monthly, state.now)
     val onItsWay = !goal.done && !goal.reached
+    // Done, just now: the ring swells once.
+    val swell = remember { Animatable(1f) }
+    var wasDone by remember { mutableStateOf(goal.done) }
+    LaunchedEffect(goal.done) {
+        if (goal.done && !wasDone) {
+            swell.animateTo(1.06f, WalletMotion.step())
+            swell.animateTo(1f, WalletMotion.step())
+        }
+        wasDone = goal.done
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageMargin).padding(top = 14.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // The same ring as in Home's tile, and in place of the goal's icon in the list.
-        Box(Modifier.padding(bottom = 10.dp).sharedPicture(goalTileKey(goal.id))) {
+        Box(Modifier.padding(bottom = 24.dp).graphicsLayer { scaleX = swell.value; scaleY = swell.value }.sharedPicture(goalTileKey(goal.id))) {
             Ring("goal-${goal.id}", goal.share, 208.dp, 20.dp, Modifier.sharedPicture(goalKey(goal.id))) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(percent(goal), style = type.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp).bigFigures())
+                    RollingAmount(goal.percent.toLong(), { percentText(it.toInt(), format.locale) }, type.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp).bigFigures(), name = "goal-percent-${goal.id}")
                     Text(
                         when {
                             goal.done -> stringResource(DesignSystemR.string.designsystem_done)
@@ -164,7 +183,7 @@ private fun OneGoal(goal: Goal, plan: Plan, state: GoalsUiState.Ready, actions: 
             Fact(stringResource(R.string.feature_goals_saved), format.money(goal.saved))
             RowDivider()
             Fact(stringResource(R.string.feature_goals_target), format.money(goal.amount))
-            if (onItsWay) {
+            Part(onItsWay) {
                 RowDivider()
                 Fact(
                     stringResource(R.string.feature_goals_ready),
@@ -177,18 +196,26 @@ private fun OneGoal(goal: Goal, plan: Plan, state: GoalsUiState.Ready, actions: 
                 }
             }
         }
-        if (goal.follows != GoalFollows.Worth && onItsWay) {
+        Part(goal.follows != GoalFollows.Worth && onItsWay, 14.dp) {
             Monthly(goal, monthly, format, onMove = { monthly = it }) { if (monthly != goal.monthly) actions.setMonthly(goal, monthly) }
         }
-        if (goal.reached && !goal.done) {
+        Part(goal.reached && !goal.done, 14.dp) {
             Button({ actions.markDone(goal) }, Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.feature_goals_mark_done)) }
         }
         if (goal.follows == GoalFollows.SetAside) {
-            if (onItsWay) Button({ onOpen(GoalSheets.AddMoney) }, Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.feature_goals_add_money)) }
-            if (goal.deposits.isNotEmpty()) Deposits(goal, format, now, actions)
+            Part(onItsWay, 14.dp) { Button({ onOpen(GoalSheets.AddMoney) }, Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.feature_goals_add_money)) } }
+            Part(goal.deposits.isNotEmpty(), 14.dp) { Deposits(goal, format, now, actions) }
         }
     }
 }
+
+/** A part of the page that's there while [there]: it opens its place and fades in, or fades and closes up. */
+@Composable
+private fun ColumnScope.Part(there: Boolean, above: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) = AnimatedVisibility(
+    there,
+    enter = expandVertically(WalletMotion.step()) + fadeIn(WalletMotion.fadeIn()),
+    exit = shrinkVertically(WalletMotion.step()) + fadeOut(WalletMotion.quick()),
+) { Column(Modifier.fillMaxWidth().padding(top = above), content = content) }
 
 /** One thing about the goal. */
 @Composable
@@ -214,18 +241,15 @@ internal fun MoneyScale.upTo(monthly: Long): Long = maxOf(max, (monthly + step -
 private fun Deposits(goal: Goal, format: MoneyFormat, now: Instant, actions: GoalsActions) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         SectionHeader(stringResource(R.string.feature_goals_added))
-        WalletPanel(Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
-            goal.deposits.forEachIndexed { i, d ->
-                key(d.id) {
-                    if (i > 0) RowDivider()
-                    val day = format.day(d.at, stringResource(R.string.feature_goals_today), stringResource(R.string.feature_goals_yesterday), now)
-                    val amount = format.money(d.amount)
-                    val delete = stringResource(R.string.feature_goals_delete_named, "$day, $amount")
-                    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = PageMargin, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(day, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text(format.money(d.amount, signed = true), style = MaterialTheme.typography.titleSmall.figures())
-                        IconButton({ actions.deleteMoney(goal, d) }) { LineIcon(WalletIcons.close, contentDescription = delete, tint = WalletTheme.colors.muted, size = 16.dp) }
-                    }
+        WalletPanel(Modifier.fillMaxWidth()) {
+            Rows(goal.deposits, { it.id }) { d ->
+                val day = format.day(d.at, stringResource(R.string.feature_goals_today), stringResource(R.string.feature_goals_yesterday), now)
+                val amount = format.money(d.amount)
+                val delete = stringResource(R.string.feature_goals_delete_named, "$day, $amount")
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = PageMargin, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(day, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(format.money(d.amount, signed = true), style = MaterialTheme.typography.titleSmall.figures())
+                    IconButton({ actions.deleteMoney(goal, d) }) { LineIcon(WalletIcons.close, contentDescription = delete, tint = WalletTheme.colors.muted, size = 16.dp) }
                 }
             }
         }

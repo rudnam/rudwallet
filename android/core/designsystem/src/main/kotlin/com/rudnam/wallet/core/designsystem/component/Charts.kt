@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -77,6 +78,49 @@ fun rememberDrawnIn(vararg keys: Any?): () -> Float {
     return { drawn.value }
 }
 
+/**
+ * A line that becomes another one (a year of days, then a month of them) bends into it. What's
+ * returned is asked where a point stands now, given where it's going to, both from 0 (the lowest) to 1.
+ */
+@Composable
+private fun rememberBend(values: List<Long>, against: List<Long>): (to: Float, i: Int, last: Int) -> Float {
+    val heights = remember(values, against) {
+        val low = minOf(values.minOrNull() ?: 0, against.minOrNull() ?: Long.MAX_VALUE)
+        val high = maxOf(values.maxOrNull() ?: 0, against.maxOrNull() ?: Long.MIN_VALUE)
+        values.map { if (high == low) 0.5f else ((it - low).toDouble() / (high - low)).toFloat() }
+    }
+    val state = remember { object { var before: List<Float> = heights; var now: List<Float> = heights; val progress = Animatable(1f) } }
+    var move by remember { mutableIntStateOf(0) }
+    LaunchedEffect(heights) {
+        if (state.now == heights) return@LaunchedEffect
+        // On from where it is, if it's still bending.
+        val p = state.progress.value
+        state.before = if (p >= 1f) state.now else state.now.indices.map { i -> state.before.alongAt(i, state.now.lastIndex).let { it + (state.now[i] - it) * p } }
+        state.now = heights
+        state.progress.snapTo(0f)
+        move++
+        state.progress.animateTo(1f, tween(BEND, easing = WalletMotion.EmphasizedDecelerate))
+    }
+    return { to, i, last ->
+        move
+        // Just changed: still the line before, till the bend sets off.
+        val from = if (state.now === heights) state.before else state.now
+        val p = if (state.now === heights) state.progress.value else 0f
+        from.alongAt(i, last).let { if (from.isEmpty()) to else it + (to - it) * p }
+    }
+}
+
+/** How high a line stands as far along as point [i] is of [last], between two of its points where it falls there. */
+private fun List<Float>.alongAt(i: Int, last: Int): Float {
+    if (isEmpty()) return 0f
+    val at = if (last > 0) i.toFloat() / last * lastIndex else lastIndex.toFloat()
+    val a = at.toInt().coerceIn(0, lastIndex)
+    val b = (a + 1).coerceAtMost(lastIndex)
+    return this[a] + (this[b] - this[a]) * (at - a)
+}
+
+private const val BEND = 450
+
 /** A smooth line through the points that never rises above or dips below them (a monotone cubic). */
 fun smoothLine(points: List<Offset>): Path = Path().apply {
     if (points.isEmpty()) return@apply
@@ -122,7 +166,8 @@ fun LineChart(
     val style = chartLabelStyle()
     val measurer = rememberTextMeasurer()
     val haptics = rememberHaptics()
-    val drawn = rememberDrawnIn(values.size)
+    val drawn = rememberDrawnIn()
+    val bend = rememberBend(values, against.orEmpty())
     val onPointNow by rememberUpdatedState(onPoint)
     var at by remember(values.size) { mutableStateOf<Int?>(null) }
     val last = values.lastIndex
@@ -159,23 +204,20 @@ fun LineChart(
         val low = all.minOrNull() ?: 0
         val high = all.maxOrNull() ?: 0
         fun x(i: Int) = if (last > 0) 2.dp.toPx() + i * (size.width - 12.dp.toPx()) / last else size.width / 2
-        // A value that never changes runs along the middle.
-        fun y(v: Long): Float {
-            if (high == low) return (top + floor) / 2
-            val room = 12.dp.toPx()
-            return floor - room - ((v - low).toDouble() / (high - low)).toFloat() * (floor - room - top)
-        }
+        val room = 12.dp.toPx()
+        // How high it stands, on its way from the line before; a value that never changes runs along the middle.
+        fun y(v: Long, i: Int) = floor - room - bend(if (high == low) 0.5f else ((v - low).toDouble() / (high - low)).toFloat(), i, last) * (floor - room - top)
         for (v in listOf(top, (top + floor) / 2, floor)) drawLine(colors.fill, Offset(0f, v), Offset(size.width, v), 1.dp.toPx())
         if (values.isEmpty()) return@Canvas
-        fun line(list: List<Long>) = smoothLine(list.mapIndexed { i, v -> Offset(x(i), y(v)) })
-        val room = 20.dp.toPx()
-        clipRect(left = -room, top = -room, right = -room + (size.width + room * 2) * drawn(), bottom = size.height + room) {
+        fun line(list: List<Long>) = smoothLine(list.mapIndexed { i, v -> Offset(x(i), y(v, i)) })
+        val edge = 20.dp.toPx()
+        clipRect(left = -edge, top = -edge, right = -edge + (size.width + edge * 2) * drawn(), bottom = size.height + edge) {
             against?.let { drawPath(line(it), colors.muted.copy(alpha = 0.55f), style = dots(2.dp.toPx(), 5.5.dp.toPx())) }
             drawPath(line(values), colors.growFill, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         val marked = (at ?: last).coerceIn(0, last)
         if (at != null) drawLine(colors.muted.copy(alpha = 0.5f), Offset(x(marked), top), Offset(x(marked), floor), 1.dp.toPx())
-        val dot = Offset(x(marked), y(values[marked]))
+        val dot = Offset(x(marked), y(values[marked], marked))
         drawCircle(ground, 8.dp.toPx(), dot)
         drawCircle(colors.growFill, 5.dp.toPx(), dot)
         for (tick in ticks) {

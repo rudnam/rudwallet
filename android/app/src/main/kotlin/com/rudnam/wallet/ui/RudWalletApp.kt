@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,7 +16,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +38,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -53,7 +50,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -71,8 +67,11 @@ import com.rudnam.wallet.R
 import com.rudnam.wallet.core.data.repository.RecordEvent
 import com.rudnam.wallet.core.data.repository.SaveResult
 import com.rudnam.wallet.core.data.repository.SignOutReason
+import com.rudnam.wallet.core.designsystem.component.Give
 import com.rudnam.wallet.core.designsystem.component.LocalSeenValues
 import com.rudnam.wallet.core.designsystem.component.SeenValues
+import com.rudnam.wallet.core.designsystem.component.WalletSnackbar
+import com.rudnam.wallet.core.designsystem.component.gives
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
@@ -165,7 +164,7 @@ fun RudWalletApp(
         containerColor = WalletTheme.colors.ground,
         contentWindowInsets = WindowInsets(0),
         // Off the tabs there's no bar to stand on: over the phone's own, and over what a flow has at its foot.
-        snackbarHost = { SnackbarHost(snackbar, if (tab != null) Modifier else Modifier.navigationBarsPadding().padding(bottom = if (appState.onFlow) FlowFoot else 0.dp)) },
+        snackbarHost = { WalletSnackbar(snackbar, if (tab != null) Modifier else Modifier.navigationBarsPadding().padding(bottom = if (appState.onFlow) FlowFoot else 0.dp)) },
         bottomBar = { AnimatedTabBar(tab, reviewCount, appState::navigateToTab, onAddRecord = { appState.openPath("add") }) },
     ) { padding ->
         // Pages can share elements as they change (an account's card grows into its page).
@@ -361,8 +360,6 @@ private fun Tab(tab: TopLevelDestination, selected: Boolean, reviewCount: Int, m
     val colors = WalletTheme.colors
     val tint by animateColorAsState(if (selected) colors.text else colors.muted, label = "tab-tint")
     val touch = remember { MutableInteractionSource() }
-    val pressed by touch.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.86f else 1f, WalletMotion.piece(), label = "tab-press")
     val toReview = if (reviewCount > 0) pluralStringResource(R.plurals.to_review, reviewCount, reviewCount) else null
     Column(
         modifier.height(58.dp)
@@ -373,7 +370,7 @@ private fun Tab(tab: TopLevelDestination, selected: Boolean, reviewCount: Int, m
     ) {
         Box {
             val icon = tab.chosenIcon?.takeIf { selected }
-            LineIcon(icon ?: tab.icon, contentDescription = null, Modifier.scale(scale), tint = tint, size = 24.dp, stroke = 1.9f, filled = icon != null)
+            LineIcon(icon ?: tab.icon, contentDescription = null, Modifier.gives(touch, Give.Icon), tint = tint, size = 24.dp, stroke = 1.9f, filled = icon != null)
             Count(reviewCount, Modifier.align(Alignment.TopCenter))
         }
         Text(
@@ -413,11 +410,9 @@ private fun Count(count: Int, modifier: Modifier) {
 private fun AddButton(onClick: () -> Unit) {
     val colors = WalletTheme.colors
     val touch = remember { MutableInteractionSource() }
-    val pressed by touch.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, WalletMotion.piece(), label = "add-press")
     Surface(
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = 8.dp).scale(scale).size(58.dp),
+        modifier = Modifier.padding(horizontal = 8.dp).gives(touch, Give.Small).size(58.dp),
         shape = CircleShape,
         color = colors.action,
         contentColor = colors.onAction,

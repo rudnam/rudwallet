@@ -7,6 +7,7 @@ import { glyphs, Icon, icons } from '../../components/Icon';
 import { t } from '../../i18n';
 import { locale } from '../../language';
 import { parseDay } from '../../money';
+import { rows } from '../../motion';
 import { href, type Route } from '../../router';
 import { useWallet } from '../../wallet';
 import { GoalForm, PlanForm } from './forms';
@@ -73,7 +74,7 @@ export function GoalsPage({ route }: { route: Route }) {
               {t('Set a goal')}
             </button>
           ) : (
-            <ul className="list card flush goal-list" aria-label={t('Goals')}>
+            <ul ref={rows} className="list card flush goal-list" aria-label={t('Goals')}>
               {plan.goals.map((g) => (
                 <GoalRow key={g.id} goal={g} plan={plan} />
               ))}
@@ -117,8 +118,10 @@ export const shareOf = (g: Goal) => (g.done_at ? 1 : Math.min(1, Math.max(0, g.s
 
 /** "43%"; never 100% before it's all there. */
 export function percent(share: number): string {
-  return (share >= 1 ? 1 : Math.min(0.99, share)).toLocaleString(locale(), { style: 'percent' });
+  return percentParts(wholePercent(share)).map((p) => p.value).join('');
 }
+export const wholePercent = (share: number) => (share >= 1 ? 100 : Math.min(99, Math.floor(share * 100 + 1e-6)));
+export const percentParts = (n: number) => new Intl.NumberFormat(locale(), { style: 'percent' }).formatToParts(n / 100);
 
 function yearsTo(month: string): number {
   const now = new Date();

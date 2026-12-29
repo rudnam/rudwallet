@@ -10,6 +10,7 @@ import { href } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
 import { t, tn } from '../../i18n';
+import { rows } from '../../motion';
 
 export function DuplicatesPage() {
   const w = useWallet();
@@ -60,7 +61,7 @@ export function DuplicatesPage() {
         <p className="card nothing">{t('No duplicates caught lately.')}</p>
       )}
       {records && records.length > 0 && (
-        <ul className="list card flush" aria-label={t('Caught duplicates')}>
+        <ul ref={rows} className="list card flush" aria-label={t('Caught duplicates')}>
           {records.map((r) => {
             const m = r.duplicate_of;
             const title = r.payee || t('Payment');

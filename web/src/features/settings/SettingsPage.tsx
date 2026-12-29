@@ -25,6 +25,7 @@ import { ICCardImport } from './ICCardImport';
 import { BankImport, readText } from './BankImport';
 import { useRecheck } from './useRecheck';
 import { AccountMark, accountKinds } from '../../components/AccountMark';
+import { rows } from '../../motion';
 
 const swatches = ['#c8463d', '#d97757', '#b08a3e', '#4f8a4c', '#2a8a8a', '#3b6ea8', '#5b4a8a', '#a8508a', '#6f6c63'];
 
@@ -224,7 +225,7 @@ function Accounts({ head }: { head: Head }) {
           <Icon d={icons.plus} />
         </button>,
       )}
-      <ul className="list card flush account-rows" aria-label={t('Accounts')}>
+      <ul ref={rows} className="list card flush account-rows" aria-label={t('Accounts')}>
         {w.accounts.map((a) => (
           <li key={a.id}>
             <button type="button" className="record" aria-label={t('Edit account {name}', { name: a.name })} onClick={() => setEditing(a)}>
@@ -527,7 +528,7 @@ function Categories({ head }: { head: Head }) {
               <h2>{title}</h2>
             </div>
             {/* A row per main category, its subcategories named small under it; it opens to show them as chips. */}
-            <ul className="card category-list" role="list">
+            <ul ref={rows} className="card category-list" role="list">
               {mains.map((m) => {
                 const subs = subcategoriesOf(m.id, w.categories);
                 const isOpen = open === m.id;

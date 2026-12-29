@@ -11,6 +11,7 @@ import { amountInput, parseAmount } from '../../money';
 import { href } from '../../router';
 import { useWallet } from '../../wallet';
 import { t } from '../../i18n';
+import { rows } from '../../motion';
 
 export function Budgets({
   budgets,
@@ -57,7 +58,7 @@ export function Budgets({
         )}
       </div>
       {budgets.length > 0 && (
-        <ul className="list card flush" aria-label={t('Budgets')}>
+        <ul ref={rows} className="list card flush" aria-label={t('Budgets')}>
           {budgets.map((b) => {
             const c = w.category(b.category_id);
             const spent = spentOn(b);

@@ -200,8 +200,8 @@ private fun LazyListScope.review(
         // A card's entries come oldest first; the newest shows first, as on the card page. A statement stays in its order.
         val all = if (p.source == ImportSource.IcCard) p.rows.asReversed() else p.rows
         for ((status, rows) in rowGroups(all)) {
-            item(key = "group-${status.name}") { GroupHeader(status, rows.size, status in open) { toggle(status) } }
-            if (status in open) items(rows.size, key = { "row-${status.name}-$it" }) { i -> RowLine(rows[i], p, wallet, c) }
+            item(key = "group-${status.name}") { Box(Modifier.animateItem()) { GroupHeader(status, rows.size, status in open) { toggle(status) } } }
+            if (status in open) items(rows.size, key = { "row-${status.name}-$it" }) { i -> Box(Modifier.animateItem()) { RowLine(rows[i], p, wallet, c) } }
         }
     }
     p.balance?.takeIf { it.accountId != null || p.source == ImportSource.IcCard }?.let { b ->

@@ -104,7 +104,10 @@ export function Start({
   );
   const next = (label: string, onClick: () => void, disabled = false) => (
     <button type="button" className="cta" disabled={disabled} onClick={onClick}>
-      {label}
+      {/* The button stays through the steps; another thing to press fades in, an amount in it just changes. */}
+      <span key={label.replace(/\d/g, '')} className="cta-says">
+        {label}
+      </span>
     </button>
   );
 

@@ -1,5 +1,6 @@
 package com.rudnam.wallet.feature.check
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.gives
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
@@ -101,9 +104,11 @@ internal fun Guesses(item: Waiting, wallet: Wallet, more: Int, large: Boolean, o
 @Composable
 internal fun Guess(text: String, onClick: () -> Unit, height: Dp, modifier: Modifier = Modifier, spoken: String? = null, main: Boolean = false) {
     val colors = WalletTheme.colors
+    val press = remember { MutableInteractionSource() }
     Surface(
         onClick,
-        modifier.semantics { spoken?.let { contentDescription = it } },
+        interactionSource = press,
+        modifier = modifier.gives(press).semantics { spoken?.let { contentDescription = it } },
         shape = CircleShape,
         color = if (main) colors.action else colors.sunken,
         contentColor = if (main) colors.onAction else colors.text,

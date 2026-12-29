@@ -1,4 +1,4 @@
-// The app's look on Material 3: colours, type (Inter), shapes, line icons and shared components.
+// The app's look on Material 3: colours, type (Figtree), shapes, line icons and shared components.
 plugins {
     alias(libs.plugins.rudwallet.android.library.compose)
 }

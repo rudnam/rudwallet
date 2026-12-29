@@ -368,6 +368,8 @@ a.button.secondary:hover { background: var(--accent-soft); }
 }
 .toast-action:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 14%, transparent); }
 @media (min-width: 800px) { .toast { bottom: 32px; left: calc(50% + 118px); } }
+.toast.going { animation: sink 0.16s ease-in both; pointer-events: none; }
+@keyframes sink { to { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 14px); } }
 
 /* ---------- Figures ---------- */
@@ -886,11 +888,11 @@ button.record:hover:not(:disabled), a.record:hover { background: color-mix(in sr
 }
 .number-pad .key {
   height: 54px; padding: 0; border: 0; border-radius: 12px; background: var(--key); color: var(--text);
-  font-size: 1.5625rem; font-weight: 500; transition: background 0.08s;
+  font-size: 1.5625rem; font-weight: 500; transition: background 0.08s, transform 0.1s;
 }
-/* Pressed: the key darkens under the thumb, as on the phone's keyboard. */
+/* Pressed: the key darkens and gives under the thumb. */
 .number-pad .key:hover:not(:disabled) { background: var(--key); }
-.number-pad .key:active:not(:disabled) { transform: none; background: color-mix(in srgb, var(--text) 12%, var(--key)); }
+.number-pad .key:active:not(:disabled) { transform: scale(0.94); background: color-mix(in srgb, var(--text) 12%, var(--key)); }
 .number-pad .key.fn, .number-pad .key.fn:hover:not(:disabled) { background: none; }
 .number-pad .key.fn:active:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .number-pad .glyph { width: 26px; height: 26px; }
@@ -1259,6 +1261,7 @@ button.link.quiet { color: var(--muted); }
 .flow-figure { font-size: 3.25rem; font-weight: 680; letter-spacing: -0.025em; line-height: 1.12; font-variant-numeric: lining-nums proportional-nums; overflow-wrap: anywhere; }
 @media (max-width: 380px) { .flow-figure { font-size: 2.6rem; } }
 /* The one thing to press, and the way round it. */
+.cta-says { animation: appear 0.16s var(--ease); }
 button.cta { width: 100%; min-width: 0; min-height: 54px; padding: 0 22px; font-size: var(--text-md); font-weight: 640; }
 button.cta-quiet { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; background: none; color: var(--muted); font-size: 1.03125rem; font-weight: 590; }
 button.cta-quiet:hover:not(:disabled) { background: none; color: var(--text); }

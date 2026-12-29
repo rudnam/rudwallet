@@ -1,8 +1,9 @@
 // Typing an amount: the figure large in the middle, and on a phone the app's
 // own number pad under it, so the keyboard never covers what it's about.
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Settings } from '../api';
 import { t } from '../i18n';
+import { useSlide } from '../motion';
 import { amountInput, currencySymbol, grouped, parseAmount } from '../money';
 import { Dialog } from './Dialog';
 import { Icon, icons } from './Icon';
@@ -34,8 +35,10 @@ export function typedIn({ value, selectionStart }: HTMLInputElement): string {
 }
 
 export function AmountInput({ typed, onType, settings, label }: { typed: string; onType: (typed: string) => void; settings: Money; label?: string }) {
+  const figure = useRef<HTMLLabelElement>(null);
+  useSlide(figure, typed, touch);
   return (
-    <label className={typed ? 'amount-input' : 'amount-input untyped'}>
+    <label ref={figure} className={typed ? 'amount-input' : 'amount-input untyped'}>
       <span className="sr-only">{label ?? t('Amount ({currency})', { currency: settings.currency })}</span>
       <span aria-hidden="true">{currencySymbol(settings)}</span>
       <input

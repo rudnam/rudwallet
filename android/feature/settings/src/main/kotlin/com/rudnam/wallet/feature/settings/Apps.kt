@@ -45,6 +45,7 @@ import com.rudnam.wallet.core.data.notify.amountIn
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -80,12 +81,12 @@ internal fun Apps(
             AppRow(app, icon, on, onSwitch, Modifier.toggleable(on, role = Role.Switch) { onSwitch(app, it) }, ownSwitch = false)
             RowDivider()
         }
-        for (app in picked) {
+        Rows(picked, { it.packageName }) { app ->
             val on = app.packageName !in off
             val learning = on && app.packageName !in learned
             AppRow(app, icon, on, onSwitch, Modifier.clickable { onOpen(app) }, ownSwitch = true, status = if (learning) stringResource(R.string.feature_settings_app_learning) else null)
-            RowDivider()
         }
+        if (picked.isNotEmpty()) RowDivider()
         WalletListItem(
             modifier = Modifier.clickable(onClick = onAdd),
             headline = { Text(stringResource(CoreUiR.string.core_ui_app_add)) },

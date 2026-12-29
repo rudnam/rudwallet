@@ -7,6 +7,7 @@ import { AddFund, EditFund } from '../../components/Funds';
 import { t } from '../../i18n';
 import { locale } from '../../language';
 import { parseDay } from '../../money';
+import { rows } from '../../motion';
 import { useWallet } from '../../wallet';
 
 /** What the account is worth; it loads again whenever its balance changes. */
@@ -94,7 +95,7 @@ export function InvestmentDetails({
         />
       )}
       {data && (
-        <ul className="list card flush fund-list" aria-label={t('Funds')}>
+        <ul ref={rows} className="list card flush fund-list" aria-label={t('Funds')}>
           {data.funds.map((f) => (
             <li key={f.id}>
               <button type="button" className="record" onClick={() => setEditing(f)}>

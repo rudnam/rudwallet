@@ -21,8 +21,13 @@ export function Figure(props: Props) {
 
 /** The same, for where there's no wallet yet. */
 export function Rolling({ amount, signed, id, settings }: Props & { settings: Pick<Settings, 'currency' | 'currency_exponent'> }) {
+  return <Turning value={amount} id={id} partsOf={(n) => moneyParts(n, settings, signed)} />;
+}
+
+/** Any number that rolls, given how it's written. */
+export function Turning({ value: amount, id, partsOf }: { value: number; id?: string; partsOf: (n: number) => Intl.NumberFormatPart[] }) {
   const { at, moving } = useMoving(id, amount, amount);
-  const parts = moneyParts(amount, settings, signed);
+  const parts = partsOf(amount);
   if (!moving) {
     return (
       <span className="figure">
@@ -32,7 +37,7 @@ export function Rolling({ amount, signed, id, settings }: Props & { settings: Pi
   }
   // Digits are matched from the right, the ones place with the ones place.
   const digits = (n: number) =>
-    moneyParts(n, settings, signed)
+    partsOf(n)
       .filter((p) => p.type === 'integer' || p.type === 'fraction')
       .map((p) => p.value)
       .join('');

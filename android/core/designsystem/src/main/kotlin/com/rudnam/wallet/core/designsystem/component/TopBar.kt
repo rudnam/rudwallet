@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -87,11 +89,13 @@ fun TopBarIconButton(
     val colors = WalletTheme.colors
     val containerColor by animateColorAsState(if (active) colors.action else colors.surface, label = "topbar-bg")
     val contentColor by animateColorAsState(if (active) colors.onAction else colors.text, label = "topbar-fg")
+    val press = remember { MutableInteractionSource() }
     Box(modifier) {
         Surface(
             onClick = onClick,
+            interactionSource = press,
             // Its touch area is 48 whatever it's drawn at.
-            modifier = Modifier.size(40.dp).alpha(if (enabled) 1f else 0.4f),
+            modifier = Modifier.gives(press, Give.Small).size(40.dp).alpha(if (enabled) 1f else 0.4f),
             enabled = enabled,
             shape = CircleShape,
             color = containerColor,

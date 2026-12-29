@@ -1,5 +1,6 @@
 package com.rudnam.wallet.core.designsystem.component
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,6 +24,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -48,11 +50,14 @@ fun Button(
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     shape: Shape = CircleShape,
     content: @Composable RowScope.() -> Unit,
-) = MaterialButton(
-    onClick, modifier, enabled, shape = shape,
+) {
+    val press = remember { MutableInteractionSource() }
+    MaterialButton(
+    onClick, modifier.gives(press), enabled, shape = shape,
     colors = ButtonDefaults.buttonColors(containerColor = WalletTheme.colors.action, contentColor = WalletTheme.colors.onAction),
-    contentPadding = contentPadding, content = content,
-)
+    contentPadding = contentPadding, interactionSource = press, content = content,
+    )
+}
 
 /** Any other action: white on the ground, a soft tint on a white group or sheet. */
 @Composable
@@ -62,11 +67,14 @@ fun QuietButton(
     enabled: Boolean = true,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
-) = MaterialButton(
-    onClick, modifier, enabled, shape = CircleShape,
+) {
+    val press = remember { MutableInteractionSource() }
+    MaterialButton(
+    onClick, modifier.gives(press), enabled, shape = CircleShape,
     colors = quiet(if (LocalOnGroup.current) WalletTheme.colors.sunken else WalletTheme.colors.surface),
-    contentPadding = contentPadding, content = content,
-)
+    contentPadding = contentPadding, interactionSource = press, content = content,
+    )
+}
 
 @Composable
 private fun quiet(color: Color) =

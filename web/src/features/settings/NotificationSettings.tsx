@@ -7,6 +7,7 @@ import { api, errorMessage, type PaymentNotification } from '../../api';
 import { formatDay, formatTime } from '../../money';
 import { useWallet } from '../../wallet';
 import { serverText, t, tx, type Key } from '../../i18n';
+import { rows } from '../../motion';
 
 const statusText: Record<PaymentNotification['status'], Key> = {
   payment: 'Recorded',
@@ -75,7 +76,7 @@ export function NotificationSettings() {
       {recent && recent.length > 0 && (
         <div className="stack tight">
           <h3>{t('Recent notifications')}</h3>
-          <ul className="list rows" aria-label={t('Recent notifications')}>
+          <ul ref={rows} className="list rows" aria-label={t('Recent notifications')}>
             {recent.slice(0, 10).map((n) => (
               <li key={n.id} className="row">
                 <span className="grow">

@@ -87,6 +87,22 @@ class CheckScreenshotTest {
         shot("stack-ja")
     }
 
+    // For the store's listing (android/store).
+    @Test
+    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
+    fun store() {
+        val pay = "Google Wallet"
+        show(ready(amazon.copy(sourceLabel = pay), lawson.copy(payee = "Blue Bottle", sourceLabel = pay), base.copy(sourceLabel = pay), wallet = SampleWallet.World.wallet))
+        shot("store")
+    }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
+    fun storeJapanese() {
+        show(ready(amazon, lawson, base, wallet = SampleWallet.InJapanese.wallet))
+        shot("store-ja")
+    }
+
     @Test
     fun duplicate() {
         show(ready(twin))

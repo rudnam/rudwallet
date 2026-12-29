@@ -1,7 +1,6 @@
 package com.rudnam.wallet.feature.insights
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -49,7 +48,7 @@ import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.component.IconRowInset
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.QuietButton
-import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletSheet
@@ -87,7 +86,7 @@ internal fun BudgetsSection(
 ) {
     val colors = WalletTheme.colors
     val edit = changing && budgets.isNotEmpty()
-    Column(modifier.fillMaxWidth().animateContentSize(WalletMotion.pageSpring())) {
+    Column(modifier.fillMaxWidth()) {
         SectionHeader(stringResource(R.string.feature_insights_budgets)) {
             when {
                 budgets.isEmpty() -> HeaderLink(stringResource(R.string.feature_insights_set_budget), onClick = actions::create)
@@ -97,8 +96,7 @@ internal fun BudgetsSection(
         }
         if (budgets.isEmpty()) return@Column
         WalletPanel {
-            budgets.forEachIndexed { i, pace ->
-                if (i > 0) RowDivider(start = IconRowInset)
+            Rows(budgets, { it.budget.id }, IconRowInset) { pace ->
                 BudgetRow(pace, state, edit, format, onClick = {
                     if (edit) actions.edit(pace.budget) else navigation.openRecords(YearMonth.from(state.period.from), pace.budget.categoryId, null)
                 })

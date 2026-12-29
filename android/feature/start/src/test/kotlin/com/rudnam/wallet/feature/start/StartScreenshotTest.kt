@@ -89,6 +89,17 @@ class StartScreenshotTest {
     @Test
     fun planThere() = shot("plan-there") { Step(StartStep.Plan, state.copy(saved = 1_200_000)) }
 
+    // For the store's listing (android/store).
+    @Test
+    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
+    fun store() = shot("store") {
+        Step(StartStep.Plan, StartUiState(currency = "USD", kind = GoalKind.Car, typed = "12,000", saved = 180_000, has = mapOf(Place.Bank to 1_001_780)))
+    }
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
+    fun storeJapanese() = shot("store-ja") { Step(StartStep.Plan) }
+
     private val apps = PayAppsUiState(
         listOf(
             PhoneApp("jp.ne.paypay.android.app", "PayPay") to true,

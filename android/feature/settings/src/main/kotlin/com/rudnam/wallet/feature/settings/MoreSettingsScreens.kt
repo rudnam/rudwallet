@@ -69,6 +69,7 @@ import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.SelectField
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
@@ -162,7 +163,7 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
                 if (ready.payees.isEmpty()) {
                     Muted(stringResource(R.string.feature_settings_no_shops), Modifier.padding(12.dp))
                 }
-                ready.payees.forEachIndexed { i, rule ->
+                Rows(ready.payees, { it.key }) { rule ->
                     RuleRow(
                         title = rule.payee,
                         records = rule.records,
@@ -172,7 +173,6 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
                             actions.setShop(rule.key, rule.payee, it)
                         }
                     }
-                    if (i < ready.payees.lastIndex) RowDivider()
                 }
             }
         }
@@ -183,11 +183,10 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
                 if (ready.cards.isEmpty()) {
                     Muted(stringResource(R.string.feature_settings_no_cards), Modifier.padding(12.dp))
                 }
-                ready.cards.forEachIndexed { i, rule ->
+                Rows(ready.cards, { it.source }) { rule ->
                     RuleRow(title = rule.source, records = rule.records, onForget = { actions.forgetCard(rule.source) }) {
                         AccountChoice(wallet, rule.accountId, stringResource(R.string.feature_settings_account_for, rule.source)) { actions.setCard(rule.source, it) }
                     }
-                    if (i < ready.cards.lastIndex) RowDivider()
                 }
             }
         }
@@ -465,9 +464,8 @@ internal fun NotificationsScreen(
                 SectionHeader(stringResource(R.string.feature_settings_recent_notifications), Modifier.padding(top = 16.dp))
                 WalletPanel(Modifier.fillMaxWidth()) {
                     val shown = list.take(10)
-                    shown.forEachIndexed { i, n ->
+                    Rows(shown, { it.id }) { n ->
                         NotificationRow(n, onTeach = { actions.startTeaching(n) }.takeIf { n.teachable }, offerTeach = n.teachable && !n.learned)
-                        if (i < shown.lastIndex) RowDivider()
                     }
                 }
             }
@@ -653,10 +651,7 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
             item {
                 SectionHeader(stringResource(R.string.feature_settings_connections), Modifier.padding(top = 16.dp))
                 WalletPanel(Modifier.fillMaxWidth()) {
-                    tokens.forEachIndexed { i, t ->
-                        TokenRow(t, onDisconnect = { actions.askDisconnect(t) })
-                        if (i < tokens.lastIndex) RowDivider()
-                    }
+                    Rows(tokens, { it.id }) { t -> TokenRow(t, onDisconnect = { actions.askDisconnect(t) }) }
                 }
             }
         } else if (tokens == null) {

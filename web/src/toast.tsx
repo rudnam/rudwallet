@@ -3,6 +3,7 @@
 // or useToast()("Saved", { label: 'Undo', run }) to offer a way back.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { still } from './motion';
 
 export interface ToastAction {
   label: string;
@@ -16,6 +17,7 @@ const Ctx = createContext<Show>(() => {});
 // A toast with an action stays longer, so there's time to reach it.
 const SHORT = 2400; // ms
 const LONG = 6000; // ms
+const GOING = 160; // ms, as .toast.going takes
 
 // A flow (components/Flow.tsx) covers the page and everything on it, so what's
 // said while one is open is said inside it.
@@ -39,28 +41,33 @@ const watch = (f: () => void) => {
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ message: string; action?: ToastAction; n: number }>({ message: '', n: 0 });
+  const [toast, setToast] = useState<{ message: string; action?: ToastAction; n: number; going?: boolean }>({ message: '', n: 0 });
   const timer = useRef<number>(undefined);
+  // Back down, then gone.
+  const hide = useCallback(() => {
+    window.clearTimeout(timer.current);
+    setToast((t) => ({ ...t, going: true }));
+    timer.current = window.setTimeout(() => setToast((t) => ({ message: '', n: t.n })), still() ? 0 : GOING);
+  }, []);
   const show = useCallback<Show>((message, action) => {
     window.clearTimeout(timer.current);
     setToast((t) => ({ message, action, n: t.n + 1 }));
-    timer.current = window.setTimeout(() => setToast((t) => ({ message: '', n: t.n })), action ? LONG : SHORT);
-  }, []);
-  const { message, action, n } = toast;
+    timer.current = window.setTimeout(hide, action ? LONG : SHORT);
+  }, [hide]);
+  const { message, action, n, going } = toast;
   const host = useSyncExternalStore(watch, () => hosts[hosts.length - 1]);
   return (
     <Ctx.Provider value={show}>
       {children}
       {within(
-        <div className="toast" aria-live="polite" key={n}>
+        <div className={going ? 'toast going' : 'toast'} aria-live="polite" key={n}>
           {message}
           {message && action && (
             <button
               type="button"
               className="toast-action"
               onClick={() => {
-                window.clearTimeout(timer.current);
-                setToast((t) => ({ message: '', n: t.n }));
+                hide();
                 action.run();
               }}
             >

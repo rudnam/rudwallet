@@ -11,6 +11,7 @@ import { TransactionRows } from '../../components/TransactionList';
 import { t, type Key } from '../../i18n';
 import { locale } from '../../language';
 import { addMonths, dayKey, formatMonthShort, monthStart, parseDay } from '../../money';
+import { rows } from '../../motion';
 import { href } from '../../router';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
@@ -175,7 +176,7 @@ function NetWorth({ total, worth }: { total: number; worth: Worth | null }) {
       ) : (
         points.length > 1 && (
           <>
-            <LineChart key={range} values={points.map((p) => p.value)} ticks={ticksFor(points, range)} onPoint={setAt} label={t('Net worth over time')} />
+            <LineChart values={points.map((p) => p.value)} ticks={ticksFor(points, range)} onPoint={setAt} label={t('Net worth over time')} />
             <Periods options={ranges.map((r) => ({ value: r.value, label: t(r.label) }))} value={range} onChange={setRange} label={t('Period')} />
           </>
         )
@@ -315,7 +316,7 @@ function ComingUp({ upcoming }: { upcoming: Upcoming }) {
           {t('All')}
         </a>
       </div>
-      <ul className="list card flush">
+      <ul ref={rows} className="list card flush">
         {short && (
           <li>
             <a className="record short" href={href('upcoming')}>
