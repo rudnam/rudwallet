@@ -1,4 +1,4 @@
-const { test, expect, signUp } = require('./fixtures');
+const { test, expect, signUp, addRecord, openForm } = require('./fixtures');
 
 // A new wallet's categories come as main ones with subcategories, and more
 // can be made: the add form offers them once their main category is picked,
@@ -46,12 +46,15 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   expect(cafes.parent_id).toBe(foodId);
   expect((await page.request.post('/api/budgets', { data: { name: 'Eating out', category_id: foodId, amount: 1000 } })).status()).toBe(201);
 
-  // The Category row opens the picker directly: main categories, each naming its subcategories small.
+  // All opens the picker: main categories, each naming its subcategories small.
   await page.goto('/app/#/');
   await page.getByRole('button', { name: 'Add record' }).click();
   const rec = page.getByRole('dialog', { name: 'New record' });
   await rec.getByLabel('Amount (JPY)').fill('600');
-  await rec.getByRole('group', { name: 'Category' }).getByRole('button').click();
+  await rec.getByRole('button', { name: 'Shop, note and tags' }).click();
+  await page.getByRole('dialog', { name: 'Shop' }).getByRole('combobox', { name: 'Payee' }).fill('Doutor');
+  await page.getByRole('dialog', { name: 'Shop' }).getByRole('button', { name: 'Done' }).click();
+  await rec.getByRole('button', { name: 'All', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Choose a category' });
   const foodRow = picker.getByRole('button', { name: /^Food & Drinks/ });
   await expect(foodRow).toContainText('Groceries, Eating out, Convenience stores, Delivery, Bakeries');
@@ -71,11 +74,8 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   await picker.getByRole('searchbox', { name: 'Find a category' }).fill('bake');
   await expect(picker.getByRole('listitem')).toHaveCount(1);
   await picker.getByRole('button', { name: /Bakeries/ }).click();
-  await expect(picker).toBeHidden();
-  // It's chosen, and shown in the Category row.
-  await expect(rec.getByRole('group', { name: 'Category' }).getByRole('button')).toContainText('Food & Drinks › Bakeries');
-  await rec.getByLabel('Payee').fill('Doutor');
-  await rec.getByRole('button', { name: 'Save' }).click();
+  // Picking it saves the record.
+  await expect(page.getByText('¥600 under Bakeries')).toBeVisible();
   await expect(rec).toBeHidden();
   const list = await (await page.request.get('/api/transactions')).json();
   expect(list.find((t) => t.payee === 'Doutor').category_id).toBe(cafes.id);
@@ -146,29 +146,17 @@ test('an old wallet groups its categories like a new one', async ({ page }) => {
 
 // No category tiles: the Category row opens the picker directly, can clear back to None,
 // and the form details appear in priority order: Category, Account, Date, Note, Payee, Tags.
-test('the add form opens the category picker directly and orders fields by priority', async ({ page }) => {
+test('a record’s form names its category, and can take it off', async ({ page }) => {
   await signUp(page);
-  await page.goto('/app/#/');
-  await page.getByRole('button', { name: 'Add record' }).click();
-  const rec = page.getByRole('dialog', { name: 'New record' });
-  await expect(rec.locator('.category-pick')).toHaveCount(0);
-
-  const labels = await rec.locator('.details > .detail > :first-child').allInnerTexts();
+  await addRecord(page, { amount: 900, payee: 'Loft', category: 'Shopping' });
+  const form = await openForm(page, /Loft/);
+  const labels = await form.locator('.details > .detail > :first-child').allInnerTexts();
   expect(labels).toEqual(['Category', 'Account', 'Date', 'Note', 'Payee', 'Tags']);
-
-  const categoryBtn = rec.getByRole('group', { name: 'Category' }).getByRole('button');
-  await expect(categoryBtn).toHaveText('Choose a category');
-  await categoryBtn.click();
-  const picker = page.getByRole('dialog', { name: 'Choose a category' });
-  await picker.getByRole('button', { name: /^Shopping/ }).click();
-  await picker.getByRole('button', { name: 'Shopping (general)' }).click();
-  await expect(picker).toBeHidden();
-  await expect(categoryBtn).toContainText('Shopping');
-
-  await categoryBtn.click();
-  await picker.getByRole('button', { name: 'None', exact: true }).click();
-  await expect(picker).toBeHidden();
-  await expect(categoryBtn).toHaveText('Choose a category');
+  const category = form.getByRole('group', { name: 'Category' }).getByRole('button');
+  await expect(category).toHaveText('Shopping');
+  await category.click();
+  await page.getByRole('dialog', { name: 'Choose a category' }).getByRole('button', { name: 'None', exact: true }).click();
+  await expect(category).toHaveText('Choose a category');
 });
 
 // The same CategoryPicker is used across Records filter, Recurring payments, and Settings › Shops and cards.

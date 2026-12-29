@@ -48,6 +48,10 @@ func (s *Service) postStart(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Errorf(http.StatusBadRequest, "that's too many accounts")
 	}
 	ctx, uid := r.Context(), userID(r)
+	// Its first request may be this one: the categories come in their language.
+	if err := s.wallet.SetUp(ctx, uid, httpx.Language(r), in.Currency); err != nil {
+		return err
+	}
 	used, err := s.wallet.InUse(ctx, uid)
 	if err != nil {
 		return err

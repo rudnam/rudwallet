@@ -4,14 +4,15 @@ import { categoryPath } from '../categories';
 import { api, errorMessage, type Fund, type Transaction, type TransactionInput, type TransactionKind } from '../api';
 import { useHabits } from '../habits';
 import { t, type Key } from '../i18n';
-import { amountInput, currencySymbol, formatDay, formatTime, parseAmount, toLocalInput } from '../money';
+import { amountInput, currencySymbol, formatDay, formatTime, grouped, parseAmount, toLocalInput } from '../money';
 import { useToast } from '../toast';
 import { useWallet } from '../wallet';
+import { AccountSheet, FundSheet } from './AccountSheet';
 import { CategoryPicker } from './CategoryPicker';
 import { Dialog } from './Dialog';
 import { kindNames } from './AddRecord';
-import { touch } from './Amount';
-import { AddFund, parseUnits, unitsInput } from './Funds';
+import { touch, typedIn } from './Amount';
+import { parseUnits, unitsInput } from './Funds';
 import { addTag, TagField } from './TagField';
 import { CategoryIcon, Icon, icons } from './Icon';
 
@@ -33,7 +34,7 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
   const accounts = w.accounts.filter((a) => !a.archived || a.id === record.account_id || a.id === record.to_account_id);
 
   const [kind, setKind] = useState<TransactionKind>(record.kind);
-  const [amount, setAmount] = useState(record.amount > 0 ? amountInput(record.amount, exp) : '');
+  const [amount, setAmount] = useState(record.amount > 0 ? grouped(amountInput(record.amount, exp)) : '');
   const [accountId, setAccountId] = useState(record.account_id);
   const [toAccountId, setToAccountId] = useState(
     record.to_account_id ?? accounts.find((a) => a.id !== accountId)?.id ?? 0,
@@ -47,16 +48,16 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
   const [knownTags, setKnownTags] = useState<string[]>(() => api.seen.tags()?.map((x) => x.name) ?? []);
   const habits = useHabits();
   const [picking, setPicking] = useState(false);
+  const [sheet, setSheet] = useState<'from' | 'to' | 'fund' | null>(null);
   // What a transfer buys or sells.
   const [fundId, setFundId] = useState<number | null>(record.fund_id ?? null);
   const [units, setUnits] = useState(record.units ? unitsInput(record.units) : '');
-  const [addingFund, setAddingFund] = useState(false);
   const [newFunds, setNewFunds] = useState<Fund[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // An edit waiting for the user to check what it changes.
   const [pending, setPending] = useState<{ input: TransactionInput; changes: Change[] } | null>(null);
-  // The date shows as a chip until the user asks to change it.
+  // The date is a row like the others until the user asks to change it.
   const [editingWhen, setEditingWhen] = useState(false);
 
   useEffect(() => {
@@ -226,30 +227,19 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
     }
   }
 
-  // Accounts as a row of chips in their colours: for an expense or income, the
-  // account; for a transfer, where from and where to.
-  const accountPick = (label: string, name: string, value: number, set: (id: number) => void) => (
+  // A row that opens what it can be, as when adding.
+  const choice = (label: string, value: string | undefined, onOpen: () => void, color?: string) => (
     <div className="detail">
-      <span id={`record-${name}`}>{label}</span>
-      <div className="account-pick" role="radiogroup" aria-labelledby={`record-${name}`}>
-        {accounts.map((a) => (
-          <label key={a.id} className={value === a.id ? 'on' : ''}>
-            <input
-              type="radio"
-              name={name}
-              checked={value === a.id}
-              onChange={() => {
-                set(a.id);
-              }}
-            />
-            <span className="swatch" style={{ background: a.color }} aria-hidden="true" />
-            {a.name}
-          </label>
-        ))}
-      </div>
+      <span aria-hidden="true">{label}</span>
+      <button type="button" className="category-field" aria-label={`${label}: ${value ?? ''}`} onClick={onOpen}>
+        {color && <span className="swatch" style={{ background: color }} aria-hidden="true" />}
+        <span className="category-field-name">{value}</span>
+        <Icon d={icons.chevron} className="picker-caret" />
+      </button>
     </div>
   );
-  const accountChips = accountPick(t('Account'), 'account', accountId, setAccountId);
+  const from = w.account(accountId);
+  const to = w.account(toAccountId);
 
   const title = reviewing ? t('Review payment') : t('Edit record');
   if (pending) {
@@ -322,34 +312,15 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
             size={Math.max(amount.length, 1)}
             required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(typedIn(e.target))}
           />
         </label>
         <div className="details">
           {kind === 'transfer' ? (
             <>
-              {accountPick(t('From'), 'from', accountId, setAccountId)}
-              {accountPick(t('To'), 'to', toAccountId, setToAccountId)}
-              {invested && (
-                <div className="detail">
-                  <span id="record-fund">{t('Fund')}</span>
-                  <div className="account-pick" role="radiogroup" aria-labelledby="record-fund">
-                    {funds.map((f) => (
-                      <label key={f.id} className={fund?.id === f.id ? 'on' : ''}>
-                        <input type="radio" name="fund" checked={fund?.id === f.id} onChange={() => setFundId(f.id)} />
-                        {f.name}
-                      </label>
-                    ))}
-                    <label className={fund ? '' : 'on'}>
-                      <input type="radio" name="fund" checked={!fund} onChange={() => setFundId(null)} />
-                      {t('No fund')}
-                    </label>
-                    <button type="button" onClick={() => setAddingFund(true)}>
-                      {t('Add fund')}
-                    </button>
-                  </div>
-                </div>
-              )}
+              {choice(t('From'), from?.name, () => setSheet('from'), from?.color)}
+              {choice(t('To'), to?.name, () => setSheet('to'), to?.color)}
+              {invested && choice(t('Fund'), fund?.name ?? t('No fund'), () => setSheet('fund'))}
               {fund?.code && (
                 <label className="detail">
                   <span>{t('Units')}</span>
@@ -371,7 +342,7 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
                   <Icon d={icons.chevron} className="picker-caret" />
                 </button>
               </div>
-              {accountChips}
+              {choice(t('Account'), from?.name, () => setSheet('from'), from?.color)}
             </>
           )}
           {editingWhen ? (
@@ -396,12 +367,7 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
               />
             </label>
           ) : (
-            <div className="detail" role="group" aria-labelledby="record-date">
-              <span id="record-date">{t('Date')}</span>
-              <button type="button" className="chip when" onClick={() => setEditingWhen(true)}>
-                {when ? `${formatDay(new Date(when))}, ${formatTime(new Date(when))}` : t('Date')}
-              </button>
-            </div>
+            choice(t('Date'), when ? `${formatDay(new Date(when))}, ${formatTime(new Date(when))}` : '', () => setEditingWhen(true))
           )}
           <label className="detail">
             <span>{t('Note')}</span>
@@ -448,14 +414,23 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
         </div>
       </form>
     </Dialog>
-    {addingFund && invested && (
-      <AddFund
+    {(sheet === 'from' || sheet === 'to') && (
+      <AccountSheet
+        title={sheet === 'to' ? t('To') : kind === 'transfer' ? t('From') : t('Account')}
+        accounts={accounts}
+        chosen={sheet === 'to' ? toAccountId : accountId}
+        onPick={sheet === 'to' ? setToAccountId : setAccountId}
+        onClose={() => setSheet(null)}
+      />
+    )}
+    {sheet === 'fund' && invested && (
+      <FundSheet
         accountId={invested.id}
-        onClose={() => setAddingFund(false)}
-        onAdded={(f) => {
-          setNewFunds((list) => [...list, f]);
-          setFundId(f.id);
-        }}
+        funds={funds}
+        chosen={fund?.id ?? null}
+        onPick={setFundId}
+        onAdded={(f) => setNewFunds((list) => [...list, f])}
+        onClose={() => setSheet(null)}
       />
     )}
     {picking && (

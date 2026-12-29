@@ -1,7 +1,7 @@
 // Screenshots of the main screens at phone and desktop width. They land in
 // e2e/test-results/ (and in CI's artifacts), so you can look at a change
 // without running anything. Add your own screens here.
-const { test, expect, signUp, chooseCurrency, payPayCard, sendNotifications } = require('./fixtures');
+const { test, expect, signUp, pickCategory, payPayCard, sendNotifications } = require('./fixtures');
 
 /** Fills a fresh account with a believable month, through the API. */
 async function seed(page) {
@@ -110,25 +110,44 @@ for (const [name, viewport] of [
     await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
     await shot('1-sign-in');
 
-    // A new wallet's first question, on the guess from the browser (en-US).
-    await signUp(page, { currency: null });
-    const welcome = page.getByRole('dialog', { name: 'Welcome to Save' });
-    await expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText('US Dollar');
-    await shot('2-currency');
-    await welcome.getByRole('button', { name: 'Change' }).click();
-    await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill('peso');
-    await expect(welcome.getByRole('radio', { name: /PHP/ })).toBeVisible();
-    await shot('2-currency-search');
-    await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill('USD');
-    await welcome.getByRole('radio', { name: /USD/ }).click(); // choosing closes the list
-    await chooseCurrency(page, 'JPY');
-    await expect(page.getByLabel('Get set up')).toBeVisible();
-    await shot('2-welcome');
-    await page.getByLabel('Get set up').getByRole('button', { name: 'Add account' }).click();
+    // The first screens, before there's an account.
+    await page.goto('/app/#/start');
+    await expect(page.getByRole('heading', { name: 'What are you saving for?' })).toBeVisible();
+    await shot('2-start-1-what');
+    await page.getByRole('button', { name: 'Car' }).click();
+    await page.getByRole('button', { name: 'Currency: USD' }).click();
+    await page.getByRole('searchbox', { name: 'Find a currency' }).fill('peso');
+    await expect(page.getByRole('radio', { name: /PHP/ })).toBeVisible();
+    await shot('2-start-currency');
+    await page.getByRole('searchbox', { name: 'Find a currency' }).fill('yen');
+    await page.getByRole('radio', { name: /JPY/ }).click();
+    await page.getByLabel('How much is it?').fill('1200000');
+    await shot('2-start-2-amount');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: /^Bank/ }).click();
+    await page.getByRole('dialog').getByRole('textbox').fill('917170');
+    await shot('2-start-3-bank');
+    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('.big-figure')).toHaveText('¥917,170');
+    await shot('2-start-3-have');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('button', { name: 'Save this plan' })).toBeVisible();
+    await page.waitForTimeout(900); // the road draws itself
+    await shot('2-start-4-plan');
+    await page.getByRole('button', { name: 'Save this plan' }).click();
+    await expect(page.getByLabel('Email')).toBeVisible();
+    await shot('2-start-5-sign-up');
+
+    await page.evaluate(() => localStorage.clear()); // not that plan: a wallet of its own
+    await signUp(page);
+    await shot('2-home-empty');
+    await page.goto('/app/#/settings?section=accounts');
+    await page.getByRole('button', { name: 'Add account' }).click();
     await page.getByRole('dialog', { name: 'New account' }).getByRole('radio', { name: 'Credit card' }).check();
     await page.getByRole('dialog', { name: 'New account' }).getByRole('button', { name: 'PayPay Card' }).click();
     await shot('2-new-account');
     await page.keyboard.press('Escape');
+    await page.goto('/app/#/home');
 
     await seed(page);
     await page.reload();
@@ -151,15 +170,19 @@ for (const [name, viewport] of [
     await shot('2-stats-year');
 
     await page.goto('/app/#/review');
-    await expect(page.getByRole('button', { name: 'Confirm all 2' })).toBeVisible();
-    // A category other than the shop's rule asks whether to keep it. (The
-    // notification's full-width dash is read as a plain one.)
-    await page.getByLabel('Category for セブン-イレブン').click();
-    const reviewPicker = page.getByRole('dialog', { name: 'Category for セブン-イレブン' });
-    await reviewPicker.getByRole('button', { name: /^Food & Drinks/ }).click();
-    await reviewPicker.getByRole('button', { name: 'Groceries' }).click();
-    await expect(page.getByLabel(/Use Groceries for セブン-イレブン from now on/)).toBeVisible();
-    await shot('3-review');
+    const check = page.getByRole('dialog', { name: 'Payments to check' });
+    await expect(check).toContainText('2 left');
+    await expect(check.getByRole('button', { name: 'Confirm all 2' })).toBeVisible();
+    await shot('3-check');
+    // A category other than the shop's own asks whether to keep it.
+    await check.getByRole('button', { name: /^Category for / }).click();
+    await pickCategory(page, 'Entertainment');
+    await expect(page.getByRole('dialog', { name: 'Entertainment from now on?' })).toBeVisible();
+    await shot('3-check-from-now-on');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Entertainment from now on?' })).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(check).toBeHidden();
 
     await page.goto('/app/#/duplicates');
     await expect(page.getByRole('listitem', { name: 'IKEAオンライン' }).getByRole('button', { name: 'Not a duplicate' })).toBeVisible();
@@ -180,7 +203,19 @@ for (const [name, viewport] of [
     await shot('4-records-select');
     await page.getByRole('button', { name: 'Done' }).click();
     // Editing a record shows what changes before saving, then offers an undo.
+    await page.getByRole('button', { name: /^Chubu Electric/ }).click();
+    await expect(page.getByRole('region', { name: /^Here in / })).toBeVisible();
+    await page.waitForTimeout(900); // the months rise
+    await shot('4-payment');
+    await page.getByRole('button', { name: /^Category:/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Change to' })).toBeVisible();
+    await shot('4-payment-change');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Change to' })).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('button', { name: /コメダ珈琲店/ }).click();
+    await page.getByRole('button', { name: 'Edit record' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit record' });
     await edit.getByLabel('Amount (JPY)').fill('1680');
     await edit.getByLabel('Note').fill('With Aya');
@@ -202,24 +237,26 @@ for (const [name, viewport] of [
     const add = page.getByRole('dialog', { name: 'New record' });
     await expect(add).toBeVisible();
     await shot('5-new-record');
-    // Category: the picker with every category, main ones and their subcategories.
-    await add.getByRole('group', { name: 'Category' }).getByRole('button').click();
+    await add.getByLabel('Amount (JPY)').fill('850');
+    await shot('5-new-record-typed');
+    await add.getByRole('button', { name: 'Shop, note and tags' }).click();
+    const more = page.getByRole('dialog', { name: 'Shop' });
+    await more.getByRole('combobox', { name: 'Tags' }).fill('Date night,');
+    await more.getByRole('combobox', { name: 'Tags' }).fill('Birthday');
+    await more.getByRole('combobox', { name: 'Tags' }).press('Enter');
+    await shot('5-new-record-more');
+    await more.getByRole('button', { name: 'Done' }).click();
+    // All: every category, main ones and their subcategories. Travel opens its own page.
+    await add.getByRole('button', { name: 'All', exact: true }).click();
     const picker = page.getByRole('dialog', { name: 'Choose a category' });
-    // Main categories, each naming its subcategories; Travel opens its own page.
     await picker.getByRole('button', { name: /^Travel/ }).click();
-    const travel = picker.getByRole('list', { name: 'Travel' });
-    await expect(travel.getByRole('button', { name: 'Trip transport' })).toBeVisible();
+    await expect(picker.getByRole('list', { name: 'Travel' }).getByRole('button', { name: 'Trip transport' })).toBeVisible();
     await shot('5-new-record-all-categories');
-    await travel.getByRole('button', { name: 'Trip transport' }).click();
-    await expect(picker).toBeHidden();
-    // Picked there, it's shown in the Category row.
-    await expect(add.getByRole('group', { name: 'Category' }).getByRole('button')).toContainText('Travel › Trip transport');
-    await add.getByRole('combobox', { name: 'Tags' }).fill('Date night,');
-    await add.getByRole('combobox', { name: 'Tags' }).fill('Birthday');
-    await add.getByRole('combobox', { name: 'Tags' }).press('Enter');
-    await add.getByLabel('Note').scrollIntoViewIfNeeded();
-    await shot('5-new-record-tags');
+    await picker.getByRole('button', { name: 'Close' }).click();
+    await add.getByText('Moved', { exact: true }).click();
+    await shot('5-new-record-moved');
     await page.keyboard.press('Escape');
+    await expect(add).toBeHidden();
 
     await page.goto('/app/#/budgets');
     await expect(page.getByRole('list', { name: 'Budgets' })).toBeVisible();
@@ -393,9 +430,10 @@ for (const [name, viewport] of [
     await page.goto('/app/#/');
     await page.getByRole('button', { name: 'Add record' }).click();
     const buying = page.getByRole('dialog', { name: 'New record' });
-    await buying.getByRole('radio', { name: 'Transfer' }).check();
-    await buying.getByRole('radiogroup', { name: 'To' }).getByRole('radio', { name: 'NISA' }).check();
-    await expect(buying.getByRole('radio', { name: 'World stocks' })).toBeChecked();
+    await buying.getByText('Moved', { exact: true }).click();
+    await buying.getByRole('button', { name: /^To / }).click();
+    await page.getByRole('dialog', { name: 'To' }).getByRole('button', { name: /NISA/ }).click();
+    await expect(buying.getByRole('button', { name: 'Fund World stocks' })).toBeVisible();
     await shot('14-investment-buy');
     await page.keyboard.press('Escape');
 

@@ -22,17 +22,17 @@ test('a fund bought with a transfer is worth what it says, and is not spending',
   await page.goto('/app/#/');
   await page.getByRole('button', { name: 'Add record' }).click();
   const form = page.getByRole('dialog', { name: 'New record' });
-  await form.getByRole('radio', { name: 'Transfer' }).check();
-  await expect(form.getByRole('radiogroup', { name: 'Fund' })).toHaveCount(1); // to NISA already, the only other account
+  await form.getByText('Moved', { exact: true }).click();
   await form.getByRole('textbox', { name: /Amount/ }).fill('10000');
-  await form.getByRole('button', { name: 'Add fund' }).click();
+  await form.getByRole('button', { name: 'Fund No fund' }).click(); // to NISA already, the only other account
+  await page.getByRole('dialog', { name: 'Fund', exact: true }).getByRole('button', { name: 'Add fund' }).click();
   const add = page.getByRole('dialog', { name: 'Add fund' });
   await add.getByRole('textbox', { name: 'Name' }).fill('World stocks');
   await add.getByRole('button', { name: 'Use “World stocks”' }).click();
   await add.getByRole('button', { name: 'Save' }).click();
   await expect(add).toBeHidden();
-  await expect(form.getByRole('radio', { name: 'World stocks' })).toBeChecked();
-  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByRole('button', { name: 'Fund World stocks' })).toBeVisible();
+  await form.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(form).toBeHidden();
 
   // In the account: what it's worth, and the buy under the fund's name.

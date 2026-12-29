@@ -1011,7 +1011,7 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); fo
 
 /* Hidden radios in picker tiles cover the whole tile, so a tap anywhere on it lands on the radio. */
 .segmented label, .chip-pick label, .kind-pick label, .icon-pick label, .swatch-pick label { position: relative; }
-.segmented input, .chip-pick input[type='radio'], .account-pick input, .kind-pick input, .icon-pick input, .swatch-pick input[type='radio'] {
+.segmented input, .chip-pick input[type='radio'], .kind-pick input, .icon-pick input, .swatch-pick input[type='radio'] {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
 .chip-pick .swatch-pick label.on { border-color: transparent; }
@@ -1435,7 +1435,7 @@ button.tile:active:not(:disabled) { transform: scale(0.985); }
 .ring-date { font-size: 2.0625rem; font-weight: 680; letter-spacing: -0.025em; line-height: 1.12; }
 
 /* ---------- The first screens (features/start) ---------- */
-.start { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 100dvh; }
+.start { overflow-x: clip; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 100dvh; }
 .flow-panel, .flow-form { display: flex; flex-direction: column; width: 100%; height: calc(100dvh - env(safe-area-inset-top)); }
 .flow-form { height: 100%; min-height: 0; }
 .flow-panel { animation: step-in 0.3s var(--ease); }

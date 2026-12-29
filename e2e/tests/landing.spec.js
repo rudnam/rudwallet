@@ -6,7 +6,9 @@ test('the introduction page leads to the app', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /You pay\.\s*It's written down\./ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Where records come from' })).toContainText('Transit IC cards');
   await page.getByRole('link', { name: 'Get started' }).first().click();
-  await expect(page).toHaveURL(/\/app\/$/);
+  await expect(page).toHaveURL(/\/app\/#\/start$/);
+  await expect(page.getByRole('heading', { name: 'What are you saving for?' })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 

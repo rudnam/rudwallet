@@ -43,7 +43,8 @@ async function signUp(page, { currency = 'JPY' } = {}) {
   await page.request.get(await confirmationLink(page.request, email));
   if (currency) {
     const { settings } = await (await page.request.get('/api/wallet')).json();
-    const set = await page.request.put('/api/settings', { data: { ...settings, currency } });
+    const { auto_confirm, default_account_id } = settings;
+    const set = await page.request.put('/api/settings', { data: { currency, auto_confirm, default_account_id } });
     base.expect(set.ok(), await set.text()).toBe(true);
   }
   await page.goto('/app/');
@@ -51,11 +52,12 @@ async function signUp(page, { currency = 'JPY' } = {}) {
   return email;
 }
 
-/** Chooses a category in the picker: "Groceries", or "Food & Drinks" for the main one. main is what it's under. */
-async function pickCategory(page, name, main) {
-  const picker = page.locator('dialog.picker-dialog, dialog').filter({ has: page.locator('.picker-list') }).last();
-  if (main) await picker.getByRole('button', { name: new RegExp(`^${main}`) }).click();
-  await picker.getByRole('button', { name, exact: true }).click();
+/** Finds a category in the open picker and chooses it. */
+async function pickCategory(page, name) {
+  const picker = page.getByRole('dialog', { name: /^(Choose a category|Category)/ });
+  if (name === 'No category') return picker.getByRole('button', { name, exact: true }).click();
+  await picker.getByRole('searchbox', { name: 'Find a category' }).fill(name);
+  await picker.getByRole('button', { name: new RegExp(`^${name}`) }).click();
 }
 
 /**
@@ -89,6 +91,13 @@ async function addRecord(page, { kind = 'Spent', amount, account, payee, note, t
     await pickCategory(page, category);
   }
   await base.expect(add).toBeHidden();
+}
+
+/** Opens the record called name (as its row is labelled) and its form. */
+async function openForm(page, name) {
+  await page.getByRole('button', { name }).click();
+  await page.getByRole('button', { name: 'Edit record' }).click();
+  return page.getByRole('dialog', { name: 'Edit record' });
 }
 
 const MAIL_API = process.env.MAIL_API || 'http://mail:8025'; // the mail catcher in e2e/compose.yml
@@ -139,4 +148,4 @@ async function sendNotifications(request, ...notifications) {
   return (await res.json()).notifications;
 }
 
-module.exports = { test, expect: base.expect, signUp, addRecord, pickCategory, uniqueEmail, PASSWORD, confirmationLink, resetLink, PAYPAY, payPayCard, sendNotifications };
+module.exports = { test, expect: base.expect, signUp, addRecord, pickCategory, openForm, uniqueEmail, PASSWORD, confirmationLink, resetLink, PAYPAY, payPayCard, sendNotifications };

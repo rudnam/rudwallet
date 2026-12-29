@@ -51,12 +51,20 @@ export function Flow({ label, onClose, children }: { label: string; onClose: () 
   const ref = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
   useToastHost(ref);
+  // Once it's gone, a late close (an undo's, say) must not close what's open since.
+  const here = useRef(false);
   const close = useCallback(() => {
-    if (closing) return;
+    if (closing || !here.current) return;
     if (still()) return onClose();
     setClosing(true);
     setTimeout(onClose, 180);
   }, [closing, onClose]);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) {

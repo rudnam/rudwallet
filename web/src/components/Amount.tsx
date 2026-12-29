@@ -28,6 +28,11 @@ export function press(typed: string, key: string, exp: number): string {
   return grouped(plain + key);
 }
 
+/** What a field for an amount holds after a change. Commas come in as it's typed, but not while a digit in the middle is changed: the caret would jump. */
+export function typedIn({ value, selectionStart }: HTMLInputElement): string {
+  return selectionStart === value.length && /^[\d,]+(\.\d*)?$/.test(value) ? grouped(value.replace(/,/g, '')) : value;
+}
+
 export function AmountInput({ typed, onType, settings, label }: { typed: string; onType: (typed: string) => void; settings: Money; label?: string }) {
   return (
     <label className={typed ? 'amount-input' : 'amount-input untyped'}>
@@ -41,11 +46,7 @@ export function AmountInput({ typed, onType, settings, label }: { typed: string;
         size={Math.max(typed.length, 1)}
         data-autofocus
         value={typed}
-        onChange={(e) => {
-          const { value, selectionStart } = e.target;
-          // Commas come in as it's typed, but not while a digit in the middle is changed: the caret would jump.
-          onType(selectionStart === value.length && /^[\d,]+(\.\d*)?$/.test(value) ? grouped(value.replace(/,/g, '')) : value);
-        }}
+        onChange={(e) => onType(typedIn(e.target))}
         onBlur={() => onType(/^[\d,]+(\.\d*)?$/.test(typed) ? grouped(typed.replace(/,/g, '')) : typed)}
       />
     </label>

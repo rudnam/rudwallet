@@ -12,6 +12,9 @@ test.describe('on a phone set to Japanese', () => {
     await expect(page.getByRole('heading', { name: 'ログイン' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
     await page.getByRole('button', { name: 'はじめての方はこちら: アカウントを作成' }).click();
+    await expect(page.getByRole('heading', { name: '何のために貯めますか？' })).toBeVisible();
+    await page.getByRole('button', { name: '支出の記録だけする' }).click();
+    await page.getByRole('button', { name: '次へ' }).click();
     await page.getByLabel('メールアドレス').fill(uniqueEmail());
     await page.getByLabel('パスワード').fill(PASSWORD);
     await page.getByRole('button', { name: 'アカウントを作成', exact: true }).click();
@@ -27,13 +30,11 @@ test.describe('on a phone set to Japanese', () => {
     await page.getByRole('button', { name: '記録を追加', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '新しい記録' });
     await dialog.getByLabel('金額（JPY）').fill('１，２００');
-    await dialog.getByRole('group', { name: 'カテゴリ' }).getByRole('button').click();
-    const picker = page.getByRole('dialog', { name: 'カテゴリを選んでください' });
-    await picker.getByRole('button', { name: /^食費/ }).click();
-    await picker.getByRole('button', { name: '食費(全般)' }).click();
-    await dialog.getByLabel('支払先').fill('コメダ珈琲店');
-    await dialog.getByRole('button', { name: '保存' }).click();
-    await expect(page.getByText('¥1,200を追加しました')).toBeVisible();
+    await dialog.getByRole('button', { name: 'お店・メモ・タグ' }).click();
+    await page.getByLabel('支払先').fill('コメダ珈琲店');
+    await page.getByRole('button', { name: '完了' }).click();
+    await dialog.getByRole('group', { name: 'カテゴリ' }).getByRole('button', { name: '食費', exact: true }).click();
+    await expect(page.getByText('¥1,200を「食費」に記録しました')).toBeVisible();
     await page.goto('/app/#/records');
     await expect(page.getByRole('button', { name: /^コメダ珈琲店, −¥1,200$/ })).toBeVisible();
 
@@ -142,8 +143,9 @@ for (const [name, viewport] of [
       await shot('3-stats');
 
       await page.goto('/app/#/review');
-      await expect(page.getByRole('listitem', { name: 'IKEAオンライン' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'IKEAオンライン' })).toBeVisible();
       await shot('4-review');
+      await page.keyboard.press('Escape');
 
       await page.goto('/app/#/records');
       await expect(page.getByRole('button', { name: /家賃/ }).first()).toBeVisible();

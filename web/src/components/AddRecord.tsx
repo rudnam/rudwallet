@@ -1,18 +1,18 @@
 // Adding a record: an amount, then a category, and that tap saves it. What
 // the user keeps adding is there to add again while nothing is typed yet.
 import { useEffect, useRef, useState } from 'react';
-import { api, errorMessage, type Account, type Again, type Fund, type TransactionInput, type TransactionKind } from '../api';
+import { api, errorMessage, type Again, type Fund, type TransactionInput, type TransactionKind } from '../api';
 import { useHabits } from '../habits';
 import { t, type Key } from '../i18n';
 import { formatDay, formatTime, parseAmount, toLocalInput } from '../money';
 import { useToast } from '../toast';
 import { useWallet } from '../wallet';
-import { AccountMark } from './AccountMark';
+import { AccountSheet, FundSheet } from './AccountSheet';
 import { AmountInput, NumberPad } from './Amount';
 import { CategoryGrid } from './CategoryGrid';
 import { Dialog } from './Dialog';
 import { Flow, FlowLayout } from './Flow';
-import { AddFund, parseUnits } from './Funds';
+import { parseUnits } from './Funds';
 import { CategoryIcon, Icon, icons } from './Icon';
 import { addTag, TagField } from './TagField';
 
@@ -44,7 +44,7 @@ export function AddRecord({ onClose, onSaved }: { onClose: () => void; onSaved: 
   const [fundId, setFundId] = useState<number | null>();
   const [units, setUnits] = useState('');
   const [newFunds, setNewFunds] = useState<Fund[]>([]);
-  const [sheet, setSheet] = useState<'from' | 'to' | 'more' | 'fund' | 'new-fund' | null>(null);
+  const [sheet, setSheet] = useState<'from' | 'to' | 'more' | 'fund' | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState<Again[]>(() => api.seen.again()?.again ?? []);
@@ -261,40 +261,13 @@ export function AddRecord({ onClose, onSaved }: { onClose: () => void; onSaved: 
             />
           )}
           {sheet === 'fund' && invested && (
-            <Dialog title={t('Fund')} onClose={() => setSheet(null)}>
-              <ul className="list flush">
-                {[...funds.map((f) => ({ id: f.id as number | null, name: f.name })), { id: null, name: t('No fund') }].map((f) => (
-                  <li key={f.id}>
-                    <button
-                      type="button"
-                      className="record"
-                      aria-pressed={(fund?.id ?? null) === f.id}
-                      onClick={() => {
-                        setFundId(f.id);
-                        setSheet(null);
-                      }}
-                    >
-                      <span className="grow">{f.name}</span>
-                      {(fund?.id ?? null) === f.id && <Icon d={icons.check} className="picker-tick" />}
-                    </button>
-                  </li>
-                ))}
-                <li>
-                  <button type="button" className="record" onClick={() => setSheet('new-fund')}>
-                    {t('Add fund')}
-                  </button>
-                </li>
-              </ul>
-            </Dialog>
-          )}
-          {sheet === 'new-fund' && invested && (
-            <AddFund
+            <FundSheet
               accountId={invested.id}
+              funds={funds}
+              chosen={fund?.id ?? null}
+              onPick={setFundId}
+              onAdded={(f) => setNewFunds((list) => [...list, f])}
               onClose={() => setSheet(null)}
-              onAdded={(f) => {
-                setNewFunds((list) => [...list, f]);
-                setFundId(f.id);
-              }}
             />
           )}
           {sheet === 'more' && (
@@ -325,34 +298,6 @@ function Choice({ label, value, onOpen }: { label: string; value?: string; onOpe
         <Icon d={icons.chevron} className="inline-icon chev-icon" />
       </button>
     </li>
-  );
-}
-
-export function AccountSheet({ title, accounts, chosen, onPick, onClose }: { title: string; accounts: Account[]; chosen: number; onPick: (id: number) => void; onClose: () => void }) {
-  const w = useWallet();
-  return (
-    <Dialog title={title} onClose={onClose}>
-      <ul className="list flush account-rows">
-        {accounts.map((a) => (
-          <li key={a.id}>
-            <button
-              type="button"
-              className="record"
-              aria-pressed={a.id === chosen}
-              onClick={() => {
-                onPick(a.id);
-                onClose();
-              }}
-            >
-              <AccountMark account={a} />
-              <span className="grow account-name">{a.name}</span>
-              <span className="muted">{w.money(a.balance)}</span>
-              {a.id === chosen && <Icon d={icons.check} className="picker-tick" />}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Dialog>
   );
 }
 

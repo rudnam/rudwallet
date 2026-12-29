@@ -16,9 +16,10 @@ export function ToCheck({ onChanged, open = false, first }: { onChanged: () => v
   const r = list[0];
   const asked = useRef(false);
   useEffect(() => {
-    if (!open || asked.current || waiting.list === null) return;
+    // The list seen last may be empty while the new one is on its way.
+    if (!open || asked.current || !waiting.list?.length) return;
     asked.current = true;
-    if (waiting.list.length > 0) setChecking(true);
+    setChecking(true);
   }, [open, waiting.list]);
   return (
     <>

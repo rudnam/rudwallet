@@ -266,6 +266,17 @@ func TestStart(t *testing.T) {
 		t.Errorf("goals: %+v", plan.Goals)
 	}
 
+	// Its categories are in the user's language, though this came first.
+	ja := newClient(t, ts)
+	ja.headers["Accept-Language"] = "ja"
+	ja.signup("ja@example.com")
+	ja.mustDo("POST", "/api/start", 204, map[string]any{"currency": "JPY"}, nil)
+	var jaWallet wallet.Overview
+	ja.mustDo("GET", "/api/wallet", 200, nil, &jaWallet)
+	if !slices.ContainsFunc(jaWallet.Categories, func(c wallet.Category) bool { return c.Name == "食費" }) {
+		t.Errorf("categories: %+v", jaWallet.Categories)
+	}
+
 	// Someone who has been here before keeps what they had.
 	b := newClient(t, ts)
 	b.signup("b@example.com")
