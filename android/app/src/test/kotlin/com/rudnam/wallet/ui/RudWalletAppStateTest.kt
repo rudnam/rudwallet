@@ -3,24 +3,27 @@ package com.rudnam.wallet.ui
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
-import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
-import com.rudnam.wallet.navigation.TopLevelDestination
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
+import com.rudnam.wallet.feature.goals.navigation.GoalRoute
+import com.rudnam.wallet.feature.goals.navigation.GoalsRoute
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportRoute
-import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
-import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
+import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
+import com.rudnam.wallet.feature.insights.navigation.UpcomingRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsSectionRoute
 import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
+import com.rudnam.wallet.feature.signin.navigation.SignInRoute
+import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
+import com.rudnam.wallet.navigation.TopLevelDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -54,6 +57,9 @@ class RudWalletAppStateTest {
                 composable<AccountRoute> {}
                 composable<InsightsRoute> {}
                 composable<RecurringRoute> {}
+                composable<UpcomingRoute> {}
+                composable<GoalsRoute> {}
+                composable<GoalRoute> {}
                 composable<ImportRoute> {}
                 composable<CardRoute> {}
                 composable<SignInRoute> {}
@@ -107,10 +113,10 @@ class RudWalletAppStateTest {
         compose.runOnIdle { state.navigateToTab(TopLevelDestination.Insights) }
         compose.runOnIdle {
             assertEquals(TopLevelDestination.Insights, tab)
-            state.navigateToTab(TopLevelDestination.Settings)
+            state.navigateToTab(TopLevelDestination.Goals)
         }
         compose.runOnIdle {
-            assertEquals(TopLevelDestination.Settings, tab)
+            assertEquals(TopLevelDestination.Goals, tab)
             // A link from an older build, say.
             state.openPath("connect?client=claude")
         }
@@ -121,9 +127,37 @@ class RudWalletAppStateTest {
     fun `recurring payments open from their website path`() {
         compose.runOnIdle { state.openPath("recurring") }
         compose.runOnIdle {
-            assertTrue(showing<RecurringRoute>())
+            assertEquals(RecurringRoute(), state.navController.currentBackStackEntry!!.toRoute<RecurringRoute>())
             assertEquals(null, tab)
+            state.openPath("recurring?kind=bill")
         }
+        compose.runOnIdle {
+            assertEquals("bill", state.navController.currentBackStackEntry!!.toRoute<RecurringRoute>().kind)
+            state.openPath("upcoming")
+        }
+        compose.runOnIdle { assertTrue(showing<UpcomingRoute>()) }
+    }
+
+    @Test
+    fun `what Home opens has a page of its own`() {
+        compose.runOnIdle { state.openPath("goals?new=1") }
+        compose.runOnIdle {
+            assertEquals(TopLevelDestination.Goals, tab)
+            assertTrue(state.navController.currentBackStackEntry!!.toRoute<GoalsRoute>().new)
+            state.openPath("goal?id=7")
+        }
+        compose.runOnIdle {
+            assertNull(tab)
+            assertEquals(7L, state.navController.currentBackStackEntry!!.toRoute<GoalRoute>().id)
+            state.openPath("settings")
+        }
+        compose.runOnIdle {
+            // Settings opens over Home, with its own way back.
+            assertNull(tab)
+            assertTrue(showing<SettingsRoute>())
+            state.openPath("records?search=1")
+        }
+        compose.runOnIdle { assertTrue(state.navController.currentBackStackEntry!!.toRoute<ActivityRoute>().search) }
     }
 
     @Test
@@ -170,15 +204,9 @@ class RudWalletAppStateTest {
     @Test
     fun `signing out leaves only the sign-in page`() {
         compose.runOnIdle { state.openPath("records") }
-        compose.runOnIdle {
-            state.signUpNext = true
-            state.showSignIn()
-        }
+        compose.runOnIdle { state.showSignIn() }
         compose.runOnIdle {
             assertTrue(state.onSignIn)
-            // Leaving a demo: the page opens on creating an account, once.
-            assertEquals("sign-up", state.navController.currentBackStackEntry!!.toRoute<SignInRoute>().mode)
-            assertFalse(state.signUpNext)
             assertNull(tab)
             assertFalse(state.navController.popBackStack())
         }
@@ -191,7 +219,7 @@ class RudWalletAppStateTest {
             assertEquals(SettingsSectionRoute("accounts"), state.navController.currentBackStackEntry!!.toRoute<SettingsSectionRoute>())
             state.openPath("settings?section=nonsense")
         }
-        compose.runOnIdle { assertEquals(TopLevelDestination.Settings, tab) }
+        compose.runOnIdle { assertTrue(showing<SettingsRoute>()) }
     }
 
     @Test

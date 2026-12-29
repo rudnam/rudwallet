@@ -41,7 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -51,7 +50,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +70,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -90,14 +89,17 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
+import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
@@ -121,12 +123,11 @@ import com.rudnam.wallet.core.ui.DetailRow
 import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.core.ui.InlineField
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.R as UiR
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
 import java.time.Instant
 import kotlinx.coroutines.launch
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
-import com.rudnam.wallet.core.ui.R as UiR
 
 @Composable
 internal fun RecordSheetDestination(onDone: () -> Unit, viewModel: RecordViewModel = hiltViewModel()) {
@@ -224,12 +225,10 @@ internal fun RecordSheet(state: RecordUiState.Ready, actions: RecordActions, onD
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography,
     ) {
-        ModalBottomSheet(
+        WalletSheet(
             onDismissRequest = onDismiss,
             modifier = Modifier.statusBarsPadding().padding(top = 48.dp),
             sheetState = sheet,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            containerColor = WalletTheme.colors.surface,
             contentWindowInsets = { WindowInsets(0) },
             dragHandle = {
                 Box(
@@ -539,60 +538,53 @@ private fun CategoryRail(state: RecordUiState.Ready, actions: RecordActions) {
 private fun Details(state: RecordUiState.Ready, format: MoneyFormat, actions: RecordActions) {
     val form = state.form
     val colors = WalletTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(
-            Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece()),
-            shape = MaterialTheme.shapes.medium,
-            color = colors.sunken.copy(alpha = 0.55f),
-        ) {
-            Column {
-                if (form.kind != TransactionKind.Transfer) {
-                    CompactPayeeRow(state, actions)
-                    HorizontalDivider(color = colors.border)
-                    CompactAccountRow(stringResource(R.string.feature_record_account), state.wallet, form.accountId, actions::account)
-                } else {
-                    CompactAccountRow(stringResource(R.string.feature_record_from), state.wallet, form.accountId, actions::account)
-                    HorizontalDivider(color = colors.border)
-                    CompactAccountRow(stringResource(R.string.feature_record_to), state.wallet, form.toAccountId, actions::toAccount)
-                }
-                state.invested?.let { FundRows(it, state, actions) }
-                HorizontalDivider(color = colors.border)
-                DateTimeRow(form.occurredAt, format, actions::time) { formatted, open ->
-                    DetailRow(stringResource(R.string.feature_record_date), Modifier.clickable(onClick = open)) {
-                        Text(formatted, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                    }
-                }
-                HorizontalDivider(color = colors.border)
-                DetailRow(stringResource(R.string.feature_record_note)) {
-                    InlineField(
-                        form.note, actions::note, stringResource(R.string.feature_record_note), stringResource(R.string.feature_record_optional),
-                        KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    )
-                }
-                HorizontalDivider(color = colors.border)
-                TagRow(state, actions)
+    Column(Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
+        HorizontalDivider(color = colors.border)
+        if (form.kind != TransactionKind.Transfer) {
+            CompactPayeeRow(state, actions)
+            HorizontalDivider(color = colors.border)
+            CompactAccountRow(stringResource(R.string.feature_record_account), state.wallet, form.accountId, actions::account)
+        } else {
+            CompactAccountRow(stringResource(R.string.feature_record_from), state.wallet, form.accountId, actions::account)
+            HorizontalDivider(color = colors.border)
+            CompactAccountRow(stringResource(R.string.feature_record_to), state.wallet, form.toAccountId, actions::toAccount)
+        }
+        state.invested?.let { FundRows(it, state, actions) }
+        HorizontalDivider(color = colors.border)
+        DateTimeRow(form.occurredAt, format, actions::time) { formatted, open ->
+            DetailRow(stringResource(R.string.feature_record_date), Modifier.clickable(onClick = open)) {
+                Text(formatted, style = MaterialTheme.typography.bodyMedium, color = colors.text)
             }
         }
+        HorizontalDivider(color = colors.border)
+        DetailRow(stringResource(R.string.feature_record_note)) {
+            InlineField(
+                form.note, actions::note, stringResource(R.string.feature_record_note), stringResource(R.string.feature_record_optional),
+                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            )
+        }
+        HorizontalDivider(color = colors.border)
+        TagRow(state, actions)
     }
 }
 
-/** What stands on a sunken part of the sheet (a key, the chosen kind, an offered name): white, or in the dark a lighter grey. */
+/** What stands on a sunken part of the sheet (a key, the chosen kind): white, or in the dark a lighter grey. */
 @Composable
 private fun raised(): Color = if (WalletTheme.colors.isDark) WalletTheme.colors.border else WalletTheme.colors.surface
 
-/** Something offered under a field, filled in with a tap; on the panel, so it's the sheet's own colour. */
+/** Something offered under a field, filled in with a tap. */
 @Composable
 private fun Offered(text: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = raised()) {
+    Surface(onClick = onClick, shape = CircleShape, color = WalletTheme.colors.sunken) {
         Text(text, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, color = WalletTheme.colors.text, maxLines = 1)
     }
 }
 
-/** One line of them, starting in line with the field; it scrolls sideways past the panel's edge. */
+/** One line of them, starting in line with the field; it scrolls sideways past the sheet's edge. */
 @Composable
 private fun OfferedRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp + DetailLabelWidth, end = 14.dp, bottom = 2.dp),
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = DetailLabelWidth, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
 }
@@ -774,11 +766,12 @@ private fun Problem(state: RecordUiState.Ready) {
 }
 
 @Composable
-private fun SaveButton(state: RecordUiState.Ready, actions: RecordActions, modifier: Modifier = Modifier) {
+private fun SaveButton(state: RecordUiState.Ready, actions: RecordActions, modifier: Modifier = Modifier, shape: Shape = CircleShape) {
     Button(
         onClick = actions::save,
         modifier = modifier,
         enabled = !state.busy,
+        shape = shape,
         // A pad key is narrow: the word keeps to one line ("Confirm", "確定").
         contentPadding = PaddingValues(horizontal = 4.dp),
     ) {
@@ -831,11 +824,11 @@ private fun NumberPad(decimal: Boolean, state: RecordUiState.Ready, actions: Rec
                 onClick = { actions.press(PadKey.Back) },
                 modifier = Modifier.fillMaxWidth().height(KeyHeight).semantics { contentDescription = delete },
                 shape = MaterialTheme.shapes.small,
-                color = keyColor,
+                color = Color.Transparent,
             ) {
-                Box(contentAlignment = Alignment.Center) { LineIcon(WalletIcons.backspace, contentDescription = null, size = 22.dp) }
+                Box(contentAlignment = Alignment.Center) { LineIcon(WalletIcons.backspace, contentDescription = null, tint = colors.muted, size = 26.dp) }
             }
-            SaveButton(state, actions, Modifier.fillMaxWidth().height(KeyHeight * 3 + 12.dp))
+            SaveButton(state, actions, Modifier.fillMaxWidth().height(KeyHeight * 3 + 12.dp), MaterialTheme.shapes.small)
         }
     }
 }
@@ -851,7 +844,7 @@ private fun PadButton(key: String, modifier: Modifier, color: Color, onClick: ()
         color = color,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(key, style = MaterialTheme.typography.titleLarge.figures())
+            Text(key, style = MaterialTheme.typography.titleLarge.figures(), fontSize = 24.sp, fontWeight = FontWeight.Normal)
         }
     }
 }

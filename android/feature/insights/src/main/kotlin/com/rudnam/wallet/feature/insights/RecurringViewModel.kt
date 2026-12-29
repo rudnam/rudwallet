@@ -134,10 +134,12 @@ interface RecurringActions {
     fun refresh()
     /** Adds a suggestion as it is. */
     fun add(suggestion: RecurringSuggestion)
-    fun addAll()
+    fun addAll(suggestions: List<RecurringSuggestion>)
     /** Says a suggestion isn't recurring. */
     fun dismiss(suggestion: RecurringSuggestion)
     fun create()
+    /** Adds a recurring payment of this kind. */
+    fun createRepeating(of: Repeating)
     fun review(suggestion: RecurringSuggestion)
     fun edit(recurring: Recurring)
     fun setKind(kind: RecurringKind)
@@ -208,18 +210,14 @@ class RecurringViewModel @Inject constructor(
 
     private val exponent: Int get() = wallet?.settings?.currencyExponent ?: 0
 
-    private val suggestions: List<RecurringSuggestion>
-        get() = (uiState.value as? RecurringUiState.Ready)?.overview?.suggestions.orEmpty()
-
     override fun add(suggestion: RecurringSuggestion) {
         viewModelScope.launch { saved(recurring.create(suggestion.input), added = 1) }
     }
 
-    override fun addAll() {
-        val all = suggestions
+    override fun addAll(suggestions: List<RecurringSuggestion>) {
         viewModelScope.launch {
             var added = 0
-            for (s in all) {
+            for (s in suggestions) {
                 val r = recurring.create(s.input)
                 if (r != ChangeResult.Saved) return@launch saved(r, added)
                 added++
@@ -270,10 +268,16 @@ class RecurringViewModel @Inject constructor(
         _oneOff.value = newOneOff()
     }
 
-    private fun newRecurring() = open(
+    override fun createRepeating(of: Repeating) {
+        _oneOff.value = null
+        newRecurring(of.kind ?: RecurringKind.Bill)
+        if (of == Repeating.Transfers) setTransfer()
+    }
+
+    private fun newRecurring(kind: RecurringKind = RecurringKind.Subscription) = open(
         null,
         null,
-        RecurringInput("", RecurringKind.Subscription, emptyList(), 0, 1, LocalDate.now(clock), null, null, active = true),
+        RecurringInput("", kind, emptyList(), 0, 1, LocalDate.now(clock), null, null, active = true),
         emptyList(),
     )
 

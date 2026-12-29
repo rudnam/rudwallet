@@ -25,7 +25,7 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 /** A row of the details: its label in a column of its own, then the field, which starts in line with the others'. */
 @Composable
 fun DetailRow(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(DetailLabelWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { content() }
     }

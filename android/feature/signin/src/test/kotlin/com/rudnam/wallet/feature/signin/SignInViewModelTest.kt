@@ -34,7 +34,7 @@ class SignInViewModelTest {
     @Test
     fun `signing in needs an email and a password, and a refusal says why`() = runTest {
         val vm = viewModel()
-        assertTrue(vm.state.first { it.options.google }.options.demo)
+        assertTrue(vm.state.first { it.options.google }.options.reset)
         vm.submit()
         assertTrue(auth.signIns.isEmpty())
         vm.setEmail("francis@example.com")
@@ -51,10 +51,10 @@ class SignInViewModelTest {
     }
 
     @Test
-    fun `leaving a demo opens on creating an account, and a deleted account says so`() = runTest {
-        assertEquals(SignInMode.SignUp, viewModel(SignInRoute("sign-up")).state.value.mode)
+    fun `a deleted account says so, and another can be created`() = runTest {
         assertEquals(SignInNotice.Deleted, viewModel(SignInRoute(deleted = true)).state.value.notice)
-        val vm = viewModel(SignInRoute("sign-up"))
+        val vm = viewModel()
+        vm.setMode(SignInMode.SignUp)
         vm.setEmail("new@example.com")
         vm.setPassword("a long password")
         vm.submit()
@@ -82,15 +82,5 @@ class SignInViewModelTest {
         google.send(GoogleReturn(code = "c0de", error = null))
         vm.state.first { auth.googleReturns.size == 2 }
         assertEquals(null, google.pending.value) // taken once
-    }
-
-    @Test
-    fun `the demo shows its own wait`() = runTest {
-        auth.result = SignInResult.Offline
-        val vm = viewModel()
-        vm.startDemo()
-        assertEquals(1, auth.demos)
-        assertFalse(vm.state.value.startingDemo)
-        assertEquals(SignInNotice.Offline, vm.state.value.notice)
     }
 }

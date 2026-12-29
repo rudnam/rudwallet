@@ -3,7 +3,6 @@ package com.rudnam.wallet.feature.record
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
+import com.rudnam.wallet.core.designsystem.component.ActionChip
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
@@ -30,7 +31,6 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /**
  * When it happened: a chip with the day and time, which opens Material's
@@ -53,7 +53,7 @@ internal fun DateTimeRow(
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FieldLabel(stringResource(R.string.feature_record_date))
-            AssistChip(
+            ActionChip(
                 onClick = { step = 1 },
                 label = { Text(formatted) },
                 leadingIcon = { LineIcon(WalletIcons.calendar, contentDescription = null, tint = WalletTheme.colors.muted) },

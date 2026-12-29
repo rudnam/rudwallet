@@ -57,7 +57,7 @@ fun stepTransform(side: Int): ContentTransform {
 @Composable
 fun PeriodArrows(previous: String, next: String, onPrevious: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier, nextEnabled: Boolean = true) {
     Row(modifier.offset(x = 10.dp)) {
-        IconButton(onClick = onPrevious, Modifier.size(40.dp)) { LineIcon(WalletIcons.back, contentDescription = previous, size = 20.dp) }
-        IconButton(onClick = onNext, Modifier.size(40.dp), enabled = nextEnabled) { LineIcon(WalletIcons.chevron, contentDescription = next, size = 20.dp) }
+        IconButton(onClick = onPrevious, Modifier.size(40.dp)) { LineIcon(WalletIcons.back, contentDescription = previous, size = 20.dp, stroke = 2.2f) }
+        IconButton(onClick = onNext, Modifier.size(40.dp), enabled = nextEnabled) { LineIcon(WalletIcons.chevron, contentDescription = next, size = 20.dp, stroke = 2.2f) }
     }
 }

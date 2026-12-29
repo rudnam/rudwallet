@@ -18,48 +18,21 @@
     <string name="feature_insights_ok">OK</string>
     <string name="feature_insights_account">口座</string>
     <string name="feature_insights_all_accounts">すべての口座</string>
-    <string name="feature_insights_spent">支出</string>
-    <string name="feature_insights_per_day">1日あたり</string>
     <string name="feature_insights_income">収入</string>
-    <string name="feature_insights_net">収支</string>
     <string name="feature_insights_where_it_went">支出の内訳</string>
     <string name="feature_insights_no_spending">この期間の支出はありません。</string>
-    <string name="feature_insights_this_range">この期間</string>
-    <string name="feature_insights_this_year">今年</string>
-    <string name="feature_insights_this_week">今週</string>
     <string name="feature_insights_heading_for">%sの見込み</string>
     <string name="feature_insights_edit">編集</string>
     <string name="feature_insights_a_day">1日あたり%s</string>
     <string name="feature_insights_over">%s超過</string>
-    <string name="feature_insights_same">同じ</string>
-    <string name="feature_insights_usually_amount">いつもは%s</string>
-    <string name="feature_insights_nothing_earlier">比べられる過去の記録がまだありません</string>
-    <string name="feature_insights_less_by_now">この時点でいつもより%d%%少ない</string>
-    <string name="feature_insights_more_by_now">この時点でいつもより%d%%多い</string>
+    <string name="feature_insights_less_by_now">今の時点で、いつもより%s少ない</string>
+    <string name="feature_insights_more_by_now">今の時点で、いつもより%s多い</string>
     <string name="feature_insights_usual_by_now">この時点ではいつもと同じくらい</string>
     <string name="feature_insights_where_it_came_from">収入の内訳</string>
     <string name="feature_insights_no_category">カテゴリなし</string>
-    <string name="feature_insights_pace_chart">日ごとの累計支出と、いつものペース</string>
-    <string name="feature_insights_pace_hint">日付をタップすると、その日までの支出が表示されます。</string>
-    <string name="feature_insights_pace_usual">いつも（%s）</string>
-    <string name="feature_insights_usually_by_then">いつもはこの日までに%s</string>
-    <plurals name="feature_insights_last_weeks">
-        <item quantity="other">過去%d週間</item>
-    </plurals>
-    <plurals name="feature_insights_last_months">
-        <item quantity="other">過去%dか月</item>
-    </plurals>
-    <plurals name="feature_insights_last_years">
-        <item quantity="other">過去%d年</item>
-    </plurals>
-    <string name="feature_insights_last_range">直前の%d日間</string>
-    <plurals name="feature_insights_last_ranges">
-        <item quantity="other">直前の%2$d日間×%1$d回</item>
-    </plurals>
     <string name="feature_insights_usual">いつもと同じくらい</string>
-    <string name="feature_insights_more">いつもより%d%%多い</string>
-    <string name="feature_insights_less">いつもより%d%%少ない</string>
-    <string name="feature_insights_usually">%1$s（いつもは%2$s）</string>
+    <string name="feature_insights_more">いつもより%s多い</string>
+    <string name="feature_insights_less">いつもより%s少ない</string>
     <string name="feature_insights_set_budget">予算を設定</string>
     <string name="feature_insights_offline">サーバーに接続できません。前回の内容を表示しています。</string>
     <string name="feature_insights_offline_nothing">サーバーに接続できません。分析には接続が必要です。</string>
@@ -80,7 +53,6 @@
     <string name="feature_insights_left">残り%s</string>
     <string name="feature_insights_of">%1$s / %2$s</string>
     <!-- 定期支払い -->
-    <string name="feature_insights_this_month">今月</string>
     <string name="feature_insights_was_due">%sが支払日でした</string>
     <string name="feature_insights_found">記録から見つかったもの</string>
     <string name="feature_insights_add_all">すべて追加</string>
@@ -94,8 +66,6 @@
     <plurals name="feature_insights_recurring_added">
         <item quantity="other">定期支払いを%d件追加しました。</item>
     </plurals>
-    <string name="feature_insights_no_recurring">定期支払いはまだありません</string>
-    <string name="feature_insights_add_recurring">定期支払いを追加</string>
     <string name="feature_insights_subscriptions">サブスク</string>
     <string name="feature_insights_bills">公共料金・請求</string>
     <string name="feature_insights_stopped">停止中</string>
@@ -104,10 +74,8 @@
     <string name="feature_insights_every_month">毎月</string>
     <string name="feature_insights_every_months">%dか月ごと</string>
     <string name="feature_insights_every_year">毎年</string>
-    <string name="feature_insights_per_month_about">月あたり約%s</string>
     <string name="feature_insights_last_paid">最後の支払い: %s</string>
     <string name="feature_insights_next">次回 %s</string>
-    <string name="feature_insights_paid_next">%1$sに支払い · 次回 %2$s</string>
     <string name="feature_insights_new_recurring">新しい定期支払い</string>
     <string name="feature_insights_edit_recurring">定期支払いを編集</string>
     <string name="feature_insights_name">名前</string>
@@ -124,9 +92,8 @@
     <string name="feature_insights_delete_recurring_question">「%s」を削除しますか？記録は残ります。</string>
     <string name="feature_insights_recurring_offline">サーバーに接続できません。定期支払いの変更には接続が必要です。</string>
     <!-- Upcoming: one-offs and recurring payments by date -->
-    <string name="feature_insights_upcoming">予定</string>
     <string name="feature_insights_coming_up">これからの支払い</string>
-    <string name="feature_insights_paid_was_due">支払い済み · 期日 %1$s</string>
+    <string name="feature_insights_paid_was_due">支払い済み、期日 %1$s</string>
     <string name="feature_insights_would_be_short">%1$sの残高が不足</string>
     <string name="feature_insights_left_after">残り %1$s</string>
     <string name="feature_insights_once">1回</string>
@@ -146,4 +113,16 @@
     <string name="feature_insights_show_less">閉じる</string>
     <string name="feature_insights_transfer">振替</string>
     <string name="feature_insights_transfers">振替</string>
+    <string name="feature_insights_spent_in">%sの支出</string>
+    <string name="feature_insights_active">%d件</string>
+    <string name="feature_insights_none_yet">まだありません</string>
+    <string name="feature_insights_n_found">候補%d件</string>
+    <string name="feature_insights_kind">種類</string>
+    <string name="feature_insights_a_year">年に%s</string>
+    <string name="feature_insights_not_subscription">サブスクではない</string>
+    <string name="feature_insights_nothing_coming">予定の支払いはまだありません</string>
+    <string name="feature_insights_add_payment">支払いを追加</string>
+    <string name="feature_insights_per_month">毎月</string>
+    <string name="feature_insights_per_months">%dか月ごと</string>
+    <string name="feature_insights_per_year">毎年</string>
 </resources>

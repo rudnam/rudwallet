@@ -1,34 +1,39 @@
 package com.rudnam.wallet.core.designsystem.component
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
+import com.rudnam.wallet.core.designsystem.icon.LineIcon
+import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 
-/** The space at a page's sides, which every page's list keeps, and what a row in it is padded by. */
+/** The space at a page's sides, and between a group's edge and what's in it. */
 val PageMargin = 16.dp
 
-/** Reaches past the page's margins to the edges of the screen, so what's inside, padded by [margin], lines up with the page. */
-fun Modifier.bleed(margin: Dp = PageMargin): Modifier = layout { measurable, constraints ->
-    val extra = margin.roundToPx() * 2
-    val placeable = measurable.measure(if (constraints.hasBoundedWidth) constraints.offset(horizontal = extra) else constraints)
-    layout(constraints.constrainWidth(placeable.width - extra), placeable.height) { placeable.place(-extra / 2, 0) }
-}
+/** Where a hairline starts in a group whose rows open with an icon: at their text. */
+val IconRowInset = PageMargin + ListLeadingSize + ListLeadingGap
+
+/** Whether this is on a white group (or a sheet, which is one) rather than on the ground: a quiet button is tinted there, and white on the ground. */
+internal val LocalOnGroup = compositionLocalOf { false }
 
 /**
- * A group on a page (rows, a summary), lying open on the page itself: no box, just its content
- * from edge to edge, with [RowDivider]s between rows. Its content is padded by [PageMargin].
+ * A group on a page (rows, a summary): white, with round corners, over the ground, and with
+ * [RowDivider]s between rows. What isn't a row is padded by [PageMargin].
  */
 @Composable
 fun WalletPanel(
@@ -36,22 +41,30 @@ fun WalletPanel(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val contentColor = WalletTheme.colors.text
-    if (onClick != null) {
-        Surface(onClick, modifier.bleed(), color = Color.Transparent, contentColor = contentColor) { Column(content = content) }
-    } else {
-        Surface(modifier.bleed(), color = Color.Transparent, contentColor = contentColor) { Column(content = content) }
+    val colors = WalletTheme.colors
+    val shape = MaterialTheme.shapes.medium
+    CompositionLocalProvider(LocalOnGroup provides true) {
+        if (onClick != null) {
+            Surface(onClick, modifier, shape = shape, color = colors.surface, contentColor = colors.text) { Column(content = content) }
+        } else {
+            Surface(modifier, shape = shape, color = colors.surface, contentColor = colors.text) { Column(content = content) }
+        }
     }
 }
 
-/** A filled panel, for what stands out from the page: something to do (to check), or a message. */
+/** The hairline between two rows, from where their text starts ([IconRowInset] where they open with an icon) to the group's edge. */
 @Composable
-fun FilledPanel(modifier: Modifier = Modifier, color: Color = WalletTheme.colors.sunken, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, shape = MaterialTheme.shapes.medium, color = color, contentColor = WalletTheme.colors.text) { Column(content = content) }
+fun RowDivider(modifier: Modifier = Modifier, start: Dp = PageMargin, end: Dp = 0.dp) {
+    HorizontalDivider(modifier.padding(start = start, end = end), color = WalletTheme.colors.border)
 }
 
-/** The hairline between two rows, in line with their text. */
+/** The first of something, where its list would be: a group that's one button. */
 @Composable
-fun RowDivider(modifier: Modifier = Modifier, start: Dp = PageMargin, end: Dp = PageMargin) {
-    HorizontalDivider(modifier.padding(start = start, end = end), color = WalletTheme.colors.border)
+fun AddFirst(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    WalletPanel(modifier.fillMaxWidth(), onClick = onClick) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            LineIcon(WalletIcons.plus, contentDescription = null, size = 20.dp, stroke = 2.2f)
+            Text(text, style = MaterialTheme.typography.titleSmall)
+        }
+    }
 }

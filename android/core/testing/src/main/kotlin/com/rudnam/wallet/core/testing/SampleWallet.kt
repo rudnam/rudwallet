@@ -1,36 +1,38 @@
 package com.rudnam.wallet.core.testing
 
-import java.time.LocalDate
-import com.rudnam.wallet.core.model.UpcomingStatus
-import com.rudnam.wallet.core.model.UpcomingSoon
-import com.rudnam.wallet.core.model.UpcomingKind
-import com.rudnam.wallet.core.model.UpcomingItem
-import com.rudnam.wallet.core.model.Upcoming
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.DayTotal
 import com.rudnam.wallet.core.model.Fund
+import com.rudnam.wallet.core.model.Goal
+import com.rudnam.wallet.core.model.GoalFollows
 import com.rudnam.wallet.core.model.Investments
+import com.rudnam.wallet.core.model.Plan
+import com.rudnam.wallet.core.model.PlanSettings
+import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.TransactionSource
 import com.rudnam.wallet.core.model.TransactionStatus
+import com.rudnam.wallet.core.model.Upcoming
+import com.rudnam.wallet.core.model.UpcomingItem
+import com.rudnam.wallet.core.model.UpcomingKind
+import com.rudnam.wallet.core.model.UpcomingSoon
+import com.rudnam.wallet.core.model.UpcomingStatus
 import com.rudnam.wallet.core.model.ValuePoint
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.WalletSettings
-import com.rudnam.wallet.core.model.Goal
-import com.rudnam.wallet.core.model.GoalFollows
-import com.rudnam.wallet.core.model.Plan
-import com.rudnam.wallet.core.model.PlanSettings
 import com.rudnam.wallet.core.model.Worth
 import com.rudnam.wallet.core.model.WorthPoint
-import java.time.YearMonth
-import java.time.temporal.ChronoUnit
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 /** A wallet like the design's (docs/design/wallet.png), on 14 November 2026 at 09:30 in Tokyo. */
 object SampleWallet {
@@ -108,6 +110,12 @@ object SampleWallet {
             ahead = ahead,
         )
     }
+
+    /** What was spent in the months before this one, a day in each. */
+    val sixMonths = Stats(
+        0, 0, emptyList(),
+        listOf(31_200L, 44_900L, 38_300L, 52_100L, 41_700L).mapIndexed { i, spent -> DayTotal(LocalDate.of(2026, 6 + i, 10), spent, 0) },
+    )
 
     /** Net worth up to now: day by day, and a point a month since the spring. */
     val worth = Worth(

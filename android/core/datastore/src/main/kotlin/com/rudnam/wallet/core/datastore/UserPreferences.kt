@@ -7,11 +7,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import com.rudnam.wallet.core.model.Me
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /** Light, dark, or whatever the phone uses. */
 enum class Appearance(val key: String) {
@@ -74,7 +74,7 @@ class UserPreferencesRepository @Inject constructor(
 
     /** Who was signed in when the server last said, so Settings can show it offline; null once they sign out. */
     val me: Flow<Me?> = dataStore.data.map { p ->
-        p[ME_EMAIL]?.let { Me(it, hasPassword = p[ME_PASSWORD] ?: true, demo = p[ME_DEMO] ?: false, confirmEmail = p[ME_CONFIRM] ?: false) }
+        p[ME_EMAIL]?.let { Me(it, hasPassword = p[ME_PASSWORD] ?: true, confirmEmail = p[ME_CONFIRM] ?: false) }
     }
 
     suspend fun setMe(me: Me?) {
@@ -82,12 +82,10 @@ class UserPreferencesRepository @Inject constructor(
             if (me == null) {
                 it.remove(ME_EMAIL)
                 it.remove(ME_PASSWORD)
-                it.remove(ME_DEMO)
                 it.remove(ME_CONFIRM)
             } else {
                 it[ME_EMAIL] = me.email
                 it[ME_PASSWORD] = me.hasPassword
-                it[ME_DEMO] = me.demo
                 it[ME_CONFIRM] = me.confirmEmail
             }
         }
@@ -97,7 +95,6 @@ class UserPreferencesRepository @Inject constructor(
         val LAST_ACCOUNT = longPreferencesKey("last_account")
         val ME_EMAIL = stringPreferencesKey("me_email")
         val ME_PASSWORD = booleanPreferencesKey("me_has_password")
-        val ME_DEMO = booleanPreferencesKey("me_demo")
         val ME_CONFIRM = booleanPreferencesKey("me_confirm_email")
         val APPEARANCE = stringPreferencesKey("appearance")
         val SETUP_DISMISSED = booleanPreferencesKey("setup_dismissed")

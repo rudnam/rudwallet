@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,14 +23,11 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 /** What a [Notice] is: something to know, or something that needs a look (orange). */
 enum class NoticeTone { Info, Attention }
 
-/** A short message in a tinted box, inside a page or sheet. */
+/** A short message inside a page or sheet. */
 @Composable
 fun Notice(text: String, modifier: Modifier = Modifier, tone: NoticeTone = NoticeTone.Info) {
     val colors = WalletTheme.colors
-    val attention = tone == NoticeTone.Attention
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = if (attention) colors.attentionSoft else colors.sunken) {
-        Text(text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, color = if (attention) colors.attention else colors.text)
-    }
+    Text(text, modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = if (tone == NoticeTone.Attention) colors.attention else colors.text)
 }
 
 /** Something couldn't load or be done: why, in the colour for "needs a look", and Try again when it can be. */
@@ -38,7 +35,7 @@ fun Notice(text: String, modifier: Modifier = Modifier, tone: NoticeTone = Notic
 fun ProblemMessage(text: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.attention)
-        onRetry?.let { TextButton(onClick = it) { Text(stringResource(R.string.designsystem_try_again)) } }
+        onRetry?.let { TextButton(onClick = it, modifier = Modifier.offset(x = (-12).dp)) { Text(stringResource(R.string.designsystem_try_again)) } }
     }
 }
 

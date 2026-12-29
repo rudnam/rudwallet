@@ -24,11 +24,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,15 +52,18 @@ import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.data.notify.PhoneApp
 import com.rudnam.wallet.core.data.notify.amountIn
 import com.rudnam.wallet.core.designsystem.component.Button
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
+import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.ui.serverText
 import com.rudnam.wallet.core.ui.R as CoreUiR
+import com.rudnam.wallet.core.ui.serverText
 
 /** The apps RudWallet reads out of the box, by package, as the list names them. */
 internal val builtInApps = listOf(
@@ -145,7 +143,7 @@ private fun AppRow(
 @Composable
 internal fun AppSheet(app: PhoneApp, learned: Boolean, icon: (String) -> ImageBitmap?, onForget: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppIcon(app, icon)
@@ -158,8 +156,8 @@ internal fun AppSheet(app: PhoneApp, learned: Boolean, icon: (String) -> ImageBi
                     color = WalletTheme.colors.muted,
                 )
             }
-            if (learned) OutlinedButton(onClick = onForget) { Text(stringResource(R.string.feature_settings_app_forget)) }
-            OutlinedButton(onClick = onRemove) { Text(stringResource(R.string.feature_settings_app_remove, app.label)) }
+            if (learned) QuietButton(onClick = onForget) { Text(stringResource(R.string.feature_settings_app_forget)) }
+            QuietButton(onClick = onRemove) { Text(stringResource(R.string.feature_settings_app_remove, app.label)) }
         }
     }
 }
@@ -170,10 +168,10 @@ internal fun AppSheet(app: PhoneApp, learned: Boolean, icon: (String) -> ImageBi
 internal fun AddAppSheet(apps: List<PhoneApp>?, icon: (String) -> ImageBitmap?, onPick: (PhoneApp) -> Unit, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var query by rememberSaveable { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.feature_settings_app_add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            OutlinedTextField(
+            FormField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -287,7 +285,7 @@ internal fun TeachSheet(teaching: Teaching, onTeach: (amount: IntRange, shop: In
 
     fun range(r: IntRange) = all[r.first].range.first..all[r.last].range.last
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.feature_settings_teach_step, step + 1), style = MaterialTheme.typography.labelMedium, color = WalletTheme.colors.muted)
             Text(
@@ -355,14 +353,10 @@ internal fun TeachSheet(teaching: Teaching, onTeach: (amount: IntRange, shop: In
             }
 
             if (step == 2) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = !moneyIn, onClick = { moneyIn = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                        Text(stringResource(R.string.feature_settings_teach_paid))
-                    }
-                    SegmentedButton(selected = moneyIn, onClick = { moneyIn = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                        Text(stringResource(R.string.feature_settings_teach_received))
-                    }
-                }
+                Segmented(
+                    listOf(false to stringResource(R.string.feature_settings_teach_paid), true to stringResource(R.string.feature_settings_teach_received)),
+                    moneyIn, { moneyIn = it }, stringResource(R.string.feature_settings_kind),
+                )
             }
 
             teaching.problem?.let {

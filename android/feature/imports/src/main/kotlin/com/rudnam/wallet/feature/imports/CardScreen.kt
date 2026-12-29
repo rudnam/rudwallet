@@ -41,8 +41,9 @@ import com.rudnam.wallet.core.data.ic.IcCardException
 import com.rudnam.wallet.core.data.ic.IcCardProblem
 import com.rudnam.wallet.core.data.ic.IcCardReader
 import com.rudnam.wallet.core.data.ic.IcCardTap
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
@@ -55,7 +56,6 @@ import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** Whether this phone can read a card now. */
 enum class NfcState { NoNfc, Off, Ready }
@@ -216,7 +216,7 @@ private fun Reader(state: CardUiState, nfc: NfcState, actions: CardActions, onTu
                 nfc == NfcState.NoNfc -> Text(stringResource(R.string.feature_imports_no_nfc), color = WalletTheme.colors.muted)
                 nfc == NfcState.Off -> {
                     Text(stringResource(R.string.feature_imports_nfc_off))
-                    OutlinedButton(onClick = onTurnOnNfc) { Text(stringResource(R.string.feature_imports_turn_on_nfc)) }
+                    QuietButton(onClick = onTurnOnNfc) { Text(stringResource(R.string.feature_imports_turn_on_nfc)) }
                 }
                 state.waiting -> Row(
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -269,7 +269,7 @@ private fun NewEntries(state: CardUiState, actions: CardActions, onReview: () ->
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-                if (state.known) OutlinedButton(onClick = onReview, enabled = !state.busy) { Text(stringResource(R.string.feature_imports_review_first)) }
+                if (state.known) QuietButton(onClick = onReview, enabled = !state.busy) { Text(stringResource(R.string.feature_imports_review_first)) }
                 Button(
                     onClick = if (state.known) actions::importNew else onReview,
                     enabled = !state.busy,
@@ -307,16 +307,12 @@ private fun Entry(r: ImportRow, wallet: Wallet) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(listOfNotNull(what, r.lines).joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(format.date(r.date) + (r.time?.let { " $it" } ?: ""), status).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (r.status == ImportRowStatus.New) WalletTheme.colors.attention else WalletTheme.colors.muted,
-            )
+            Text(what, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(format.date(r.date) + (r.time?.let { " $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
         }
         Column(horizontalAlignment = Alignment.End) {
             if (r.status != ImportRowStatus.Start) Text(format.money(r.amount, signed = true), style = MaterialTheme.typography.bodyMedium.figures())
-            r.balance?.let { Text(format.money(it), style = MaterialTheme.typography.bodySmall.figures(), color = WalletTheme.colors.muted) }
+            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (r.status == ImportRowStatus.New) WalletTheme.colors.attention else WalletTheme.colors.muted) }
         }
     }
 }

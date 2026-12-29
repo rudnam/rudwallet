@@ -1,45 +1,45 @@
 package com.rudnam.wallet.core.network
 
 import com.rudnam.wallet.core.network.model.NetworkAccountInput
-import com.rudnam.wallet.core.network.model.NetworkFund
-import com.rudnam.wallet.core.network.model.NetworkFundInput
-import com.rudnam.wallet.core.network.model.NetworkInvestments
-import com.rudnam.wallet.core.network.model.NetworkMarketFund
-import com.rudnam.wallet.core.network.model.NetworkBudget
-import com.rudnam.wallet.core.network.model.NetworkCategory
-import com.rudnam.wallet.core.network.model.NetworkCategoryInput
-import com.rudnam.wallet.core.network.model.NetworkDeleteMe
-import com.rudnam.wallet.core.network.model.NetworkFileImport
-import com.rudnam.wallet.core.network.model.NetworkICCardImport
-import com.rudnam.wallet.core.network.model.NetworkImportBatches
-import com.rudnam.wallet.core.network.model.NetworkImportPreview
-import com.rudnam.wallet.core.network.model.NetworkUndoneImport
-import com.rudnam.wallet.core.network.model.NetworkImportResult
-import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
-import com.rudnam.wallet.core.network.model.NetworkMcpToken
-import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
 import com.rudnam.wallet.core.network.model.NetworkAuthOptions
-import com.rudnam.wallet.core.network.model.NetworkMe
-import com.rudnam.wallet.core.network.model.NetworkRules
-import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkBudgetInput
 import com.rudnam.wallet.core.network.model.NetworkBulkChange
 import com.rudnam.wallet.core.network.model.NetworkBulkResult
+import com.rudnam.wallet.core.network.model.NetworkCategory
+import com.rudnam.wallet.core.network.model.NetworkCategoryInput
+import com.rudnam.wallet.core.network.model.NetworkDeleteMe
 import com.rudnam.wallet.core.network.model.NetworkDownloads
-import com.rudnam.wallet.core.network.model.NetworkNotifications
-import com.rudnam.wallet.core.network.model.NetworkReconcileResult
-import com.rudnam.wallet.core.network.model.NetworkRecordInput
-import com.rudnam.wallet.core.network.model.NetworkStats
-import com.rudnam.wallet.core.network.model.NetworkSetAsideList
-import com.rudnam.wallet.core.network.model.NetworkTag
-import com.rudnam.wallet.core.network.model.NetworkTransaction
-import com.rudnam.wallet.core.network.model.NetworkWallet
-import com.rudnam.wallet.core.network.model.NetworkRegroupInput
-import java.time.Instant
+import com.rudnam.wallet.core.network.model.NetworkFileImport
+import com.rudnam.wallet.core.network.model.NetworkFund
+import com.rudnam.wallet.core.network.model.NetworkFundInput
 import com.rudnam.wallet.core.network.model.NetworkGoalInput
+import com.rudnam.wallet.core.network.model.NetworkICCardImport
+import com.rudnam.wallet.core.network.model.NetworkImportBatches
+import com.rudnam.wallet.core.network.model.NetworkImportPreview
+import com.rudnam.wallet.core.network.model.NetworkImportResult
+import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
+import com.rudnam.wallet.core.network.model.NetworkInvestments
+import com.rudnam.wallet.core.network.model.NetworkMarketFund
+import com.rudnam.wallet.core.network.model.NetworkMcpToken
+import com.rudnam.wallet.core.network.model.NetworkMe
+import com.rudnam.wallet.core.network.model.NetworkNotifications
 import com.rudnam.wallet.core.network.model.NetworkPlan
 import com.rudnam.wallet.core.network.model.NetworkPlanInput
+import com.rudnam.wallet.core.network.model.NetworkReconcileResult
+import com.rudnam.wallet.core.network.model.NetworkRecordInput
+import com.rudnam.wallet.core.network.model.NetworkRegroupInput
+import com.rudnam.wallet.core.network.model.NetworkRules
+import com.rudnam.wallet.core.network.model.NetworkSetAsideList
+import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkStats
+import com.rudnam.wallet.core.network.model.NetworkTag
+import com.rudnam.wallet.core.network.model.NetworkTransaction
+import com.rudnam.wallet.core.network.model.NetworkUndoneImport
+import com.rudnam.wallet.core.network.model.NetworkWallet
+import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
 import com.rudnam.wallet.core.network.model.NetworkWorth
+import java.time.Instant
 
 /**
  * The API, as the data layer sees it. An interface, so tests can answer
@@ -192,9 +192,6 @@ interface WalletNetworkDataSource {
     suspend fun login(email: String, password: String): NetworkMe
 
     suspend fun signup(email: String, password: String): NetworkMe
-
-    /** A new demo account full of sample data, dated in the IANA time zone [zone]. */
-    suspend fun startDemo(zone: String): NetworkMe
 
     /** Emails a link to choose a new password, if an account uses [email]; answers the same either way. */
     suspend fun forgotPassword(email: String)

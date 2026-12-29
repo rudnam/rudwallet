@@ -18,6 +18,7 @@ fun LineIcon(
     tint: Color = LocalContentColor.current,
     size: Dp = 24.dp,
     stroke: Float = 1.7f,
+    filled: Boolean = false,
 ) {
-    Icon(WalletIcons.line(path, stroke), contentDescription, modifier.size(size), tint)
+    Icon(WalletIcons.line(path, stroke, filled), contentDescription, modifier.size(size), tint)
 }

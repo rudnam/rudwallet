@@ -15,9 +15,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
@@ -74,6 +74,12 @@ fun accountCardKey(id: Long): Any = "account-card-$id"
 
 /** The same for the balance on it, which travels with the card, growing. */
 fun accountBalanceKey(id: Long): Any = "account-balance-$id"
+
+/** A goal's ring on its own page and the one in Home's tile. */
+fun goalTileKey(id: Long): Any = "goal-tile-$id"
+
+/** The same ring and the goal's icon in Goals' list; a key of its own, so nothing flies between the two tabs. */
+fun goalKey(id: Long): Any = "goal-$id"
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val PageBounds = BoundsTransform { _, _ -> WalletMotion.piece() }
@@ -147,6 +153,22 @@ fun Modifier.sharedText(key: Any, zIndex: Float = 0f): Modifier {
             boundsTransform = PageBounds,
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, Alignment.CenterStart),
             zIndexInOverlay = zIndex + 0.5f,
+        )
+    }
+}
+
+/** A picture (a goal's ring): it grows or shrinks as a whole into the one with the same [key] on the next page. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedPicture(key: Any): Modifier {
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val page = LocalPageAnimationScope.current ?: return this
+    return with(shared) {
+        this@sharedPicture.sharedBounds(
+            rememberSharedContentState(key),
+            page,
+            boundsTransform = PageBounds,
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Fit, Alignment.Center),
         )
     }
 }

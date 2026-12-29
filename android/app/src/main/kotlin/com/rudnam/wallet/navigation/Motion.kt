@@ -49,7 +49,7 @@ private const val TAB_DRIFT = 20
 private fun NavBackStackEntry.tab(): Int {
     if (destination.hasRoute(ActivityRoute::class)) {
         val r = toRoute<ActivityRoute>()
-        if (r.month != null || r.account != null || r.category != null || r.query != null || r.tag != null) return -1
+        if (r.month != null || r.account != null || r.category != null || r.query != null || r.tag != null || r.search) return -1
     }
     if (destination.hasRoute(InsightsRoute::class)) {
         val r = toRoute<InsightsRoute>()

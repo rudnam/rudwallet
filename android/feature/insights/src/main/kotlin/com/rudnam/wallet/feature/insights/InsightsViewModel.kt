@@ -56,15 +56,18 @@ sealed interface InsightsUiState {
         /** The period's figures; null while they load the first time. */
         val stats: Stats?,
         val trend: Trend?,
-        /** Where it went and came from, by main category, against usual. */
+        /** Where it went and came from, by main category. */
         val spending: List<TallyItem>,
         val income: List<TallyItem>,
         /** A month's budgets, across all accounts; null for any other period. */
         val budgets: List<BudgetPace>?,
         /** The month still going, across all accounts: where it's heading. */
         val heading: Long?,
-        /** The chart: spending added up day by day, against the usual pace. */
-        val pace: Pace?,
+        /** This period among the ones around it, and what each spent (null until known); none for a range. */
+        val around: List<Period>,
+        val spentAround: List<Long>?,
+        /** What comes back every month: null until the server has answered once. */
+        val recurring: RecurringOverview?,
         val refreshing: Boolean,
         val problem: InsightsProblem?,
     ) : InsightsUiState {
@@ -109,8 +112,8 @@ class InsightsViewModel @Inject constructor(
         val selection: Selection,
         val stats: Stats?,
         val past: List<Stats>?,
-        /** The periods before, as long as this one: the usual pace to its end. */
-        val earlier: List<Stats>?,
+        /** Everything over [Period.around]. */
+        val around: Stats?,
         val problem: InsightsProblem?,
         val refreshing: Boolean,
     )
@@ -162,7 +165,7 @@ class InsightsViewModel @Inject constructor(
         val stats = l.stats
         // By main category, their subcategories counted in.
         val main = stats?.byMainCategory(w)
-        val past = l.past.orEmpty().map { it.byMainCategory(w) }
+        val around = period.around(now)
         val whole = stats != null && period.span == Span.Month && days > 0 && l.selection.accountId == null
         return InsightsUiState.Ready(
             wallet = w,
@@ -170,36 +173,35 @@ class InsightsViewModel @Inject constructor(
             accountId = l.selection.accountId,
             today = now,
             stats = stats,
-            trend = if (main != null && l.past != null && days > 0) trend(main, past) else null,
-            spending = main?.let { tally(it, CategoryKind.Expense, past) }.orEmpty(),
-            income = main?.let { tally(it, CategoryKind.Income, emptyList()) }.orEmpty(),
+            trend = if (stats != null && l.past != null && days > 0) trend(stats, l.past) else null,
+            spending = main?.let { tally(it, CategoryKind.Expense) }.orEmpty(),
+            income = main?.let { tally(it, CategoryKind.Income) }.orEmpty(),
             budgets = if (whole) budgetPaces(stats, budgets, period, now, w) else null,
             heading = if (whole && period.ongoing(now)) heading(stats, period, now, r) else null,
-            pace = if (stats != null && l.earlier != null && days > 0) pace(period, now, stats, l.earlier) else null,
+            around = around,
+            spentAround = l.around?.let { spentIn(it, around) },
+            recurring = r,
             refreshing = l.refreshing,
             problem = l.problem,
         )
     }
 
-    /**
-     * The period, the three before up to the same point (the trend), and, while
-     * it's going on, the three before whole (the chart's usual pace to its end;
-     * once it's over, the trend's are those).
-     */
+    /** The period, the three before up to the same point (the trend), and all those around it at once (the bars). */
     private fun queries(sel: Selection): List<StatsQuery> {
         val p = sel.period
-        val whole = if (p.ongoing(today)) (1..3).map { p.shift(-it) } else emptyList()
-        return (listOf(p) + p.comparedWith(today) + whole).map { it.query(clock.zone, sel.accountId) }
+        val around = p.around(today)
+        val window = if (around.isEmpty()) emptyList() else listOf(p.copy(from = around.first().from, to = around.last().to))
+        return (listOf(p) + p.comparedWith(today) + window).map { it.query(clock.zone, sel.accountId) }
     }
 
     private fun loaded(sel: Selection, stats: List<Stats>?, problem: InsightsProblem?, refreshing: Boolean) =
-        Loaded(sel, stats?.first(), stats?.subList(1, 4), stats?.let { if (it.size > 4) it.subList(4, 7) else it.subList(1, 4) }, problem, refreshing)
+        Loaded(sel, stats?.first(), stats?.subList(1, 4), stats?.getOrNull(4), problem, refreshing)
 
     /** What was seen before at once, then the server's answer; then the periods either side, so stepping is instant. */
     private fun load(sel: Selection, userAsked: Boolean): Flow<Loaded> = flow {
         val queries = queries(sel)
-        // The month going on: its subscriptions and bills, for where it's heading.
-        if (sel.period.span == Span.Month && sel.period.ongoing(today)) viewModelScope.launch { recurring.refresh(clock.zone) }
+        // What comes back every month, which where the month is heading counts too.
+        viewModelScope.launch { recurring.refresh(clock.zone) }
         val seen = queries.map { insights.seen(it) }
         val shown = if (seen.all { it != null }) seen.filterNotNull() else null
         emit(loaded(sel, shown, problem = null, refreshing = userAsked))

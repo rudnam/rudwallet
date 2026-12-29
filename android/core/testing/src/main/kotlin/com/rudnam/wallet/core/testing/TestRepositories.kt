@@ -1,24 +1,24 @@
 package com.rudnam.wallet.core.testing
 
+import com.rudnam.wallet.core.data.repository.ChangeResult
+import com.rudnam.wallet.core.data.repository.Fetched
+import com.rudnam.wallet.core.data.repository.GoalRepository
 import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.data.repository.UpdateRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
 import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Budget
-import com.rudnam.wallet.core.model.Transaction
-import com.rudnam.wallet.core.model.Wallet
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
-import java.time.Instant
-import com.rudnam.wallet.core.data.repository.ChangeResult
-import com.rudnam.wallet.core.data.repository.Fetched
-import com.rudnam.wallet.core.data.repository.GoalRepository
 import com.rudnam.wallet.core.model.GoalInput
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.model.PlanSettings
+import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.Worth
+import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 /** A [WalletRepository] the test fills in, and whose refreshes it decides. */
 class TestWalletRepository : WalletRepository {
@@ -337,7 +337,7 @@ class TestSettingsRepository : com.rudnam.wallet.core.data.repository.SettingsRe
 }
 
 /** A [UserRepository] with [me] signed in; it keeps what it's asked. */
-class TestUserRepository(me: com.rudnam.wallet.core.model.Me? = com.rudnam.wallet.core.model.Me("francis@example.com", hasPassword = true, demo = false)) :
+class TestUserRepository(me: com.rudnam.wallet.core.model.Me? = com.rudnam.wallet.core.model.Me("francis@example.com", hasPassword = true)) :
     com.rudnam.wallet.core.data.repository.UserRepository {
     private val meFlow = MutableStateFlow(me)
     var signedOut = false
@@ -404,20 +404,18 @@ class TestImportRepository : com.rudnam.wallet.core.data.repository.ImportReposi
 
 /** An [AuthRepository] that answers [result], and keeps what it's asked. */
 class TestAuthRepository : com.rudnam.wallet.core.data.repository.AuthRepository {
-    var options = com.rudnam.wallet.core.model.AuthOptions(google = true, demo = true, reset = true)
+    var options = com.rudnam.wallet.core.model.AuthOptions(google = true, reset = true)
     var result: com.rudnam.wallet.core.data.repository.SignInResult = com.rudnam.wallet.core.data.repository.SignInResult.SignedIn
     var change: com.rudnam.wallet.core.data.repository.ChangeResult = com.rudnam.wallet.core.data.repository.ChangeResult.Saved
     val signIns = mutableListOf<Pair<String, String>>()
     val signUps = mutableListOf<Pair<String, String>>()
     val resets = mutableListOf<String>()
     val googleReturns = mutableListOf<com.rudnam.wallet.core.data.repository.GoogleReturn>()
-    var demos = 0
     var resent = 0
 
     override suspend fun options() = options
     override suspend fun signIn(email: String, password: String) = result.also { signIns += email to password }
     override suspend fun signUp(email: String, password: String) = result.also { signUps += email to password }
-    override suspend fun startDemo() = result.also { demos++ }
     override suspend fun forgotPassword(email: String) = change.also { resets += email }
     override fun googleSignInUrl() = "https://wallet.example.com/api/auth/google?app_challenge=x"
     override suspend fun finishGoogle(back: com.rudnam.wallet.core.data.repository.GoogleReturn) =

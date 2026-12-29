@@ -1,12 +1,17 @@
 package com.rudnam.wallet.feature.wallet
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.Worth
 import com.rudnam.wallet.core.testing.SampleWallet
+import com.rudnam.wallet.core.ui.LocalToggleHideAmounts
+import java.time.YearMonth
+import java.util.TimeZone
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -14,9 +19,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.LocalDate
-import java.time.YearMonth
-import java.util.TimeZone
 
 /**
  * Wallet drawn on the JVM at phone size, light and dark, in English and
@@ -36,7 +38,6 @@ class WalletScreenshotTest {
     fun tokyo() = TimeZone.setDefault(TimeZone.getTimeZone(SampleWallet.zone))
 
     private val navigation = object : WalletNavigation {
-        override fun createAccount() {}
         override fun openPage(path: String) {}
         override fun openRecord(record: Transaction) {}
         override fun addRecord() {}
@@ -45,13 +46,20 @@ class WalletScreenshotTest {
     private fun ready(update: AppUpdate? = null, setup: SetupChecklist? = null, empty: Boolean = false, accessLost: Boolean = false, world: Boolean = false, japanese: Boolean = false, short: Boolean = false) = WalletUiState.Ready(
         wallet = sample(world, japanese),
         accounts = sample(world, japanese).activeAccounts,
-        month = monthSoFar(if (empty) emptyList() else SampleWallet.records, if (empty) emptyList() else SampleWallet.budgets, YearMonth.of(2026, 11), LocalDate.of(2026, 11, 14)),
-        latest = if (empty) emptyList() else (if (world) SampleWallet.World.records else SampleWallet.records).take(5),
+        month = monthSoFar(if (empty) emptyList() else SampleWallet.records, if (empty) emptyList() else SampleWallet.budgets, YearMonth.of(2026, 11), if (empty) null else SampleWallet.sixMonths),
+        latest = if (empty) emptyList() else (if (world) SampleWallet.World.records else SampleWallet.records).filter { it.confirmed }.take(6),
         setup = setup,
         update = update,
         refreshing = false,
         notificationAccessLost = accessLost,
         // This month's card bill in a few days, and a subscription.
+        worth = if (empty) Worth(emptyList(), emptyList()) else if (world) SampleWallet.World.worth else SampleWallet.worth,
+        plan = when {
+            empty -> SampleWallet.plan.copy(goals = emptyList())
+            world -> SampleWallet.World.plan
+            japanese -> SampleWallet.InJapanese.plan
+            else -> SampleWallet.plan
+        },
         upcoming = if (empty) null else (if (world) SampleWallet.World.upcoming else SampleWallet.upcoming).let { if (short) it.copy(soon = it.soon.copy(short = true, shortAccountId = 2)) else it },
     )
 
@@ -64,7 +72,9 @@ class WalletScreenshotTest {
     private fun shot(name: String, state: WalletUiState, dark: Boolean = false) {
         compose.setContent {
             WalletTheme(darkTheme = dark) {
-                WalletScreen(state, navigation, onRefresh = {}, onDismissSetup = {}, onUpdateLater = {}, now = SampleWallet.now)
+                CompositionLocalProvider(LocalToggleHideAmounts provides {}) {
+                    WalletScreen(state, navigation, onRefresh = {}, onDismissSetup = {}, onUpdateLater = {})
+                }
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/wallet-$name.png")
@@ -89,7 +99,7 @@ class WalletScreenshotTest {
 
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
-    fun japanese() = shot("ja", ready())
+    fun japanese() = shot("ja", ready(japanese = true))
 
     /** The whole page, every card and record, on a very tall phone. */
     @Test

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,8 +13,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +27,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -46,16 +51,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.NavHost
 import com.rudnam.wallet.R
 import com.rudnam.wallet.core.data.repository.RecordEvent
@@ -67,6 +76,7 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.WalletSettings
@@ -81,11 +91,17 @@ import com.rudnam.wallet.feature.activity.ActivityNavigation
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
 import com.rudnam.wallet.feature.activity.navigation.DuplicatesRoute
 import com.rudnam.wallet.feature.activity.navigation.activityScreen
+import com.rudnam.wallet.feature.goals.GoalsNavigation
+import com.rudnam.wallet.feature.goals.navigation.GoalRoute
+import com.rudnam.wallet.feature.goals.navigation.goalsScreens
 import com.rudnam.wallet.feature.imports.ImportsNavigation
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportReviewRoute
 import com.rudnam.wallet.feature.imports.navigation.importsScreens
 import com.rudnam.wallet.feature.insights.InsightsNavigation
+import com.rudnam.wallet.feature.insights.Repeating
+import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
+import com.rudnam.wallet.feature.insights.navigation.UpcomingRoute
 import com.rudnam.wallet.feature.insights.navigation.insightsScreen
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import com.rudnam.wallet.feature.record.navigation.recordSheet
@@ -172,9 +188,6 @@ fun RudWalletApp(
                             override fun openPage(path: String) = appState.openPath(path)
                             override fun openRecord(record: Transaction) = appState.navController.navigate(RecordRoute(record.id))
                             override fun addRecord() = appState.navController.navigate(RecordRoute())
-                            override fun createAccount() {
-                                appState.signUpNext = true
-                            }
                             override fun updateFromPlay() = onPlayUpdate()
                         },
                         snackbar = snackbar,
@@ -205,6 +218,17 @@ fun RudWalletApp(
                         navigation = object : InsightsNavigation {
                             override fun openRecords(month: YearMonth, categoryId: Long?, accountId: Long?) =
                                 appState.navController.navigate(ActivityRoute(month = month.toString(), account = accountId, category = categoryId))
+                            override fun openRecurring(of: Repeating) = appState.navController.navigate(RecurringRoute(of.key))
+                            override fun openUpcoming() = appState.navController.navigate(UpcomingRoute)
+                            override fun back() {
+                                appState.navController.popBackStack()
+                            }
+                        },
+                        snackbar = snackbar,
+                    )
+                    goalsScreens(
+                        navigation = object : GoalsNavigation {
+                            override fun openGoal(id: Long) = appState.navController.navigate(GoalRoute(id))
                             override fun back() {
                                 appState.navController.popBackStack()
                             }
@@ -278,94 +302,101 @@ private fun AnimatedTabBar(
     }
 }
 
-
+/** The bar itself: the four tabs, and between them the button that adds a record. */
 @Composable
-private fun TabBar(
+internal fun TabBar(
     current: TopLevelDestination,
     reviewCount: Int,
     onSelect: (TopLevelDestination) -> Unit,
     onAddRecord: () -> Unit,
 ) {
     val colors = WalletTheme.colors
-    val tabs = TopLevelDestination.entries
-    Surface(color = colors.ground) {
+    Surface(color = colors.surface, contentColor = colors.text) {
         Column {
             HorizontalDivider(thickness = 1.dp, color = colors.border)
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .height(64.dp)
-                    .padding(horizontal = 6.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                tabs.forEachIndexed { index, tab ->
-                    if (index == 2) {
-                        Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                            Surface(
-                                onClick = onAddRecord,
-                                modifier = Modifier.size(50.dp),
-                                shape = CircleShape,
-                                color = colors.action,
-                                contentColor = colors.onAction,
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    LineIcon(
-                                        WalletIcons.plus,
-                                        contentDescription = stringResource(R.string.tab_add),
-                                        tint = colors.onAction,
-                                        size = 24.dp,
-                                        stroke = 2f,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    val selected = tab == current
-                    val tint by animateColorAsState(if (selected) colors.text else colors.muted, label = "tab-tint")
-                    val label = stringResource(tab.label)
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { if (!selected) onSelect(tab) },
-                            )
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        if (tab == TopLevelDestination.Activity) {
-                            val badge = if (reviewCount > 0) pluralStringResource(R.plurals.to_review, reviewCount, reviewCount) else ""
-                            BadgedBox(badge = {
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = reviewCount > 0,
-                                    enter = scaleIn() + fadeIn(),
-                                    exit = scaleOut() + fadeOut(),
-                                ) {
-                                    Badge(
-                                        Modifier.semantics { contentDescription = badge },
-                                        containerColor = colors.attention,
-                                        contentColor = colors.ground,
-                                    ) {
-                                        Text(reviewCount.toString())
-                                    }
-                                }
-                            }) { LineIcon(tab.icon, contentDescription = null, tint = tint, size = 22.dp) }
-                        } else {
-                            LineIcon(tab.icon, contentDescription = null, tint = tint, size = 22.dp)
-                        }
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = tint,
-                            maxLines = 1,
-                        )
-                    }
+                TopLevelDestination.entries.forEachIndexed { index, tab ->
+                    if (index == 2) AddButton(onAddRecord)
+                    Tab(tab, selected = tab == current, reviewCount = if (tab == TopLevelDestination.Activity) reviewCount else 0, Modifier.weight(1f)) { if (tab != current) onSelect(tab) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Tab(tab: TopLevelDestination, selected: Boolean, reviewCount: Int, modifier: Modifier, onClick: () -> Unit) {
+    val colors = WalletTheme.colors
+    val tint by animateColorAsState(if (selected) colors.text else colors.muted, label = "tab-tint")
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.86f else 1f, WalletMotion.piece(), label = "tab-press")
+    val toReview = if (reviewCount > 0) pluralStringResource(R.plurals.to_review, reviewCount, reviewCount) else null
+    Column(
+        modifier.height(58.dp)
+            .selectable(selected = selected, interactionSource = touch, indication = null, role = Role.Tab, onClick = onClick)
+            .semantics { toReview?.let { stateDescription = it } },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Box {
+            val icon = tab.chosenIcon?.takeIf { selected }
+            LineIcon(icon ?: tab.icon, contentDescription = null, Modifier.scale(scale), tint = tint, size = 24.dp, stroke = 1.9f, filled = icon != null)
+            Count(reviewCount, Modifier.align(Alignment.TopCenter))
+        }
+        Text(
+            stringResource(tab.label),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = tint,
+            maxLines = 1,
+        )
+    }
+}
+
+/** How many payments there are to check, over the icon's corner; it takes no room, so nothing moves as it comes and goes. */
+@Composable
+private fun Count(count: Int, modifier: Modifier) {
+    val colors = WalletTheme.colors
+    // While it goes, it keeps the number it had.
+    val last = remember { object { var count = 0 } }
+    if (count > 0) last.count = count
+    AnimatedVisibility(
+        visible = count > 0,
+        modifier = modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(x = 15.dp, y = (-6).dp),
+        enter = scaleIn(WalletMotion.piece(), initialScale = 0.6f) + fadeIn(WalletMotion.fadeIn()),
+        exit = scaleOut(WalletMotion.piece(), targetScale = 0.6f) + fadeOut(WalletMotion.fadeOut()),
+    ) {
+        Box(
+            Modifier.border(2.dp, colors.surface, CircleShape).padding(2.dp).background(colors.action, CircleShape).height(18.dp).widthIn(min = 18.dp).padding(horizontal = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(last.count.toString(), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall.figures(), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onAction, maxLines = 1)
+        }
+    }
+}
+
+/** Adds a record, from any tab. */
+@Composable
+private fun AddButton(onClick: () -> Unit) {
+    val colors = WalletTheme.colors
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, WalletMotion.piece(), label = "add-press")
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 8.dp).scale(scale).size(58.dp),
+        shape = CircleShape,
+        color = colors.action,
+        contentColor = colors.onAction,
+        interactionSource = touch,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            LineIcon(WalletIcons.plus, contentDescription = stringResource(R.string.tab_add), size = 24.dp, stroke = 2.4f)
         }
     }
 }

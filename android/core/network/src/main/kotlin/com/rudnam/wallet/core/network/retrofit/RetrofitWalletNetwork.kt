@@ -3,52 +3,62 @@ package com.rudnam.wallet.core.network.retrofit
 import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkAccountInput
-import com.rudnam.wallet.core.network.model.NetworkFund
-import com.rudnam.wallet.core.network.model.NetworkFundInput
-import com.rudnam.wallet.core.network.model.NetworkFundValue
-import com.rudnam.wallet.core.network.model.NetworkInvestments
-import com.rudnam.wallet.core.network.model.NetworkMarketFund
-import com.rudnam.wallet.core.network.model.NetworkBudget
-import com.rudnam.wallet.core.network.model.NetworkCategory
-import com.rudnam.wallet.core.network.model.NetworkCategoryInput
-import com.rudnam.wallet.core.network.model.NetworkDeleteMe
-import com.rudnam.wallet.core.network.model.NetworkCardRuleInput
-import com.rudnam.wallet.core.network.model.NetworkFileImport
-import com.rudnam.wallet.core.network.model.NetworkICCardImport
-import com.rudnam.wallet.core.network.model.NetworkImportBatches
-import com.rudnam.wallet.core.network.model.NetworkImportPreview
-import com.rudnam.wallet.core.network.model.NetworkUndoneImport
-import com.rudnam.wallet.core.network.model.NetworkImportResult
-import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
-import com.rudnam.wallet.core.network.model.NetworkIncomingNotifications
-import com.rudnam.wallet.core.network.model.NetworkMcpToken
-import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
 import com.rudnam.wallet.core.network.model.NetworkAppCode
 import com.rudnam.wallet.core.network.model.NetworkAuthOptions
-import com.rudnam.wallet.core.network.model.NetworkCredentials
-import com.rudnam.wallet.core.network.model.NetworkDemo
-import com.rudnam.wallet.core.network.model.NetworkEmail
-import com.rudnam.wallet.core.network.model.NetworkMe
-import com.rudnam.wallet.core.network.model.NetworkName
-import com.rudnam.wallet.core.network.model.NetworkPayeeRuleInput
-import com.rudnam.wallet.core.network.model.NetworkRules
-import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkBudgetInput
 import com.rudnam.wallet.core.network.model.NetworkBulkChange
 import com.rudnam.wallet.core.network.model.NetworkBulkResult
+import com.rudnam.wallet.core.network.model.NetworkCardRuleInput
+import com.rudnam.wallet.core.network.model.NetworkCategory
+import com.rudnam.wallet.core.network.model.NetworkCategoryInput
+import com.rudnam.wallet.core.network.model.NetworkCredentials
+import com.rudnam.wallet.core.network.model.NetworkDeleteMe
+import com.rudnam.wallet.core.network.model.NetworkDepositInput
 import com.rudnam.wallet.core.network.model.NetworkDownloads
+import com.rudnam.wallet.core.network.model.NetworkEmail
 import com.rudnam.wallet.core.network.model.NetworkError
+import com.rudnam.wallet.core.network.model.NetworkFileImport
+import com.rudnam.wallet.core.network.model.NetworkFund
+import com.rudnam.wallet.core.network.model.NetworkFundInput
+import com.rudnam.wallet.core.network.model.NetworkFundValue
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
+import com.rudnam.wallet.core.network.model.NetworkICCardImport
 import com.rudnam.wallet.core.network.model.NetworkIds
+import com.rudnam.wallet.core.network.model.NetworkImportBatches
+import com.rudnam.wallet.core.network.model.NetworkImportPreview
+import com.rudnam.wallet.core.network.model.NetworkImportResult
+import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
+import com.rudnam.wallet.core.network.model.NetworkIncomingNotifications
+import com.rudnam.wallet.core.network.model.NetworkInvestments
+import com.rudnam.wallet.core.network.model.NetworkMarketFund
+import com.rudnam.wallet.core.network.model.NetworkMcpToken
+import com.rudnam.wallet.core.network.model.NetworkMe
+import com.rudnam.wallet.core.network.model.NetworkName
 import com.rudnam.wallet.core.network.model.NetworkNotifications
+import com.rudnam.wallet.core.network.model.NetworkPayeeRuleInput
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
 import com.rudnam.wallet.core.network.model.NetworkReconcile
 import com.rudnam.wallet.core.network.model.NetworkReconcileResult
 import com.rudnam.wallet.core.network.model.NetworkRecordInput
-import com.rudnam.wallet.core.network.model.NetworkStats
+import com.rudnam.wallet.core.network.model.NetworkRegroupInput
+import com.rudnam.wallet.core.network.model.NetworkRules
 import com.rudnam.wallet.core.network.model.NetworkSetAsideList
+import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkStats
 import com.rudnam.wallet.core.network.model.NetworkTag
 import com.rudnam.wallet.core.network.model.NetworkTransaction
+import com.rudnam.wallet.core.network.model.NetworkUndoneImport
 import com.rudnam.wallet.core.network.model.NetworkWallet
-import com.rudnam.wallet.core.network.model.NetworkRegroupInput
+import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
+import com.rudnam.wallet.core.network.model.NetworkWorth
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
@@ -64,17 +74,6 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import javax.inject.Inject
-import javax.inject.Singleton
-import com.rudnam.wallet.core.network.model.NetworkDepositInput
-import com.rudnam.wallet.core.network.model.NetworkGoalInput
-import com.rudnam.wallet.core.network.model.NetworkPlan
-import com.rudnam.wallet.core.network.model.NetworkPlanInput
-import com.rudnam.wallet.core.network.model.NetworkWorth
 
 /** README.md's API table: the parts the native screens use so far. */
 internal interface WalletApi {
@@ -241,9 +240,6 @@ internal interface WalletApi {
 
     @POST("api/signup")
     suspend fun signup(@Body credentials: NetworkCredentials): NetworkMe
-
-    @POST("api/demo")
-    suspend fun startDemo(@Body demo: NetworkDemo): NetworkMe
 
     @POST("api/password/forgot")
     suspend fun forgotPassword(@Body email: NetworkEmail): Response<Unit>
@@ -456,7 +452,6 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
 
     override suspend fun signup(email: String, password: String) = call { api.signup(NetworkCredentials(email, password)) }
 
-    override suspend fun startDemo(zone: String) = call { api.startDemo(NetworkDemo(zone)) }
 
     override suspend fun forgotPassword(email: String) = call { api.forgotPassword(NetworkEmail(email)).orThrow() }
 

@@ -129,7 +129,6 @@ object ServerText {
         "the file isn't UTF-8 text; use the CSV file as PayPay sent it, not one saved again by Excel" to "ファイルがUTF-8ではありません。Excelで保存し直したものではなく、PayPayから受け取ったままのCSVファイルを使ってください",
         "this doesn't look like a PayPay transaction history: no {col} column" to "PayPayの取引履歴ではないようです（{col}の列がありません）",
         "this doesn't look like a Wallet export: no {col} column" to "Walletの書き出しファイルではないようです（{col}の列がありません）",
-        "the demo can't do this; create an account to use it" to "デモではこの操作はできません。使うにはアカウントを作成してください",
         "enter the shop's name" to "お店の名前を入力してください",
         "no such rule" to "その設定はありません",
         "action must be delete, categorize, move, confirm, tag or untag" to "操作は delete、categorize、move、confirm、tag、untag のいずれかにしてください",

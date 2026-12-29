@@ -11,13 +11,13 @@ import com.rudnam.wallet.core.data.repository.SignInResult
 import com.rudnam.wallet.core.model.AuthOptions
 import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 enum class SignInMode { SignIn, SignUp, Forgot }
 
@@ -40,10 +40,8 @@ data class SignInUiState(
     val mode: SignInMode,
     val email: String = "",
     val password: String = "",
-    val options: AuthOptions = AuthOptions(google = false, demo = false, reset = false),
+    val options: AuthOptions = AuthOptions(google = false, reset = false),
     val busy: Boolean = false,
-    /** Setting up a demo takes a few seconds: the whole page says so. */
-    val startingDemo: Boolean = false,
     val notice: SignInNotice? = null,
 ) {
     val ready: Boolean get() = email.isNotBlank() && (mode == SignInMode.Forgot || password.isNotEmpty())
@@ -55,7 +53,6 @@ interface SignInActions {
     fun setEmail(email: String)
     fun setPassword(password: String)
     fun submit()
-    fun startDemo()
     /** Where the phone's browser starts Google sign-in. */
     fun googleUrl(): String
 }
@@ -70,7 +67,7 @@ class SignInViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(
         SignInUiState(
-            mode = if (route.mode == "sign-up") SignInMode.SignUp else SignInMode.SignIn,
+            mode = SignInMode.SignIn,
             notice = if (route.deleted) SignInNotice.Deleted else null,
         ),
     )
@@ -117,21 +114,15 @@ class SignInViewModel @Inject constructor(
         }
     }
 
-    override fun startDemo() {
-        if (_state.value.busy) return
-        _state.update { it.copy(busy = true, startingDemo = true, notice = null) }
-        viewModelScope.launch { finish(auth.startDemo()) }
-    }
-
     override fun googleUrl(): String = auth.googleSignInUrl()
 
     /** Signed in, the app moves on by itself (it follows the session); otherwise, why not. */
     private fun finish(result: SignInResult) = _state.update {
         when (result) {
-            SignInResult.SignedIn -> it.copy(busy = false, startingDemo = false, password = "")
-            SignInResult.Offline -> it.copy(busy = false, startingDemo = false, notice = SignInNotice.Offline)
-            is SignInResult.Refused -> it.copy(busy = false, startingDemo = false, notice = SignInNotice.Server(result.message))
-            is SignInResult.GoogleFailed -> it.copy(busy = false, startingDemo = false, notice = SignInNotice.Google(result.reason))
+            SignInResult.SignedIn -> it.copy(busy = false, password = "")
+            SignInResult.Offline -> it.copy(busy = false, notice = SignInNotice.Offline)
+            is SignInResult.Refused -> it.copy(busy = false, notice = SignInNotice.Server(result.message))
+            is SignInResult.GoogleFailed -> it.copy(busy = false, notice = SignInNotice.Google(result.reason))
         }
     }
 }

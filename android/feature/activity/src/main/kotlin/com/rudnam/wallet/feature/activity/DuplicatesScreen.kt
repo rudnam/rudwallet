@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -33,9 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.component.EmptyState
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
+import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
@@ -125,45 +127,37 @@ private fun CaughtRow(r: SetAsideRecord, state: DuplicatesUiState.Ready, format:
     val today = stringResource(com.rudnam.wallet.core.ui.R.string.core_ui_today)
     val yesterday = stringResource(com.rudnam.wallet.core.ui.R.string.core_ui_yesterday)
     val t = r.record
+    val payment = stringResource(R.string.feature_activity_payment)
     WalletPanel(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    t.payee.ifEmpty { stringResource(R.string.feature_activity_payment) },
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    listOfNotNull(format.dateTime(t.occurredAt, today, yesterday, now), t.paidWith).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted,
-                )
-            }
-            Text(amount(t, format), style = MaterialTheme.typography.bodyMedium.figures(), color = if (t.kind == TransactionKind.Income) colors.positive else colors.text)
-        }
-        Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp), shape = MaterialTheme.shapes.small, color = colors.sunken) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val m = r.duplicateOf
-                if (m != null) {
-                    Text(
-                        listOfNotNull(
-                            m.payee.ifEmpty { stringResource(R.string.feature_activity_payment) },
-                            amount(m, format),
-                            format.dateTime(m.occurredAt, today, yesterday, now),
-                            state.wallet.account(m.accountId)?.name,
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                } else {
-                    Text(stringResource(R.string.feature_activity_match_gone), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { actions.bringBack(r) }, enabled = !state.busy) {
+        Column(Modifier.padding(PageMargin), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MatchRow(t.payee.ifEmpty { payment }, format.dateTime(t.occurredAt, today, yesterday, now), amount(t, format), t.paidWith)
+            RowDivider(start = 0.dp)
+            val m = r.duplicateOf
+            Text(
+                stringResource(if (m != null) R.string.feature_activity_recorded_as else R.string.feature_activity_match_gone),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+            )
+            if (m != null) MatchRow(m.payee.ifEmpty { payment }, format.dateTime(m.occurredAt, today, yesterday, now), amount(m, format), state.wallet.account(m.accountId)?.name)
+            QuietButton(onClick = { actions.bringBack(r) }, enabled = !state.busy) {
                 Text(stringResource(R.string.feature_activity_not_duplicate), maxLines = 1)
             }
+        }
+    }
+}
+
+/** A payment, or the record it looks like: the same two lines each, so they compare side by side. */
+@Composable
+internal fun MatchRow(payee: String, at: String, amount: String, account: String?) {
+    val colors = WalletTheme.colors
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(payee, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(at, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(amount, style = MaterialTheme.typography.titleSmall.figures(), maxLines = 1)
+            account?.let { Text(it, Modifier.widthIn(max = 132.dp), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

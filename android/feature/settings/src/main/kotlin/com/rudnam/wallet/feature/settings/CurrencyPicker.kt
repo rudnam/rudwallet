@@ -11,7 +11,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -29,9 +29,9 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.ui.Currencies
+import com.rudnam.wallet.core.ui.R as CoreUiR
 import java.text.Collator
 import java.util.Locale
-import com.rudnam.wallet.core.ui.R as CoreUiR
 
 /**
  * Choosing a currency (the welcome step, and Settings › Currency): a search
@@ -47,7 +47,7 @@ internal fun LazyListScope.currencyPicker(
     onChoose: (String) -> Unit,
 ) {
     item(key = "search") {
-        OutlinedTextField(
+        FormField(
             value = query,
             onValueChange = onQuery,
             modifier = Modifier.fillMaxWidth(),
@@ -81,11 +81,13 @@ internal fun LazyListScope.currencyPicker(
         return
     }
     if (suggested.isNotEmpty()) {
-        item(key = "suggested-header") { SectionHeader(stringResource(R.string.feature_settings_currency_suggested)) }
-        item(key = "suggested") { CurrencyChoices(suggested, chosen, locale, onChoose) }
+        item(key = "suggested") {
+            SectionHeader(stringResource(R.string.feature_settings_currency_suggested), Modifier.padding(top = 12.dp))
+            CurrencyChoices(suggested, chosen, locale, onChoose) }
     }
-    item(key = "all-header") { SectionHeader(stringResource(R.string.feature_settings_currency_all)) }
     item(key = "all") {
+        SectionHeader(stringResource(R.string.feature_settings_currency_all), Modifier.padding(top = 12.dp))
+       
         CurrencyChoices(byName(Currencies.codes, locale), chosen, locale, onChoose)
     }
 }
@@ -100,7 +102,7 @@ private fun byName(codes: List<String>, locale: Locale): List<String> {
 internal fun suggestedCurrencies(phone: List<String>, current: String?): List<String> =
     (phone + listOfNotNull(current) + Currencies.common).distinct().take(6)
 
-/** Currencies in a panel, one chosen: its name, and its code and sign under it. */
+/** Currencies in a panel, one chosen: its name, its code under it and its sign at the end. */
 @Composable
 private fun CurrencyChoices(codes: List<String>, chosen: String?, locale: Locale, onChoose: (String) -> Unit) {
     val haptics = rememberHaptics()
@@ -120,12 +122,9 @@ private fun CurrencyChoices(codes: List<String>, chosen: String?, locale: Locale
                     RadioButton(selected = code == chosen, onClick = null)
                     Column(Modifier.weight(1f)) {
                         Text(Currencies.name(code, locale))
-                        Text(
-                            listOfNotNull(code, Currencies.symbol(code, locale)).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WalletTheme.colors.muted,
-                        )
+                        Text(code, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
                     }
+                    Currencies.symbol(code, locale)?.let { Text(it, color = WalletTheme.colors.muted) }
                 }
                 if (i < codes.lastIndex) RowDivider()
             }

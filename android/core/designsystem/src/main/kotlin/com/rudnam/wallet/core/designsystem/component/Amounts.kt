@@ -51,11 +51,13 @@ class SeenValues {
 val LocalSeenValues = staticCompositionLocalOf<SeenValues?> { null }
 
 /** A value on its way from what was last shown to what it is now; [progress] goes from 0 to 1. */
-private class Moving(val from: Double, val to: Double)
+internal class Moving(val from: Double, val to: Double) {
+    fun at(progress: Float): Float = (from + (to - from) * progress).toFloat()
+}
 
 /** Where [value] is drawn: from what was last shown under [name] (without one there, it's there at once), settling at it. */
 @Composable
-private fun moving(value: Double, name: String?, first: Double = value): Pair<Moving, Animatable<Float, *>> {
+internal fun moving(value: Double, name: String?, first: Double = value): Pair<Moving, Animatable<Float, *>> {
     val seen = LocalSeenValues.current
     var move by remember {
         val start = name?.let { seen?.get(it) } ?: first
@@ -132,7 +134,7 @@ private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layo
 }
 
 /**
- * How much of a budget is used: the accent's bar, red once it's over, filling from where it stood
+ * How much of a budget is used: an orange bar, red once it's over, filling from where it stood
  * last ([name]). [today]: how far through the month it is, a tick on the bar, so being ahead
  * or behind shows without a word.
  */
@@ -140,14 +142,14 @@ private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layo
 fun BudgetBar(used: Float, over: Boolean, modifier: Modifier = Modifier, today: Float? = null, name: String? = null, height: Dp = 8.dp) {
     val colors = WalletTheme.colors
     val (move, progress) = moving(used.coerceIn(0f, 1f).toDouble(), name)
-    val fill = if (over) colors.danger else colors.chart
+    val fill = if (over) colors.danger else colors.spendFill
     val overhang = if (today != null) 4.dp else 0.dp
     Canvas(modifier.fillMaxWidth().height(height + overhang * 2)) {
         val top = overhang.toPx()
         val bar = Size(size.width, height.toPx())
         val round = CornerRadius(bar.height / 2)
-        drawRoundRect(colors.border, Offset(0f, top), bar, round)
-        val at = (move.from + (move.to - move.from) * progress.value).toFloat()
+        drawRoundRect(colors.fill, Offset(0f, top), bar, round)
+        val at = move.at(progress.value)
         if (at > 0f) drawRoundRect(fill, Offset(0f, top), bar.copy(width = maxOf(bar.width * at, bar.height)), round)
         today?.let {
             val w = 2.dp.toPx()

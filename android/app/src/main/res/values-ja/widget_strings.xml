@@ -11,19 +11,19 @@
 
     <string name="widget_add">新しい記録</string>
     <string name="widget_spent_this_month">今月の支出</string>
-    <string name="widget_budgets_in">予算 · %1$s</string>
+    <string name="widget_budgets_in">%1$sの予算</string>
     <string name="widget_per_day">残り1日あたり%1$s</string>
     <string name="widget_over_budget">予算を%1$s超過</string>
     <string name="widget_balance">総残高 %1$s</string>
     <string name="widget_left">残り%1$s</string>
     <string name="widget_over">%1$s超過</string>
     <string name="widget_to_check">確認待ち%1$d件</string>
-    <string name="widget_sign_in">Walletにログインすると今月の様子が表示されます</string>
+    <string name="widget_sign_in">Saveにログインすると今月の様子が表示されます</string>
     <string name="widget_offline">今は接続できません</string>
     <string name="widget_no_budgets">予算はまだありません。タップして設定。</string>
 
     <string name="widget_preview_spent">¥84,320</string>
     <string name="widget_preview_detail">残り1日あたり¥2,378</string>
     <string name="widget_preview_review">確認待ち1件</string>
-    <string name="widget_preview_budgets">予算 · 10月</string>
+    <string name="widget_preview_budgets">10月の予算</string>
 </resources>

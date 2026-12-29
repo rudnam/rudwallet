@@ -10,14 +10,13 @@
     <string name="feature_activity_next_month">Next month</string>
     <string name="feature_activity_spent">Spent</string>
     <string name="feature_activity_income">Income</string>
-    <string name="feature_activity_net">Net</string>
+    <string name="feature_activity_kept">Kept</string>
     <string name="feature_activity_account">Account</string>
     <string name="feature_activity_all_accounts">Every account</string>
     <string name="feature_activity_category">Category</string>
     <string name="feature_activity_all_categories">Every category</string>
     <string name="feature_activity_no_category">No category</string>
     <string name="feature_activity_search">Search records</string>
-    <string name="feature_activity_filters">Filters</string>
     <string name="feature_activity_filter_by_tag">Filter by tag</string>
     <string name="feature_activity_nothing">No records match.</string>
     <string name="feature_activity_capped">Showing the newest %s matches. Add words or a filter to narrow the search.</string>
@@ -29,7 +28,7 @@
     <string name="feature_activity_confirm">Confirm</string>
     <string name="feature_activity_dont_record">Don’t record</string>
     <string name="feature_activity_amount_unknown">Amount?</string>
-    <string name="feature_activity_duplicate_of">Possible duplicate of a record you already have:</string>
+    <string name="feature_activity_duplicate_of">Possible duplicate of</string>
     <string name="feature_activity_duplicate">Possible duplicate: you already have a record of this amount around this time.</string>
     <string name="feature_activity_delete_duplicate">Delete duplicate</string>
     <string name="feature_activity_remember">Use %1$s for %2$s from now on, instead of %3$s</string>
@@ -109,4 +108,5 @@
     <!-- Filing a payment to check: %1$s is the shop, %2$s the category -->
     <string name="feature_activity_file">File %1$s under %2$s</string>
     <string name="feature_activity_filed_payee">%1$s is under %2$s</string>
+    <string name="feature_activity_recorded_as">Already recorded as</string>
 </resources>

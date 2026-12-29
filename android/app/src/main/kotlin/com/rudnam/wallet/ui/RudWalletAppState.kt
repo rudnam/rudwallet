@@ -13,12 +13,16 @@ import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
 import com.rudnam.wallet.feature.activity.navigation.DuplicatesRoute
+import com.rudnam.wallet.feature.goals.navigation.GoalRoute
+import com.rudnam.wallet.feature.goals.navigation.GoalsRoute
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportReviewRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
 import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
+import com.rudnam.wallet.feature.insights.navigation.UpcomingRoute
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
+import com.rudnam.wallet.feature.settings.navigation.SettingsRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsSectionRoute
 import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
 import com.rudnam.wallet.feature.signin.navigation.SignInRoute
@@ -90,7 +94,20 @@ class RudWalletAppState(val navController: NavHostController) {
             return
         }
         if (page == "recurring") {
-            navController.navigate(RecurringRoute)
+            navController.navigate(PathParams.get(path, "kind")?.let { RecurringRoute(it) } ?: RecurringRoute())
+            return
+        }
+        if (page == "upcoming") {
+            navController.navigate(UpcomingRoute)
+            return
+        }
+        // Goals with the sheet for a new one open, or one goal.
+        if (page == "goals" && PathParams.get(path, "new") == "1") {
+            navController.navigate(GoalsRoute(new = true))
+            return
+        }
+        if (page == "goal") {
+            PathParams.id(path)?.let { navController.navigate(GoalRoute(it)) }
             return
         }
         // Importing records, and a transit IC card's page.
@@ -115,6 +132,8 @@ class RudWalletAppState(val navController: NavHostController) {
                 navController.navigate(SettingsSectionRoute(section!!))
                 return
             }
+            navController.navigate(SettingsRoute)
+            return
         }
         // Another tab's own page, as the tab itself shows it.
         TopLevelDestination.entries.firstOrNull { it.page == page }?.let {
@@ -129,14 +148,9 @@ class RudWalletAppState(val navController: NavHostController) {
     val onSignIn: Boolean
         get() = navController.currentBackStackEntry?.destination?.hasRoute<SignInRoute>() == true
 
-    /** Leaving a demo for an account of one's own: the next sign-in page opens on creating one. */
-    var signUpNext: Boolean = false
-
     /** Only the sign-in page; [deleted]: the account was just deleted, and it says so. */
     fun showSignIn(deleted: Boolean = false) {
-        val mode = if (signUpNext) "sign-up" else "sign-in"
-        signUpNext = false
-        navController.navigate(SignInRoute(mode, deleted)) { popUpTo(0) { inclusive = true } }
+        navController.navigate(SignInRoute(deleted)) { popUpTo(0) { inclusive = true } }
     }
 
     /** The welcome step is up (a new wallet's currency isn't chosen yet). */

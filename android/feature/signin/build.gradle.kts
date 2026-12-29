@@ -1,4 +1,4 @@
-// Signing in: email and password, a new account, a forgotten password, Google (in the phone's browser), and the demo.
+// Signing in: email and password, a new account, a forgotten password, and Google (in the phone's browser).
 plugins {
     alias(libs.plugins.rudwallet.android.feature)
 }

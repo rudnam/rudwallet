@@ -1,48 +1,52 @@
 package com.rudnam.wallet.core.data
 
-import com.rudnam.wallet.core.network.ApiException
-import com.rudnam.wallet.core.network.model.NetworkGoal
-import com.rudnam.wallet.core.network.model.NetworkPlanSettings
-import com.rudnam.wallet.core.network.model.NetworkWorthPoint
-import com.rudnam.wallet.core.data.repository.ServerGoalRepository
-import com.rudnam.wallet.core.model.GoalFollows
-import com.rudnam.wallet.core.model.GoalInput
-import com.rudnam.wallet.core.network.model.NetworkGoalInput
-import com.rudnam.wallet.core.network.model.NetworkPlan
-import com.rudnam.wallet.core.network.model.NetworkPlanInput
-import com.rudnam.wallet.core.network.model.NetworkWorth
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.Fetched
+import com.rudnam.wallet.core.data.repository.HabitsCache
 import com.rudnam.wallet.core.data.repository.OfflineFirstWalletRepository
+import com.rudnam.wallet.core.data.repository.ServerGoalRepository
+import com.rudnam.wallet.core.data.repository.ServerInsightsRepository
 import com.rudnam.wallet.core.data.repository.ServerInvestmentRepository
 import com.rudnam.wallet.core.data.repository.ServerRecurringRepository
-import com.rudnam.wallet.core.model.FundInput
 import com.rudnam.wallet.core.data.repository.ServerSettingsRepository
-import com.rudnam.wallet.core.model.AccountInput
-import com.rudnam.wallet.core.model.AccountKind
-import com.rudnam.wallet.core.model.CategoryInput
-import com.rudnam.wallet.core.model.CategoryKind
-import com.rudnam.wallet.core.data.repository.ServerInsightsRepository
+import com.rudnam.wallet.core.data.repository.StatsCache
 import com.rudnam.wallet.core.data.repository.StatsQuery
 import com.rudnam.wallet.core.data.repository.StatsResult
-import com.rudnam.wallet.core.model.BudgetInput
 import com.rudnam.wallet.core.data.repository.SyncResult
-import com.rudnam.wallet.core.data.repository.HabitsCache
-import com.rudnam.wallet.core.data.repository.StatsCache
 import com.rudnam.wallet.core.database.WalletCache
 import com.rudnam.wallet.core.database.WalletDatabase
+import com.rudnam.wallet.core.model.AccountInput
+import com.rudnam.wallet.core.model.AccountKind
+import com.rudnam.wallet.core.model.BudgetInput
+import com.rudnam.wallet.core.model.CategoryInput
+import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.FundInput
+import com.rudnam.wallet.core.model.GoalFollows
+import com.rudnam.wallet.core.model.GoalInput
+import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.SignedOutException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkAccount
 import com.rudnam.wallet.core.network.model.NetworkApk
 import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkDownloads
+import com.rudnam.wallet.core.network.model.NetworkGoal
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
 import com.rudnam.wallet.core.network.model.NetworkNotifications
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
+import com.rudnam.wallet.core.network.model.NetworkPlanSettings
 import com.rudnam.wallet.core.network.model.NetworkSettings
 import com.rudnam.wallet.core.network.model.NetworkTransaction
 import com.rudnam.wallet.core.network.model.NetworkWallet
+import com.rudnam.wallet.core.network.model.NetworkWorth
+import com.rudnam.wallet.core.network.model.NetworkWorthPoint
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -54,10 +58,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.IOException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -172,7 +172,6 @@ class OfflineFirstWalletRepositoryTest {
         override suspend fun authOptions() = com.rudnam.wallet.core.network.model.NetworkAuthOptions()
         override suspend fun login(email: String, password: String) = com.rudnam.wallet.core.network.model.NetworkMe(email, token = "t")
         override suspend fun signup(email: String, password: String) = com.rudnam.wallet.core.network.model.NetworkMe(email, token = "t")
-        override suspend fun startDemo(zone: String) = com.rudnam.wallet.core.network.model.NetworkMe("demo@example.com", demo = true, token = "t")
         override suspend fun forgotPassword(email: String) = Unit
         override suspend fun appToken(code: String, verifier: String) = com.rudnam.wallet.core.network.model.NetworkMe("g@example.com", token = "t")
         override suspend fun resendConfirmation() = Unit

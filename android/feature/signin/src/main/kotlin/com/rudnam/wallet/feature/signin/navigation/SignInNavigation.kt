@@ -8,11 +8,10 @@ import kotlinx.serialization.Serializable
 
 /**
  * Signing in, the app's first page when nobody is: the website's #/signin.
- * [mode] is sign-in or sign-up (leaving a demo for an account of one's own);
  * [deleted]: the account was just deleted, and it says so.
  */
 @Serializable
-data class SignInRoute(val mode: String = "sign-in", val deleted: Boolean = false)
+data class SignInRoute(val deleted: Boolean = false)
 
 fun NavGraphBuilder.signInScreen() {
     composable<SignInRoute> { Page { SignInDestination() } }

@@ -3,6 +3,7 @@ package com.rudnam.wallet.feature.activity.navigation
 import androidx.compose.material3.SnackbarHostState
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.rudnam.wallet.core.model.RecordFilter
 import com.rudnam.wallet.core.ui.Page
 import com.rudnam.wallet.feature.activity.ActivityDestination
@@ -21,6 +22,8 @@ data class ActivityRoute(
     val category: Long? = null,
     val query: String? = null,
     val tag: String? = null,
+    /** Opened to search: the field is there, ready to type in. */
+    val search: Boolean = false,
 ) {
     val filter: RecordFilter get() = RecordFilter(account, category, query.orEmpty(), tag.orEmpty())
 
@@ -35,6 +38,7 @@ data class ActivityRoute(
                 category = params["category"]?.let { if (it == "none") RecordFilter.NO_CATEGORY else it.toLongOrNull() },
                 query = params["q"],
                 tag = params["tag"],
+                search = params["search"] == "1",
             )
         }
     }
@@ -45,6 +49,6 @@ data class ActivityRoute(
 data object DuplicatesRoute
 
 fun NavGraphBuilder.activityScreen(navigation: ActivityNavigation, snackbar: SnackbarHostState) {
-    composable<ActivityRoute> { Page { ActivityDestination(navigation, snackbar) } }
+    composable<ActivityRoute> { Page { ActivityDestination(navigation, snackbar, openSearch = it.toRoute<ActivityRoute>().search) } }
     composable<DuplicatesRoute> { Page { DuplicatesDestination(navigation::back, snackbar) } }
 }

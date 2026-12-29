@@ -5,7 +5,7 @@
     <string name="tab_activity">Activity</string>
     <string name="tab_add">Add record</string>
     <string name="tab_insights">Insights</string>
-    <string name="tab_settings">Settings</string>
+    <string name="tab_goals">Goals</string>
     <plurals name="to_review">
         <item quantity="one">%d to review</item>
         <item quantity="other">%d to review</item>

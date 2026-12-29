@@ -1,28 +1,30 @@
 package com.rudnam.wallet.core.ui
 
-import com.rudnam.wallet.core.model.Account
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.background
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -33,9 +35,11 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.component.IconRowInset
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Pending
@@ -98,10 +102,36 @@ private fun DayGroup(
 ) {
     Column(modifier) {
         DayHeading(day, format, now, totals)
-        WalletPanel(Modifier.fillMaxWidth()) {
-            day.forEachIndexed { i, t ->
-                if (i > 0) RowDivider()
-                RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { if (selected != null) onToggle(t) else onOpen(t) }
+        RecordGroup(day, wallet, format, selected, detail) { if (selected != null) onToggle(it) else onOpen(it) }
+    }
+}
+
+/** Records in one group, whatever their day. One that's new comes in as the others make room for it. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun RecordGroup(
+    records: List<Transaction>,
+    wallet: Wallet,
+    format: MoneyFormat,
+    selected: Set<Long>? = null,
+    detail: RecordDetail = RecordDetail.Account,
+    onClick: (Transaction) -> Unit,
+) {
+    // The ones here when it was first drawn are just there.
+    val first = remember { records.mapTo(mutableSetOf()) { it.id } }
+    WalletPanel(Modifier.fillMaxWidth()) {
+        LookaheadScope {
+            Column {
+                records.forEachIndexed { i, t ->
+                    key(t.id) {
+                        val shown = remember { Animatable(if (t.id in first) 1f else 0f) }
+                        LaunchedEffect(Unit) { shown.animateTo(1f, WalletMotion.fadeIn()) }
+                        Column(Modifier.animateBounds(this@LookaheadScope).graphicsLayer { alpha = shown.value }) {
+                            if (i > 0) RowDivider(start = IconRowInset)
+                            RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { onClick(t) }
+                        }
+                    }
+                }
             }
         }
     }
@@ -110,15 +140,13 @@ private fun DayGroup(
 @Composable
 private fun DayHeading(day: List<Transaction>, format: MoneyFormat, now: Instant, totals: Boolean) {
     val net = day.sumOf { it.signedAmount }
-    val style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
-    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp).semantics(mergeDescendants = true) {}) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(bottom = 10.dp).semantics(mergeDescendants = true) {}) {
         Text(
             format.day(day.first().occurredAt, stringResource(R.string.core_ui_today), stringResource(R.string.core_ui_yesterday), now),
-            Modifier.weight(1f),
-            style = style,
-            color = WalletTheme.colors.muted,
+            Modifier.weight(1f).alignByBaseline(),
+            style = MaterialTheme.typography.titleMedium,
         )
-        if (totals && net != 0L) Text(format.money(net, signed = true), style = style.figures(), color = WalletTheme.colors.muted)
+        if (totals && net != 0L) Text(format.money(net, signed = true), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium.figures(), color = WalletTheme.colors.muted)
     }
 }
 
@@ -152,7 +180,8 @@ fun RecordRow(
     val subtitle = when {
         sold -> stringResource(R.string.core_ui_sold)
         fund != null && detail == RecordDetail.Fund -> null
-        t.kind == TransactionKind.Transfer -> stringResource(R.string.core_ui_transfer_from, account?.name ?: "?")
+        t.kind == TransactionKind.Transfer && detail == RecordDetail.Time -> stringResource(R.string.core_ui_transfer_from, account?.name ?: "?")
+        t.kind == TransactionKind.Transfer -> stringResource(R.string.core_ui_transfer)
         waiting -> stringResource(R.string.core_ui_choose_category)
         else -> category?.name ?: stringResource(R.string.core_ui_no_category)
     }
@@ -191,27 +220,16 @@ fun RecordRow(
             }
         },
         headline = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                // Added on this phone and not on the server yet (or refused by it).
-                when (t.pending) {
-                    is Pending.Refused -> Badge(stringResource(R.string.core_ui_refused), colors.attentionSoft, colors.attention)
-                    Pending.Waiting -> Badge(stringResource(R.string.core_ui_not_sent), colors.sunken, colors.muted)
-                    null -> Unit
-                }
-            }
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
-        supporting = if (subtitle == null && t.tags.isEmpty()) null else ({
+        supporting = if (subtitle == null && status == null && t.tags.isEmpty()) null else ({
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = if (waiting) colors.attention else colors.muted)
+                // Added on this phone and not on the server yet (or refused by it): said in place of the category.
+                (status ?: subtitle)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = if (t.pending is Pending.Refused || status == null && waiting) colors.attention else colors.muted)
+                }
                 if (t.tags.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (tag in t.tags) {
-                            Surface(shape = CircleShape, color = colors.sunken) {
-                                Text("#$tag", Modifier.padding(horizontal = 7.dp), style = MaterialTheme.typography.labelSmall, color = colors.muted)
-                            }
-                        }
-                    }
+                    Text(t.tags.joinToString(" ") { "#$it" }, style = MaterialTheme.typography.bodySmall, color = colors.muted)
                 }
             }
         }),
@@ -220,37 +238,17 @@ fun RecordRow(
                 Text(
                     amount,
                     style = MaterialTheme.typography.titleSmall.figures(),
-                    color = when (t.kind) {
-                        TransactionKind.Income -> colors.positive
-                        TransactionKind.Transfer -> colors.muted
-                        TransactionKind.Expense -> colors.text
-                    },
+                    color = if (t.kind == TransactionKind.Income) colors.positive else colors.text,
                     maxLines = 1,
                 )
                 when (detail) {
                     RecordDetail.Time -> Text(format.time(t.occurredAt), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted, maxLines = 1)
-                    RecordDetail.Account -> account?.let { AccountName(it) }
+                    RecordDetail.Account -> account?.let { Text(it.name, Modifier.widthIn(max = 132.dp), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     RecordDetail.Fund -> Unit
                 }
             }
         },
     )
-}
-
-/** An account beside a record: its card, tiny, and its name. */
-@Composable
-fun AccountName(account: Account, modifier: Modifier = Modifier, name: String = account.name) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        MiniCard(account)
-        Text(name, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun Badge(text: String, background: Color, ink: Color) {
-    Surface(shape = CircleShape, color = background) {
-        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
-    }
 }
 
 /** What a record's row shows under its amount; [Fund], an investment account's own page, nothing: its rows name the fund. */

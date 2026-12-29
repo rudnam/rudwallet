@@ -81,6 +81,7 @@ dependencies {
     implementation(project(":feature:activity"))
     implementation(project(":feature:account"))
     implementation(project(":feature:insights"))
+    implementation(project(":feature:goals"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:imports"))
     implementation(project(":feature:signin"))

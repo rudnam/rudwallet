@@ -1,31 +1,31 @@
 package com.rudnam.wallet.feature.settings
 
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.datastore.Appearance
+import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
+import com.rudnam.wallet.core.model.CardRule
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
-import com.rudnam.wallet.core.model.CardRule
 import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
+import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.PayeeRule
-import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.testing.SampleWallet
 import com.rudnam.wallet.core.testing.TestPaymentApps
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
-import androidx.compose.ui.test.performTextInput
-import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -83,7 +83,7 @@ class SettingsScreenshotTest {
         override fun close() {}
     }
 
-    private val state = SettingsUiState(SampleWallet.wallet, Me("francis@example.com", hasPassword = true, demo = false), Appearance.System)
+    private val state = SettingsUiState(SampleWallet.wallet, Me("francis@example.com", hasPassword = true), Appearance.System)
 
     private fun shot(name: String, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setContent { WalletTheme(darkTheme = dark) { content() } }

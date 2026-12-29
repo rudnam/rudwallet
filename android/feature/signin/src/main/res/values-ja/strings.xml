@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_signin_tagline">お金のことを、静かに整えて。</string>
     <string name="feature_signin_sign_in">ログイン</string>
     <string name="feature_signin_create_an_account">アカウントを作成</string>
     <string name="feature_signin_google">Googleで続ける</string>
@@ -12,15 +11,11 @@
     <string name="feature_signin_forgot">パスワードをお忘れの方</string>
     <string name="feature_signin_to_sign_up">はじめての方はこちら: アカウントを作成</string>
     <string name="feature_signin_to_sign_in">アカウントをお持ちの方: ログイン</string>
-    <string name="feature_signin_just_looking">まずは見てみたい方は</string>
-    <string name="feature_signin_try_demo">デモを試す</string>
     <string name="feature_signin_reset_title">パスワードの再設定</string>
-    <string name="feature_signin_reset_intro">アカウントのメールアドレスを入力してください。新しいパスワードを設定するためのリンクをお送りします。</string>
     <string name="feature_signin_reset_sent">このメールアドレスのアカウントがあれば、新しいパスワードを設定するためのリンクを送信しました。リンクの有効期限は1時間です。</string>
     <string name="feature_signin_send_again">再送する</string>
     <string name="feature_signin_send_link">リンクを送信</string>
     <string name="feature_signin_back_to_sign_in">ログインに戻る</string>
-    <string name="feature_signin_demo_loading">デモを準備しています…</string>
     <string name="feature_signin_google_cancelled">Googleでのログインはキャンセルされました。</string>
     <string name="feature_signin_google_expired">ログインの有効期限が切れました。もう一度お試しください。</string>
     <string name="feature_signin_google_closed">このサーバーでは新しいアカウントを受け付けていません。</string>

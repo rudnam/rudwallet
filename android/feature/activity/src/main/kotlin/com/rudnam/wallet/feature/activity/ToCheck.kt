@@ -1,6 +1,5 @@
 package com.rudnam.wallet.feature.activity
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,16 +12,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -36,20 +38,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rudnam.wallet.core.designsystem.component.Button
+import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.component.HeaderLink
 import com.rudnam.wallet.core.designsystem.component.Leaving
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
-import com.rudnam.wallet.core.designsystem.component.RollingAmount
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.RowsThatLeave
+import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.closingUp
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
@@ -58,51 +66,32 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.TransactionKind
-import com.rudnam.wallet.core.ui.AccountName
-import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.MoneyFormat
 import java.time.Instant
 
 /**
  * "N to check": payments read from the phone's notifications, waiting for the user, above the
- * records, with what they add up to. One tap on the category offered files a payment (or swipe
+ * records. One tap on the category offered files a payment (or swipe
  * right); Other picks another; and all with a category go at once. A possible duplicate shows
  * what it matches and can be deleted here.
  */
 internal fun LazyListScope.toCheck(state: ActivityUiState.Ready, format: MoneyFormat, actions: ActivityActions, navigation: ActivityNavigation, now: Instant) {
     item(key = "to-check", contentType = "to-check-panel") {
-        val colors = WalletTheme.colors
-        val leaving = remember { Leaving().apply { still(CONFIRM_ALL) } }
-        Column(Modifier.fillMaxWidth().animateItem().closingUp(leaving, MaterialTheme.shapes.medium, colors.sunken)) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    stringResource(R.string.feature_activity_to_check, state.toReview.size),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium.figures(),
-                    color = colors.attention,
-                )
-                // What the payments waiting add up to: spending less refunds.
-                val waiting = state.toReview.sumOf {
-                    when (it.record.kind) {
-                        TransactionKind.Income -> it.record.amount
-                        TransactionKind.Expense -> -it.record.amount
-                        else -> 0L
-                    }
+        val leaving = remember { Leaving() }
+        Column(Modifier.fillMaxWidth().animateItem()) {
+            SectionHeader(stringResource(R.string.feature_activity_to_check, state.toReview.size)) {
+                val ready = state.ready.size
+                if (ready > 1) {
+                    HeaderLink(
+                        if (ready == state.toReview.size) stringResource(R.string.feature_activity_confirm_all, ready)
+                        else pluralStringResource(R.plurals.feature_activity_confirm_ready, ready, ready),
+                        onClick = { if (!state.busy) actions.confirmAll() },
+                    )
                 }
-                if (waiting != 0L) RollingAmount(waiting, { format.money(it, signed = true) }, MaterialTheme.typography.labelLarge.figures())
             }
-            val ready = state.ready
-            // The button is one of what closes up: with one left to confirm, it goes as that row does.
-            val rows: List<ReviewItem?> = if (ready.size > 1) listOf<ReviewItem?>(null) + state.toReview else state.toReview
-            RowsThatLeave(rows, key = { it?.record?.id ?: CONFIRM_ALL }, leaving) { item ->
-                if (item == null) {
-                    ConfirmAll(state, actions)
-                } else {
+            Box(Modifier.fillMaxWidth().closingUp(leaving, MaterialTheme.shapes.medium, WalletTheme.colors.surface)) {
+                RowsThatLeave(state.toReview, key = { it.record.id }, leaving) { item ->
                     Column {
                         if (item.record.id != state.toReview.firstOrNull()?.record?.id) RowDivider()
                         ReviewRow(item, state, format, actions, navigation, now, onDiscarded = { leaving.left(item.record.id) })
@@ -110,23 +99,6 @@ internal fun LazyListScope.toCheck(state: ActivityUiState.Ready, format: MoneyFo
                 }
             }
         }
-    }
-}
-
-private const val CONFIRM_ALL = "confirm-all"
-
-@Composable
-private fun ConfirmAll(state: ActivityUiState.Ready, actions: ActivityActions) {
-    val ready = state.ready.size
-    Button(
-        onClick = { actions.confirmAll() },
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
-        enabled = !state.busy,
-    ) {
-        Text(
-            if (ready == state.toReview.size) stringResource(R.string.feature_activity_confirm_all, ready)
-            else pluralStringResource(R.plurals.feature_activity_confirm_ready, ready, ready),
-        )
     }
 }
 
@@ -180,27 +152,27 @@ private fun ReviewRow(
             backgroundContent = {
                 when (swipe.dismissDirection) {
                     SwipeToDismissBoxValue.StartToEnd -> Row(
-                        Modifier.fillMaxSize().background(colors.positive.copy(alpha = 0.16f)).padding(horizontal = 20.dp),
+                        Modifier.fillMaxSize().background(SwipeConfirm).padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        LineIcon(WalletIcons.check, contentDescription = null, tint = colors.positive)
+                        LineIcon(WalletIcons.check, contentDescription = null, tint = Color.White, stroke = 2.2f)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.feature_activity_confirm), color = colors.positive, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.feature_activity_confirm), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
                     SwipeToDismissBoxValue.EndToStart -> Row(
-                        Modifier.fillMaxSize().background(colors.danger.copy(alpha = 0.14f)).padding(horizontal = 20.dp),
+                        Modifier.fillMaxSize().background(SwipeDismiss).padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.feature_activity_dont_record), color = colors.danger, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.feature_activity_dont_record), color = Color.White, style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.width(8.dp))
-                        LineIcon(WalletIcons.close, contentDescription = null, tint = colors.danger)
+                        LineIcon(WalletIcons.close, contentDescription = null, tint = Color.White, stroke = 2.2f)
                     }
                     else -> Box(Modifier.fillMaxSize())
                 }
             },
         ) {
-            Column(Modifier.fillMaxWidth().background(colors.sunken).padding(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxWidth().background(colors.surface).padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(title, Modifier.clickable { navigation.openRecord(t) }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -215,7 +187,7 @@ private fun ReviewRow(
                             maxLines = 1,
                         )
                         // The card that paid, where it says more than the account's name.
-                        state.wallet.account(t.accountId)?.let { AccountName(it, name = t.paidWith ?: it.name) }
+                        (t.paidWith ?: state.wallet.account(t.accountId)?.name)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 val file = { category: Long? -> if (t.amount > 0) actions.confirm(item, category) else navigation.openRecord(t) }
@@ -230,7 +202,7 @@ private fun ReviewRow(
                                 Modifier.weight(1f, fill = false),
                                 enabled = !state.busy,
                                 spoken = category?.let { stringResource(R.string.feature_activity_file, title, it.name) },
-                                icon = category?.let { { CategoryIcon(it, Modifier.size(24.dp)) } },
+                                main = true,
                             )
                         }
                         if (t.kind != TransactionKind.Transfer) {
@@ -242,12 +214,14 @@ private fun ReviewRow(
                             )
                         }
                     }
-                    HeaderLink(stringResource(R.string.feature_activity_dont_record), onClick = {
-                        if (!state.busy) {
+                    TextButton(
+                        onClick = {
                             onDiscarded()
                             actions.discard(item)
-                        }
-                    })
+                        },
+                        Modifier.offset(x = 12.dp),
+                        enabled = !state.busy,
+                    ) { Text(stringResource(R.string.feature_activity_dont_record), style = MaterialTheme.typography.labelMedium, color = colors.muted) }
                 }
             }
         }
@@ -269,42 +243,46 @@ private fun ReviewRow(
         if (t.note.isNotEmpty()) Text(t.note, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.muted)
         if (t.duplicateOfId != null) Duplicate(item, state, format, actions, navigation)
         if (item.overriding) {
-            Row(Modifier.padding(start = 4.dp, end = 16.dp, bottom = 4.dp).clickable { actions.setRemember(t.id, !item.remember) }, verticalAlignment = Alignment.CenterVertically) {
-                // Short on screen (the category is on the button, the shop is the row's title);
-                // the whole sentence for TalkBack.
-                val whole = stringResource(
-                    R.string.feature_activity_remember,
-                    state.wallet.category(item.categoryId)?.name.orEmpty(),
-                    t.payee,
-                    state.wallet.category(t.categoryId)?.name.orEmpty(),
-                )
-                Checkbox(checked = item.remember, onCheckedChange = { actions.setRemember(t.id, it) }, modifier = Modifier.semantics { contentDescription = whole })
+            // Short on screen (the category is on the button, the shop is the row's title); the whole sentence for TalkBack.
+            val whole = stringResource(
+                R.string.feature_activity_remember,
+                state.wallet.category(item.categoryId)?.name.orEmpty(),
+                t.payee,
+                state.wallet.category(t.categoryId)?.name.orEmpty(),
+            )
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(item.remember, role = Role.Switch) { actions.setRemember(t.id, it) }
+                    .clearAndSetSemantics { contentDescription = whole; role = Role.Switch; toggleableState = ToggleableState(item.remember) }
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Switch(checked = item.remember, onCheckedChange = null)
                 Text(stringResource(R.string.feature_activity_remember_short), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 }
 
-/** One of a payment's buttons: what it's filed under, or picking something else. */
+/** What shows behind a payment swiped away, white on it in light and dark. */
+private val SwipeConfirm = Color(0xFF1F6B47)
+private val SwipeDismiss = Color(0xFFB3362D)
+
+/** One of a payment's buttons: what it's filed under ([main]: one tap and it's done), or picking something else. */
 @Composable
-private fun PickButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String? = null, icon: (@Composable () -> Unit)? = null) {
+private fun PickButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String? = null, main: Boolean = false) {
     val colors = WalletTheme.colors
     Surface(
         onClick = onClick,
         modifier = modifier.semantics { spoken?.let { contentDescription = it } },
         enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        color = colors.ground,
-        contentColor = colors.text,
-        border = BorderStroke(1.dp, colors.edge),
+        shape = CircleShape,
+        color = if (main) colors.action else colors.sunken,
+        contentColor = if (main) colors.onAction else colors.text,
     ) {
-        Row(
-            Modifier.height(38.dp).padding(start = if (icon == null) 13.dp else 7.dp, end = 13.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            icon?.invoke()
-            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.height(36.dp).padding(horizontal = 15.dp), contentAlignment = Alignment.Center) {
+            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.5.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -313,35 +291,33 @@ private fun PickButton(text: String, onClick: () -> Unit, modifier: Modifier = M
 @Composable
 private fun Duplicate(item: ReviewItem, state: ActivityUiState.Ready, format: MoneyFormat, actions: ActivityActions, navigation: ActivityNavigation) {
     val colors = WalletTheme.colors
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), shape = MaterialTheme.shapes.small, color = colors.attentionSoft, contentColor = colors.text) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val m = item.match
-            if (m != null) {
-                Text(stringResource(R.string.feature_activity_duplicate_of), style = MaterialTheme.typography.bodySmall, color = colors.attention)
-                Text(
-                    listOfNotNull(
-                        m.payee.ifEmpty { stringResource(R.string.feature_activity_payment) },
-                        format.money(if (m.kind == TransactionKind.Income) m.amount else -m.amount, signed = true),
-                        format.dateTime(m.occurredAt),
-                        state.wallet.account(m.accountId)?.name,
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                Text(stringResource(R.string.feature_activity_duplicate), style = MaterialTheme.typography.bodySmall, color = colors.attention)
+    Column(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RowDivider(start = 0.dp)
+        val m = item.match
+        Text(
+            stringResource(if (m != null) R.string.feature_activity_duplicate_of else R.string.feature_activity_duplicate),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.attention,
+        )
+        if (m != null) {
+            MatchRow(
+                m.payee.ifEmpty { stringResource(R.string.feature_activity_payment) },
+                format.dateTime(m.occurredAt),
+                format.money(if (m.kind == TransactionKind.Income) m.amount else -m.amount, signed = true),
+                state.wallet.account(m.accountId)?.name,
+            )
+        }
+        // Either it goes, or it's kept as a record of its own: confirming it tells the
+        // server it isn't a duplicate. Without a category or an amount yet, the record
+        // opens to be finished first.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuietButton(onClick = { actions.deleteDuplicate(item) }, enabled = !state.busy) {
+                Text(stringResource(R.string.feature_activity_delete_duplicate))
             }
-            // Either it goes, or it's kept as a record of its own: confirming it tells the
-            // server it isn't a duplicate. Without a category or an amount yet, the record
-            // opens to be finished first.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { actions.deleteDuplicate(item) }, enabled = !state.busy) {
-                    Text(stringResource(R.string.feature_activity_delete_duplicate))
-                }
-                TextButton(
-                    onClick = { if (item.categoryId != null && item.record.amount > 0) actions.confirm(item) else navigation.openRecord(item.record) },
-                    enabled = !state.busy,
-                ) { Text(stringResource(R.string.feature_activity_not_duplicate)) }
-            }
+            TextButton(
+                onClick = { if (item.categoryId != null && item.record.amount > 0) actions.confirm(item) else navigation.openRecord(item.record) },
+                enabled = !state.busy,
+            ) { Text(stringResource(R.string.feature_activity_not_duplicate)) }
         }
     }
 }

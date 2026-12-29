@@ -19,53 +19,21 @@
     <string name="feature_insights_ok">OK</string>
     <string name="feature_insights_account">Account</string>
     <string name="feature_insights_all_accounts">All accounts</string>
-    <string name="feature_insights_spent">Spent</string>
-    <string name="feature_insights_per_day">Per day</string>
     <string name="feature_insights_income">Income</string>
-    <string name="feature_insights_net">Net</string>
     <string name="feature_insights_where_it_went">Where it went</string>
     <string name="feature_insights_no_spending">No spending recorded in this period.</string>
-    <string name="feature_insights_this_range">This period</string>
-    <string name="feature_insights_this_year">This year</string>
-    <string name="feature_insights_this_week">This week</string>
     <string name="feature_insights_heading_for">%s is heading for about</string>
     <string name="feature_insights_edit">Edit</string>
     <string name="feature_insights_a_day">%s a day</string>
     <string name="feature_insights_over">%s over</string>
-    <string name="feature_insights_same">Same</string>
-    <string name="feature_insights_usually_amount">Usually %s</string>
-    <string name="feature_insights_nothing_earlier">Nothing earlier to compare with yet</string>
-    <string name="feature_insights_less_by_now">%d%% less than usual by now</string>
-    <string name="feature_insights_more_by_now">%d%% more than usual by now</string>
+    <string name="feature_insights_less_by_now">%s less than usual by now</string>
+    <string name="feature_insights_more_by_now">%s more than usual by now</string>
     <string name="feature_insights_usual_by_now">About as much as usual by now</string>
     <string name="feature_insights_where_it_came_from">Where it came from</string>
     <string name="feature_insights_no_category">No category</string>
-    <string name="feature_insights_pace_chart">Spending added up day by day, against the usual pace</string>
-    <string name="feature_insights_pace_hint">Tap a day to see what was spent by then.</string>
-    <string name="feature_insights_pace_usual">Usual, %s</string>
-    <string name="feature_insights_usually_by_then">Usually %s by then</string>
-    <plurals name="feature_insights_last_weeks">
-        <item quantity="one">last week</item>
-        <item quantity="other">last %d weeks</item>
-    </plurals>
-    <plurals name="feature_insights_last_months">
-        <item quantity="one">last month</item>
-        <item quantity="other">last %d months</item>
-    </plurals>
-    <plurals name="feature_insights_last_years">
-        <item quantity="one">last year</item>
-        <item quantity="other">last %d years</item>
-    </plurals>
-    <!-- One range before: Japanese says it differently from several, so it's a string of its own. -->
-    <string name="feature_insights_last_range">last %d-day period</string>
-    <plurals name="feature_insights_last_ranges">
-        <item quantity="one">last %1$d %2$d-day period</item>
-        <item quantity="other">last %1$d %2$d-day periods</item>
-    </plurals>
     <string name="feature_insights_usual">About as much as usual</string>
-    <string name="feature_insights_more">%d%% more than usual</string>
-    <string name="feature_insights_less">%d%% less than usual</string>
-    <string name="feature_insights_usually">%1$s, usually %2$s</string>
+    <string name="feature_insights_more">%s more than usual</string>
+    <string name="feature_insights_less">%s less than usual</string>
     <string name="feature_insights_set_budget">Set a budget</string>
     <string name="feature_insights_offline">Can’t reach the server. Showing what was seen last.</string>
     <string name="feature_insights_offline_nothing">Can’t reach the server. Insights needs a connection.</string>
@@ -86,7 +54,6 @@
     <string name="feature_insights_left">%s left</string>
     <string name="feature_insights_of">%1$s of %2$s</string>
     <!-- Recurring payments: subscriptions, bills and income (web/src/features/recurring). -->
-    <string name="feature_insights_this_month">This month</string>
     <string name="feature_insights_was_due">Was due %s</string>
     <string name="feature_insights_found">Found in your records</string>
     <string name="feature_insights_add_all">Add all</string>
@@ -102,8 +69,6 @@
         <item quantity="one">Added %d recurring payment.</item>
         <item quantity="other">Added %d recurring payments.</item>
     </plurals>
-    <string name="feature_insights_no_recurring">No recurring payments yet</string>
-    <string name="feature_insights_add_recurring">Add a recurring payment</string>
     <string name="feature_insights_subscriptions">Subscriptions</string>
     <string name="feature_insights_bills">Bills and utilities</string>
     <string name="feature_insights_stopped">Stopped</string>
@@ -112,10 +77,8 @@
     <string name="feature_insights_every_month">Every month</string>
     <string name="feature_insights_every_months">Every %d months</string>
     <string name="feature_insights_every_year">Every year</string>
-    <string name="feature_insights_per_month_about">About %s a month</string>
     <string name="feature_insights_last_paid">Last paid %s</string>
     <string name="feature_insights_next">Next %s</string>
-    <string name="feature_insights_paid_next">Paid %1$s · Next %2$s</string>
     <string name="feature_insights_new_recurring">New recurring payment</string>
     <string name="feature_insights_edit_recurring">Edit recurring payment</string>
     <string name="feature_insights_name">Name</string>
@@ -132,9 +95,8 @@
     <string name="feature_insights_delete_recurring_question">Delete “%s”? Its records stay.</string>
     <string name="feature_insights_recurring_offline">Can’t reach the server. Recurring payments need a connection.</string>
     <!-- Upcoming: one-offs and recurring payments by date -->
-    <string name="feature_insights_upcoming">Upcoming</string>
     <string name="feature_insights_coming_up">Coming up</string>
-    <string name="feature_insights_paid_was_due">Paid · was due %1$s</string>
+    <string name="feature_insights_paid_was_due">Paid, due %1$s</string>
     <string name="feature_insights_would_be_short">%1$s would be short</string>
     <string name="feature_insights_left_after">%1$s left</string>
     <string name="feature_insights_once">Once</string>
@@ -154,4 +116,16 @@
     <string name="feature_insights_show_less">Show less</string>
     <string name="feature_insights_transfer">Transfer</string>
     <string name="feature_insights_transfers">Transfers</string>
+    <string name="feature_insights_spent_in">Spent in %s</string>
+    <string name="feature_insights_active">%d active</string>
+    <string name="feature_insights_none_yet">None yet</string>
+    <string name="feature_insights_n_found">%d found</string>
+    <string name="feature_insights_kind">Kind</string>
+    <string name="feature_insights_a_year">%s a year</string>
+    <string name="feature_insights_not_subscription">Not a subscription</string>
+    <string name="feature_insights_nothing_coming">Nothing coming up yet</string>
+    <string name="feature_insights_add_payment">Add a payment</string>
+    <string name="feature_insights_per_month">a month</string>
+    <string name="feature_insights_per_months">every %d months</string>
+    <string name="feature_insights_per_year">a year</string>
 </resources>

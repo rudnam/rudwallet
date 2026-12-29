@@ -30,14 +30,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -57,6 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
@@ -99,12 +98,10 @@ fun CategoryPickerSheet(
     mainTakesInSubs: Boolean = false,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    WalletSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.statusBarsPadding().padding(top = 48.dp),
         sheetState = sheet,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = WalletTheme.colors.surface,
         contentWindowInsets = { WindowInsets(0) },
         dragHandle = {
             Box(
@@ -163,7 +160,7 @@ fun CategoryPickerContent(
             style = MaterialTheme.typography.titleLarge,
         )
         if (all.size > CATEGORY_SEARCH_FROM) {
-            OutlinedTextField(
+            FormField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
@@ -252,7 +249,7 @@ private fun MainList(
                         detail = when {
                             chosenSub != null -> chosenSub.name
                             main.id == selectedId -> mainLabel
-                            else -> subs.joinToString(" · ") { it.name }
+                            else -> subs.joinToString(stringResource(R.string.core_ui_list_comma)) { it.name }
                         },
                         holdsChoice = chosenSub != null || main.id == selectedId,
                         onClick = { onOpen(main.id) },

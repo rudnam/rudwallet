@@ -25,10 +25,9 @@ class SignInScreenshotTest {
         override fun setEmail(email: String) {}
         override fun setPassword(password: String) {}
         override fun submit() {}
-        override fun startDemo() {}
         override fun googleUrl() = ""
     }
-    private val all = AuthOptions(google = true, demo = true, reset = true)
+    private val all = AuthOptions(google = true, reset = true)
 
     private fun shot(name: String, state: SignInUiState, dark: Boolean = false) {
         compose.setContent { WalletTheme(darkTheme = dark) { SignInScreen(state, actions, onGoogle = {}, language = "en", onLanguage = {}) } }

@@ -5,13 +5,8 @@
     <string name="feature_wallet_search">Search records</string>
     <string name="feature_wallet_hide_amounts">Hide amounts</string>
     <string name="feature_wallet_show_amounts">Show amounts</string>
-    <string name="feature_wallet_total_balance">Total balance</string>
     <string name="feature_wallet_accounts">Accounts</string>
-    <string name="feature_wallet_per_day">%s a day</string>
-    <string name="feature_wallet_over_budget">%s over</string>
-    <string name="feature_wallet_latest_records">Latest records</string>
     <string name="feature_wallet_all_records">All records</string>
-    <string name="feature_wallet_nothing_recorded">Nothing recorded this month yet.</string>
     <string name="feature_wallet_add_a_record">Add a record</string>
     <string name="feature_wallet_unavailable">Couldn’t load your wallet.</string>
     <string name="feature_wallet_offline">Can’t reach the server. Showing what was saved.</string>
@@ -33,9 +28,6 @@
     <string name="feature_wallet_setup_currency">Amounts are in %s.</string>
     <string name="feature_wallet_setup_change_currency">Change currency</string>
     <string name="feature_wallet_setup_import">Import your history</string>
-    <string name="feature_wallet_demo">This is a demo with sample data.</string>
-    <string name="feature_wallet_demo_detail">It’s deleted within a day.</string>
-    <string name="feature_wallet_demo_create">Create your account</string>
     <string name="feature_wallet_confirm">Confirm your email: open the link we sent to %s.</string>
     <string name="feature_wallet_confirm_sent">Sent. Check your inbox at %s.</string>
     <string name="feature_wallet_confirm_again">Send again</string>
@@ -47,12 +39,26 @@
     <string name="feature_wallet_an_account">An account</string>
     <string name="feature_wallet_coming_up_title">Coming up</string>
     <string name="feature_wallet_all">All</string>
-    <string name="feature_wallet_add_payment">Add a payment</string>
-    <!-- This month: beside the amount spent -->
+    <!-- Net worth, this month, the next goal -->
     <string name="feature_wallet_spent">spent</string>
-    <string name="feature_wallet_spent_of">spent of %s</string>
-    <plurals name="feature_wallet_days_left">
-        <item quantity="one">%d day left</item>
-        <item quantity="other">%d days left</item>
-    </plurals>
+    <string name="feature_wallet_net_worth">Net worth</string>
+    <string name="feature_wallet_net_worth_over_time">Net worth over time</string>
+    <string name="feature_wallet_settings">Settings</string>
+    <string name="feature_wallet_period">Period</string>
+    <string name="feature_wallet_range_month">1M</string>
+    <string name="feature_wallet_range_half_year">6M</string>
+    <string name="feature_wallet_range_year">1Y</string>
+    <string name="feature_wallet_range_all">All</string>
+    <string name="feature_wallet_in_a_month">in a month</string>
+    <string name="feature_wallet_in_half_a_year">in 6 months</string>
+    <string name="feature_wallet_in_a_year">in a year</string>
+    <string name="feature_wallet_since">since %s</string>
+    <string name="feature_wallet_left_to_spend">left to spend</string>
+    <string name="feature_wallet_over_budget">over budget</string>
+    <string name="feature_wallet_goals">Goals</string>
+    <string name="feature_wallet_set_a_goal">Set a goal</string>
+    <string name="feature_wallet_of">of %s</string>
+    <string name="feature_wallet_ready">Ready</string>
+    <string name="feature_wallet_latest">Latest</string>
+    <string name="feature_wallet_all_upcoming">Everything coming up</string>
 </resources>

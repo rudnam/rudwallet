@@ -12,14 +12,14 @@ import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.R
 
 /**
- * Hanken Grotesk, as on the website (web/src/fonts, converted by
+ * Figtree, as on the website (web/src/fonts, converted by
  * android/fonts.py). It has Latin only: Japanese falls back to the phone's
  * own font, as the design decided.
  */
-val HankenGrotesk = FontFamily(
-    Font(R.font.hanken_regular, FontWeight.Normal),
-    Font(R.font.hanken_medium, FontWeight.Medium),
-    Font(R.font.hanken_semibold, FontWeight.SemiBold),
+val Figtree = FontFamily(
+    Font(R.font.figtree_regular, FontWeight.Normal),
+    Font(R.font.figtree_medium, FontWeight.Medium),
+    Font(R.font.figtree_semibold, FontWeight.SemiBold),
 )
 
 /**
@@ -32,24 +32,31 @@ internal fun textLocales(phone: android.os.LocaleList): LocaleList {
     return LocaleList((tags + "ja").distinct().map(::Locale))
 }
 
-/** Material 3's type scale in Hanken Grotesk: semibold headings and figures, a little tighter as they grow, and text at 16sp. */
+/** Material 3's type scale in Figtree: heavy headings and figures, tighter as they grow, and text at 17sp. */
 internal fun walletTypography(locales: LocaleList): Typography {
-    val base = TextStyle(fontFamily = HankenGrotesk, letterSpacing = 0.sp, localeList = locales)
+    val base = TextStyle(fontFamily = Figtree, letterSpacing = 0.sp, localeList = locales)
+    fun heavy(size: Double, line: Double, spacing: Double) =
+        base.copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight.SemiBold, letterSpacing = spacing.em)
     return Typography(
-        displayLarge = base.copy(fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em),
-        displayMedium = base.copy(fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.015).em),
-        displaySmall = base.copy(fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.015).em),
-        headlineLarge = base.copy(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.012).em),
-        headlineMedium = base.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.012).em),
-        headlineSmall = base.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.012).em),
-        titleLarge = base.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em),
-        titleMedium = base.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.005).em),
-        titleSmall = base.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-        bodyLarge = base.copy(fontSize = 17.sp, lineHeight = 24.sp),
-        bodyMedium = base.copy(fontSize = 16.sp, lineHeight = 22.sp),
-        bodySmall = base.copy(fontSize = 14.sp, lineHeight = 19.sp),
-        labelLarge = base.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-        labelMedium = base.copy(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium),
+        displayLarge = heavy(52.0, 58.0, -0.025),
+        // What a page is about: net worth, an account's balance.
+        displayMedium = heavy(43.0, 49.0, -0.022),
+        displaySmall = heavy(34.0, 41.0, -0.022),
+        // A page's name.
+        headlineLarge = heavy(32.0, 38.0, -0.018),
+        headlineMedium = heavy(28.0, 34.0, -0.018),
+        // A tile's figure.
+        headlineSmall = heavy(25.0, 30.0, -0.02),
+        titleLarge = heavy(22.0, 28.0, -0.012),
+        // A group's name, over it.
+        titleMedium = heavy(20.0, 26.0, -0.01),
+        // A row's title and amount.
+        titleSmall = base.copy(fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium),
+        bodyLarge = base.copy(fontSize = 17.sp, lineHeight = 23.sp),
+        bodyMedium = base.copy(fontSize = 17.sp, lineHeight = 23.sp),
+        bodySmall = base.copy(fontSize = 14.5.sp, lineHeight = 19.5.sp),
+        labelLarge = base.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
+        labelMedium = base.copy(fontSize = 14.5.sp, lineHeight = 19.5.sp, fontWeight = FontWeight.Medium),
         labelSmall = base.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
     )
 }
@@ -57,3 +64,7 @@ internal fun walletTypography(locales: LocaleList): Typography {
 /** Figures that line up: tabular, lining numerals (the website's font-variant-numeric). */
 fun TextStyle.figures(): TextStyle =
     copy(fontFeatureSettings = listOfNotNull(fontFeatureSettings, "lnum", "tnum").joinToString(", "))
+
+/** A figure on its own, set large: lining numerals as wide as each is, so a 1 leaves no hole. */
+fun TextStyle.bigFigures(): TextStyle =
+    copy(fontFeatureSettings = listOfNotNull(fontFeatureSettings, "lnum", "pnum").joinToString(", "))

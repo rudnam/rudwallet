@@ -1,32 +1,34 @@
 package com.rudnam.wallet.core.network.model
 
 import com.rudnam.wallet.core.model.Account
-import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.AccountInput
+import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Budget
-import com.rudnam.wallet.core.model.CategoryInput
-import com.rudnam.wallet.core.model.McpToken
-import com.rudnam.wallet.core.model.Me
-import com.rudnam.wallet.core.model.NotificationStatus
-import com.rudnam.wallet.core.model.PayeeRule
-import com.rudnam.wallet.core.model.CardRule
-import com.rudnam.wallet.core.model.NotificationLayout
-import com.rudnam.wallet.core.model.PaymentNotification
-import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.BudgetInput
+import com.rudnam.wallet.core.model.CardRule
+import com.rudnam.wallet.core.model.Category
+import com.rudnam.wallet.core.model.CategoryInput
+import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.CategoryTotal
 import com.rudnam.wallet.core.model.DayTotal
-import com.rudnam.wallet.core.model.Stats
-import com.rudnam.wallet.core.model.Category
+import com.rudnam.wallet.core.model.McpToken
+import com.rudnam.wallet.core.model.Me
+import com.rudnam.wallet.core.model.NotificationLayout
+import com.rudnam.wallet.core.model.NotificationStatus
+import com.rudnam.wallet.core.model.PayeeRule
+import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.RecordInput
-import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.Rules
+import com.rudnam.wallet.core.model.SetAsideRecord
+import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.TransactionSource
 import com.rudnam.wallet.core.model.TransactionStatus
-import com.rudnam.wallet.core.model.SetAsideRecord
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.WalletSettings
+import java.time.LocalDate
+import java.time.OffsetDateTime
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -34,8 +36,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import java.time.LocalDate
-import java.time.OffsetDateTime
 
 // The API's JSON, as internal/wallet writes it (wallet.go). Fields the app
 // doesn't use yet are left out; unknown ones are ignored, so the server can
@@ -202,7 +202,6 @@ data class NetworkBudget(
 data class NetworkMe(
     val email: String,
     @SerialName("has_password") val hasPassword: Boolean = true,
-    val demo: Boolean = false,
     @SerialName("confirm_email") val confirmEmail: Boolean = false,
     /** A new session's token: in the answer to signing in (the app's X-Wallet-Client asks for it). */
     val token: String? = null,
@@ -210,16 +209,13 @@ data class NetworkMe(
 
 /** The ways the server offers to sign in. */
 @Serializable
-data class NetworkAuthOptions(val google: Boolean = false, val demo: Boolean = false, val reset: Boolean = false)
+data class NetworkAuthOptions(val google: Boolean = false, val reset: Boolean = false)
 
 @Serializable
 data class NetworkCredentials(val email: String, val password: String)
 
 @Serializable
 data class NetworkEmail(val email: String)
-
-@Serializable
-data class NetworkDemo(val tz: String)
 
 @Serializable
 data class NetworkAppCode(val code: String, val verifier: String)
@@ -453,7 +449,7 @@ fun NetworkBudget.asModel() = Budget(id, name, categoryId, amount)
 
 fun BudgetInput.asNetwork() = NetworkBudgetInput(name, categoryId, amount)
 
-fun NetworkMe.asModel() = Me(email, hasPassword, demo, confirmEmail)
+fun NetworkMe.asModel() = Me(email, hasPassword, confirmEmail)
 
 fun NetworkRules.asModel() = Rules(
     payees = payees.map { PayeeRule(it.key, it.payee.ifEmpty { it.key }, it.categoryId, it.records) },

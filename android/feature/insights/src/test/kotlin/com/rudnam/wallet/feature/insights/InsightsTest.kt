@@ -1,6 +1,5 @@
 package com.rudnam.wallet.feature.insights
 
-import com.rudnam.wallet.core.ui.niceMax
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
@@ -62,34 +61,31 @@ class InsightsTest {
     }
 
     @Test
-    fun `spending well above the usual average says so`() {
-        val now = stats(30_000, 10L to 20_000, 11L to 10_000)
-        val past = listOf(stats(20_000, 10L to 8_000, 11L to 12_000), stats(20_000, 10L to 8_000, 11L to 12_000), stats(0, days = emptyList()))
-        val t = trend(now, past) as Trend.Compared
-        assertEquals(Verdict.More, t.verdict)
-        assertEquals(50, t.percent)
-        assertEquals(20_000, t.usual)
-        // The period without records doesn't count towards usual.
-        assertEquals(2, t.periods)
+    fun `six periods, the last ones or those up to one longer ago, and what each spent`() {
+        val months = Period.at(Span.Month, today).around(today)
+        assertEquals((6..11).toList(), months.map { it.from.monthValue })
+        // October is among the last six, so they stay; 2025's December is the last of its own.
+        assertEquals(months, months[4].around(today))
+        assertEquals(LocalDate.of(2025, 7, 1), Period.at(Span.Month, LocalDate.of(2025, 12, 1)).around(today).first().from)
+        assertEquals(emptyList<Period>(), Period.lastDays(30, today).around(today))
+        val all = stats(0, days = listOf(DayTotal(LocalDate.of(2026, 10, 31), 500, 0), DayTotal(LocalDate.of(2026, 11, 1), 200, 0), DayTotal(today, 100, 0)))
+        assertEquals(listOf(0L, 0, 0, 0, 500, 300), spentIn(all, months))
     }
 
     @Test
-    fun `within a tenth of usual is usual, and nothing before is not enough`() {
-        assertEquals(Verdict.Usual, (trend(stats(10_500), listOf(stats(10_000))) as Trend.Compared).verdict)
-        assertEquals(Verdict.Less, (trend(stats(5_000), listOf(stats(10_000))) as Trend.Compared).verdict)
-        assertEquals(Trend.NotEnough, trend(stats(5_000), listOf(stats(0, days = emptyList()))))
+    fun `spending is set against the average of the periods before that have records`() {
+        val none = stats(0, days = emptyList())
+        val past = listOf(stats(20_000), stats(22_000), none)
+        assertEquals(Trend(Verdict.More, 9_000), trend(stats(30_000), past))
+        assertEquals(Trend(Verdict.Less, 16_000), trend(stats(5_000), past))
+        // Within a fiftieth of usual is usual.
+        assertEquals(Verdict.Usual, trend(stats(21_400), past)?.verdict)
+        assertNull(trend(stats(5_000), listOf(none)))
     }
 
     @Test
-    fun `each category is set against its usual, the largest first, then those usual by now and not there yet`() {
-        val now = stats(30_000, 10L to 20_000, 11L to 10_000)
-        // Without records, the third doesn't count towards usual.
-        val past = listOf(stats(26_000, 11L to 12_000, 12L to 14_000), stats(12_200, 11L to 8_000, 12L to 4_000, 13L to 200), stats(0, days = emptyList()))
-        assertEquals(
-            listOf(TallyItem(10, 20_000, 0), TallyItem(11, 10_000, 10_000), TallyItem(12, 0, 9_000)), // 13's 100 is too little to miss
-            tally(now, CategoryKind.Expense, past),
-        )
-        assertEquals(listOf(TallyItem(10, 20_000, 0), TallyItem(11, 10_000, 0)), tally(now, CategoryKind.Expense, emptyList()))
+    fun `categories are listed the largest first`() {
+        assertEquals(listOf(TallyItem(10, 20_000), TallyItem(11, 10_000)), tally(stats(30_000, 11L to 10_000, 10L to 20_000, 12L to 0), CategoryKind.Expense))
     }
 
     @Test
@@ -129,60 +125,6 @@ class InsightsTest {
         // Another month's answer (the app was left open over midnight) isn't used.
         val stale = recurring.copy(month = recurring.month.copy(start = LocalDate.of(2026, 10, 1)))
         assertEquals(60_000L, heading(stats(28_000), month, today, stale))
-    }
-
-    @Test
-    fun `the chart adds spending up day by day, to today, against the months before to the end`() {
-        val month = Period.at(Span.Month, today) // November, 30 days
-        val now = stats(1_000, days = listOf(DayTotal(LocalDate.of(2026, 11, 1), 600, 0), DayTotal(LocalDate.of(2026, 11, 14), 400, 0)))
-        val october = stats(3_000, days = listOf(DayTotal(LocalDate.of(2026, 10, 2), 1_000, 0), DayTotal(LocalDate.of(2026, 10, 31), 2_000, 0)))
-        val september = stats(2_000, days = listOf(DayTotal(LocalDate.of(2026, 9, 10), 500, 0), DayTotal(LocalDate.of(2026, 9, 20), 1_500, 0)))
-        val pace = pace(month, today, now, listOf(october, september))
-
-        assertEquals(30, pace.days.size)
-        assertEquals(14, pace.sofar)
-        assertEquals(600L, pace.spent[0])
-        assertEquals(600L, pace.spent[12])
-        assertEquals(1_000L, pace.spent[13])
-        assertEquals(2, pace.periods)
-        assertEquals(500L, pace.usual!![1]) // October's 1,000 by the 2nd, September's nothing
-        assertEquals(750L, pace.usual!![9]) // and September's 500 by the 10th
-        // October's 31st is past November's end, so it's left out: (1,000 + 2,000) / 2.
-        assertEquals(1_500L, pace.usual!![29])
-    }
-
-    @Test
-    fun `the usual pace counts only months with records by this point, as the trend does`() {
-        val month = Period.at(Span.Month, today)
-        val now = stats(1_000)
-        val october = stats(800, 10L to 800L, days = listOf(DayTotal(LocalDate.of(2026, 10, 5), 800, 0)))
-        // Only after the 14th: not "by this point".
-        val september = stats(5_000, days = listOf(DayTotal(LocalDate.of(2026, 9, 20), 5_000, 0)))
-        val pace = pace(month, today, now, listOf(october, september))
-        assertEquals(1, pace.periods)
-        assertEquals(800L, pace.usual!![29])
-        // On the last day so far it's the trend's usual.
-        val trend = trend(now, listOf(october, stats(0, days = emptyList()))) as Trend.Compared
-        assertEquals(trend.usual, pace.usual!![pace.sofar - 1])
-
-        assertNull(pace(month, today, now, listOf(september)).usual)
-    }
-
-    @Test
-    fun `a month that's over is added up to its last day`() {
-        val october = Period.at(Span.Month, LocalDate.of(2026, 10, 1))
-        val pace = pace(october, today, stats(900, days = listOf(DayTotal(LocalDate.of(2026, 10, 31), 900, 0))), emptyList())
-        assertEquals(31, pace.sofar)
-        assertEquals(900L, pace.spent.last())
-        assertNull(pace.usual)
-    }
-
-    @Test
-    fun `the scale's top is a round number`() {
-        assertEquals(1L, niceMax(0))
-        assertEquals(5_000L, niceMax(4_210))
-        assertEquals(25_000L, niceMax(21_000))
-        assertEquals(100_000L, niceMax(100_000))
     }
 
     @Test
