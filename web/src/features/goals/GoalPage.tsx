@@ -78,7 +78,7 @@ function OneGoal({ goal, plan, load }: { goal: Goal; plan: Plan; load: () => Pro
       )}
       <dl className="card facts">
         <div>
-          <dt>{t('Saved')}</dt>
+          <dt>{t('Saved so far')}</dt>
           <dd>{w.money(goal.saved)}</dd>
         </div>
         <div>

@@ -79,7 +79,7 @@ export const glyphs: Record<string, { label: Key; d: string }> = {
   phone: { label: 'Phone', d: 'M7.5 3h9v18h-9zM11 18h2' },
   car: { label: 'Car', d: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M5 16v2.5h2.5V16M16.5 16v2.5H19V16M7.5 14h.01M16.5 14h.01' },
   sport: { label: 'Sport', d: 'M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11' },
-  beauty: { label: 'Beauty', d: 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z' },
+  beauty: { label: 'Beauty', d: 'M9 11V6l6-2.5V11M7.5 11h9v3.5h-9zM6.5 14.5h11V20a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z' },
   card: { label: 'Card', d: 'M3 6h18v12H3zM3 10h18M6.5 14.5h4' },
   bank: { label: 'Bank', d: 'M3 9.5L12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18' },
   savings: { label: 'Savings', d: 'M9 3.5h6M7 6.5h10l1 3V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.5zM10 13.5h4' },

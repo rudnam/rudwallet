@@ -231,9 +231,9 @@ function Accounts({ head }: { head: Head }) {
               <AccountMark account={a} />
               <span className="grow">
                 <span className="record-title">
-                  {a.name} {a.archived && <span className="badge quiet">{t('archived')}</span>}
+                  {a.name}
                 </span>
-                <span className="muted small">{t(accountKinds[a.kind].label)}</span>
+                <span className="muted small">{a.archived ? t('Archived') : t(accountKinds[a.kind].label)}</span>
               </span>
               <span className="amount">{w.money(a.balance)}</span>
             </button>
@@ -539,7 +539,7 @@ function Categories({ head }: { head: Head }) {
                           <CategoryIcon icon={m.icon} name={m.name} color={m.color} />
                           <span className="picker-main">
                             <span>{m.name}</span>
-                            <span className="muted small">{subs.map((c) => c.name).join(' · ')}</span>
+                            <span className="muted small">{subs.map((c) => c.name).join(t(', '))}</span>
                           </span>
                           <Icon d={icons.expand} className={isOpen ? 'picker-caret open' : 'picker-caret'} />
                         </button>
@@ -788,10 +788,7 @@ function CategoryForm({ category, under, onClose }: { category?: Category; under
             </select>
           </label>
         )}
-        {hasSubs ? (
-          <p className="muted small">{t('It has subcategories, so it stays a main category.')}</p>
-        ) : (
-          mains.length > 0 && (
+        {!hasSubs && mains.length > 0 && (
             <label className="field">
               {t('Under')}
               <select value={parentId ?? ''} onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : null)}>
@@ -803,13 +800,10 @@ function CategoryForm({ category, under, onClose }: { category?: Category; under
                 ))}
               </select>
             </label>
-          )
         )}
         <div className="grid2">
           {/* A subcategory wears its main category's colour. */}
-          {parent ? (
-            <p className="field muted small">{t("Subcategories wear their main category's colour.")}</p>
-          ) : (
+          {!parent && (
             <label className="field">
               {t('Colour')}
               <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
@@ -929,7 +923,7 @@ const importSources: ImportSourceEntry[] = [
   },
   {
     id: 'ic',
-    name: () => t('IC card'),
+    name: () => t('IC card (Suica, PASMO)'),
     hint: 'Suica, PASMO, ICOCA… held to the back of the phone',
     render: () => <ICCardImport />,
   },
@@ -1001,10 +995,7 @@ function Import() {
               return (
                 <li key={s.id}>
                   <button type="button" className="import-source-row" onClick={() => open(s.id)}>
-                    <span className="stack tight grow">
-                      <strong>{name}</strong>
-                      <span className="muted small">{t(s.hint)}</span>
-                    </span>
+                    <span className="grow">{name}</span>
                     <Icon d={icons.chevron} className="picker-caret" />
                   </button>
                 </li>
@@ -1236,26 +1227,14 @@ function PaymentsImport({ source, initial }: { source: PaymentsFile; initial?: s
       {preview && preview.records > 0 && (
         <form className="stack" onSubmit={submit}>
           <ImportOutlookCard outlook={preview} from={preview.from} to={preview.to} checking={checking} />
-          <p>
-            {!preview.from || !preview.to
-              ? tn(preview.records, '{n} payment. Choose where each way of paying is recorded:', '{n} payments. Choose where each way of paying is recorded:')
-              : shortDate(preview.from) === shortDate(preview.to)
-                ? tn(preview.records, '{n} payment on {day}. Choose where each way of paying is recorded:', '{n} payments on {day}. Choose where each way of paying is recorded:', {
-                    day: shortDate(preview.from),
-                  })
-                : tn(preview.records, '{n} payment, {from} to {to}. Choose where each way of paying is recorded:', '{n} payments, {from} to {to}. Choose where each way of paying is recorded:', {
-                    from: shortDate(preview.from),
-                    to: shortDate(preview.to),
-                  })}
-          </p>
+          <h3>{t('Where they go')}</h3>
           {preview.methods.map((m) => (
             <ImportAccount
               key={m.method}
               label={
                 <>
-                  {m.method}
-                  {language() === 'en' && source.methodNames[m.method] && <span className="muted"> · {source.methodNames[m.method]}</span>}
-                  <span className="muted small"> · {tn(m.count, '{n} record', '{n} records')}</span>
+                  {language() === 'en' && source.methodNames[m.method] ? `${m.method} (${source.methodNames[m.method]})` : m.method}
+                  <span className="muted small">{tn(m.count, '{n} record', '{n} records')}</span>
                 </>
               }
               accounts={accounts}
@@ -1273,7 +1252,7 @@ function PaymentsImport({ source, initial }: { source: PaymentsFile; initial?: s
             </>
           )}
           {preview.problems.length > 0 && (
-            <div className="notice warn small">
+            <div className="small attention">
               {t("These rows can't be read and will be left out:")}
               <ul>
                 {preview.problems.map((p) => (
@@ -1487,7 +1466,7 @@ function StatementImport({ source, initial }: { source: StatementSource; initial
                 label={
                   <>
                     {t(a.role === 'bank' ? source.bankRole : statementRoles[a.role])}
-                    <span className="muted small"> · {tn(a.count, '{n} record', '{n} records')}</span>
+                    <span className="muted small">{tn(a.count, '{n} record', '{n} records')}</span>
                   </>
                 }
                 accounts={accounts}
@@ -1678,25 +1657,14 @@ function BudgetBakersImport({ initial }: { initial?: string }) {
       {preview && preview.records > 0 && (
         <form className="stack" onSubmit={submit}>
           <ImportOutlookCard outlook={preview} from={preview.from} to={preview.to} checking={checking} />
-          <p>
-            {!preview.from || !preview.to
-              ? tn(preview.records, "{n} record. Choose where each account's records go:", "{n} records. Choose where each account's records go:")
-              : shortDate(preview.from) === shortDate(preview.to)
-                ? tn(preview.records, "{n} record on {day}. Choose where each account's records go:", "{n} records on {day}. Choose where each account's records go:", {
-                    day: shortDate(preview.from),
-                  })
-                : tn(preview.records, "{n} record, {from} to {to}. Choose where each account's records go:", "{n} records, {from} to {to}. Choose where each account's records go:", {
-                    from: shortDate(preview.from),
-                    to: shortDate(preview.to),
-                  })}
-          </p>
+          <h3>{t('Where they go')}</h3>
           {preview.accounts.map((a) => (
             <ImportAccount
               key={a.name}
               label={
                 <>
                   {a.name}
-                  <span className="muted small"> · {tn(a.count, '{n} record', '{n} records')}</span>
+                  <span className="muted small">{tn(a.count, '{n} record', '{n} records')}</span>
                 </>
               }
               accounts={accounts}
@@ -1713,7 +1681,7 @@ function BudgetBakersImport({ initial }: { initial?: string }) {
             </>
           )}
           {preview.problems.length > 0 && (
-            <div className="notice warn small">
+            <div className="small attention">
               {t("These rows can't be read and will be left out:")}
               <ul>
                 {preview.problems.map((p) => (

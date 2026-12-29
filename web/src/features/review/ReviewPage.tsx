@@ -14,6 +14,7 @@ import { Icon, icons } from '../../components/Icon';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
 import { t, t as tr, tn } from '../../i18n';
+import { paidWith, Twin } from './DuplicatesPage';
 
 /** The payments waiting for a check: "N to check", or nothing at all when nothing is waiting. */
 export function ReviewPage({
@@ -223,9 +224,6 @@ function ReviewItem({
   const canConfirm = t.amount > 0 && !t.duplicate_of_id;
   // Filing needs a category (a transfer has none): without one, only Choose.
   const needsCategory = t.kind !== 'transfer' && offered === null;
-  // The card that paid, where it says more than the account's name (an email's sender doesn't).
-  const account = w.account(t.account_id);
-  const paidWith = t.source_label && t.source_label !== account?.name && !t.source_label.includes('@') ? t.source_label : account?.name;
   const swipe = useSwipe(
     canConfirm && !needsCategory && !busy ? () => confirm() : undefined,
     !t.duplicate_of_id && !busy ? () => remove('discard') : undefined,
@@ -265,7 +263,7 @@ function ReviewItem({
                 {t.amount > 0 ? w.money(t.kind === 'income' ? t.amount : -t.amount, true) : tr('Amount?')}
               </strong>
               <span className="muted small">
-                {paidWith}
+                {paidWith(t, w.account(t.account_id)?.name)}
               </span>
             </span>
           </div>
@@ -303,20 +301,16 @@ function ReviewItem({
       </div>
       {t.note && <span className="small muted review-note">{t.note}</span>}
       {t.duplicate_of_id && (
-        <div className="notice warn small duplicate" role="status">
-          <span className="grow">
-            {match && matchedAt ? (
-              <>
-                {tr('Possible duplicate of a record you already have:')}
-                <span className="block">
-                  <strong>{match.payee || tr('Payment')}</strong> · {w.money(match.kind === 'income' ? match.amount : -match.amount, true)} ·{' '}
-                  {formatDay(matchedAt)} {formatTime(matchedAt)} · {w.account(match.account_id)?.name}
-                </span>
-              </>
-            ) : (
-              tr('Possible duplicate: you already have a record of this amount around this time.')
-            )}
-          </span>
+        <div className="twin" role="status">
+          <p className="small attention">{match && matchedAt ? tr('Possible duplicate of') : tr('Possible duplicate')}</p>
+          {match && matchedAt && (
+            <Twin
+              payee={match.payee || tr('Payment')}
+              when={`${formatDay(matchedAt)} ${formatTime(matchedAt)}`}
+              amount={w.money(match.kind === 'income' ? match.amount : -match.amount, true)}
+              account={w.account(match.account_id)?.name}
+            />
+          )}
           <button type="button" className="secondary" disabled={busy} onClick={() => remove('duplicate')}>
             {tr('Delete duplicate')}
           </button>

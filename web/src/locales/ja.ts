@@ -3,7 +3,6 @@
 // by t(); they may move, but keep their names.
 export const ja = {
   // Signing in, the shell, and messages the app opens with
-  'Your money, quietly kept in order.': 'お金のことを、静かに整えて。',
   'Loading…': '読み込み中…',
   'Could not reach the server: {error}': 'サーバーに接続できませんでした: {error}',
   'Could not load your wallet: {error}': 'データを読み込めませんでした: {error}',
@@ -94,7 +93,6 @@ export const ja = {
   'This is a demo with sample data.': 'サンプルデータのデモです。',
   'Create your account': 'アカウントを作成',
   Update: 'アップデート',
-  'Just looking?': 'まずは見てみたい方は',
   'Try the demo': 'デモを試す',
   'Sample data, deleted within a day': 'サンプルデータ（1日以内に削除）',
   'End demo': 'デモを終了',
@@ -126,7 +124,6 @@ export const ja = {
   Kids: '子ども',
   Pets: 'ペット',
   'Its subcategories become main categories.': 'サブカテゴリはメインカテゴリになります。',
-  'It has subcategories, so it stays a main category.': 'サブカテゴリがあるため、メインカテゴリのままです。',
   Under: '親カテゴリ',
   'None: a main category': 'なし（メインカテゴリ）',
   Clothes: '服',
@@ -179,7 +176,6 @@ export const ja = {
   Confirmed: '確定しました',
   Saved: '保存しました',
   'Added {amount}': '{amount}を追加しました',
-  'Saved on this phone; it’s sent when you’re online.': 'この端末に保存済み。オンラインになると送信されます。',
   'Not sent yet': '未送信',
   'Couldn’t send': '送信できませんでした',
   'The server didn’t take this record: {error}. Change it and save, or delete it.': 'サーバーがこの記録を受け付けませんでした: {error}。修正して保存するか、削除してください。',
@@ -378,7 +374,6 @@ export const ja = {
   'Confirmed {payee}': '{payee}を確定しました',
   'Possible duplicate: you already have a record of this amount around this time.':
     '重複の可能性: 同じ時間帯に同じ金額の記録がすでにあります。',
-  'Possible duplicate of a record you already have:': '重複の可能性: 次の記録がすでにあります。',
   'Delete duplicate': '重複を削除',
   'Deleted {payee}': '{payee}を削除しました',
   "Don't record": '記録しない',
@@ -467,7 +462,6 @@ export const ja = {
   '{old} renamed {name}': '{old} → {name}',
   'Names and icons': '名前とアイコン',
   Apply: '適用',
-  "Subcategories wear their main category's colour.": 'サブカテゴリはメインカテゴリと同じ色になります。',
   Subcategory: 'サブカテゴリ',
   'Add a subcategory to {name}': '{name}にサブカテゴリを追加',
   '{name} as a main category': '{name}をメインカテゴリに',
@@ -485,8 +479,6 @@ export const ja = {
   'Main currency': 'メインの通貨',
   'Welcome to Save': 'Saveへようこそ',
   'Which currency do you use?': 'どの通貨を使いますか？',
-  "From your browser's language": 'ブラウザの言語から',
-  'Your choice': 'あなたの選択',
   Change: '変更',
   'Find a currency': '通貨を検索',
   'Currencies found': '見つかった通貨',
@@ -509,8 +501,6 @@ export const ja = {
   'created {n} categories': '{n}カテゴリを作成',
   ', ': '、',
   '.': '。',
-  'Records without a category can be {sorted}.': 'カテゴリのない記録は{sorted}。',
-  'sorted by Claude': 'Claudeで仕分けられます',
   'In the PayPay app, open 取引履歴 (transaction history), tap the download button, pick a period of up to a year, and save the CSV file. Payments already recorded from their emails are skipped, and importing an overlapping period adds each payment once.':
     'PayPayアプリで「取引履歴」を開き、ダウンロードボタンから最大1年分の期間を選んでCSVファイルを保存してください。メールから記録済みの支払いはスキップされ、期間が重なっても同じ支払いは1回だけ追加されます。',
   'PayPay CSV file': 'PayPayのCSVファイル',
@@ -519,12 +509,6 @@ export const ja = {
   'Vpass CSV file': 'VpassのCSVファイル',
   'There are no payments in this file.': 'このファイルには支払いがありません。',
   'Choose another file': '別のファイルを選ぶ',
-  '{n} payment. Choose where each way of paying is recorded:': '支払い{n}件。支払い方法ごとに記録する口座を選んでください:',
-  '{n} payments. Choose where each way of paying is recorded:': '支払い{n}件。支払い方法ごとに記録する口座を選んでください:',
-  '{n} payment on {day}. Choose where each way of paying is recorded:': '{day}の支払い{n}件。支払い方法ごとに記録する口座を選んでください:',
-  '{n} payments on {day}. Choose where each way of paying is recorded:': '{day}の支払い{n}件。支払い方法ごとに記録する口座を選んでください:',
-  '{n} payment, {from} to {to}. Choose where each way of paying is recorded:': '{from}〜{to}の支払い{n}件。支払い方法ごとに記録する口座を選んでください:',
-  '{n} payments, {from} to {to}. Choose where each way of paying is recorded:': '{from}〜{to}の支払い{n}件。支払い方法ごとに記録する口座を選んでください:',
   'New account: {name}': '新しい口座: {name}',
   'New category: {name}': '新しいカテゴリ: {name}',
   'New account name': '新しい口座の名前',
@@ -552,10 +536,6 @@ export const ja = {
   '{n} are already recorded another way (a notification, by hand, or another import)': '{n}件は別の方法で記録済みです（通知、手入力、他のインポート）',
   '{n} is paid in a way you’re not importing': '{n}件は取り込まない支払い方法です',
   '{n} are paid in ways you’re not importing': '{n}件は取り込まない支払い方法です',
-  'To add · {n}': '追加 · {n}',
-  'Already imported · {n}': '取り込み済み · {n}',
-  'Already recorded another way · {n}': '別の方法で記録済み · {n}',
-  'Not imported · {n}': '取り込まない · {n}',
   'In the file': 'ファイルの内容',
   'Recent imports': '最近のインポート',
   'Find a service': 'サービスを検索',
@@ -575,7 +555,6 @@ export const ja = {
   'Import undone: {n} record moved to the trash': 'インポートを取り消しました。{n}件をゴミ箱に移しました',
   'Import undone: {n} records moved to the trash': 'インポートを取り消しました。{n}件をゴミ箱に移しました',
   '{n} added': '{n}件追加',
-  '{n} already there': '{n}件は記録済み',
   Undone: '取り消し済み',
   'Nothing to import': '取り込むものはありません',
   "These rows can't be read and will be left out:": '次の行は読み取れないため、取り込みません:',
@@ -638,12 +617,6 @@ export const ja = {
 
   // Settings › Import: choosing where records go
   'There are no records in this file.': 'このファイルには記録がありません。',
-  "{n} record. Choose where each account's records go:": '記録{n}件。口座ごとに記録先を選んでください:',
-  "{n} records. Choose where each account's records go:": '記録{n}件。口座ごとに記録先を選んでください:',
-  "{n} record on {day}. Choose where each account's records go:": '{day}の記録{n}件。口座ごとに記録先を選んでください:',
-  "{n} records on {day}. Choose where each account's records go:": '{day}の記録{n}件。口座ごとに記録先を選んでください:',
-  "{n} record, {from} to {to}. Choose where each account's records go:": '{from}〜{to}の記録{n}件。口座ごとに記録先を選んでください:',
-  "{n} records, {from} to {to}. Choose where each account's records go:": '{from}〜{to}の記録{n}件。口座ごとに記録先を選んでください:',
   'Import {n} record': '{n}件を取り込む',
   'Import {n} records': '{n}件を取り込む',
   'Chosen shops': '選択したお店',
@@ -656,7 +629,6 @@ export const ja = {
   'Categories by category': 'カテゴリの対応',
   'Choose {name}': '{name}を選択',
   'as before': '前回と同じ',
-  'new category': '新しいカテゴリ',
   'Show all {n} shops': '{n}件のお店をすべて表示',
   'Show all {n} categories': '{n}件のカテゴリをすべて表示',
 
@@ -690,9 +662,6 @@ export const ja = {
   'open Settings → Developer → Edit Config, and add this to {file} (it needs Node.js). Then restart Claude Desktop.':
     '設定 → 開発者 → 構成を編集 を開き、{file} に次を追加します（Node.jsが必要です）。その後Claude Desktopを再起動してください。',
   Connections: '接続',
-  'Made {day}': '{day}に発行',
-  'last used {day}': '最終利用 {day}',
-  'not used yet': '未使用',
   Disconnect: '接続を解除',
 
   // Settings › Shops and cards (what confirming payments taught the app)
@@ -715,7 +684,6 @@ export const ja = {
   // Connecting an app such as Claude (OAuth)
   'In the Claude app': 'Claudeアプリ',
   'How to connect with a token': 'トークンで接続する方法',
-  'Connected {day}': '{day}に接続',
   'Sign in to connect an app such as Claude to Save.': 'ClaudeなどのアプリをSaveにつなぐには、ログインしてください。',
   'Connect {app}': '{app}と接続',
   '{app} is asking to reach Save, signed in as {email}. It will be able to:': '{app}が、{email} でログイン中のSaveへのアクセスを求めています。次のことができるようになります:',
@@ -789,7 +757,6 @@ export const ja = {
   'Into': '入金先',
   'Choose an account': '口座を選択',
   'Choose an account.': '口座を選んでください。',
-  'Paid · was due {date}': '支払い済み · 期日 {date}',
   '{account} would be short': '{account}の残高が不足',
 
   // How things stand: budgets, what's usual, and what a tap files
@@ -923,10 +890,28 @@ export const ja = {
   'Deleted {name}': '{name}を削除しました',
   'Enter the amount as a number.': '金額を数字で入力してください。',
   Plan: 'これからの計画',
+  'Saved so far': '貯まった額',
   'Saved each month ({currency})': '毎月の貯金（{currency}）',
   '{amount}, as usual': '{amount}（いつもの額）',
   'Growth a year (%)': '年間の増え方（%）',
   'Birth year': '生まれた年',
+  'Already recorded as': '記録済みの内容',
+  'Possible duplicate of': '重複の可能性',
+  'Possible duplicate': '重複の可能性',
+  'Last used {day}': '最終利用 {day}',
+  'Not used yet': 'まだ使っていません',
+  ', read-only': '、読み取り専用',
+  '{amount} in {records}': '{records}で{amount}',
+  'New: {name}': '新規: {name}',
+  '{n} to add': '追加 {n}件',
+  '{n} already imported': '取り込み済み {n}件',
+  '{n} already recorded another way': '別の方法で記録済み {n}件',
+  '{n} not imported': '取り込まない {n}件',
+  '{from} to {to}': '{from}から{to}',
+  '{n} added on {day}': '{day}に{n}件追加',
+  'IC card (Suica, PASMO)': 'ICカード（Suica、PASMO）',
+  'Where they go': '記録先',
+  'Paid, due {date}': '支払い済み、期日 {date}',
 } as const satisfies Record<string, string>;
 
 /**

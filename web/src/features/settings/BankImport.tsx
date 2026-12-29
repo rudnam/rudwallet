@@ -301,7 +301,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
               ))}
             </ul>
           ) : (
-            <p className="notice warn small">{t('No records were found in the file. Check the date’s and the amount’s columns.')}</p>
+            <p className="small attention">{t('No records were found in the file. Check the date’s and the amount’s columns.')}</p>
           )}
           {file?.dates_ambiguous && firstDate && (
             <fieldset className="chip-pick">
@@ -355,7 +355,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
             label={
               <>
                 {t('Account')}
-                <span className="muted small"> · {tn(preview.records, '{n} record', '{n} records')}</span>
+                <span className="muted small">{tn(preview.records, '{n} record', '{n} records')}</span>
               </>
             }
             accounts={accounts}
@@ -371,7 +371,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
             </>
           )}
           {preview.problems.length > 0 && (
-            <div className="notice warn small">
+            <div className="small attention">
               {t("These rows can't be read and will be left out:")}
               <ul>
                 {preview.problems.map((p) => (

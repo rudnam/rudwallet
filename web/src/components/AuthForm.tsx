@@ -72,13 +72,7 @@ export function AuthForm({
     return (
       <form className="card stack panel-reveal" onSubmit={submit}>
         <h1>{t('Reset your password')}</h1>
-        {status ? (
-          <p role="status" className="notice">
-            {status}
-          </p>
-        ) : (
-          <p className="muted">{t("Enter your account's email, and we'll send you a link to choose a new password.")}</p>
-        )}
+        {status && <p role="status">{status}</p>}
         <label className="field">
           {t('Email')}
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -101,7 +95,7 @@ export function AuthForm({
     <form className="card stack panel-reveal" onSubmit={submit}>
       <h1>{signingIn ? t('Sign in') : t('Create an account')}</h1>
       {status && (
-        <p role="status" className="notice">
+        <p role="status">
           {status}
         </p>
       )}
@@ -153,7 +147,6 @@ export function AuthForm({
       </button>
       {demo && onDemo && (
         <div className="demo-offer">
-          <span className="muted small">{t('Just looking?')}</span>
           <button type="button" className="secondary" onClick={onDemo}>
             {t('Try the demo')}
           </button>

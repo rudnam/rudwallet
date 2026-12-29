@@ -271,7 +271,7 @@ test('import records exported from Wallet by BudgetBakers', async ({ page }) => 
   ].join('\n');
   const file = { name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
   await page.getByLabel('CSV file', { exact: true }).setInputFiles(file);
-  await expect(page.getByText(/^4 records/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
   await expect(page.getByLabel(/^Rakuten Bank/).locator('option:checked')).toHaveText('New account: Rakuten Bank');
   // The new account's name can be changed; one the user has is used as it is.
   await page.getByLabel('New account name').fill('Rakuten Savings');
@@ -282,7 +282,7 @@ test('import records exported from Wallet by BudgetBakers', async ({ page }) => 
   // BudgetBakers' categories are matched to the closest of the user's.
   await expect(page.getByLabel('Category for Bar, cafe')).toHaveText('Eating out');
   await expect(page.getByLabel('Category for Salary')).toHaveText('Salary');
-  await expect(page.getByLabel('Category for Coffee beans')).toHaveText('Coffee beans');
+  await expect(page.getByLabel('Category for Coffee beans')).toHaveText('New: Coffee beans');
 
   // Several at once.
   await page.getByLabel('Choose Bar, cafe').check();
@@ -417,7 +417,7 @@ test('import PayPay transaction history', async ({ page }) => {
   await page.goto('/app/#/settings?section=import');
   await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(payPayCsv(day)) });
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
   await expect(page.getByLabel(/^PayPayカード/)).toHaveValue(String(card.id));
   await expect(page.getByLabel(/^PayPay残高/).locator('option:checked')).toHaveText('New account: PayPay');
   await expect(page.getByLabel(/^PayPay銀行/).locator('option:checked')).toHaveText('New account: PayPay銀行');
@@ -425,8 +425,8 @@ test('import PayPay transaction history', async ({ page }) => {
   // Before anything is recorded: what's new, and what's already there.
   await expect(page.getByText('2 new records to add')).toBeVisible();
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
-  await page.getByText('Already recorded another way · 1').click();
-  await expect(page.getByRole('group').filter({ hasText: 'Already recorded another way' })).toContainText('PayPay Card−¥1,280');
+  await page.getByText('1 already recorded another way').click();
+  await expect(page.getByRole('group').filter({ hasText: 'already recorded another way' })).toContainText('−¥1,280PayPay Card');
   await page.screenshot({ path: test.info().outputPath('paypay-review.png'), fullPage: true });
   await page.getByRole('button', { name: 'Import 2 payments' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 2 records, skipped 1 already recorded from notifications or by hand, created 2 accounts');
@@ -491,7 +491,7 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
   await page.goto('/app/#/settings?section=import');
   await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await upload();
-  await page.getByLabel(/^PayPayポイント ·/).selectOption({ label: "Don't import" });
+  await page.getByLabel(/^PayPayポイント/).selectOption({ label: "Don't import" });
   // Counted again for the choice: the points' rows are left out.
   await expect(page.getByText('2 are paid in ways you’re not importing')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('skip-points.png'), fullPage: true });
@@ -500,7 +500,7 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
 
   // The next import suggests leaving points out again.
   await upload();
-  await expect(page.getByLabel(/^PayPayポイント ·/).locator('option:checked')).toHaveText("Don't import");
+  await expect(page.getByLabel(/^PayPayポイント/).locator('option:checked')).toHaveText("Don't import");
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto('/app/#/records');
@@ -531,13 +531,13 @@ test('paste or choose any statement, and the app tells whose it is', async ({ pa
   await page.screenshot({ path: test.info().outputPath('import-paste.png'), fullPage: true });
   await page.getByRole('button', { name: 'Read', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'PayPay', exact: true })).toBeVisible();
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
 
   // So does a Vpass statement chosen as any file, in Shift_JIS as Vpass sends it.
   await page.getByRole('button', { name: 'All services' }).click();
   await page.getByLabel('Choose a file').setInputFiles({ name: '202612.csv', mimeType: 'text/csv', buffer: vpassStatement });
   await expect(page.getByRole('heading', { name: 'Vpass', exact: true })).toBeVisible();
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
 });
 
 /**
@@ -621,14 +621,14 @@ test('import a Vpass statement', async ({ page }) => {
   await page.goto('/app/#/settings?section=import');
   await page.getByRole('button', { name: /^Vpass/ }).click();
   await page.getByLabel('Vpass CSV file').setInputFiles({ name: '202612.csv', mimeType: 'text/csv', buffer: vpassStatement });
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
   // The card, read from Shift_JIS, goes to the card account named like it.
   await expect(page.getByLabel(/^Amazonマスター/)).toHaveValue(String(amazon));
   await expect(page.getByText('2 new records to add')).toBeVisible();
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
   await expect(page.getByLabel('Category for ローソン')).toHaveText('Convenience stores');
   // The statement gives days, not times: a row shows its day only.
-  await expect(page.getByText('· Nov 9 · Amazon Mastercard')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Nov 9' }).first()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('vpass-review.png'), fullPage: true });
   await page.getByRole('button', { name: 'Import 2 payments' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 2 records, skipped 1 already recorded from notifications or by hand');

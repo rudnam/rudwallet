@@ -190,7 +190,6 @@ export function App() {
           <div className="auth-brand">
             <Logo />
             <span className="auth-name">{appName}</span>
-            <p>{t('Your money, quietly kept in order.')}</p>
           </div>
           <AuthForm
             key={`${session.mode}-${session.notice?.message}`}

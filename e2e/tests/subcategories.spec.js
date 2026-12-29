@@ -32,14 +32,12 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   await expect(bakeries.locator('.cat-icon')).toHaveAttribute('style', new RegExp(red, 'i'));
   await bakeries.click();
   const sub = page.getByRole('dialog', { name: 'Edit category' });
-  await expect(sub.getByText("Subcategories wear their main category's colour.")).toBeVisible();
   await expect(sub.getByLabel('Colour')).toHaveCount(0);
   await sub.getByRole('button', { name: 'Close' }).click();
 
   // Food & Drinks has a subcategory now, so it stays a main category.
   await page.getByRole('button', { name: 'Edit category Food & Drinks', exact: true }).click();
   const food = page.getByRole('dialog', { name: 'Edit category' });
-  await expect(food.getByText('It has subcategories, so it stays a main category.')).toBeVisible();
   await expect(food.getByLabel('Under')).toHaveCount(0);
   await food.getByRole('button', { name: 'Close' }).click();
 
@@ -57,7 +55,7 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   await rec.getByRole('group', { name: 'Category' }).getByRole('button').click();
   const picker = page.getByRole('dialog', { name: 'Choose a category' });
   const foodRow = picker.getByRole('button', { name: /^Food & Drinks/ });
-  await expect(foodRow).toContainText('Groceries · Eating out · Convenience stores · Delivery · Bakeries');
+  await expect(foodRow).toContainText('Groceries, Eating out, Convenience stores, Delivery, Bakeries');
   await page.screenshot({ path: test.info().outputPath('picker-list.png'), fullPage: true });
   // A row without subcategories picks; Food & Drinks, with a chevron, opens its own page:
   // it in general first, then its subcategories, every row the same shape.

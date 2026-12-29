@@ -64,9 +64,7 @@ export function WelcomeCurrency() {
             </span>
             <span className="grow">
               <strong>{currencyName(currency)}</strong>
-              <span className="muted small">
-                {currency} · {currency === guessed ? t("From your browser's language") : t('Your choice')}
-              </span>
+              <span className="muted small">{currency}</span>
             </span>
             <button type="button" className="secondary" onClick={() => setChoosing(true)}>
               {t('Change')}
@@ -152,11 +150,9 @@ function CurrencyPicker({
           />
           <span className="grow">
             {currencyName(c.code)}
-            <span className="muted small">
-              {c.code}
-              {currencySymbol({ currency: c.code }) !== c.code && ` · ${currencySymbol({ currency: c.code })}`}
-            </span>
+            <span className="muted small">{c.code}</span>
           </span>
+          {currencySymbol({ currency: c.code }) !== c.code && <span className="muted">{currencySymbol({ currency: c.code })}</span>}
         </label>
       ))}
     </fieldset>

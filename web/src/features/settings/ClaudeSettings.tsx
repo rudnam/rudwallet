@@ -14,7 +14,7 @@ export function ClaudeSettings() {
     // A demo can't make tokens: it would reach outside the app.
     return (
       <div className="card stack">
-        <p className="notice small">{t('Connecting an AI assistant needs an account of your own; it isn’t available in the demo.')}</p>
+        <p>{t('Connecting an AI assistant needs an account of your own; it isn’t available in the demo.')}</p>
       </div>
     );
   }
@@ -107,7 +107,7 @@ function Connections() {
       </div>
 
       {fresh?.token && (
-        <div className="notice stack tight" role="status">
+        <div className="stack tight" role="status">
           <strong>{t("Copy this token now. It won't be shown again.")}</strong>
           <button type="button" className="code-button" onClick={() => copy(fresh.token!, 'token')}>
             <code data-testid="mcp-token">{fresh.token}</code> <Icon d={copied === 'token' ? icons.check : icons.copy} className="inline-icon" />
@@ -152,10 +152,8 @@ function Connections() {
               <span className="grow">
                 <span className="block">{t.name}</span>
                 <span className="muted small">
-                  {t.signed_in ? tr('Connected {day}', { day: formatDay(new Date(t.created_at)) }) : tr('Made {day}', { day: formatDay(new Date(t.created_at)) })}
-                  {' · '}
-                  {t.last_used_at ? tr('last used {day}', { day: formatDay(new Date(t.last_used_at)) }) : tr('not used yet')}
-                  {t.read_only && <>{' · '}{tr('read-only')}</>}
+                  {t.last_used_at ? tr('Last used {day}', { day: formatDay(new Date(t.last_used_at)) }) : tr('Not used yet')}
+                  {t.read_only && tr(', read-only')}
                 </span>
               </span>
               <button type="button" className="link danger" onClick={() => remove(t)}>

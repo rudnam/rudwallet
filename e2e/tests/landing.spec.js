@@ -52,10 +52,8 @@ test('payments arrive as notifications and become records, and the story follows
       await page.screenshot({ path: test.info().outputPath(`${name}-story-${i + 1}.png`) });
     }
 
-    // Each section rises in as it arrives.
     const close = page.getByRole('heading', { name: /Start with\s*one card\./ });
     await close.scrollIntoViewIfNeeded();
-    await expect(close).toHaveClass(/\bin\b/);
     await expect(close).toBeVisible();
   }
 });

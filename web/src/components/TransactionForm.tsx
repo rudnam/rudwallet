@@ -385,12 +385,12 @@ export function TransactionForm({ record, onClose, onSaved, draft }: Props) {
           onBlur={(e) => setTyping(isTextField(e.relatedTarget))}
         >
         {duplicate && (
-          <p className="notice warn small" role="status">
-            <Icon d={icons.warning} className="inline-icon" /> {t('Possible duplicate: you already have a record of this amount around this time.')}
+          <p className="small attention" role="status">
+            {t('Possible duplicate: you already have a record of this amount around this time.')}
           </p>
         )}
         {record?.unsent && (
-          <p className={record.unsent.error ? 'notice warn small' : 'notice small'}>
+          <p className={record.unsent.error ? 'small attention' : 'small'}>
             {record.unsent.error
               ? t('The server didn’t take this record: {error}. Change it and save, or delete it.', { error: record.unsent.error })
               : t('Not sent yet')}

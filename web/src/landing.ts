@@ -21,7 +21,7 @@ else {
   frostBar();
   followStory();
   if (!still) {
-    revealOnScroll();
+    document.documentElement.classList.add('motion');
     playPayments();
   }
   offerDemo();
@@ -52,24 +52,6 @@ function frostBar() {
   const update = () => bar.classList.toggle('scrolled', scrollY > 8);
   addEventListener('scroll', update, { passive: true });
   update();
-}
-
-// Sections rise in as they come into view, once each. Without
-// IntersectionObserver (or with reduced motion) nothing is hidden.
-function revealOnScroll() {
-  if (!('IntersectionObserver' in window)) return;
-  document.documentElement.classList.add('motion');
-  const seen = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        e.target.classList.add('in');
-        seen.unobserve(e.target);
-      }
-    },
-    { rootMargin: '0px 0px -12% 0px' },
-  );
-  document.querySelectorAll('.reveal').forEach((el) => seen.observe(el));
 }
 
 // How it works: the step nearest the middle of the screen is the one its

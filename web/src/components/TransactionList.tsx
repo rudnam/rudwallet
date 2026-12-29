@@ -159,16 +159,10 @@ function Row({
         <span className="grow">
           <span className="record-title">
             {title}
-            {t.unsent &&
-              (t.unsent.error ? (
-                <span className="badge refused">{tr('Couldn’t send')}</span>
-              ) : (
-                <span className="badge quiet" title={tr('Saved on this phone; it’s sent when you’re online.')}>
-                  {tr('Not sent yet')}
-                </span>
-              ))}
           </span>
-          {sub && <span className={waiting ? 'small attention' : 'muted small'}>{sub}</span>}
+          {t.unsent ? (
+            <span className={t.unsent.error ? 'small attention' : 'muted small'}>{t.unsent.error ? tr('Couldn’t send') : tr('Not sent yet')}</span>
+          ) : sub && <span className={waiting ? 'small attention' : 'muted small'}>{sub}</span>}
           {t.tags?.length ? (
             <span className="record-tags" aria-label={tr('Tags')}>
               {t.tags.map((tag) => (

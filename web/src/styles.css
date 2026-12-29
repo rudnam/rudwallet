@@ -599,11 +599,8 @@ button.quiet-icon:hover:not(:disabled) { background: var(--sunken); color: var(-
 .tag-filter li { flex: none; }
 .tag-filter .chip { padding: 4px 12px; white-space: nowrap; }
 .tag-filter .chip .muted { font-weight: 400; font-variant-numeric: tabular-nums; }
-.record-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.tag-label {
-  padding: 0 7px; border-radius: var(--radius-full); font-size: var(--text-2xs); font-weight: 500; line-height: 1.6;
-  background: var(--sunken); color: var(--muted); overflow-wrap: anywhere;
-}
+.record-tags { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.tag-label { color: var(--muted); font-size: var(--text-xs); }
 .bulk-actions select, .bulk-actions .picker-trigger { min-width: 0; }
 .day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 10px; font-variant-numeric: tabular-nums; }
 .days { gap: 28px; }
@@ -679,13 +676,6 @@ button.record:hover:not(:disabled), a.record:hover { background: color-mix(in sr
 .attention { color: var(--attention); }
 .amount.income { color: var(--positive); }
 .amount.transfer { color: var(--text); }
-.badge {
-  display: inline-block; padding: 1px 8px; border-radius: var(--radius-full); font-size: var(--text-2xs); font-weight: 600;
-  background: var(--accent-soft); color: var(--accent); white-space: nowrap;
-}
-.badge.quiet, .badge.status-ignored, .badge.status-matched { background: var(--sunken); color: var(--muted); font-weight: 500; }
-.badge.refused { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
-.badge.status-payment { background: color-mix(in srgb, var(--status-good) 14%, var(--surface)); color: var(--positive); }
 .list.rows { gap: 0; }
 .list.rows li { padding: 12px 0; }
 .list.rows li + li { border-top: 1px solid var(--border); }
@@ -710,10 +700,6 @@ button.record:hover:not(:disabled), a.record:hover { background: color-mix(in sr
 .demo-banner .grow { min-width: 14rem; text-wrap: pretty; }
 .demo-offer { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--border); }
 .confirm-email .inline-icon { flex: none; }
-.notice.duplicate { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
-.notice.duplicate .grow { min-width: 12rem; }
-.notice.duplicate button { margin-left: auto; }
-.notice.warn { background: color-mix(in srgb, var(--status-warning) 16%, var(--surface)); }
 
 /* ---------- Dialogs: a sheet from the bottom on phones ---------- */
 .dialog {
@@ -860,19 +846,17 @@ button.record:hover:not(:disabled), a.record:hover { background: color-mix(in sr
 @media (max-width: 560px) { .picker-trigger { font-size: 16px; } }
 
 /* The rest of a record: one tonal box, a row per detail, label beside the value. */
-.details { border: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--sunken) 60%, var(--surface)); }
+/* Plain rows on the sheet itself, kept apart by hairlines. */
+.details { border: 0; border-top: 1px solid var(--border); }
 .detail {
   display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 8px;
-  min-height: 48px; padding: 3px 6px 3px 14px;
+  min-height: 50px; padding: 3px 0;
 }
 .detail + .detail { border-top: 1px solid var(--border); }
 .detail > span, .detail > label { color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .detail input, .detail select { border: 0; background: transparent; padding: 10px 8px; min-width: 0; width: 100%; }
 .detail input:focus, .detail select:focus { box-shadow: none; }
 .detail .detail-text { padding: 10px 8px; color: var(--text); font-size: inherit; font-weight: 450; line-height: 1.4; }
-.detail:focus-within { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
-.detail:first-child { border-radius: var(--radius) var(--radius) 0 0; }
-.detail:last-child { border-radius: 0 0 var(--radius) var(--radius); }
 .detail .tag-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 0; }
 .detail .tag-field .chips { display: contents; }
 .detail .tag-field input { flex: 1; width: auto; min-width: 7rem; padding: 6px 8px; }
@@ -965,7 +949,7 @@ button.record:hover:not(:disabled), a.record:hover { background: color-mix(in sr
 .fund-search li button:focus-visible { outline-offset: -2px; }
 
 /* Recent payees: a row of chips under the payee, no label of its own. */
-.detail.payee-suggest { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 0 10px 10px 14px; border-top: 0; }
+.detail.payee-suggest { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 0 0 10px; border-top: 0; }
 .payee-suggest .chips { list-style: none; margin: 0; padding: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .payee-suggest .chip { white-space: nowrap; background: var(--sunken); border-color: transparent; }
 
@@ -1169,7 +1153,10 @@ button.link.review-dismiss:hover:not(:disabled) { color: var(--danger); backgrou
 /* The switch to keep a new category for the shop: under the category it's about, the switch first (not at the far end, as in Settings). */
 .check.review-note { display: flex; align-items: center; gap: 10px; }
 .check.review-note input[type='checkbox'] { flex: none; order: 0; margin-left: 0; }
-.review-item .duplicate { margin: 0 12px 12px; background: var(--sunken); }
+/* The record a payment looks like, under it and laid out the same. */
+.twin { display: grid; gap: 8px; justify-items: start; margin-left: var(--inset); padding: 12px var(--inset) 14px 0; border-top: 1px solid var(--border); }
+.twin p { margin: 0; }
+.twin-record { display: flex; gap: 12px; width: 100%; }
 .duplicates .review-what { padding: 13px var(--inset) 12px; }
 .small-button { padding: 6px 12px; font-size: var(--text-xs); border-radius: var(--radius-xs); flex: none; }
 
@@ -1243,7 +1230,7 @@ button.link.review-dismiss:hover:not(:disabled) { color: var(--danger); backgrou
 .row-link:hover:not(:disabled) { background: var(--sunken); }
 
 /* Imports: what importing does, a file's rows by what becomes of them, and the recent imports. */
-.import-outlook { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; display: grid; gap: 6px; }
+.import-outlook { display: grid; gap: 6px; }
 .import-outlook p { margin: 0; }
 .import-outlook-title { font-size: var(--text-lg); font-weight: 600; }
 .import-outlook-lines { list-style: none; margin: 2px 0; padding: 0; display: grid; gap: 4px; }
@@ -1273,7 +1260,7 @@ button.link.review-dismiss:hover:not(:disabled) { color: var(--danger); backgrou
 .import-group.new summary { color: var(--text); }
 .import-group:not(.new) summary { color: var(--muted); }
 .import-row-list { list-style: none; margin: 0; padding: 0; }
-.import-row-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.import-row-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
 .import-row-text { min-width: 0; overflow-wrap: anywhere; }
 .import-row-list .amount { flex: none; font-variant-numeric: tabular-nums; }
 .import-history { list-style: none; margin: 0; padding: 0; }

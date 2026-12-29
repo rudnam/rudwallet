@@ -76,7 +76,7 @@ test('a possible duplicate is set aside automatically, and can be brought back',
   await page.getByRole('link', { name: 'Review', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Caught duplicates' })).toBeVisible();
   const card = page.getByRole('listitem', { name: '大戸屋' });
-  await expect(card.getByRole('status')).toContainText(/Lunch · −¥1,820/);
+  await expect(card.getByRole('status')).toContainText(/Lunch.*−¥1,820/);
 
   // Not a duplicate after all: back to review, no longer flagged.
   await card.getByRole('button', { name: 'Not a duplicate' }).click();

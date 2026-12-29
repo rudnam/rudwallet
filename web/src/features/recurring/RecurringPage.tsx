@@ -597,7 +597,7 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
           const to = name(it.to_account_id);
           const when =
             it.status === 'paid'
-              ? t('Paid · was due {date}', { date: shortDate(it.due_date) })
+              ? t('Paid, due {date}', { date: shortDate(it.due_date) })
               : it.status === 'late'
                 ? t('Was due {date}', { date: shortDate(it.due_date) })
                 : shortDate(it.due_date);
