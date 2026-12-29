@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/rudnam/wallet-app/internal/goals"
+	"github.com/rudnam/wallet-app/internal/recurring"
 	"github.com/rudnam/wallet-app/internal/sample"
 	"github.com/rudnam/wallet-app/internal/wallet"
 )
@@ -19,13 +20,13 @@ const months = 6
 
 // Filler returns the function that fills a new demo wallet, named in lang
 // ("en" or "ja") and dated in the visitor's time zone.
-func Filler(w *wallet.Store, g *goals.Store) func(ctx context.Context, userID int64, lang string, zone *time.Location) error {
+func Filler(w *wallet.Store, g *goals.Store, rs *recurring.Store) func(ctx context.Context, userID int64, lang string, zone *time.Location) error {
 	return func(ctx context.Context, userID int64, lang string, zone *time.Location) error {
-		return fill(ctx, w, g, userID, lang, time.Now().In(zone))
+		return fill(ctx, w, g, rs, userID, lang, time.Now().In(zone))
 	}
 }
 
-func fill(ctx context.Context, w *wallet.Store, g *goals.Store, userID int64, lang string, now time.Time) error {
+func fill(ctx context.Context, w *wallet.Store, g *goals.Store, rs *recurring.Store, userID int64, lang string, now time.Time) error {
 	if err := w.SetUp(ctx, userID, lang, "JPY"); err != nil { // the sample is in yen
 		return err
 	}
@@ -126,6 +127,14 @@ func fill(ctx context.Context, w *wallet.Store, g *goals.Store, userID int64, la
 			if _, err := g.AddTo(ctx, userID, created.ID, d.Value, d.At); err != nil {
 				return fmt.Errorf("goal %s: %w", goal.Name, err)
 			}
+		}
+	}
+	for _, b := range s.Bills {
+		account := accounts[b.Account]
+		if _, err := rs.Create(ctx, userID, recurring.Recurring{Name: b.Name, Kind: "bill", Matches: []string{wallet.PayeeKey(b.Name)}, Amount: b.Amount, Months: 1,
+			StartDate: recurring.Date{Time: time.Date(b.Start.Year(), b.Start.Month(), b.Start.Day(), 0, 0, 0, 0, time.UTC)},
+			AccountID: &account, CategoryID: category(b.Category), Active: true}); err != nil {
+			return fmt.Errorf("bill %s: %w", b.Name, err)
 		}
 	}
 	birth := s.BirthYear

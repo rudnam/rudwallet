@@ -20,6 +20,8 @@ type Wallet struct {
 	Budgets  []Budget
 	Funds    []Fund
 	Goals    []Goal
+	// Bills are the records that come every month.
+	Bills []Bill
 	// BirthYear and Growth (hundredths of a percent a year) are what the
 	// years ahead are worked out from.
 	BirthYear, Growth int
@@ -77,6 +79,14 @@ type Goal struct {
 	AddDay              *int
 	Spends              bool
 	Deposits            []Value
+}
+
+// Bill is paid every month, to a payee among the records.
+type Bill struct {
+	Name, Account, Category string
+	Amount                  int64
+	// Start is the day it's due in the first month.
+	Start time.Time
 }
 
 // Budget is a monthly budget; an empty Category is everything.
@@ -144,6 +154,13 @@ func New(now time.Time, months int, lang string) Wallet {
 	}
 	between := func(lo, hi int64) int64 { return (lo + r.Int64N(hi-lo+1)) / 10 * 10 }
 	pick := func(list ...string) string { return list[r.IntN(len(list))] }
+
+	w.Bills = []Bill{
+		{Name: n["rent"], Account: AccountBank, Category: "Housing", Amount: 72000, Start: start.AddDate(0, 0, 26)},
+		{Name: n["electric"], Account: AccountCard, Category: "Bills & Utilities", Amount: 7000, Start: start.AddDate(0, 0, 13)},
+		{Name: n["gas"], Account: AccountCard, Category: "Bills & Utilities", Amount: 3200, Start: start.AddDate(0, 0, 17)},
+		{Name: "ahamo", Account: AccountCard, Category: "Bills & Utilities", Amount: 2970, Start: start.AddDate(0, 0, 19)},
+	}
 
 	for m := start; !m.After(now); m = m.AddDate(0, 1, 0) {
 		day := func(d, h, min int) time.Time { return time.Date(m.Year(), m.Month(), d, h, min, 0, 0, loc) }

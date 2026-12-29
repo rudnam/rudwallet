@@ -37,6 +37,9 @@ type Payday struct {
 	// Left is what came in since payday less what was spent, the bills
 	// still to come and what goes to the goals.
 	Left int64 `json:"left"`
+	// Moved is what went to savings accounts since payday. That much of what's
+	// set aside is off Left already, whichever goal it's for.
+	Moved int64 `json:"moved"`
 }
 
 // Bills are the payments still to come before the next payday.
@@ -152,7 +155,8 @@ func (s *Service) Payday(ctx context.Context, userID int64, now time.Time, zone 
 	}
 	// Money moved to a savings account is most likely what's set aside for
 	// the goals, so it's taken off once.
-	out.Left -= max(aside, saved)
+	out.Moved = max(saved, 0)
+	out.Left -= max(aside, out.Moved)
 
 	y, m, d := now.In(zone).Date()
 	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)

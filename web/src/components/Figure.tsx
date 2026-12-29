@@ -2,16 +2,27 @@
 // the eye lands on the number. With an id it rolls: each digit turns, like a
 // counter's, from the amount last shown under that id. Unchanged, it stays still.
 import type { CSSProperties } from 'react';
+import type { Settings } from '../api';
 import { moneyParts } from '../money';
 import { useMoving } from '../motion';
 import { useWallet } from '../wallet';
 
-export function Figure({ amount, signed, id }: { amount: number; signed?: boolean; id?: string }) {
-  const w = useWallet();
-  const { at, moving } = useMoving(id, amount, amount);
-  if (w.hideAmounts) return <span className="figure">••••</span>;
+interface Props {
+  amount: number;
+  signed?: boolean;
+  id?: string;
+}
 
-  const parts = moneyParts(amount, w.settings, signed);
+export function Figure(props: Props) {
+  const w = useWallet();
+  if (w.hideAmounts) return <span className="figure">••••</span>;
+  return <Rolling {...props} settings={w.settings} />;
+}
+
+/** The same, for where there's no wallet yet. */
+export function Rolling({ amount, signed, id, settings }: Props & { settings: Pick<Settings, 'currency' | 'currency_exponent'> }) {
+  const { at, moving } = useMoving(id, amount, amount);
+  const parts = moneyParts(amount, settings, signed);
   if (!moving) {
     return (
       <span className="figure">
@@ -21,7 +32,7 @@ export function Figure({ amount, signed, id }: { amount: number; signed?: boolea
   }
   // Digits are matched from the right, the ones place with the ones place.
   const digits = (n: number) =>
-    moneyParts(n, w.settings, signed)
+    moneyParts(n, settings, signed)
       .filter((p) => p.type === 'integer' || p.type === 'fraction')
       .map((p) => p.value)
       .join('');

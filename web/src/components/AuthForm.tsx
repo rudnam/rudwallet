@@ -8,12 +8,15 @@ type Mode = 'sign-in' | 'sign-up' | 'forgot';
 export function AuthForm({
   onSignedIn,
   onDemo,
+  onNew,
   notice,
   mode: initialMode = 'sign-in',
 }: {
   onSignedIn: (me: Me) => void;
   /** Starts a demo; offered when the server has demos. */
   onDemo?: () => void;
+  /** Where someone new starts; without it, the form itself makes the account. */
+  onNew?: () => void;
   notice?: Notice | null;
   mode?: Mode;
 }) {
@@ -142,7 +145,7 @@ export function AuthForm({
           {t('Forgot your password?')}
         </button>
       )}
-      <button type="button" className="link" onClick={() => switchTo(signingIn ? 'sign-up' : 'sign-in')}>
+      <button type="button" className="link" onClick={() => (signingIn && onNew ? onNew() : switchTo(signingIn ? 'sign-up' : 'sign-in'))}>
         {signingIn ? t('New here? Create an account') : t('Have an account? Sign in')}
       </button>
       {demo && onDemo && (

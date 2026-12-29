@@ -1,8 +1,9 @@
 // One goal: how far along it is, when it's ready, and what it takes each month.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, type Goal, type Plan } from '../../api';
 import { Ring } from '../../components/charts';
 import { Icon, icons } from '../../components/Icon';
+import { MoneySlider, roundScale } from '../../components/MoneySlider';
 import { SubHead } from '../../components/SubHead';
 import { t } from '../../i18n';
 import { formatDay } from '../../money';
@@ -151,38 +152,8 @@ function OneGoal({ goal, plan, load }: { goal: Goal; plan: Plan; load: () => Pro
 
 /** What goes towards it each month, on a slider: the month it's ready follows. */
 function Monthly({ goal, monthly, onMove, onDone }: { goal: Goal; monthly: number; onMove: (amount: number) => void; onDone: (amount: number) => void }) {
-  const w = useWallet();
-  // The scale stays put while it's moved, and after.
-  const scale = useRef(scaleFor(goal)).current;
+  // Up to twice what's put in now, or enough to be ready in half a year. The scale stays put while it's moved, and after.
+  const scale = useRef(roundScale(Math.max(goal.monthly * 2, (goal.amount - goal.saved) / 6))).current;
   const max = Math.max(scale.max, Math.ceil(goal.monthly / scale.step) * scale.step);
-  return (
-    <div className="card monthly">
-      <label htmlFor="goal-monthly">
-        <span>{t('Each month')}</span>
-        <strong>{w.money(monthly)}</strong>
-      </label>
-      <input
-        id="goal-monthly"
-        type="range"
-        min={0}
-        max={max}
-        step={scale.step}
-        value={monthly}
-        aria-valuetext={w.money(monthly)}
-        style={{ '--q': `${(Math.min(monthly, max) / max) * 100}%` } as CSSProperties}
-        onChange={(e) => onMove(Number(e.target.value))}
-        onPointerUp={(e) => onDone(Number(e.currentTarget.value))}
-        onKeyUp={(e) => onDone(Number(e.currentTarget.value))}
-        onBlur={(e) => onDone(Number(e.currentTarget.value))}
-      />
-    </div>
-  );
-}
-
-/** Up to twice what's put in now, or enough to be ready in half a year, in round steps. */
-function scaleFor(g: Goal): { max: number; step: number } {
-  const reach = Math.max(g.monthly * 2, (g.amount - g.saved) / 6, 40);
-  const tenth = 10 ** Math.floor(Math.log10(reach / 40));
-  const step = [1, 2, 5, 10].map((n) => n * tenth).find((s) => s * 50 >= reach)!;
-  return { max: Math.ceil(reach / step) * step, step };
+  return <MoneySlider label={t('Each month')} value={monthly} max={max} step={scale.step} onMove={onMove} onDone={onDone} />;
 }

@@ -180,7 +180,7 @@ Queries stay in SQL that SQLite and PostgreSQL share, as far as they can, so if 
 | POST | `/api/logout` | – | `204`. Ending a demo deletes it. |
 | GET | `/api/me` | user | `{email, has_password, confirm_email, demo}` |
 | DELETE | `/api/me` | user | `204`. Deletes the account and all its data. Body `{password}`, or `{email}` for accounts without a password. |
-| GET | `/api/auth/options` | – | `{google, demo, reset}`: which ways to sign in exist, whether visitors can try a demo, and whether a forgotten password can be reset by email |
+| GET | `/api/auth/options` | – | `{google, demo, reset, currency}`: which ways to sign in exist, whether visitors can try a demo, whether a forgotten password can be reset by email, and the currency `Accept-Language`'s place uses |
 | POST | `/api/demo` | – | Body `{tz}` (the visitor's time zone). Signs in to a new demo account filled with sample data, named in the `Accept-Language` language; `201` with `/api/me`'s answer. Only when `DEMO` is on; rate-limited like sign-up. |
 | GET | `/api/auth/google`, `/api/auth/google/callback` | – | Sign in with Google (redirects) |
 | GET | `/api/verify-email?token=` | – | The link in a confirmation email; redirects to the app |

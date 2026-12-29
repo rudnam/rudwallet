@@ -63,7 +63,6 @@ export const ja = {
   Light: 'ライト',
   Dark: 'ダーク',
   'Choose a category': 'カテゴリを選んでください',
-  'Quick categories': 'よく使うカテゴリ',
   'Find a category': 'カテゴリを検索',
   'All of {name}': '{name}(すべて)',
   Back: '戻る',
@@ -229,21 +228,12 @@ export const ja = {
   'Latest records': '最近の記録',
   'All records': 'すべての記録',
   'Add a record': '記録を追加',
-  'Get set up': 'はじめの準備',
-  '{done} of {total}': '{done} / {total}',
   Hide: '閉じる',
-  '(done)': '（完了）',
-  'Add your accounts': '口座を登録する',
   'Add account': '口座を追加',
   'Turn on payment notifications':
     '決済通知をオンにする',
-  'Set up': '設定する',
-  'Set a monthly budget': '月の予算を決める',
-  'Add budget': '予算を追加',
   'Amounts are in {currency}. {change} before your first record. Coming from BudgetBakers? {import}.':
     '金額の単位は{currency}です。変える場合は最初の記録の前に{change}。BudgetBakersから移る方は{import}。',
-  'Change currency': '通貨を変更してください',
-  'Import your history': '履歴を取り込めます',
 
   // Budgets
   'New budget': '新しい予算',
@@ -330,7 +320,6 @@ export const ja = {
   'Where it came from': '収入の内訳',
   'Income by category': 'カテゴリ別の収入',
   // "by this point" comes first in Japanese, so it carries its own comma.
-  'Recurring payments': '定期支払い',
 
   // Recurring payments
   Recurring: '定期支払い',
@@ -367,14 +356,11 @@ export const ja = {
   'Its records': 'この支払いの記録',
 
   // To review
-  'payment notifications': '決済通知',
-  'Payments to review': '確認待ちの支払い',
   'Not a payment': '支払いではない',
   Payment: '支払い',
   'Confirmed {payee}': '{payee}を確定しました',
   'Possible duplicate: you already have a record of this amount around this time.':
     '重複の可能性: 同じ時間帯に同じ金額の記録がすでにあります。',
-  'Delete duplicate': '重複を削除',
   'Deleted {payee}': '{payee}を削除しました',
   "Don't record": '記録しない',
   "Didn't record {payee}": '{payee}は記録しませんでした',
@@ -397,10 +383,6 @@ export const ja = {
   'Home screen widgets': 'ホーム画面ウィジェット',
   Language: '言語',
   'Auto-confirm on': '自動確定オン',
-  '{n} account': '{n}口座',
-  '{n} accounts': '{n}口座',
-  '{n} category': '{n}カテゴリ',
-  '{n} categories': '{n}カテゴリ',
   'Sign out': 'ログアウト',
   'Delete account': 'アカウントを削除',
   "This deletes {email} and everything in it: accounts, records, budgets and categories. It can't be undone.":
@@ -477,8 +459,6 @@ export const ja = {
 
   // Settings › Currency
   'Main currency': 'メインの通貨',
-  'Welcome to Save': 'Saveへようこそ',
-  'Which currency do you use?': 'どの通貨を使いますか？',
   Change: '変更',
   'Find a currency': '通貨を検索',
   'Currencies found': '見つかった通貨',
@@ -554,7 +534,6 @@ export const ja = {
   "CSV export from BudgetBakers' Wallet": 'BudgetBakers WalletのCSVエクスポート',
   'Import undone: {n} record moved to the trash': 'インポートを取り消しました。{n}件をゴミ箱に移しました',
   'Import undone: {n} records moved to the trash': 'インポートを取り消しました。{n}件をゴミ箱に移しました',
-  '{n} added': '{n}件追加',
   Undone: '取り消し済み',
   'Nothing to import': '取り込むものはありません',
   "These rows can't be read and will be left out:": '次の行は読み取れないため、取り込みません:',
@@ -628,7 +607,6 @@ export const ja = {
   'Categories by shop': 'お店ごとのカテゴリ',
   'Categories by category': 'カテゴリの対応',
   'Choose {name}': '{name}を選択',
-  'as before': '前回と同じ',
   'Show all {n} shops': '{n}件のお店をすべて表示',
   'Show all {n} categories': '{n}件のカテゴリをすべて表示',
 
@@ -657,7 +635,6 @@ export const ja = {
   "Copy this token now. It won't be shown again.": 'このトークンを今コピーしてください。二度と表示されません。',
   'New connection': '新しい接続',
   'Make a token': 'トークンを発行',
-  'How to connect': '接続方法',
   'run (tap to copy)': '次を実行（タップでコピー）',
   'open Settings → Developer → Edit Config, and add this to {file} (it needs Node.js). Then restart Claude Desktop.':
     '設定 → 開発者 → 構成を編集 を開き、{file} に次を追加します（Node.jsが必要です）。その後Claude Desktopを再起動してください。',
@@ -690,7 +667,6 @@ export const ja = {
   'see your accounts, records, categories and budgets': '口座、記録、カテゴリ、予算を見る',
   "It's read-only: it can't change anything in your wallet, or see your password or API key. You can disconnect it at any time in Settings → AI assistants.":
     '読み取り専用です。ウォレットの内容を変更したり、パスワードやAPIキーを見たりすることはできません。設定 → AIアシスタント からいつでも接続を解除できます。',
-  'read-only': '読み取り専用',
   'see your accounts, records and categories': '口座、記録、カテゴリを見る',
   'change the category or account of records, and add categories': '記録のカテゴリや口座を変更し、カテゴリを追加する',
   "It can't add or delete records, or see your password or API key. You can disconnect it at any time in Settings → AI assistants.":
@@ -701,11 +677,7 @@ export const ja = {
   'Open Save': 'Saveを開く',
 
   // To review: confirming many at once
-  'Confirmed {n} payment': '{n}件の支払いを確定しました',
-  'Confirmed {n} payments': '{n}件の支払いを確定しました',
   'Confirm {n} with a category': 'カテゴリのある{n}件を確定',
-  'Use {category} for {payee} from now on, instead of {old}': '今後{payee}は{old}ではなく{category}にする',
-  'Remember for this shop': '今後もこのお店に使う',
 
   // Settings › Home screen widgets
   'Touch and hold an empty part of the home screen, tap {widgets}, and find {wallet}:':
@@ -741,7 +713,6 @@ export const ja = {
   'Yes, that’s right': 'はい、合っています',
 
   // Upcoming: one-offs and recurring payments by date, and Home's list of them
-  'Upcoming': '予定',
   'Show less': '閉じる',
   'Coming up': 'これからの支払い',
   '{account} won’t cover what’s coming up': '{account}の残高が予定の支払いに足りません',
@@ -768,14 +739,10 @@ export const ja = {
   '{payee} is under {category}': '{payee}を「{category}」に登録しました',
   'File {name} under {category}': '{name}を「{category}」に登録',
   '{month} is heading for about': '{month}の見込み',
-  'This year': '今年',
   'About as much as usual by now': 'この時点ではいつもと同じくらい',
   'About as much as usual': 'いつもと同じくらい',
-  'last week': '先週',
-  'last month': '先月',
   'It’s deleted within a day.': '1日以内に削除されます。',
   'In the app: {amount}': 'アプリの残高：{amount}',
-  'It can’t be changed after your first record.': '最初の記録をつけると変更できません。',
   'Separate names with commas': '複数の名前はカンマで区切る',
   'Paid': '支払い済み',
   "Download your transactions as a CSV file from your bank's or card's website.": '銀行やカードのウェブサイトで、明細をCSVファイルでダウンロードしてください。',
@@ -896,8 +863,6 @@ export const ja = {
   'Growth a year (%)': '年間の増え方（%）',
   'Birth year': '生まれた年',
   'Already recorded as': '記録済みの内容',
-  'Possible duplicate of': '重複の可能性',
-  'Possible duplicate': '重複の可能性',
   'Last used {day}': '最終利用 {day}',
   'Not used yet': 'まだ使っていません',
   ', read-only': '、読み取り専用',
@@ -912,6 +877,97 @@ export const ja = {
   'IC card (Suica, PASMO)': 'ICカード（Suica、PASMO）',
   'Where they go': '記録先',
   'Paid, due {date}': '支払い済み、期日 {date}',
+  // The first screens
+  'What are you saving for?': '何のために貯めますか？',
+  'Trip': '旅行',
+  'New home': '家',
+  'Emergencies': 'もしもの備え',
+  'Retirement': '老後',
+  'Something else': 'そのほか',
+  'Just track my spending': '支出の記録だけする',
+  'Skip': 'スキップ',
+  'Next': '次へ',
+  'How much is it?': 'いくら必要ですか？',
+  'Currency: {currency}': '通貨：{currency}',
+  'What do you have now?': '今いくらありますか？',
+  'Investments': '投資',
+  'What you owe on it': '未払いの金額',
+  'Your car in {when}': '{when}に車',
+  'Your trip in {when}': '{when}に旅行',
+  'Your home in {when}': '{when}に家',
+  'Your safety net in {when}': '{when}に備えが完成',
+  'Your retirement in {when}': '{when}に老後資金',
+  '{name} in {when}': '{when}に{name}',
+  'You have it already': 'もう貯まっています',
+  'Already saved': '貯まっている分',
+  'Now': '今',
+  'Save this plan': 'この計画を保存',
+  // Adding a record
+  'Got': '収入',
+  'Moved': '移動',
+  'Move': '移動する',
+  'Again': 'もう一度',
+  'Shop': 'お店',
+  'Shop, note and tags': 'お店・メモ・タグ',
+  'Account: {name}': '口座：{name}',
+  'Date: {date}': '日付：{date}',
+  '{amount} under {category}': '{amount}を「{category}」に記録しました',
+  // Payments to check
+  'Payments to check': '確認する支払い',
+  'First payment': '最初の支払い',
+  'Check': '確認する',
+  'Check all {n}': '{n}件を確認する',
+  '{n} left': '残り{n}件',
+  'Enter the amount': '金額を入力',
+  'Recorded already?': 'もう記録済み？',
+  'Same payment': '同じ支払い',
+  'Keep both': '両方残す',
+  'Keep {name} too': '{name}も残す',
+  '{category} from now on?': '今後も「{category}」にしますか？',
+  'All from {shop}': '{shop}はすべて',
+  'Only this one': 'これだけ',
+  'All checked': '確認が終わりました',
+  'Left until {date}': '{date}までの残り',
+  // A payment, opened
+  'Category: {name}': 'カテゴリ：{name}',
+  'Add a note': 'メモを追加',
+  'Note: {note}': 'メモ：{note}',
+  'Here in {month}': '{month}のこのお店',
+  'Other times': 'ほかの日',
+  'Change to': '変更先',
+  '{category} for the other one too?': 'ほかの1件も「{category}」にしますか？',
+  '{category} for the other {n} too?': 'ほかの{n}件も「{category}」にしますか？',
+  '{n} payment under {category}': '{n}件を「{category}」にしました',
+  '{n} payments under {category}': '{n}件を「{category}」にしました',
+  // Payday
+  'Payday': '給料日',
+  'Share it out': '振り分ける',
+  'Left to spend until {date}': '{date}までに使える金額',
+  'Short until {date}': '{date}までの不足',
+  '{n} before {date}': '{date}までに{n}件',
+  'Less for {name}': '{name}を減らす',
+  'More for {name}': '{name}を増やす',
+  '{name}: {amount}': '{name}：{amount}',
+  'Set aside {amount}': '{amount}を取り分ける',
+  'Set nothing aside': '取り分けない',
+  'Until {date}': '{date}まで',
+  'short': '不足',
+  // The end of the month
+  '{month} is over': '{month}が終わりました',
+  'kept': '残った金額',
+  'more out than in': '支出が収入を超過',
+  'Look back': '振り返る',
+  'You kept': '残った金額',
+  'More went out than came in': '収入より多く使った金額',
+  'Came in': '入った金額',
+  'Left over': '余り',
+  'Changed most': '変化が大きいもの',
+  '{amount} less': '{amount}減',
+  '{amount} more': '{amount}増',
+  'Put {amount} toward {goal}?': '{amount}を「{goal}」に入れますか？',
+  'From what’s left over': '余りから',
+  'Put it in': '入れる',
+  'Leave it': 'そのままにする',
 } as const satisfies Record<string, string>;
 
 /**
@@ -920,6 +976,13 @@ export const ja = {
  * anything, and {msg} is translated in turn.
  */
 export const jaServer: Record<string, string> = {
+  // Payday, the end of a month and the first screens
+  "that's more than was left over": '余りより多い金額です',
+  "that's more than you've set aside": '取り分けた金額より多い金額です',
+  'no such pay': 'この給料は見つかりません',
+  'a goal is there twice': '同じ目標が2回入っています',
+  "what's saved can be up to the goal's amount": '貯まっている分は目標の金額までです',
+  "that's too many accounts": '口座が多すぎます',
   // Errors (httpx.Errorf and the stores' checks)
   'the password is incorrect': 'パスワードが違います',
   'email or password is incorrect': 'メールアドレスかパスワードが違います',

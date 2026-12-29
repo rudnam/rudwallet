@@ -30,6 +30,7 @@ export const icons = {
   homeOn: 'M12 2.9l9 7.6V19.3a1.7 1.7 0 0 1-1.7 1.7H14.6v-6.2H9.4V21H4.7A1.7 1.7 0 0 1 3 19.3v-8.8z',
   goalsOn: 'M6 21V4M6 5h11.5l-2.5 4 2.5 4H6z',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   select: 'M4 6.5l1.6 1.6L8.5 5M4 16.5l1.6 1.6 2.9-3.1M12.5 6.5H20M12.5 17H20',
   level: 'M4 12h16M15 7l5 5-5 5',
   review: 'M4 13l2.5-8h11L20 13v6H4zM4 13h4.5l1 2h5l1-2H20',

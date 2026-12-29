@@ -4,7 +4,7 @@ import { AuthForm } from './components/AuthForm';
 import { ResetPasswordForm } from './components/ResetPasswordForm';
 import { Splash } from './components/Splash';
 import { Icon, icons, Logo, Plus } from './components/Icon';
-import { TransactionForm } from './components/TransactionForm';
+import { AddRecord } from './components/AddRecord';
 import { RecurringPage } from './features/recurring/RecurringPage';
 import { ConnectPage, rememberConnect, resumeConnect } from './features/settings/ConnectPage';
 import { HomePage } from './features/home/HomePage';
@@ -15,6 +15,8 @@ import { SettingsPage } from './features/settings/SettingsPage';
 import { prefetchStats, StatsPage } from './features/stats/StatsPage';
 import { GoalsPage } from './features/goals/GoalsPage';
 import { GoalPage } from './features/goals/GoalPage';
+import { finished, sendFinished } from './features/start/draft';
+import { Start } from './features/start/Start';
 import { addMonths, monthStart } from './money';
 import { initialNotice, type Notice } from './notice';
 import { href, navigate, opened, replaceRoute, useRoute } from './router';
@@ -42,7 +44,7 @@ const demoRequested = (() => {
 
 type Session =
   | { status: 'loading'; demo?: boolean }
-  | { status: 'signed-out'; notice?: Notice | null; mode?: 'sign-up' }
+  | { status: 'signed-out'; notice?: Notice | null }
   | { status: 'signed-in'; me: Me; notice?: string }
   | { status: 'error'; message: string };
 
@@ -61,7 +63,7 @@ export function App() {
       .then((me) => {
         // Someone else's session (signed in elsewhere): not a glimpse of the last person's wallet.
         if (savedMe.get()?.email !== me.email) savedMe.set(null);
-        setSession((s) => (s.status === 'signed-in' ? { ...s, me } : { status: 'signed-in', me }));
+        void enter(me);
         void api.sendUnsent(); // records added while offline last time
       })
       .catch((err) => {
@@ -97,6 +99,13 @@ export function App() {
     if (session.status === 'signed-in') resumeConnect();
   }, [session.status]);
 
+  /** In, with a new wallet set up from what they said before they had one. */
+  async function enter(me: Me) {
+    if (!me.demo) await sendFinished();
+    if (location.hash.startsWith('#/start')) replaceRoute('home');
+    setSession((s) => (s.status === 'signed-in' ? { ...s, me } : { status: 'signed-in', me }));
+  }
+
   /** Signs in to a new demo account full of sample data. */
   async function startDemo() {
     setSession({ status: 'loading', demo: true });
@@ -109,11 +118,11 @@ export function App() {
     }
   }
 
-  /** From a demo to the sign-up form. Signing out deletes the demo. */
+  /** From a demo to an account of one's own. Signing out deletes the demo. */
   async function leaveDemo() {
     await api.signOut();
-    navigate('home');
-    setSession({ status: 'signed-out', mode: 'sign-up' });
+    navigate('start');
+    setSession({ status: 'signed-out' });
   }
 
   async function signOut() {
@@ -178,6 +187,9 @@ export function App() {
     );
   }
   if (session.status === 'loading') return <Splash label={session.demo ? t('Setting up your demo…') : undefined} />;
+  if (session.status === 'signed-out' && route.page === 'start') {
+    return <Start route={route} onDone={finished.set} signUp={<AuthForm mode="sign-up" onSignedIn={enter} />} />;
+  }
   return (
     <main className="splash">
       {session.status === 'error' && (
@@ -192,11 +204,11 @@ export function App() {
             <span className="auth-name">{appName}</span>
           </div>
           <AuthForm
-            key={`${session.mode}-${session.notice?.message}`}
-            mode={session.mode}
+            key={session.notice?.message}
             notice={session.notice}
-            onSignedIn={(me) => setSession({ status: 'signed-in', me })}
+            onSignedIn={enter}
             onDemo={startDemo}
+            onNew={() => navigate('start')}
           />
           <LanguagePicker />
         </div>
@@ -307,6 +319,29 @@ function Shell({
     return () => window.removeEventListener('online', onOnline);
   }, [refresh]);
 
+  const [startError, setStartError] = useState('');
+  // Signed up without the first screens (from an app asking to connect, say): they come now.
+  if (w.settings.currency_chosen === false && !me.demo) {
+    const act = async (what: Promise<unknown>) => {
+      try {
+        await what;
+        await refresh();
+        replaceRoute('home');
+      } catch (err) {
+        setStartError(errorMessage(err));
+      }
+    };
+    return (
+      <Start
+        route={route}
+        currency={w.settings.currency}
+        error={startError}
+        onDone={(s) => act(api.start(s))}
+        onSkip={(currency) => act(api.updateSettings({ ...w.settings, currency }))}
+      />
+    );
+  }
+
   let page;
   switch (current) {
     // Activity: what's waiting for a check, then every record.
@@ -395,7 +430,7 @@ function Shell({
           <div className="page-content">{page}</div>
         </div>
       </main>
-      {adding && <TransactionForm onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />}
+      {adding && <AddRecord onClose={() => setAdding(false)} onSaved={() => setVersion((v) => v + 1)} />}
     </div>
   );
 }

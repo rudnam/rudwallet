@@ -49,22 +49,6 @@ export function useMoving(name: string | undefined, value: number, first = 0, ms
   return { at, moving: moving || at !== value };
 }
 
-/** Slides a row off to the side while the ones below close the gap. Resolves once it's gone. */
-export async function slideAway(row: HTMLElement | null, to: 1 | -1 = 1): Promise<void> {
-  if (!row || still()) return;
-  const height = row.offsetHeight;
-  row.style.overflow = 'hidden';
-  row.style.pointerEvents = 'none';
-  await row.animate(
-    [
-      { height: `${height}px`, opacity: 1, transform: 'none' },
-      { height: `${height}px`, opacity: 0, transform: `translateX(${to * 48}px)`, offset: 0.45 },
-      { height: '0px', paddingTop: 0, paddingBottom: 0, opacity: 0, transform: `translateX(${to * 48}px)` },
-    ],
-    { duration: 340, easing: ease, fill: 'forwards' },
-  ).finished.catch(() => {});
-}
-
 /** Opens the space for something just added to a list as it comes in, so what's under it moves down instead of jumping. */
 export function comeIn(el: HTMLElement | null) {
   if (!el || still()) return;

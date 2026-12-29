@@ -22,7 +22,7 @@ export function whenReady(month: string, settings: PlanSettings): string {
 }
 
 /** The month a goal is ready putting this much towards it each month; null if it never is. */
-export function readyAt(g: Goal, monthly: number): string | null {
+export function readyAt(g: Pick<Goal, 'amount' | 'saved'> & { next_add?: string | null }, monthly: number): string | null {
   const now = monthStart(new Date());
   const left = g.amount - g.saved;
   if (left <= 0) return dayKey(now).slice(0, 7);

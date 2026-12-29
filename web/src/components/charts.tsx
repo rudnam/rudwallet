@@ -8,7 +8,7 @@ import { t } from '../i18n';
 type Point = [x: number, y: number];
 
 /** How wide the chart's box is, now and whenever it changes. */
-function useWidth(first: number) {
+export function useWidth(first: number) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(first);
   useLayoutEffect(() => {
@@ -187,7 +187,7 @@ export function MiniBars({ name, amounts }: { name: string; amounts: number[] })
 }
 
 /** How full something is, as a ring; `name` lets it move on from where it last stood. */
-export function Ring({ name, share, size, stroke, moves, children }: { name: string; share: number; size: number; stroke: number; moves?: string; children?: ReactNode }) {
+export function Ring({ name, share, more, size, stroke, moves, children }: { name: string; share: number; /** Up to where it would reach. */ more?: number; size: number; stroke: number; moves?: string; children?: ReactNode }) {
   const { at } = useMoving(`ring:${name}`, Math.min(1, Math.max(0, share)));
   const r = (size - stroke) / 2;
   const round = 2 * Math.PI * r;
@@ -195,6 +195,18 @@ export function Ring({ name, share, size, stroke, moves, children }: { name: str
     <span className="ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" data-move={moves}>
         <circle className="ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
+        {more !== undefined && more > share && (
+          <circle
+            className="ring-more"
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            strokeWidth={stroke}
+            strokeDasharray={round}
+            style={{ strokeDashoffset: round * (1 - Math.min(1, more) * (share > 0 ? at / share : 1)) }}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        )}
         {/* Nothing saved is an empty ring, not a dot. */}
         {at > 0 && (
           <circle

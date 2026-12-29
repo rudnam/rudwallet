@@ -2,12 +2,11 @@
 // next goal stand, what's coming up, each account, and the latest records.
 import { useCallback, useEffect, useState } from 'react';
 import { withSubcategories } from '../../categories';
-import { api, type Budget, type Category, type Goal, type Plan, type Stats, type Transaction, type Upcoming, type Worth, type WorthPoint } from '../../api';
+import { api, type Budget, type Category, type Goal, type MonthEnd, type Payday, type Plan, type Stats, type Transaction, type Upcoming, type Worth, type WorthPoint } from '../../api';
 import { LineChart, MiniBars, Ring } from '../../components/charts';
 import { Figure } from '../../components/Figure';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { Periods } from '../../components/Periods';
-import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionRows } from '../../components/TransactionList';
 import { t, type Key } from '../../i18n';
 import { locale } from '../../language';
@@ -16,8 +15,11 @@ import { href } from '../../router';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
 import { whenReady } from '../goals/when';
+import { MonthEndCard, MonthEndFlow } from '../moments/MonthEndFlow';
+import { PaydayCard, PaydayFlow } from '../moments/PaydayFlow';
+import { RecordView } from '../records/RecordView';
+import { ToCheck } from '../review/ToCheck';
 import { AccountList } from './AccountList';
-import { SetUp, WelcomeCurrency } from './Welcome';
 
 export function HomePage({ onAdd }: { onAdd: () => void }) {
   const w = useWallet();
@@ -28,7 +30,10 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
   const [worth, setWorth] = useState<Worth | null>(() => api.seen.worth() ?? null);
   const [plan, setPlan] = useState<Plan | null>(() => api.seen.plan() ?? null);
   const [six, setSix] = useState<Stats | null>(() => api.seen.sixMonths() ?? null);
+  const [payday, setPayday] = useState<Payday | null>(() => api.seen.payday()?.payday ?? null);
+  const [monthEnd, setMonthEnd] = useState<MonthEnd | null>(() => api.seen.monthEnd()?.month_end ?? null);
   const [open, setOpen] = useState<Transaction | null>(null);
+  const [moment, setMoment] = useState<'payday' | 'month' | null>(null);
 
   const load = useCallback(() => {
     api.budgets().then(setBudgets, () => setBudgets((b) => b ?? []));
@@ -38,8 +43,14 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
     api.worth().then(setWorth, kept);
     api.plan().then(setPlan, kept);
     api.sixMonths().then(setSix, kept);
+    api.payday().then((r) => setPayday(r.payday), kept);
+    api.monthEnd().then((r) => setMonthEnd(r.month_end), kept);
   }, []);
   useEffect(load, [load]);
+  const reload = useCallback(async () => {
+    load();
+    await reloadRecords();
+  }, [load, reloadRecords]);
 
   const accounts = w.accounts.filter((a) => !a.archived);
   const total = accounts.reduce((s, a) => s + a.balance, 0);
@@ -48,7 +59,6 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
   return (
     <section className="wide home">
       <h1 className="sr-only">{t('Home')}</h1>
-      {w.settings.currency_chosen === false && !w.me.demo && <WelcomeCurrency />}
       <div className="home-columns">
         <div>
           <NetWorth total={total} worth={worth} />
@@ -60,11 +70,17 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
           </section>
         </div>
         <div>
-          {records !== null && budgets !== null && !w.me.demo && <SetUp hasRecords={records.length > 0} hasBudget={budgets.length > 0} />}
+          {/* One at a time: the pay first, for what's left of the month depends on it. */}
+          {payday?.ask && plan ? (
+            <PaydayCard payday={payday} onOpen={() => setMoment('payday')} />
+          ) : (
+            monthEnd && <MonthEndCard month={monthEnd} onOpen={() => setMoment('month')} />
+          )}
           <div className="tiles">
-            <MonthTile month={month} records={records} budgets={budgets} six={six} />
+            {payday?.follow && !payday.ask && plan ? <PaydayTile payday={payday} month={month} records={records} six={six} onOpen={() => setMoment('payday')} /> : <MonthTile month={month} records={records} budgets={budgets} six={six} />}
             <GoalTile plan={plan} />
           </div>
+          <ToCheck onChanged={reload} first={latest !== null && latest.length === 0} />
           {upcoming && <ComingUp upcoming={upcoming} />}
           <section className="home-latest" aria-label={t('Latest')}>
             <div className="section-head">
@@ -89,15 +105,24 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
         </div>
       </div>
       {open && (
-        <TransactionForm
+        <RecordView
           record={open}
           onClose={() => setOpen(null)}
-          onSaved={async () => {
+          onSaved={reload}
+        />
+      )}
+      {moment === 'payday' && payday && plan && (
+        <PaydayFlow
+          payday={payday}
+          plan={plan}
+          onClose={() => setMoment(null)}
+          onSaved={(p) => {
+            setPayday(p);
             load();
-            await reloadRecords();
           }}
         />
       )}
+      {moment === 'month' && monthEnd && <MonthEndFlow month={monthEnd} plan={plan} onClose={() => setMoment(null)} onClosed={load} />}
     </section>
   );
 }
@@ -208,11 +233,7 @@ function MonthTile({ month, records, budgets, six }: { month: Date; records: Tra
   const spent = ready ? budgetSpent({ category_id: null }, records) : 0;
   const overall = budgets?.find((b) => b.category_id === null);
   const left = overall ? overall.amount - spent : 0;
-  const bars = Array.from({ length: 6 }, (_, i) => {
-    const ym = dayKey(addMonths(month, i - 5)).slice(0, 7);
-    if (i === 5 && ready) return spent;
-    return (six?.days ?? []).filter((d) => d.day.startsWith(ym)).reduce((sum, d) => sum + d.spent, 0);
-  });
+  const bars = sixBars(month, six, ready ? spent : null);
   return (
     <a className="tile" href={href('stats')}>
       <span className="tile-name spend">{month.toLocaleDateString(locale(), { month: 'long' })}</span>
@@ -222,6 +243,29 @@ function MonthTile({ month, records, budgets, six }: { month: Date; records: Tra
       <span className={overall && left < 0 ? 'small over-text' : 'muted small'}>{overall ? (left < 0 ? t('over budget') : t('left to spend')) : t('spent')}</span>
       <MiniBars name="home" amounts={bars} />
     </a>
+  );
+}
+
+/** What's spent in each of six months, the last of them as it stands now. */
+function sixBars(month: Date, six: Stats | null, now: number | null): number[] {
+  return Array.from({ length: 6 }, (_, i) => {
+    const ym = dayKey(addMonths(month, i - 5)).slice(0, 7);
+    if (i === 5 && now !== null) return now;
+    return (six?.days ?? []).filter((d) => d.day.startsWith(ym)).reduce((sum, d) => sum + d.spent, 0);
+  });
+}
+
+/** For someone who shares their pay out: what's left of it until the next. */
+function PaydayTile({ payday, month, records, six, onOpen }: { payday: Payday; month: Date; records: Transaction[] | null; six: Stats | null; onOpen: () => void }) {
+  return (
+    <button type="button" className="tile" onClick={onOpen}>
+      <span className="tile-name spend">{t('Until {date}', { date: shortDate(payday.until) })}</span>
+      <span className="tile-figure">
+        <Figure id="left" amount={Math.abs(payday.left)} />
+      </span>
+      <span className={payday.left < 0 ? 'small over-text' : 'muted small'}>{payday.left < 0 ? t('short') : t('left to spend')}</span>
+      <MiniBars name="home" amounts={sixBars(month, six, records && budgetSpent({ category_id: null }, records))} />
+    </button>
   );
 }
 

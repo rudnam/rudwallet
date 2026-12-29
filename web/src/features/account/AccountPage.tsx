@@ -10,7 +10,7 @@ import { Dialog } from '../../components/Dialog';
 import { Figure } from '../../components/Figure';
 import { Icon, icons } from '../../components/Icon';
 import { SubHead } from '../../components/SubHead';
-import { TransactionForm } from '../../components/TransactionForm';
+import { RecordView } from '../records/RecordView';
 import { TransactionList } from '../../components/TransactionList';
 import { t } from '../../i18n';
 import { addMonths, amountInput, currencySymbol, formatDay, monthStart, parseAmount, parseDay } from '../../money';
@@ -106,7 +106,7 @@ export function AccountPage({ route }: { route: Route }) {
         </div>
       </div>
 
-      {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
+      {open && <RecordView record={open} onClose={() => setOpen(null)} onSaved={reload} />}
       {editing && <AccountForm account={account} onClose={() => setEditing(false)} />}
       {counting && <CountCash id={id} onClose={() => setCounting(false)} onCounted={reload} />}
     </section>

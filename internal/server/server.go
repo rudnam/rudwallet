@@ -96,9 +96,10 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	}
 	walletStore := wallet.NewStore(conn)
 	goalStore := goals.NewStore(conn, walletStore)
+	recurringStore := recurring.NewStore(conn)
 	var demoFiller account.DemoFiller
 	if cfg.Demo {
-		demoFiller = demo.Filler(walletStore, goalStore)
+		demoFiller = demo.Filler(walletStore, goalStore, recurringStore)
 	}
 	accountStore := account.NewStore(conn)
 	accounts := account.NewHandler(account.Config{
@@ -111,10 +112,10 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 		PublicOrigin:      cfg.PublicOrigin,
 		AppScheme:         cfg.AndroidPackage,
 		Demo:              demoFiller,
+		Currency:          wallet.GuessCurrency,
 	}, accountStore)
 	accounts.Register(mux)
 	wallet.NewHandler(walletStore).Register(mux, accounts.RequireUser)
-	recurringStore := recurring.NewStore(conn)
 	notifyStore := notify.NewStore(conn)
 	notifyService := notify.NewService(notifyStore, walletStore, recurringStore)
 	notify.NewHandler(notifyStore, notifyService).Register(mux, accounts.RequireUser)

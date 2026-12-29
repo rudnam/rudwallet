@@ -7,7 +7,7 @@ import { api, errorMessage, type BulkChange, type CategoryKind, type Tag, type T
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { Icon, icons } from '../../components/Icon';
 import { cleanTag } from '../../components/TagField';
-import { TransactionForm } from '../../components/TransactionForm';
+import { RecordView } from './RecordView';
 import { TransactionList } from '../../components/TransactionList';
 import { addMonths, formatMonth, monthStart } from '../../money';
 import { navigate, type Route } from '../../router';
@@ -317,7 +317,7 @@ export function RecordsPage({
           )}
         </div>
       </div>
-      {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
+      {open && <RecordView record={open} onClose={() => setOpen(null)} onSaved={reload} />}
     </section>
   );
 }
