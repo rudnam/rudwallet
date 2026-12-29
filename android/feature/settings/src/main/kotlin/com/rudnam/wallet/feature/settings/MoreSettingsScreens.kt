@@ -329,6 +329,7 @@ internal fun NotificationsDestination(navigation: SettingsNavigation, snackbar: 
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val autoConfirm by viewModel.autoConfirm.collectAsStateWithLifecycle()
     val picked by viewModel.picked.collectAsStateWithLifecycle()
+    val off by viewModel.off.collectAsStateWithLifecycle()
     val installed by viewModel.installed.collectAsStateWithLifecycle()
     val layouts by viewModel.layouts.collectAsStateWithLifecycle()
     val teaching by viewModel.teaching.collectAsStateWithLifecycle()
@@ -344,6 +345,7 @@ internal fun NotificationsDestination(navigation: SettingsNavigation, snackbar: 
         // Only once reading works: then the alert is for losing it.
         onAllowAlerts = alerts.takeIf { access == true },
         picked = picked,
+        off = off,
         installed = installed,
         icon = { pkg -> viewModel.icon(pkg)?.toBitmap(96, 96)?.asImageBitmap() },
         layouts = layouts,
@@ -369,6 +371,8 @@ internal fun NotificationsScreen(
     onAllowAlerts: (() -> Unit)? = null,
     /** The apps added besides the built-in ones. */
     picked: List<PhoneApp> = emptyList(),
+    /** The apps switched off. */
+    off: Set<String> = emptySet(),
     /** The phone's apps to pick from, once listed. */
     installed: List<PhoneApp>? = null,
     icon: (String) -> ImageBitmap? = { null },
@@ -446,7 +450,9 @@ internal fun NotificationsScreen(
                 builtIn = if (japan) builtInApps else builtInApps.take(1),
                 picked = picked,
                 learned = learned,
+                off = off,
                 icon = icon,
+                onSwitch = { app, on -> actions.setAppOn(app.packageName, on) },
                 onOpen = { opened = it.packageName },
                 onAdd = {
                     actions.findApps()
@@ -691,6 +697,8 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
         } else if (tokens == null) {
             item { NotReady(state.tokens) }
         }
+        item { SectionHeader(stringResource(R.string.feature_settings_from_email), Modifier.padding(top = 8.dp)) }
+        item { FromEmail(onCopy) }
     }
     state.disconnecting?.let { t ->
         AlertDialog(
@@ -699,6 +707,19 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
             confirmButton = { TextButton(onClick = actions::disconnect) { Text(stringResource(R.string.feature_settings_disconnect), color = WalletTheme.colors.danger) } },
             dismissButton = { TextButton(onClick = { actions.askDisconnect(null) }) { Text(stringResource(DesignSystemR.string.designsystem_cancel)) } },
         )
+    }
+}
+
+/** Payments read from the user's mail by their own assistant: what to paste to it. The rules it follows are the server's (internal/mcp, email.go). */
+@Composable
+private fun FromEmail(onCopy: (String, Boolean) -> Unit) {
+    val prompt = stringResource(R.string.feature_settings_email_prompt)
+    WalletPanel(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.feature_settings_from_email_how), style = MaterialTheme.typography.bodyMedium)
+            Text(prompt, Modifier.fillMaxWidth().background(WalletTheme.colors.sunken, MaterialTheme.shapes.small).padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { onCopy(prompt, false) }) { Text(stringResource(R.string.feature_settings_copy_prompt)) }
+        }
     }
 }
 

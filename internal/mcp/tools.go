@@ -145,14 +145,15 @@ func parseTime(s, name string, zone *time.Location) (time.Time, error) {
 	return time.Time{}, toolErrorf("%s must be a date like 2026-10-01 or an RFC 3339 time", name)
 }
 
-// toolList is every tool, the upcoming payments' (upcoming.go) last.
-var toolList = append(baseTools, upcomingTools...)
+// toolList is every tool, the investments' (investments.go) and upcoming
+// payments' (upcoming.go) last.
+var toolList = slices.Concat(baseTools, investmentTools, upcomingTools, emailTools)
 
 var baseTools = []*tool{
 	{
 		Name:        "get_overview",
 		Title:       "Overview",
-		Description: "The user's currency, accounts with balances, categories (with IDs), and how many records await review or have no category.",
+		Description: "The user's currency, accounts with balances (an investment account's is what it's worth), the funds in them, categories (with IDs), and how many records await review or have no category.",
 		InputSchema: object(map[string]any{}),
 		Annotations: readOnly,
 		run:         overview,
@@ -191,6 +192,8 @@ var baseTools = []*tool{
 			"payee":         map[string]any{"type": "string", "description": "Shop or person, at most 500 characters."},
 			"note":          map[string]any{"type": "string", "description": "At most 500 characters."},
 			"tags":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"fund_id":       map[string]any{"type": "integer", "description": "Transfers into or out of an investment account: the fund it bought or sold (from get_overview, or add_fund). Without one it's cash in the account."},
+			"units":         map[string]any{"type": "integer", "description": "With fund_id: how many units (口), if the broker's report says. Otherwise worked out from the fund's price."},
 			"client_id":     map[string]any{"type": "string", "description": "Optional, at most 64 characters: names this record, so sending it again doesn't add it twice."},
 		}, "kind", "amount", "account_id"),
 		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
@@ -199,8 +202,8 @@ var baseTools = []*tool{
 	{
 		Name:  "update_record",
 		Title: "Edit a record",
-		Description: "Correct one record (ID from list_records): its kind, amount, accounts, category, date, payee, note or tags. " +
-			"Give only what changes; category_id or to_account_id null removes it, and tags replaces all of the record's tags.",
+		Description: "Correct one record (ID from list_records): its kind, amount, accounts, category, date, payee, note, tags, fund or units. " +
+			"Give only what changes; category_id, to_account_id, fund_id or units null removes it, and tags replaces all of the record's tags.",
 		InputSchema: object(map[string]any{
 			"record_id":     map[string]any{"type": "integer"},
 			"kind":          map[string]any{"type": "string", "enum": []string{"expense", "income", "transfer"}},
@@ -212,6 +215,8 @@ var baseTools = []*tool{
 			"payee":         map[string]any{"type": "string"},
 			"note":          map[string]any{"type": "string"},
 			"tags":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"fund_id":       map[string]any{"type": []string{"integer", "null"}, "description": "What a transfer into or out of an investment account bought or sold."},
+			"units":         map[string]any{"type": []string{"integer", "null"}, "description": "How many units (口) it was, from the broker's report. null: worked out from the fund's price."},
 		}, "record_id"),
 		Annotations: changes,
 		run:         updateRecord,
@@ -241,11 +246,11 @@ var baseTools = []*tool{
 	{
 		Name:        "create_account",
 		Title:       "Create an account",
-		Description: "Add an account (a wallet, bank account, card...). Check get_overview first so it isn't added twice, and ask the user before adding one.",
+		Description: "Add an account (a wallet, bank account, card, investment account...). Check get_overview first so it isn't added twice, and ask the user before adding one.",
 		InputSchema: object(map[string]any{
 			"name":    map[string]any{"type": "string", "description": "1 to 60 characters."},
-			"kind":    map[string]any{"type": "string", "enum": []string{"cash", "bank", "credit_card", "e_money", "savings", "other"}},
-			"balance": map[string]any{"type": "string", "description": "What it holds now, a decimal amount in the user's currency (negative for a card's debt). Default: 0."},
+			"kind":    map[string]any{"type": "string", "enum": []string{"cash", "bank", "credit_card", "e_money", "savings", "investment", "other"}},
+			"balance": map[string]any{"type": "string", "description": "What it holds now, a decimal amount in the user's currency (negative for a card's debt). Default: 0. Not for an investment account: add its funds with add_fund."},
 		}, "name", "kind"),
 		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
 		run:         createAccount,
@@ -533,12 +538,16 @@ func overview(c *call, _ json.RawMessage) (any, error) {
 		bal, _ := c.money(a.Balance)
 		accounts = append(accounts, outAccount{a.ID, a.Name, a.Kind, bal, a.Archived})
 	}
+	funds := []outFund{}
+	for _, f := range o.Funds {
+		funds = append(funds, c.fund(f))
+	}
 	cats := []outCategory{}
 	for _, cat := range o.Categories {
 		cats = append(cats, outCategory{cat.ID, cat.Name, cat.Kind, cat.ParentID})
 	}
 	return map[string]any{
-		"currency": o.Settings.Currency, "accounts": accounts, "categories": cats,
+		"currency": o.Settings.Currency, "accounts": accounts, "funds": funds, "categories": cats,
 		"records_to_review": o.ReviewCount, "uncategorized_records": uncategorized,
 	}, nil
 }
@@ -558,6 +567,8 @@ type outRecord struct {
 	// Source is how the record was made: manual, import or notification.
 	Source string   `json:"source"`
 	Tags   []string `json:"tags,omitempty"`
+	FundID *int64   `json:"fund_id,omitempty"`
+	Units  *int64   `json:"units,omitempty"`
 }
 
 func listRecords(c *call, args json.RawMessage) (any, error) {
@@ -614,7 +625,7 @@ func listRecords(c *call, args json.RawMessage) (any, error) {
 	for _, t := range list {
 		amount, _ := c.money(t.Amount)
 		rec := outRecord{ID: t.ID, OccurredAt: t.OccurredAt.Format(time.RFC3339), Kind: t.Kind, Amount: amount,
-			Account: accounts[t.AccountID], CategoryID: t.CategoryID, Payee: t.Payee, Note: t.Note, Status: t.Status, Source: t.Source, Tags: t.Tags}
+			Account: accounts[t.AccountID], CategoryID: t.CategoryID, Payee: t.Payee, Note: t.Note, Status: t.Status, Source: t.Source, Tags: t.Tags, FundID: t.FundID, Units: t.Units}
 		if t.ToAccountID != nil {
 			rec.ToAccount = accounts[*t.ToAccountID]
 		}
@@ -718,6 +729,8 @@ func createRecord(c *call, args json.RawMessage) (any, error) {
 		Note        string   `json:"note"`
 		Tags        []string `json:"tags"`
 		ClientID    string   `json:"client_id"`
+		FundID      *int64   `json:"fund_id"`
+		Units       *int64   `json:"units"`
 	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
@@ -739,7 +752,7 @@ func createRecord(c *call, args json.RawMessage) (any, error) {
 	t, err := wallet.CheckNew(wallet.Transaction{
 		Kind: in.Kind, Amount: amount, AccountID: in.AccountID, ToAccountID: in.ToAccountID,
 		CategoryID: in.CategoryID, OccurredAt: at, Payee: in.Payee, Note: in.Note,
-		Tags: in.Tags, ClientID: in.ClientID, Status: "confirmed",
+		Tags: in.Tags, ClientID: in.ClientID, Status: "confirmed", FundID: in.FundID, Units: in.Units,
 	})
 	if err != nil {
 		return nil, walletErr(err, "record")
@@ -779,6 +792,8 @@ func updateRecord(c *call, args json.RawMessage) (any, error) {
 		Payee       *string         `json:"payee"`
 		Note        *string         `json:"note"`
 		Tags        []string        `json:"tags"`
+		FundID      json.RawMessage `json:"fund_id"`
+		Units       json.RawMessage `json:"units"`
 	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
@@ -825,6 +840,22 @@ func updateRecord(c *call, args json.RawMessage) (any, error) {
 		t.Note = *in.Note
 	}
 	t.Tags = in.Tags // nil keeps the record's tags
+	fund, setFund, err := optID(in.FundID, "fund_id")
+	if err != nil {
+		return nil, err
+	}
+	units, setUnits, err := optID(in.Units, "units")
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case setFund:
+		t.FundID, t.Units = fund, units
+	case setUnits:
+		t.Units = units
+	default:
+		t.KeepFund = true
+	}
 	id := t.ID
 	if t, err = wallet.CheckNew(t); err != nil {
 		return nil, walletErr(err, "record")
@@ -846,7 +877,7 @@ func (c *call) record(t wallet.Transaction) map[string]any {
 	return map[string]any{
 		"id": t.ID, "kind": t.Kind, "amount": amount, "account_id": t.AccountID, "to_account_id": t.ToAccountID,
 		"category_id": t.CategoryID, "occurred_at": t.OccurredAt.Format(time.RFC3339),
-		"payee": t.Payee, "note": t.Note, "status": t.Status, "tags": tags,
+		"payee": t.Payee, "note": t.Note, "status": t.Status, "tags": tags, "fund_id": t.FundID, "units": t.Units,
 	}
 }
 
@@ -921,8 +952,8 @@ func createAccount(c *call, args json.RawMessage) (any, error) {
 	if name == "" || utf8.RuneCountInString(name) > 60 {
 		return nil, toolErrorf("an account name must be 1 to 60 characters")
 	}
-	if !slices.Contains([]string{"cash", "bank", "credit_card", "e_money", "savings", "other"}, in.Kind) {
-		return nil, toolErrorf("kind must be cash, bank, credit_card, e_money, savings or other")
+	if !slices.Contains([]string{"cash", "bank", "credit_card", "e_money", "savings", "investment", "other"}, in.Kind) {
+		return nil, toolErrorf("kind must be cash, bank, credit_card, e_money, savings, investment or other")
 	}
 	if _, err := c.money(0); err != nil { // loads the currency
 		return nil, err

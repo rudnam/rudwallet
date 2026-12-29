@@ -149,8 +149,8 @@ func TestUpcomingPayments(t *testing.T) {
 		t.Fatalf("create recurring: %v %s", made, msg)
 	}
 	if _, msg = tool(t, ts.URL, tok.Token, "create_upcoming_payment", map[string]any{
-		"amount": "1", "due_date": due, "account_id": bank, "to_account_id": card, "repeats_months": 1}); msg == "" {
-		t.Error("a repeating transfer should be refused")
+		"kind": "transfer", "name": "Savings", "amount": "1", "due_date": due, "account_id": bank, "repeats_months": 1}); msg == "" {
+		t.Error("a repeating transfer to nowhere should be refused")
 	}
 	list, msg := tool(t, ts.URL, tok.Token, "list_upcoming_payments", map[string]any{"time_zone": "Asia/Tokyo"})
 	if msg != "" || len(list["upcoming"].([]any)) != 3 {

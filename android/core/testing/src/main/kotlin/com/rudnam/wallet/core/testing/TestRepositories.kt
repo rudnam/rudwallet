@@ -36,6 +36,9 @@ class TestWalletRepository : WalletRepository {
     override fun transactions(from: Instant, to: Instant): Flow<List<Transaction>> =
         records.map { list -> list.filter { it.occurredAt >= from && it.occurredAt < to } }
 
+    override fun accountTransactions(accountId: Long): Flow<List<Transaction>> =
+        records.map { list -> list.filter { it.accountId == accountId || it.toAccountId == accountId } }
+
     override suspend fun refresh(from: Instant, to: Instant): SyncResult {
         refreshes++
         return nextSync
@@ -118,6 +121,36 @@ class TestAccountRepository : com.rudnam.wallet.core.data.repository.AccountRepo
 
     override suspend fun count(accountId: Long, balance: Long) = countResult.also { counted += accountId to balance }
     override suspend fun setOrder(ids: List<Long>) = true.also { orders += ids }
+}
+
+/** An [InvestmentRepository] that answers [answer] and [found], and keeps what's saved. */
+class TestInvestmentRepository(answer: com.rudnam.wallet.core.model.Investments? = null) : com.rudnam.wallet.core.data.repository.InvestmentRepository {
+    val answer = MutableStateFlow(answer)
+    var found: List<com.rudnam.wallet.core.model.MarketFund> = emptyList()
+    var result: com.rudnam.wallet.core.data.repository.ChangeResult = com.rudnam.wallet.core.data.repository.ChangeResult.Saved
+    val created = mutableListOf<Pair<Long, com.rudnam.wallet.core.model.FundInput>>()
+    val updated = mutableListOf<Triple<Long, com.rudnam.wallet.core.model.FundInput, Long?>>()
+    val deleted = mutableListOf<Long>()
+    var refreshes = 0
+
+    override fun investments(accountId: Long): Flow<com.rudnam.wallet.core.model.Investments?> = answer
+
+    override suspend fun refresh(accountId: Long, zone: java.time.ZoneId): com.rudnam.wallet.core.data.repository.Fetched<com.rudnam.wallet.core.model.Investments> {
+        refreshes++
+        return answer.value?.let { com.rudnam.wallet.core.data.repository.Fetched.Done(it) } ?: com.rudnam.wallet.core.data.repository.Fetched.Offline
+    }
+
+    override suspend fun search(query: String) = found.filter { it.name.contains(query, ignoreCase = true) }
+
+    override suspend fun create(accountId: Long, input: com.rudnam.wallet.core.model.FundInput): com.rudnam.wallet.core.data.repository.Fetched<com.rudnam.wallet.core.model.Fund> {
+        created += accountId to input
+        return com.rudnam.wallet.core.data.repository.Fetched.Done(
+            com.rudnam.wallet.core.model.Fund(100L + created.size, accountId, input.name, input.code, input.value ?: input.openingCost, input.openingCost, input.openingUnits.takeIf { input.code.isNotEmpty() }),
+        )
+    }
+
+    override suspend fun update(id: Long, input: com.rudnam.wallet.core.model.FundInput, value: Long?) = result.also { updated += Triple(id, input, value) }
+    override suspend fun delete(id: Long) = result.also { deleted += id }
 }
 
 /**
@@ -364,6 +397,11 @@ class TestPaymentApps(
     }
     override fun unpick(packageName: String) {
         state.value = state.value.filterNot { it.packageName == packageName }
+    }
+    private val offState = kotlinx.coroutines.flow.MutableStateFlow(emptySet<String>())
+    override val off: kotlinx.coroutines.flow.StateFlow<Set<String>> = offState
+    override fun setOn(packageName: String, on: Boolean) {
+        offState.value = if (on) offState.value - packageName else offState.value + packageName
     }
     override fun icon(packageName: String): android.graphics.drawable.Drawable? = null
 }

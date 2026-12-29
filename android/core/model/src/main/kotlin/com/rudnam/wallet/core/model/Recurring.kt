@@ -32,6 +32,8 @@ data class RecurringInput(
     val accountId: Long?,
     /** False once it stopped (a cancelled subscription). */
     val active: Boolean,
+    /** The user's own account it goes into, such as a monthly buy's: then it's a transfer, not spending. */
+    val toAccountId: Long? = null,
 )
 
 /** One of a recurring payment's records. */
@@ -59,6 +61,9 @@ data class Recurring(
     val name: String get() = input.name
     val kind: RecurringKind get() = input.kind
     val active: Boolean get() = input.active
+
+    /** Goes from one of the user's accounts into another. */
+    val transfer: Boolean get() = input.toAccountId != null
     val lastPaid: RecurringPayment? get() = payments.firstOrNull()
 }
 
@@ -81,5 +86,5 @@ data class RecurringMonth(val start: LocalDate, val paid: Long, val upcoming: Lo
 
 data class RecurringOverview(val recurring: List<Recurring>, val suggestions: List<RecurringSuggestion>, val month: RecurringMonth) {
     /** Active subscriptions and bills: those the month's estimate counts. */
-    val expensesTracked: Int get() = recurring.count { it.active && it.kind != RecurringKind.Income }
+    val expensesTracked: Int get() = recurring.count { it.active && it.kind != RecurringKind.Income && !it.transfer }
 }

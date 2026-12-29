@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/rudnam/wallet-app/internal/mailer"
+	"github.com/rudnam/wallet-app/internal/prices"
 )
 
 type Config struct {
@@ -59,6 +60,8 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	MailFrom     string
+	// FundPricesURL is where funds' prices are looked up; empty turns it off.
+	FundPricesURL string
 	// Mailer is not read from the environment; tests set a fake. When nil,
 	// one is built from the SMTP settings.
 	Mailer mailer.Sender
@@ -87,6 +90,10 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPUsername:            r.str("SMTP_USERNAME", ""),
 		SMTPPassword:            r.str("SMTP_PASSWORD", ""),
 		MailFrom:                r.str("MAIL_FROM", ""),
+		FundPricesURL:           strings.TrimSuffix(r.str("FUND_PRICES_URL", prices.Source), "/"),
+	}
+	if c.FundPricesURL == "off" {
+		c.FundPricesURL = ""
 	}
 	c.Demo = r.bool("DEMO", c.AllowSignup)
 	if (c.AndroidPackage == "") != (len(c.AndroidCertFingerprints) == 0) {

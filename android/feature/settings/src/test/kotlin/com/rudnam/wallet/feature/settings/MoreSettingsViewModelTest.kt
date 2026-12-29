@@ -80,6 +80,12 @@ class MoreSettingsViewModelTest {
         vm.pickApp(all.first { it.label == "GCash" })
         assertEquals(listOf("GCash"), vm.picked.value.map { it.label })
         assertEquals(listOf("Messages", "Maya"), vm.installed.first { it!!.size == 2 }!!.map { it.label })
+        // Switched off, it stays in the list.
+        vm.setAppOn("com.globe.gcash.android", false)
+        assertEquals(setOf("com.globe.gcash.android"), vm.off.value)
+        assertEquals(listOf("GCash"), vm.picked.value.map { it.label })
+        vm.setAppOn("com.globe.gcash.android", true)
+        assertEquals(emptySet<String>(), vm.off.value)
         vm.unpickApp("com.globe.gcash.android")
         assertEquals(emptyList<String>(), vm.picked.value.map { it.label })
         assertEquals(3, vm.installed.first { it!!.size == 3 }!!.size)

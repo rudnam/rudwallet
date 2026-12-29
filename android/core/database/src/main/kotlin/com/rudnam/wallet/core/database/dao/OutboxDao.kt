@@ -26,11 +26,11 @@ interface OutboxDao {
     @Query(
         """UPDATE outbox SET kind = :kind, amount = :amount, accountId = :accountId, toAccountId = :toAccountId,
            categoryId = :categoryId, occurredAt = :occurredAt, payee = :payee, note = :note, status = :status,
-           tags = :tags, version = version + 1, error = NULL WHERE localId = :localId""",
+           tags = :tags, fundId = :fundId, units = :units, version = version + 1, error = NULL WHERE localId = :localId""",
     )
     suspend fun update(
         localId: Long, kind: String, amount: Long, accountId: Long, toAccountId: Long?, categoryId: Long?,
-        occurredAt: Instant, payee: String, note: String, status: String, tags: List<String>,
+        occurredAt: Instant, payee: String, note: String, status: String, tags: List<String>, fundId: Long?, units: Long?,
     ): Int
 
     @Query("UPDATE outbox SET error = :error WHERE localId = :localId")

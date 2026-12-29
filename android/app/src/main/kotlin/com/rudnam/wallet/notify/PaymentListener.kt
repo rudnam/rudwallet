@@ -45,6 +45,7 @@ class PaymentListener : NotificationListenerService() {
     }
 
     private fun keep(sbn: StatusBarNotification): Boolean {
+        if (sbn.packageName in apps.off.value) return false
         val picked = if (sbn.packageName in PAYMENT_APPS) null else apps.pickedName(sbn.packageName) ?: return false
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || n.flags and Notification.FLAG_ONGOING_EVENT != 0) return false

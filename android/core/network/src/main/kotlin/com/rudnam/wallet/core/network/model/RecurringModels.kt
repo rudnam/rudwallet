@@ -10,6 +10,9 @@ import com.rudnam.wallet.core.model.RecurringPayment
 import com.rudnam.wallet.core.model.RecurringSuggestion
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 
 // GET /api/recurring and what POST and PUT take. Dates are YYYY-MM-DD in the
@@ -27,6 +30,8 @@ data class NetworkRecurringInput(
     @SerialName("category_id") val categoryId: Long?,
     @SerialName("account_id") val accountId: Long?,
     val active: Boolean,
+    /** Always sent, null as JSON null: left out, the server keeps where it went (as for older apps). */
+    @SerialName("to_account_id") val toAccountId: JsonElement,
 )
 
 @Serializable
@@ -54,6 +59,7 @@ data class NetworkRecurring(
     val payments: List<NetworkRecurringPayment> = emptyList(),
     @SerialName("next_due") val nextDue: String? = null,
     val late: Boolean = false,
+    @SerialName("to_account_id") val toAccountId: Long? = null,
 )
 
 @Serializable
@@ -101,13 +107,14 @@ fun RecurringInput.asNetwork() = NetworkRecurringInput(
     categoryId = categoryId,
     accountId = accountId,
     active = active,
+    toAccountId = toAccountId?.let(::JsonPrimitive) ?: JsonNull,
 )
 
 private fun NetworkRecurringPayment.asModel() = RecurringPayment(transactionId, LocalDate.parse(date), amount, label, confirmed)
 
 fun NetworkRecurring.asModel() = Recurring(
     id = id,
-    input = RecurringInput(name, RecurringKind.from(kind), matches, amount, months, LocalDate.parse(startDate), categoryId, accountId, active),
+    input = RecurringInput(name, RecurringKind.from(kind), matches, amount, months, LocalDate.parse(startDate), categoryId, accountId, active, toAccountId),
     estimate = estimate,
     payments = payments.map { it.asModel() },
     nextDue = nextDue?.let(LocalDate::parse),

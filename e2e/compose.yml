@@ -31,6 +31,8 @@ services:
       # tests stop at the redirect (the Go tests cover the rest).
       GOOGLE_CLIENT_ID: e2e-client.apps.googleusercontent.com
       GOOGLE_CLIENT_SECRET: e2e-client-secret
+      # No fund prices from outside: the tests' funds are worth what they say.
+      FUND_PRICES_URL: ${FUND_PRICES_URL:-off}
       # Confirmation emails go to the mail catcher below.
       SMTP_HOST: mail
       SMTP_PORT: "1025"

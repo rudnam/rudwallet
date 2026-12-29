@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import com.rudnam.wallet.core.database.model.AccountEntity
 import com.rudnam.wallet.core.database.model.BudgetEntity
 import com.rudnam.wallet.core.database.model.CategoryEntity
+import com.rudnam.wallet.core.database.model.FundEntity
 import com.rudnam.wallet.core.database.model.TransactionEntity
 import com.rudnam.wallet.core.database.model.WalletEntity
 import kotlinx.coroutines.flow.Flow
@@ -24,14 +25,19 @@ interface WalletDao {
     @Query("SELECT * FROM categories ORDER BY position")
     fun observeCategories(): Flow<List<CategoryEntity>>
 
-    /** Replaces the settings, accounts and categories with the server's, in one go. */
+    @Query("SELECT * FROM funds ORDER BY position")
+    fun observeFunds(): Flow<List<FundEntity>>
+
+    /** Replaces the settings, accounts, categories and funds with the server's, in one go. */
     @Transaction
-    suspend fun replaceWallet(wallet: WalletEntity, accounts: List<AccountEntity>, categories: List<CategoryEntity>) {
+    suspend fun replaceWallet(wallet: WalletEntity, accounts: List<AccountEntity>, categories: List<CategoryEntity>, funds: List<FundEntity>) {
         upsertWallet(wallet)
         deleteAccounts()
         insertAccounts(accounts)
         deleteCategories()
         insertCategories(categories)
+        deleteFunds()
+        insertFunds(funds)
     }
 
     @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
@@ -57,6 +63,12 @@ interface WalletDao {
 
     @Insert
     suspend fun insertCategories(categories: List<CategoryEntity>)
+
+    @Query("DELETE FROM funds")
+    suspend fun deleteFunds()
+
+    @Insert
+    suspend fun insertFunds(funds: List<FundEntity>)
 }
 
 @Dao
@@ -124,6 +136,17 @@ interface TransactionDao {
              AND (:categoryId IS NULL OR kind = (SELECT kind FROM categories WHERE id = :categoryId))""",
     )
     suspend fun categorizeAll(ids: List<Long>, categoryId: Long?)
+
+    /** Every record of [accountId]'s the phone has, newest first. */
+    @Query("SELECT * FROM transactions WHERE accountId = :accountId OR toAccountId = :accountId ORDER BY occurredAt DESC, id DESC")
+    fun observeAccount(accountId: Long): Flow<List<TransactionEntity>>
+
+    /** Makes [accountId]'s records what the server says they are. */
+    @Transaction
+    suspend fun replaceAccount(accountId: Long, records: List<TransactionEntity>) {
+        deleteForAccount(accountId)
+        upsert(records)
+    }
 
     /** An account was deleted, and every record in it with it. */
     @Query("DELETE FROM transactions WHERE accountId = :accountId OR toAccountId = :accountId")

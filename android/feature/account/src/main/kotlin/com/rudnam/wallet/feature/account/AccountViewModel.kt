@@ -5,21 +5,35 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.rudnam.wallet.core.data.repository.AccountRepository
+import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.CountResult
+import com.rudnam.wallet.core.data.repository.Fetched
+import com.rudnam.wallet.core.data.repository.InvestmentRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
 import com.rudnam.wallet.core.model.Account
+import com.rudnam.wallet.core.model.AccountKind
+import com.rudnam.wallet.core.model.Fund
+import com.rudnam.wallet.core.model.FundInput
+import com.rudnam.wallet.core.model.Investments
+import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.amountInput
 import com.rudnam.wallet.core.model.parseAmount
+import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,8 +54,12 @@ sealed interface AccountUiState {
         /** Money out of and into this account this month, transfers included. */
         val out: Long,
         val into: Long,
-        /** This month's records touching the account, newest first. */
+        /** The records touching the account, newest first: this month's, or every one of an investment account's. */
         val records: List<Transaction>,
+        /** An investment account's gain and history; null for the others, and until the server has said once. */
+        val investments: Investments? = null,
+        /** The server couldn't say what it's worth, and never has. */
+        val investmentsOffline: Boolean = false,
     ) : AccountUiState
 }
 
@@ -58,6 +76,7 @@ class AccountViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val wallet: WalletRepository,
     private val accounts: AccountRepository,
+    private val investments: InvestmentRepository,
     private val clock: Clock,
 ) : ViewModel() {
     private val id = savedState.toRoute<AccountRoute>().id
@@ -74,7 +93,15 @@ class AccountViewModel @Inject constructor(
 
     data class CountState(val text: String, val invalid: Boolean = false, val busy: Boolean = false)
 
-    val uiState: StateFlow<AccountUiState> = combine(wallet.wallet, wallet.transactions(from, to)) { w, list ->
+    /** Whether this is an investment account; null until the wallet's known. */
+    private val invests = wallet.wallet.map { it?.account(id)?.let { a -> a.kind == AccountKind.Investment } }.distinctUntilChanged()
+
+    private val investmentsOffline = MutableStateFlow(false)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val records = invests.flatMapLatest { if (it == true) wallet.accountTransactions(id) else wallet.transactions(from, to) }
+
+    val uiState: StateFlow<AccountUiState> = combine(wallet.wallet, records, investments.investments(id), investmentsOffline) { w, list, worth, offline ->
         when {
             w == null -> AccountUiState.Loading
             else -> {
@@ -88,6 +115,8 @@ class AccountViewModel @Inject constructor(
                     out = confirmed.filter { it.accountId == id && it.kind != TransactionKind.Income }.sumOf { it.amount },
                     into = confirmed.filter { (it.kind == TransactionKind.Income && it.accountId == id) || (it.kind == TransactionKind.Transfer && it.toAccountId == id) }.sumOf { it.amount },
                     records = mine,
+                    investments = worth.takeIf { account.kind == AccountKind.Investment },
+                    investmentsOffline = offline && worth == null,
                 )
             }
         }
@@ -95,6 +124,27 @@ class AccountViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { wallet.refresh(from, to) }
+        // What it's worth, again whenever its balance changes: a buy, or a fund's new price or units.
+        viewModelScope.launch {
+            wallet.wallet.map { it?.account(id)?.takeIf { a -> a.kind == AccountKind.Investment }?.balance }.distinctUntilChanged().collectLatest { if (it != null) refreshInvestments() }
+        }
+    }
+
+    private suspend fun refreshInvestments() {
+        investmentsOffline.value = investments.refresh(id, clock.zone) !is Fetched.Done
+    }
+
+    suspend fun searchFunds(query: String): List<MarketFund> = investments.search(query)
+
+    suspend fun addFund(input: FundInput): FundSaved = investments.create(id, input).saved().also { fundsChanged(it) }
+
+    suspend fun updateFund(fund: Fund, input: FundInput, value: Long?): FundSaved = investments.update(fund.id, input, value).saved().also { fundsChanged(it) }
+
+    suspend fun deleteFund(fund: Fund): FundSaved = investments.delete(fund.id).saved().also { fundsChanged(it) }
+
+    /** What was put in can change without the balance: a fund's own cost. */
+    private fun fundsChanged(saved: FundSaved) {
+        if (saved == FundSaved.Done) viewModelScope.launch { refreshInvestments() }
     }
 
     fun startCounting() {
@@ -144,4 +194,16 @@ class AccountViewModel @Inject constructor(
     fun messageShown(message: AccountMessage) = _messages.update { it - message }
 
     private fun post(message: AccountMessage) = _messages.update { it + message }
+}
+
+private fun Fetched<Fund>.saved(): FundSaved = when (this) {
+    is Fetched.Done -> FundSaved.Done
+    Fetched.Offline, Fetched.SignedOut -> FundSaved.Offline
+    is Fetched.Failed -> FundSaved.Refused(message)
+}
+
+private fun ChangeResult.saved(): FundSaved = when (this) {
+    ChangeResult.Saved -> FundSaved.Done
+    ChangeResult.Offline, ChangeResult.SignedOut -> FundSaved.Offline
+    is ChangeResult.Refused -> FundSaved.Refused(message)
 }

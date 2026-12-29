@@ -465,7 +465,7 @@ func (s *Store) payPayMethods(ctx context.Context, userID int64, rows []payPayRo
 	}
 	var all []acct
 	q, err := s.db.QueryContext(ctx,
-		`SELECT a.id, a.name, a.kind FROM wallet_accounts a WHERE a.user_id = $1 ORDER BY a.archived, `+accountOrder, userID)
+		`SELECT a.id, a.name, a.kind FROM wallet_accounts a WHERE a.user_id = $1 AND NOT a.invests ORDER BY a.archived, `+accountOrder, userID)
 	if err != nil {
 		return nil, err
 	}

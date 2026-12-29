@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/rudnam/wallet-app/internal/db"
@@ -200,6 +201,68 @@ func (s *Store) DeleteCardRule(ctx context.Context, userID int64, source string)
 		`DELETE FROM source_rules WHERE user_id = $1 AND source = $2`, userID, source))
 }
 
+// ---------- Email senders ----------
+
+// The senders whose mail an assistant reads payments from (internal/mcp/
+// email.go) are cards named by an address, so the user sees and changes
+// their accounts beside the others.
+
+// IsEmailAddress tells such a card from the others.
+func IsEmailAddress(source string) bool {
+	at := strings.LastIndexByte(source, '@')
+	return at > 0 && at < len(source)-1 && !strings.ContainsAny(source, " <>\t\n")
+}
+
+// CleanEmailAddress is an address as rules keep it: "Bank <Info@Bank.example>"
+// is info@bank.example.
+func CleanEmailAddress(s string) string {
+	if i, j := strings.LastIndexByte(s, '<'), strings.LastIndexByte(s, '>'); i >= 0 && j > i {
+		s = s[i+1 : j]
+	}
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// SetEmailSender keeps a sender with its account, or, with none, forgets it.
+func (s *Store) SetEmailSender(ctx context.Context, userID int64, address string, accountID *int64) error {
+	address = CleanEmailAddress(address)
+	if !IsEmailAddress(address) || len(address) > 200 {
+		return invalid("%q isn't an email address", address)
+	}
+	if accountID == nil {
+		return s.DeleteCardRule(ctx, userID, address)
+	}
+	if _, err := s.account(ctx, userID, *accountID); errors.Is(err, db.ErrNotFound) {
+		return invalid("no such account")
+	} else if err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO source_rules (user_id, source, account_id) VALUES ($1, $2, $3)
+		 ON CONFLICT (user_id, source) DO UPDATE SET account_id = EXCLUDED.account_id`, userID, address, *accountID)
+	return err
+}
+
+// EmailReadUntil is up to when the user's mail has been read, or nil.
+func (s *Store) EmailReadUntil(ctx context.Context, userID int64) (*time.Time, error) {
+	if err := s.setUp(ctx, userID); err != nil {
+		return nil, err
+	}
+	var at sql.NullTime
+	err := s.db.QueryRowContext(ctx, `SELECT email_read_until FROM user_settings WHERE user_id = $1`, userID).Scan(&at)
+	if err != nil || !at.Valid {
+		return nil, err
+	}
+	return &at.Time, nil
+}
+
+func (s *Store) SetEmailReadUntil(ctx context.Context, userID int64, at time.Time) error {
+	if err := s.setUp(ctx, userID); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE user_settings SET email_read_until = $2 WHERE user_id = $1`, userID, at)
+	return err
+}
+
 // importRule is a rule an import keeps for itself.
 func importRule(key string) bool {
 	return slices.ContainsFunc(importRulePrefixes, func(p string) bool { return strings.HasPrefix(key, p) })
@@ -215,7 +278,7 @@ func learnIfNew(ctx context.Context, tx *sql.Tx, userID int64, t Transaction) er
 			return err
 		}
 	}
-	if t.SourceLabel != "" {
+	if t.SourceLabel != "" && t.Source != "email" {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO source_rules (user_id, source, account_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
 			userID, t.SourceLabel, t.AccountID); err != nil {

@@ -100,6 +100,7 @@ import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.TransferIcon
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
 import java.time.Instant
@@ -207,9 +208,11 @@ internal fun RecurringScreen(
                         if (ov.suggestions.isNotEmpty()) item(key = "found") { Box(Modifier.animateItem()) { Suggestions(ov.suggestions, r.wallet, format, actions) } }
                         if (ov.recurring.isEmpty() && ov.suggestions.isEmpty() && items.isEmpty()) item(key = "none") { Box(Modifier.animateItem()) { NoRecurring(actions) } }
                         for ((kind, heading) in kindHeadings) {
-                            val items = ov.recurring.filter { it.active && it.kind == kind }
+                            val items = ov.recurring.filter { it.active && it.kind == kind && !it.transfer }
                             if (items.isNotEmpty()) item(key = "kind-${kind.apiName}") { Box(Modifier.animateItem()) { Group(stringResource(heading), items, r, format, actions) } }
                         }
+                        val transfers = ov.recurring.filter { it.active && it.transfer }
+                        if (transfers.isNotEmpty()) item(key = "transfers") { Box(Modifier.animateItem()) { Group(stringResource(R.string.feature_insights_transfers), transfers, r, format, actions) } }
                         val stopped = ov.recurring.filterNot { it.active }
                         if (stopped.isNotEmpty()) item(key = "stopped") { Box(Modifier.animateItem()) { Group(stringResource(R.string.feature_insights_stopped), stopped, r, format, actions) } }
                     }
@@ -262,7 +265,7 @@ private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, today: LocalDate
                     modifier = Modifier.clickable(role = Role.Button, onClickLabel = edit) { onOpen(it) },
                     leading = {
                         if (it.kind == UpcomingKind.Transfer) {
-                            LineIcon(WalletIcons.transfer, contentDescription = null, tint = colors.muted, size = 24.dp)
+                            TransferIcon()
                         } else {
                             CategoryIcon(wallet.category(it.categoryId))
                         }
@@ -276,7 +279,7 @@ private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, today: LocalDate
                     },
                     trailing = {
                         val sign = if (it.kind == UpcomingKind.Income) "+" else ""
-                        val approx = if (!it.oneOff && it.kind != UpcomingKind.Income) "≈ " else ""
+                        val approx = if (!it.oneOff && it.kind == UpcomingKind.Expense) "≈ " else ""
                         Column(horizontalAlignment = Alignment.End) {
                             Text(approx + sign + format.money(it.amount), style = MaterialTheme.typography.bodyMedium.figures(), maxLines = 1)
                             balance?.let { b ->
@@ -610,14 +613,14 @@ private fun RecurringRow(r: Recurring, state: RecurringUiState.Ready, format: Mo
     val line = status(r, format)
     WalletListItem(
         modifier = Modifier.clickable(role = Role.Button, onClickLabel = edit, onClick = onClick),
-        leading = { CategoryIcon(state.wallet.category(r.input.categoryId)) },
+        leading = { if (r.transfer) TransferIcon() else CategoryIcon(state.wallet.category(r.input.categoryId)) },
         headline = { Text(r.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supporting = if (line.isEmpty()) null else {
             { Text(line, color = if (r.active && r.late) colors.danger else colors.muted) }
         },
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
-                val approx = if (r.kind == RecurringKind.Bill && r.payments.size > 1) "≈ " else ""
+                val approx = if (r.kind == RecurringKind.Bill && !r.transfer && r.payments.size > 1) "≈ " else ""
                 Text(approx + format.money(r.estimate))
                 Text(everyName(r.input.months), style = MaterialTheme.typography.bodySmall, color = colors.muted)
             }
@@ -660,20 +663,23 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
             // Adding from scratch: it can still be a one-off.
             if (editor.id == null && editor.suggestion == null && upcomingActions != null) RepeatsChoice(repeats = true, onChange = upcomingActions::setRepeats)
 
-            val kinds = RecurringKind.entries
+            // Null: a transfer into an account of the user's own.
+            val kinds = RecurringKind.entries + null
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 kinds.forEachIndexed { i, kind ->
                     SegmentedButton(
-                        selected = editor.kind == kind,
-                        onClick = { actions.setKind(kind) },
+                        selected = if (kind == null) editor.transfer else !editor.transfer && editor.kind == kind,
+                        onClick = { if (kind == null) actions.setTransfer() else actions.setKind(kind) },
                         shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
                         icon = {},
+                        // Four of them: the longest fits a phone's width.
+                        contentPadding = PaddingValues(horizontal = 4.dp),
                         colors = SegmentedButtonDefaults.colors(
                             activeContainerColor = colors.text,
                             activeContentColor = colors.surface,
                             inactiveContainerColor = colors.surface,
                         ),
-                    ) { Text(kindName(kind), maxLines = 1) }
+                    ) { Text(kind?.let { kindName(it) } ?: stringResource(R.string.feature_insights_transfer), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelMedium) }
                 }
             }
 
@@ -681,6 +687,7 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
                 value = editor.name,
                 onValueChange = actions::setName,
                 label = { Text(stringResource(R.string.feature_insights_name)) },
+                placeholder = if (editor.transfer) wallet.account(editor.toAccountId)?.let { { Text(it.name) } } else null,
                 singleLine = true,
                 isError = editor.invalidName,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -693,7 +700,7 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
                 label = {
                     Text(
                         stringResource(
-                            if (editor.kind == RecurringKind.Bill) R.string.feature_insights_about_how_much else R.string.feature_insights_amount,
+                            if (editor.kind == RecurringKind.Bill && !editor.transfer) R.string.feature_insights_about_how_much else R.string.feature_insights_amount,
                             wallet.settings.currency,
                         ),
                     )
@@ -736,46 +743,51 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
             }
             if (picking) DuePicker(editor.startDate, onDismiss = { picking = false }, onPick = { picking = false; actions.setStartDate(it) })
 
-            // The category, of the kind's kind: none is a choice.
-            var choosing by rememberSaveable { mutableStateOf(false) }
-            val chosen = wallet.category(editor.categoryId)
-            val none = stringResource(R.string.feature_insights_no_category)
-            Box {
+            if (editor.transfer) {
+                AccountField(wallet, editor.accountId, actions::setAccount, stringResource(R.string.feature_insights_from))
+                ChooseAccount(wallet, stringResource(R.string.feature_insights_to), editor.toAccountId, exclude = editor.accountId, isError = editor.invalidAccounts, onChoose = actions::setToAccount)
+            } else {
+                // The category, of the kind's kind: none is a choice.
+                var choosing by rememberSaveable { mutableStateOf(false) }
+                val chosen = wallet.category(editor.categoryId)
+                val none = stringResource(R.string.feature_insights_no_category)
+                Box {
+                    OutlinedTextField(
+                        value = wallet.categoryPath(chosen?.id) ?: none,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.feature_insights_category)) },
+                        leadingIcon = chosen?.let { { CategoryIcon(it, Modifier.size(28.dp)) } },
+                        trailingIcon = { LineIcon(WalletIcons.expand, contentDescription = null, size = 18.dp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Box(Modifier.matchParentSize().clickable(role = Role.Button) { choosing = true })
+                }
+                if (choosing) {
+                    CategoryPickerSheet(
+                        wallet = wallet,
+                        kind = editor.kind.recordKind,
+                        selectedId = chosen?.id,
+                        onPick = { actions.setCategory(it.id) },
+                        onDismiss = { choosing = false },
+                        title = stringResource(R.string.feature_insights_category),
+                        extras = listOf(CategoryPickerExtra(none, chosen == null) { actions.setCategory(null) }),
+                    )
+                }
+
+                AccountField(wallet, editor.accountId, actions::setAccount)
+
                 OutlinedTextField(
-                    value = wallet.categoryPath(chosen?.id) ?: none,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.feature_insights_category)) },
-                    leadingIcon = chosen?.let { { CategoryIcon(it, Modifier.size(28.dp)) } },
-                    trailingIcon = { LineIcon(WalletIcons.expand, contentDescription = null, size = 18.dp) },
+                    value = editor.matches,
+                    onValueChange = actions::setMatches,
+                    label = { Text(stringResource(R.string.feature_insights_matches)) },
+                    placeholder = { Text(editor.name) },
+                    supportingText = { Text(stringResource(R.string.feature_insights_matches_detail)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Box(Modifier.matchParentSize().clickable(role = Role.Button) { choosing = true })
             }
-            if (choosing) {
-                CategoryPickerSheet(
-                    wallet = wallet,
-                    kind = editor.kind.recordKind,
-                    selectedId = chosen?.id,
-                    onPick = { actions.setCategory(it.id) },
-                    onDismiss = { choosing = false },
-                    title = stringResource(R.string.feature_insights_category),
-                    extras = listOf(CategoryPickerExtra(none, chosen == null) { actions.setCategory(null) }),
-                )
-            }
-
-            AccountField(wallet, editor.accountId, actions::setAccount)
-
-            OutlinedTextField(
-                value = editor.matches,
-                onValueChange = actions::setMatches,
-                label = { Text(stringResource(R.string.feature_insights_matches)) },
-                placeholder = { Text(editor.name) },
-                supportingText = { Text(stringResource(R.string.feature_insights_matches_detail)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             if (editor.id != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -833,7 +845,7 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
 
 /** Which account it's paid from: any, or one of them. */
 @Composable
-private fun AccountField(wallet: Wallet, accountId: Long?, onChoose: (Long?) -> Unit) {
+private fun AccountField(wallet: Wallet, accountId: Long?, onChoose: (Long?) -> Unit, label: String = stringResource(R.string.feature_insights_account)) {
     var open by rememberSaveable { mutableStateOf(false) }
     val any = stringResource(R.string.feature_insights_any_account)
     Box {
@@ -841,7 +853,7 @@ private fun AccountField(wallet: Wallet, accountId: Long?, onChoose: (Long?) -> 
             value = wallet.account(accountId)?.name ?: any,
             onValueChange = {},
             readOnly = true,
-            label = { Text(stringResource(R.string.feature_insights_account)) },
+            label = { Text(label) },
             trailingIcon = { LineIcon(WalletIcons.expand, contentDescription = null, size = 18.dp) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

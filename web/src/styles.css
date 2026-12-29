@@ -557,6 +557,8 @@ button.text-button:hover:not(:disabled) { background: none; color: var(--accent)
 }
 li > .record { width: calc(100% + 24px); margin: 0 -12px; }
 li.record { padding: 10px 0; }
+.fund-list .record { min-height: 48px; }
+.fund-list .record.quiet { justify-content: flex-start; color: var(--muted); }
 button.record:hover:not(:disabled), a.record:hover { background: var(--sunken); }
 .record:active:not(:disabled) { transform: none; background: var(--sunken); }
 .record.selectable { cursor: pointer; }
@@ -686,7 +688,7 @@ button.record:hover:not(:disabled), a.record:hover { background: var(--sunken); 
 
 .segmented {
   position: relative;
-  display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; gap: 2px;
+  display: grid; grid-template-columns: repeat(var(--seg-count, 3), minmax(0, 1fr)); padding: 3px; gap: 0;
   background: var(--sunken); border-radius: 10px;
 }
 .segmented[style*='--seg-index']::before {
@@ -698,7 +700,7 @@ button.record:hover:not(:disabled), a.record:hover { background: var(--sunken); 
   transition: transform 0.24s cubic-bezier(0.05, 0.7, 0.1, 1);
   pointer-events: none; z-index: 0;
 }
-.segmented label { position: relative; z-index: 1; text-align: center; padding: 7px; cursor: pointer; font-weight: 500; font-size: var(--text-sm); border-radius: 7px; color: var(--muted); transition: background 0.15s, color 0.15s; }
+.segmented label { position: relative; z-index: 1; text-align: center; padding: 7px 2px; white-space: nowrap; cursor: pointer; font-weight: 500; font-size: var(--text-sm); border-radius: 7px; color: var(--muted); transition: background 0.15s, color 0.15s; }
 .segmented label.on { background: var(--raised); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.04); font-weight: 600; }
 .segmented[style*='--seg-index'] label.on { background: transparent; box-shadow: none; }
 .segmented input, .chip-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -720,6 +722,10 @@ button.record:hover:not(:disabled), a.record:hover { background: var(--sunken); 
 @media (max-width: 560px) { .amount-field input { font-size: 2.6rem; } .amount-field .currency { font-size: 1.75rem; } }
 .amount-field input::placeholder { color: color-mix(in srgb, var(--muted) 45%, transparent); }
 .amount-field { border-bottom: 0; padding-bottom: 4px; }
+
+/* An amount with its label over it, as in the lists of details. */
+.amount-field.labelled { flex-wrap: wrap; }
+.amount-field .amount-label { width: 100%; margin-bottom: -6px; text-align: center; color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 
 /* Category quick-pick rail in the record sheet (4 + All). */
 .cat-rail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 2px 0; }
@@ -801,6 +807,7 @@ button.record:hover:not(:disabled), a.record:hover { background: var(--sunken); 
 .detail > span, .detail > label { color: var(--muted); font-size: var(--text-xs); font-weight: 500; }
 .detail input, .detail select { border: 0; background: transparent; padding: 10px 8px; min-width: 0; width: 100%; }
 .detail input:focus, .detail select:focus { box-shadow: none; }
+.detail .detail-text { padding: 10px 8px; color: var(--text); font-size: inherit; font-weight: 450; line-height: 1.4; }
 .detail:focus-within { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
 .detail:first-child { border-radius: var(--radius) var(--radius) 0 0; }
 .detail:last-child { border-radius: 0 0 var(--radius) var(--radius); }
@@ -873,14 +880,14 @@ button.record:hover:not(:disabled), a.record:hover { background: var(--sunken); 
 /* Accounts as chips that scroll sideways, each with its colour. */
 .account-pick { display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px; scrollbar-width: none; }
 .account-pick::-webkit-scrollbar { display: none; }
-.account-pick label {
+.account-pick label, .account-pick button {
   position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; cursor: pointer;
   border: 1px solid var(--border); border-radius: var(--radius-full); font-size: var(--text-sm); font-weight: 500; white-space: nowrap;
   transition: background 0.15s, border-color 0.15s;
 }
-.account-pick label:hover { background: var(--sunken); }
+.account-pick button:hover:not(:disabled), .account-pick label:hover { background: var(--sunken); }
+.account-pick button { background: none; color: var(--text); }
 .account-pick label.on { background: var(--sunken); border-color: var(--text); font-weight: 600; }
-.account-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .account-pick label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* With a mouse a row can't be swiped, and its wheel scrolls up and down, so the chips past the
    edge were out of reach: there, the accounts and recent payees wrap onto more lines instead. */
@@ -888,6 +895,13 @@ button.record:hover:not(:disabled), a.record:hover { background: var(--sunken); 
   .account-pick, .payee-suggest .chips { flex-wrap: wrap; overflow-x: visible; }
 }
 .chip.when { justify-self: start; margin: 6px 0; font-variant-numeric: tabular-nums; }
+/* Finding a fund: what matches is listed in the same box, in room kept for it, so typing moves nothing. */
+.fund-search ul { list-style: none; margin: 0; padding: 0; height: 15rem; overflow-y: auto; border-top: 1px solid var(--border); }
+.fund-search li + li { border-top: 1px solid var(--border); }
+.fund-search li button { width: 100%; padding: 13px 14px; border: 0; border-radius: 0; background: none; color: var(--text); font-weight: 450; text-align: left; justify-content: flex-start; white-space: normal; }
+.fund-search li button:hover:not(:disabled) { background: var(--sunken); }
+.fund-search li button:focus-visible { outline-offset: -2px; }
+
 /* Recent payees: a row of chips under the payee, no label of its own. */
 .detail.payee-suggest { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 0 10px 10px 14px; border-top: 0; }
 .payee-suggest .chips { list-style: none; margin: 0; padding: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -908,6 +922,8 @@ button.chip:hover:not(:disabled) { background: var(--sunken); }
 .tag-remove:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
 .tag-remove svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .address { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--radius-sm); background: var(--sunken); }
+.email-tracking { margin-top: 20px; }
+.email-tracking p { margin: 0; }
 .address .row { flex-wrap: wrap; }
 .address code { font-size: var(--text-md); overflow-wrap: anywhere; user-select: all; }
 .icon-button.step:disabled { opacity: 0.3; }
@@ -1014,7 +1030,7 @@ button.chip.on { background: var(--accent-soft); border-color: var(--accent); fo
 
 /* Hidden radios in picker tiles cover the whole tile, so a tap anywhere on it lands on the radio. */
 .segmented label, .chip-pick label, .kind-pick label, .icon-pick label, .swatch-pick label { position: relative; }
-.segmented input, .chip-pick input[type='radio'], .kind-pick input, .icon-pick input, .swatch-pick input[type='radio'] {
+.segmented input, .chip-pick input[type='radio'], .account-pick input, .kind-pick input, .icon-pick input, .swatch-pick input[type='radio'] {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
 .chip-pick .swatch-pick label.on { border-color: transparent; }

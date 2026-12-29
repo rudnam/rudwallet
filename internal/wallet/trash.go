@@ -41,13 +41,13 @@ func (s *Store) trash(ctx context.Context, userID int64, ids []int64, setAside b
 	n, err := affected(tx.ExecContext(ctx,
 		`INSERT INTO deleted_transactions (id, user_id, kind, amount, account_id, to_account_id, category_id,
 			occurred_at, payee, note, status, source, source_label, duplicate_of_id, import_key, created_at, tags,
-			notification_ids, duplicate_ids, set_aside, import_batch_id, deleted_at)
+			notification_ids, duplicate_ids, set_aside, import_batch_id, deleted_at, fund_id, units)
 		SELECT g.id, $1, g.kind, g.amount, g.account_id, g.to_account_id, g.category_id,
 			g.occurred_at, g.payee, g.note, g.status, g.source, g.source_label, g.duplicate_of_id, g.import_key, g.created_at,
 			(SELECT json_group_array(tag) FROM (SELECT tag FROM transaction_tags WHERE transaction_id = g.id ORDER BY position)),
 			(SELECT json_group_array(p.id) FROM payment_notifications p WHERE p.user_id = $1 AND p.transaction_id = g.id),
 			(SELECT json_group_array(d.id) FROM transactions d WHERE d.user_id = $1 AND d.duplicate_of_id = g.id),
-			$3, g.import_batch_id, $4
+			$3, g.import_batch_id, $4, g.fund_id, g.units
 		FROM transactions g WHERE g.user_id = $1 AND g.id IN (SELECT value FROM json_each($2))`,
 		userID, db.JSONList(ids), setAside, db.Now()))
 	if err != nil {
@@ -75,12 +75,13 @@ func (s *Store) Restore(ctx context.Context, userID int64, ids []int64) (int, er
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx,
 		`INSERT INTO transactions (id, user_id, kind, amount, account_id, to_account_id, category_id,
-			occurred_at, payee, note, status, source, source_label, duplicate_of_id, import_key, created_at, import_batch_id)
+			occurred_at, payee, note, status, source, source_label, duplicate_of_id, import_key, created_at, import_batch_id, fund_id, units)
 		SELECT d.id, d.user_id, d.kind, d.amount, d.account_id, d.to_account_id, d.category_id,
 			d.occurred_at, d.payee, d.note, d.status, d.source, d.source_label,
 			CASE WHEN NOT d.set_aside THEN (SELECT t.id FROM transactions t WHERE t.user_id = $1 AND t.id = d.duplicate_of_id) END,
 			d.import_key, d.created_at,
-			(SELECT b.id FROM import_batches b WHERE b.user_id = $1 AND b.id = d.import_batch_id)
+			(SELECT b.id FROM import_batches b WHERE b.user_id = $1 AND b.id = d.import_batch_id),
+			(SELECT f.id FROM funds f WHERE f.user_id = $1 AND f.id = d.fund_id), d.units
 		FROM deleted_transactions d
 		WHERE d.user_id = $1 AND d.id IN (SELECT value FROM json_each($2)) AND `+kept+`
 		ON CONFLICT DO NOTHING

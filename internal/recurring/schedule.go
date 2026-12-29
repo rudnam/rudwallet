@@ -52,10 +52,12 @@ type Payment struct {
 	// month's spending.
 	Confirmed bool `json:"confirmed"`
 
-	kind       string // expense or income
+	kind       string // expense, income or transfer
 	key        string // wallet.PayeeKey(Label)
 	categoryID *int64
 	accountID  int64
+	// toAccountID is where a transfer went.
+	toAccountID *int64
 }
 
 // label is what a record is matched by: its payee, or its note when it has
@@ -79,8 +81,12 @@ func recordKind(kind string) string {
 // a text r matches in its label, and an amount near r's. A bill's amount
 // moves with the season, a subscription's hardly at all (a price change, or
 // one charged in another currency). Pay has no ceiling: a month with a
-// bonus is still pay.
+// bonus is still pay. A transfer is one of its account's, of just its
+// amount, whatever it's called: a standing order's only changes with it.
 func (r *Recurring) fits(p Payment) bool {
+	if r.ToAccountID != nil {
+		return p.toAccountID != nil && *p.toAccountID == *r.ToAccountID && p.Amount == r.Amount
+	}
 	if p.kind != recordKind(r.Kind) || p.key == "" {
 		return false
 	}
@@ -204,7 +210,7 @@ func month(list []Recurring, today Date) Month {
 	m := Month{Start: start, End: end, Due: []Due{}}
 	for i := range list {
 		r := &list[i]
-		if !r.Active || r.Kind == "income" || r.NextDue == nil {
+		if !r.Active || r.Kind == "income" || r.ToAccountID != nil || r.NextDue == nil {
 			continue
 		}
 		for _, p := range r.Payments {

@@ -8,6 +8,7 @@ import com.rudnam.wallet.core.data.repository.AuthRepository
 import com.rudnam.wallet.core.data.repository.ServerAuthRepository
 import com.rudnam.wallet.core.data.repository.ImportRepository
 import com.rudnam.wallet.core.data.repository.InsightsRepository
+import com.rudnam.wallet.core.data.repository.InvestmentRepository
 import com.rudnam.wallet.core.data.repository.RecurringRepository
 import com.rudnam.wallet.core.data.repository.ServerRecurringRepository
 import com.rudnam.wallet.core.data.repository.ServerImportRepository
@@ -16,6 +17,7 @@ import com.rudnam.wallet.core.data.repository.ServerUserRepository
 import com.rudnam.wallet.core.data.repository.SettingsRepository
 import com.rudnam.wallet.core.data.repository.UserRepository
 import com.rudnam.wallet.core.data.repository.ServerInsightsRepository
+import com.rudnam.wallet.core.data.repository.ServerInvestmentRepository
 import com.rudnam.wallet.core.data.repository.ServerAccountRepository
 import com.rudnam.wallet.core.data.repository.OfflineFirstActivityRepository
 import com.rudnam.wallet.core.data.repository.OfflineFirstRecordRepository
@@ -51,6 +53,9 @@ internal interface DataModule {
 
     @Binds
     fun accountRepository(impl: ServerAccountRepository): AccountRepository
+
+    @Binds
+    fun investmentRepository(impl: ServerInvestmentRepository): InvestmentRepository
 
     @Binds
     fun insightsRepository(impl: ServerInsightsRepository): InsightsRepository

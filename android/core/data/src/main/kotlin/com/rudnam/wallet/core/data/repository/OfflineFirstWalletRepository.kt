@@ -8,6 +8,7 @@ import com.rudnam.wallet.core.database.dao.OutboxDao
 import com.rudnam.wallet.core.database.model.asTransaction
 import com.rudnam.wallet.core.database.dao.TransactionDao
 import com.rudnam.wallet.core.database.dao.WalletDao
+import com.rudnam.wallet.core.database.model.TransactionEntity
 import com.rudnam.wallet.core.database.model.asEntity
 import com.rudnam.wallet.core.database.model.asModel
 import com.rudnam.wallet.core.database.model.settings
@@ -49,12 +50,12 @@ internal class OfflineFirstWalletRepository @Inject constructor(
     override val wallet: Flow<Wallet?> = combine(
         walletDao.observeWallet(),
         walletDao.observeAccounts(),
-        walletDao.observeCategories(),
+        combine(walletDao.observeCategories(), walletDao.observeFunds(), ::Pair),
         pending,
         changes.overlay,
-    ) { w, accounts, categories, waiting, overlay ->
+    ) { w, accounts, (categories, funds), waiting, overlay ->
         w?.let {
-            Wallet(it.settings(), accounts.map { a -> a.asModel() }, categories.map { c -> c.asModel() }.wearingMainColours(), it.reviewCount)
+            Wallet(it.settings(), accounts.map { a -> a.asModel() }, categories.map { c -> c.asModel() }.wearingMainColours(), it.reviewCount, funds.map { f -> f.asModel() })
                 .withPending(waiting.filter { t -> t.pending == com.rudnam.wallet.core.model.Pending.Waiting })
                 .withBalanceChanges(overlay.balance)
         }
@@ -64,10 +65,14 @@ internal class OfflineFirstWalletRepository @Inject constructor(
 
     /** The server's records as changes not sent yet leave them and, among them by date, records still on their way to it. */
     override fun transactions(from: Instant, to: Instant): Flow<List<Transaction>> =
-        combine(transactionDao.observeRange(from, to), pending, changes.overlay) { saved, waiting, overlay ->
-            val inRange = { t: Transaction -> t.occurredAt >= from && t.occurredAt < to }
-            val here = waiting.filter(inRange)
-            (overlay.apply(saved.map { it.asModel() }, inRange) + here).sortedWith(compareByDescending<Transaction> { it.occurredAt }.thenByDescending { it.id })
+        shown(transactionDao.observeRange(from, to)) { it.occurredAt >= from && it.occurredAt < to }
+
+    override fun accountTransactions(accountId: Long): Flow<List<Transaction>> =
+        shown(transactionDao.observeAccount(accountId)) { it.accountId == accountId || it.toAccountId == accountId }
+
+    private fun shown(records: Flow<List<TransactionEntity>>, belong: (Transaction) -> Boolean): Flow<List<Transaction>> =
+        combine(records, pending, changes.overlay) { saved, waiting, overlay ->
+            (overlay.apply(saved.map { it.asModel() }, belong) + waiting.filter(belong)).sortedWith(compareByDescending<Transaction> { it.occurredAt }.thenByDescending { it.id })
         }
 
     override suspend fun refresh(from: Instant, to: Instant): SyncResult = sync {

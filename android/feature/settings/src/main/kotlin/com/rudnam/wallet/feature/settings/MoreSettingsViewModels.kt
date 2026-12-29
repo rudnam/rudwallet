@@ -138,6 +138,9 @@ interface NotificationsActions {
     fun findApps()
     fun pickApp(app: PhoneApp)
 
+    /** Reads the app's notifications, or not; it stays in the list either way. */
+    fun setAppOn(packageName: String, on: Boolean)
+
     /** Stops reading the app, and forgets what RudWallet learned of it. */
     fun unpickApp(packageName: String)
 
@@ -177,6 +180,11 @@ class NotificationsViewModel @Inject constructor(
     }
 
     override fun pickApp(app: PhoneApp) = apps.pick(app)
+
+    /** The apps switched off. */
+    val off: StateFlow<Set<String>> = apps.off
+
+    override fun setAppOn(packageName: String, on: Boolean) = apps.setOn(packageName, on)
 
     override fun unpickApp(packageName: String) {
         apps.unpick(packageName)

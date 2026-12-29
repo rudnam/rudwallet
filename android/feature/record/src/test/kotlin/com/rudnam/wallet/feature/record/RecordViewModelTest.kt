@@ -6,11 +6,14 @@ import com.rudnam.wallet.core.data.repository.RecordEvent
 import com.rudnam.wallet.core.data.repository.RecordEvents
 import com.rudnam.wallet.core.data.repository.RecordHabits
 import com.rudnam.wallet.core.data.repository.SaveResult
+import com.rudnam.wallet.core.model.FundInput
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.testing.MainDispatcherRule
 import com.rudnam.wallet.core.testing.SampleWallet
+import com.rudnam.wallet.core.testing.TestInvestmentRepository
 import com.rudnam.wallet.core.testing.TestRecordRepository
 import com.rudnam.wallet.core.testing.TestWalletRepository
+import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -34,11 +37,12 @@ class RecordViewModelTest {
 
     private val wallet = TestWalletRepository().apply { send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records) }
     private val records = TestRecordRepository()
+    private val investments = TestInvestmentRepository()
     private val events = RecordEvents()
     private val clock = Clock.fixed(SampleWallet.now, SampleWallet.zone)
 
     private fun viewModel(route: RecordRoute = RecordRoute()) =
-        RecordViewModel(SavedStateHandle(route), wallet, records, events, clock)
+        RecordViewModel(SavedStateHandle(route), wallet, records, investments, events, clock)
 
     private suspend fun RecordViewModel.ready() = uiState.first { it is RecordUiState.Ready } as RecordUiState.Ready
 
@@ -85,6 +89,41 @@ class RecordViewModelTest {
         assertTrue(vm.finished.value)
         assertEquals(listOf<RecordEvent>(RecordEvent.Added(1200)), sent)
         listening.cancel()
+    }
+
+    @Test
+    fun `a transfer into an investment account buys the fund last bought there, until another is chosen`() = runTest {
+        val nisa = SampleWallet.Investing.ACCOUNT
+        wallet.send(SampleWallet.Investing.wallet, SampleWallet.budgets, SampleWallet.records)
+        records.habits = RecordHabits(emptyMap(), emptyMap(), emptyList(), funds = mapOf(nisa to 61L))
+        val vm = viewModel()
+        vm.ready()
+        assertEquals(null, vm.ready().invested)
+        vm.setKind(TransactionKind.Transfer)
+        vm.setToAccount(nisa)
+        assertEquals(61L, vm.ready().fund?.id)
+
+        vm.press(PadKey.Digits("5"))
+        vm.press(PadKey.Digits("000"))
+        vm.setUnits("many")
+        assertFalse(vm.save())
+        assertEquals(RecordProblem.BadUnits, vm.ready().problem)
+        vm.setUnits("1,170")
+        assertTrue(vm.save())
+        assertEquals(61L to 1_170L, records.added.last().let { it.fundId to it.units })
+
+        // Worth what the user says: it has no units. And none chosen stays none.
+        vm.setFund(62)
+        vm.save()
+        assertEquals(62L to null, records.added.last().let { it.fundId to it.units })
+        vm.setFund(null)
+        vm.save()
+        assertEquals(null, records.added.last().fundId)
+
+        // One added from the sheet is chosen.
+        assertEquals(FundSaved.Done, vm.addFund(FundInput("Gold", "", 0, 0)))
+        assertEquals(nisa, investments.created.single().first)
+        assertEquals(101L, vm.ready().form.fundId)
     }
 
     @Test

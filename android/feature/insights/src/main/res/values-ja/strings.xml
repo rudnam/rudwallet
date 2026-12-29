@@ -144,4 +144,6 @@
     <string name="feature_insights_paid_record_found">支払い済み</string>
     <string name="feature_insights_show_all">すべて表示（%1$d件）</string>
     <string name="feature_insights_show_less">閉じる</string>
+    <string name="feature_insights_transfer">振替</string>
+    <string name="feature_insights_transfers">振替</string>
 </resources>

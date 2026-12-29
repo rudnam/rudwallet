@@ -34,6 +34,9 @@ interface WalletRepository {
     /** Records in [from, to), newest first. */
     fun transactions(from: Instant, to: Instant): Flow<List<Transaction>>
 
+    /** Every record of [accountId]'s the phone has, newest first; [InvestmentRepository.refresh] brings them all. */
+    fun accountTransactions(accountId: Long): Flow<List<Transaction>>
+
     /** Fetches the wallet, the budgets and the records in [from, to). */
     suspend fun refresh(from: Instant, to: Instant): SyncResult
 

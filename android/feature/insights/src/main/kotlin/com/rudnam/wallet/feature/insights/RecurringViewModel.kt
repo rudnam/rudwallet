@@ -76,6 +76,10 @@ data class RecurringEditor(
     val refused: String? = null,
     val busy: Boolean = false,
     val confirmingDelete: Boolean = false,
+    /** Goes into an account of the user's own, [toAccountId], as a monthly buy does; [kind] is then left as it was. */
+    val transfer: Boolean = false,
+    val toAccountId: Long? = null,
+    val invalidAccounts: Boolean = false,
 )
 
 /** A one-off payment being added or changed: [id] null for a new one. */
@@ -137,6 +141,9 @@ interface RecurringActions {
     fun review(suggestion: RecurringSuggestion)
     fun edit(recurring: Recurring)
     fun setKind(kind: RecurringKind)
+    /** Makes it a transfer into an account of the user's own. */
+    fun setTransfer()
+    fun setToAccount(accountId: Long)
     fun setName(text: String)
     fun setAmount(text: String)
     fun setMonths(months: Int)
@@ -153,7 +160,7 @@ interface RecurringActions {
 
 @HiltViewModel
 class RecurringViewModel @Inject constructor(
-    wallet: WalletRepository,
+    walletRepository: WalletRepository,
     private val recurring: RecurringRepository,
     recordEvents: RecordEvents,
     private val clock: Clock,
@@ -162,7 +169,7 @@ class RecurringViewModel @Inject constructor(
 
     private data class Status(val refreshing: Boolean, val problem: InsightsProblem?)
 
-    val uiState: StateFlow<RecurringUiState> = combine(wallet.wallet, recurring.overview, recurring.upcoming, status) { w, o, u, s ->
+    val uiState: StateFlow<RecurringUiState> = combine(walletRepository.wallet, recurring.overview, recurring.upcoming, status) { w, o, u, s ->
         if (w == null) RecurringUiState.Loading else RecurringUiState.Ready(w, o, u, LocalDate.now(clock), s.refreshing, s.problem)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecurringUiState.Loading)
 
@@ -197,7 +204,9 @@ class RecurringViewModel @Inject constructor(
         viewModelScope.launch { load(userAsked = true) }
     }
 
-    private val exponent: Int get() = (uiState.value as? RecurringUiState.Ready)?.wallet?.settings?.currencyExponent ?: 0
+    private val wallet: Wallet? get() = (uiState.value as? RecurringUiState.Ready)?.wallet
+
+    private val exponent: Int get() = wallet?.settings?.currencyExponent ?: 0
 
     private val suggestions: List<RecurringSuggestion>
         get() = (uiState.value as? RecurringUiState.Ready)?.overview?.suggestions.orEmpty()
@@ -249,6 +258,9 @@ class RecurringViewModel @Inject constructor(
             matches = input.matches.joinToString(", "),
             active = input.active,
             payments = payments,
+            transfer = input.toAccountId != null,
+            // What repeats between the user's own accounts is mostly investing.
+            toAccountId = input.toAccountId ?: wallet?.activeAccounts?.firstOrNull { it.kind == AccountKind.Investment }?.id,
         )
     }
 
@@ -267,7 +279,7 @@ class RecurringViewModel @Inject constructor(
 
     /** A card's bill from the bank, if there are both: what's added most. */
     private fun newOneOff(): OneOffEditor {
-        val accounts = (uiState.value as? RecurringUiState.Ready)?.wallet?.activeAccounts.orEmpty()
+        val accounts = wallet?.activeAccounts.orEmpty()
         val from = accounts.firstOrNull { it.kind == AccountKind.Bank } ?: accounts.firstOrNull()
         val to = accounts.firstOrNull { it.kind == AccountKind.CreditCard && it.id != from?.id }
         return OneOffEditor(
@@ -390,8 +402,12 @@ class RecurringViewModel @Inject constructor(
     override fun setKind(kind: RecurringKind) = _editor.update { e ->
         // A category of the other kind (an expense's, for income) doesn't fit any more.
         val keep = e?.categoryId?.takeIf { kind.recordKind == e.kind.recordKind }
-        e?.copy(kind = kind, categoryId = keep, refused = null)
+        e?.copy(kind = kind, transfer = false, categoryId = keep, refused = null)
     }
+
+    override fun setTransfer() = _editor.update { it?.copy(transfer = true, invalidName = false, refused = null) }
+
+    override fun setToAccount(accountId: Long) = _editor.update { it?.copy(toAccountId = accountId, invalidAccounts = false, refused = null) }
 
     override fun setName(text: String) = _editor.update { it?.copy(name = text.take(60), invalidName = false, refused = null) }
 
@@ -403,7 +419,7 @@ class RecurringViewModel @Inject constructor(
 
     override fun setCategory(categoryId: Long?) = _editor.update { it?.copy(categoryId = categoryId, refused = null) }
 
-    override fun setAccount(accountId: Long?) = _editor.update { it?.copy(accountId = accountId, refused = null) }
+    override fun setAccount(accountId: Long?) = _editor.update { it?.copy(accountId = accountId, invalidAccounts = false, refused = null) }
 
     override fun setMatches(text: String) = _editor.update { it?.copy(matches = text, refused = null) }
 
@@ -413,21 +429,25 @@ class RecurringViewModel @Inject constructor(
         val e = _editor.value ?: return
         if (e.busy) return
         val minor = parseAmount(e.amount, exponent)?.takeIf { it > 0 }
-        val name = e.name.trim()
-        if (minor == null || name.isEmpty()) {
-            _editor.value = e.copy(invalidAmount = minor == null, invalidName = name.isEmpty())
+        val to = if (e.transfer) wallet?.account(e.toAccountId) else null
+        // A transfer without a name goes by the account it goes into.
+        val name = e.name.trim().ifEmpty { to?.name.orEmpty() }
+        val noAccounts = e.transfer && (to == null || to.id == e.accountId)
+        if (minor == null || (name.isEmpty() && !e.transfer) || noAccounts) {
+            _editor.value = e.copy(invalidAmount = minor == null, invalidName = name.isEmpty() && !e.transfer, invalidAccounts = noAccounts)
             return
         }
         val input = RecurringInput(
             name = name,
-            kind = e.kind,
+            kind = if (e.transfer) RecurringKind.Bill else e.kind,
             matches = e.matches.split(',', '、').map { it.trim() }.filter { it.isNotEmpty() },
             amount = minor,
             months = e.months,
             startDate = e.startDate,
-            categoryId = e.categoryId,
+            categoryId = e.categoryId.takeIf { !e.transfer },
             accountId = e.accountId,
             active = e.active,
+            toAccountId = to?.id,
         )
         _editor.value = e.copy(busy = true)
         viewModelScope.launch {

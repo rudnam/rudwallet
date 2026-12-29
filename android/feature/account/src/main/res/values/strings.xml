@@ -14,4 +14,9 @@
     <string name="feature_account_no_amount_yen">Enter an amount, like 1200.</string>
     <string name="feature_account_no_amount_cents">Enter an amount, like 12.50.</string>
     <string name="feature_account_offline">Can’t reach the server. Counting needs a connection.</string>
+    <string name="feature_account_gain">Gain</string>
+    <string name="feature_account_value">Value</string>
+    <string name="feature_account_value_chart">Value over time, against what was put in</string>
+    <string name="feature_account_value_hint">Tap a day to see its value.</string>
+    <string name="feature_account_unreachable">Can’t reach the server.</string>
 </resources>

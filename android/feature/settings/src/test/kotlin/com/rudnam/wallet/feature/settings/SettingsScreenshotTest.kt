@@ -235,6 +235,7 @@ class SettingsScreenshotTest {
         override fun setAutoConfirm(on: Boolean) {}
         override fun setDefaultAccount(accountId: Long?) {}
         override fun findApps() {}
+        override fun setAppOn(packageName: String, on: Boolean) {}
         override fun pickApp(app: com.rudnam.wallet.core.data.notify.PhoneApp) {}
         override fun unpickApp(packageName: String) {}
         override fun forgetLearned(packageName: String) {}
@@ -296,7 +297,7 @@ class SettingsScreenshotTest {
     fun paymentNotificationsOtherApps() = shot("notifications-other-apps") {
         NotificationsScreen(
             pesos, access = true, autoConfirm = null, recent = Loadable.Ready(worldNotifications), actions = notificationsActions,
-            onOpenAccess = {}, navigation = navigation, picked = TestPaymentApps().installed().take(2),
+            onOpenAccess = {}, navigation = navigation, picked = TestPaymentApps().installed().take(2), off = setOf("com.smbc_card.vpass"),
             layouts = listOf(NotificationLayout(1, "com.google.android.apps.messaging", "Messages", false, true)),
         )
     }

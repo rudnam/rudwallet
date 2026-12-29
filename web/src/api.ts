@@ -23,17 +23,52 @@ export interface Settings {
   currency_chosen?: boolean;
 }
 
-export type AccountKind = 'cash' | 'bank' | 'credit_card' | 'e_money' | 'savings' | 'other';
+export type AccountKind = 'cash' | 'bank' | 'credit_card' | 'e_money' | 'savings' | 'investment' | 'other';
 
 export interface Account {
   id: number;
   name: string;
   kind: AccountKind;
   initial_balance: number;
-  /** Initial balance plus confirmed records. */
+  /** Initial balance plus confirmed records; for an investment account, what it's worth. */
   balance: number;
   color: string;
   archived: boolean;
+}
+
+/** Something an investment account holds. */
+export interface Fund {
+  id: number;
+  account_id: number;
+  name: string;
+  /** What its price is looked up by; '' for one whose value the user gives. */
+  code: string;
+  value: number;
+  /** What was paid for it, less what it was sold for. */
+  put_in: number;
+  /** How many are held; null without a code. */
+  units: number | null;
+  /** Held before the records begin; below zero, how much less is held than they say. */
+  opening_units: number;
+  opening_cost: number;
+}
+
+/** What POST and PUT on funds take. */
+export type FundInput = Pick<Fund, 'name' | 'code' | 'opening_units' | 'opening_cost'> & {
+  /** What a new one without a code is worth now, if not what was paid. */
+  value?: number;
+};
+
+/** What an investment account is worth, and was. */
+export interface Investments {
+  value: number;
+  put_in: number;
+  gain: number;
+  /** What isn't in a fund. */
+  cash: number;
+  funds: Fund[];
+  /** Oldest first; the last is today. */
+  history: { day: string; value: number; put_in: number }[];
 }
 
 export type CategoryKind = 'expense' | 'income';
@@ -69,6 +104,10 @@ export interface Transaction {
   duplicate_of_id: number | null;
   /** For a record to review without a category: one to offer, from similar shops or a well-known one. */
   suggested_category_id?: number;
+  /** What a transfer into or out of an investment account bought or sold. */
+  fund_id?: number | null;
+  /** How many units of it, once the broker says. */
+  units?: number | null;
   created_at: string;
   /** The user's own labels, in the order they were added. */
   tags: string[];
@@ -85,6 +124,9 @@ export type TransactionInput = Pick<
   remember?: boolean;
   /** Left out, an update keeps the record's tags. */
   tags?: string[];
+  /** Left out, an update keeps the record's fund and units. */
+  fund_id?: number | null;
+  units?: number | null;
 };
 
 /** A tag in use, and on how many records. */
@@ -97,6 +139,8 @@ export interface Overview {
   settings: Settings;
   accounts: Account[];
   categories: Category[];
+  /** What the investment accounts hold; absent from an answer kept from before there were any. */
+  funds?: Fund[];
   review_count: number;
   /** Possible duplicates set aside lately (GET /api/transactions/duplicates). */
   set_aside_count?: number;
@@ -126,6 +170,8 @@ export interface RecurringInput {
   start_date: string;
   category_id: number | null;
   account_id: number | null;
+  /** The user's own account it goes into, such as a monthly investment; null for a payment. */
+  to_account_id?: number | null;
   /** False once it stopped (a cancelled subscription). */
   active: boolean;
 }
@@ -465,7 +511,7 @@ export interface BankPreview extends PayPayPreview {
 export type StatementBank = 'mufg' | 'paypaybank';
 
 /** A role in an MUFG or PayPay Bank statement: the bank itself, or what money moves to and from. */
-export type MUFGRole = 'bank' | 'cash' | 'paypay-card' | 'smbc-card' | 'paypay';
+export type MUFGRole = 'bank' | 'cash' | 'paypay-card' | 'smbc-card' | 'paypay' | 'paypay-securities';
 
 /** One role in an MUFG statement, and the account suggested for it (null: a new one). */
 export interface MUFGAccount {
@@ -768,6 +814,10 @@ function upcomingPath(): string {
   return `/api/upcoming?${new URLSearchParams({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`;
 }
 
+function investmentsPath(accountId: number): string {
+  return `/api/accounts/${accountId}/investments?${new URLSearchParams({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`;
+}
+
 function recurringPath(): string {
   return `/api/recurring?${new URLSearchParams({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`;
 }
@@ -950,6 +1000,7 @@ export const api = {
     upcoming: () => lastSeen.get(upcomingPath()) as Upcoming | undefined,
     tags: () => lastSeen.get('/api/tags') as Tag[] | undefined,
     stats: (from: Date, to: Date, accountId?: number) => lastSeen.get(statsPath(from, to, accountId)) as Stats | undefined,
+    investments: (accountId: number) => lastSeen.get(investmentsPath(accountId)) as Investments | undefined,
     rules: () => lastSeen.get('/api/rules') as Rules | undefined,
     notifications: () => lastSeen.get('/api/notifications') as { notifications: PaymentNotification[] } | undefined,
     mcpTokens: () => lastSeen.get('/api/mcp/tokens') as MCPToken[] | undefined,
@@ -996,6 +1047,12 @@ export const api = {
       match_balance,
     }),
   /** Records the difference between the account's balance and balance (minor units); null if none. */
+  investments: (accountId: number) => request<Investments>('GET', investmentsPath(accountId)),
+  searchFunds: (q: string) => request<Pick<Fund, 'code' | 'name'>[]>('GET', `/api/funds/search?q=${encodeURIComponent(q)}`),
+  createFund: (accountId: number, f: FundInput) => request<Fund>('POST', `/api/accounts/${accountId}/funds`, f),
+  updateFund: (id: number, f: FundInput) => request<Fund>('PUT', `/api/funds/${id}`, f),
+  setFundValue: (id: number, value: number) => request<Fund>('PUT', `/api/funds/${id}/value`, { value }),
+  deleteFund: (id: number) => request<void>('DELETE', `/api/funds/${id}`),
   reconcileAccount: (id: number, balance: number) =>
     request<{ transaction: Transaction | null }>('POST', `/api/accounts/${id}/reconcile`, { balance }),
   /** A Vpass statement (ご利用明細), answered as a PayPay file is: each card is a way of paying. */

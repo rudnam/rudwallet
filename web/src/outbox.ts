@@ -125,6 +125,8 @@ export function asRecord(u: Unsent): Transaction {
     duplicate_of_id: null,
     created_at: i.occurred_at,
     tags: i.tags ?? [],
+    fund_id: i.fund_id,
+    units: i.units,
     unsent: { error: u.error },
   };
 }

@@ -1,5 +1,9 @@
 package com.rudnam.wallet.core.network
 
+import com.rudnam.wallet.core.model.RecordInput
+import com.rudnam.wallet.core.network.model.NetworkRecordInput
+import com.rudnam.wallet.core.network.model.asNetwork
+import org.junit.Assert.assertTrue
 import androidx.core.os.LocaleListCompat
 import com.rudnam.wallet.core.datastore.SessionStore
 import com.rudnam.wallet.core.model.AccountKind
@@ -58,6 +62,27 @@ class NetworkTest {
         assertEquals(TransactionStatus.Review, record.status)
         assertNull(record.categoryId)
         assertEquals(listOf("coffee"), record.tags)
+    }
+
+    @Test
+    fun `a buy keeps its fund through the queue, and leaving a fund says so`() {
+        val wallet = json.decodeFromString<NetworkWallet>(
+            """{"settings":{"currency":"JPY"},"accounts":[{"id":6,"name":"NISA","kind":"investment","balance":101250}],"categories":[],"review_count":0,
+               "funds":[{"id":61,"account_id":6,"name":"S&P500","code":"253266","value":101250,"put_in":90000,"units":23410,"opening_units":0,"opening_cost":0}]}""",
+        ).asModel()
+        assertEquals(AccountKind.Investment, wallet.accounts.single().kind)
+        assertEquals(23_410L, wallet.fundsIn(6).single().units)
+
+        val buy = RecordInput(TransactionKind.Transfer, 10_000, 2, 6, null, Instant.parse("2026-12-28T13:01:52Z"), "", "", TransactionStatus.Confirmed, emptyList(), fundId = 61, units = 2_251)
+        // Changes wait on the phone as this JSON, and are sent as it's read back.
+        val stored = json.encodeToString(buy.asNetwork())
+        val sent = json.encodeToString(json.decodeFromString<NetworkRecordInput>(stored))
+        assertEquals(stored, sent)
+        assertTrue(sent, sent.contains("\"fund_id\":61") && sent.contains("\"units\":2251"))
+
+        // None is told apart from not said, which the server takes as "as it was".
+        val none = json.encodeToString(json.decodeFromString<NetworkRecordInput>(json.encodeToString(buy.copy(fundId = null, units = null).asNetwork())))
+        assertTrue(none, none.contains("\"fund_id\":null"))
     }
 
     private class FakeSession(token: String?) : SessionStore {
