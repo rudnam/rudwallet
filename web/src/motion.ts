@@ -2,7 +2,7 @@
 // what it was, a budget fills from where it stood, a payment dealt with
 // slides away. All of it is short, settles without a bounce, and is off for
 // people who ask for less motion.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 /** Fast at first, then settling: the one curve everything uses (styles.css --ease). */
 export const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
@@ -77,31 +77,4 @@ export function comeIn(el: HTMLElement | null) {
     ],
     { duration: 320, easing: ease },
   );
-}
-
-/** The chosen tab's place in its row, as --x and --s (its width / 100px) on the row, for the line under it to slide to. */
-export function useTabLine<T extends HTMLElement>(chosen: unknown) {
-  const row = useRef<T>(null);
-  useEffect(() => {
-    const el = row.current;
-    if (!el) return;
-    const place = () => {
-      const on = el.querySelector<HTMLElement>('.on');
-      if (!on) return;
-      el.style.setProperty('--x', `${on.offsetLeft}px`);
-      el.style.setProperty('--s', String(on.offsetWidth / 100));
-    };
-    place();
-    // There from the start; only a change of tab slides it.
-    const frame = requestAnimationFrame(() => (el.dataset.placed = ''));
-    // Again when the font or the width changes the tabs.
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
-    for (const tab of el.children) ro.observe(tab);
-    return () => {
-      cancelAnimationFrame(frame);
-      ro.disconnect();
-    };
-  }, [chosen]);
-  return row;
 }

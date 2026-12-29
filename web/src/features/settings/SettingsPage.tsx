@@ -6,6 +6,7 @@ import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../cat
 import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type StatementBank, type MUFGBalance, skipAccount } from '../../api';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
+import { SubHead } from '../../components/SubHead';
 import { amountInput, currencyOptions, parseAmount } from '../../money';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
@@ -23,17 +24,7 @@ import { ImportAccount, accountChoices, type NewNames } from './ImportAccount';
 import { ICCardImport } from './ICCardImport';
 import { BankImport, readText } from './BankImport';
 import { useRecheck } from './useRecheck';
-
-/** Each kind of account: what to call it, its icon and colour, and names people often use (pass both through t). */
-export const accountKinds: Record<AccountKind, { label: Key; glyph: string; color: string; names: Key[] }> = {
-  bank: { label: 'Bank account', glyph: 'bank', color: '#3b6ea8', names: ['MUFG', 'SMBC', 'Mizuho', 'Rakuten Bank', 'Japan Post Bank'] },
-  credit_card: { label: 'Credit card', glyph: 'card', color: '#c8463d', names: ['PayPay Card', 'Rakuten Card', 'Amex', 'SMBC Card'] },
-  e_money: { label: 'E-money', glyph: 'phone', color: '#d4553f', names: ['PayPay', 'Suica', 'PASMO', 'ICOCA', 'nanaco'] },
-  cash: { label: 'Cash', glyph: 'money', color: '#4f8a4c', names: ['Cash'] },
-  savings: { label: 'Savings', glyph: 'savings', color: '#b08a3e', names: ['Savings', 'Emergency fund'] },
-  investment: { label: 'Investment', glyph: 'growth', color: '#5b4a8a', names: ['PayPay Securities', 'SBI Securities', 'Rakuten Securities', 'NISA'] },
-  other: { label: 'Other', glyph: 'other', color: '#6f6c63', names: [] },
-};
+import { AccountMark, accountKinds } from '../../components/AccountMark';
 
 const swatches = ['#c8463d', '#d97757', '#b08a3e', '#4f8a4c', '#2a8a8a', '#3b6ea8', '#5b4a8a', '#a8508a', '#6f6c63'];
 
@@ -49,7 +40,7 @@ const sections: { id: string; label: Key; title: Key; glyph: string; group: Key;
   { id: 'import', label: 'Import', title: 'Import records', glyph: 'download', group: 'Recording payments' },
   { id: 'appearance', label: 'Appearance', title: 'Appearance', glyph: 'appearance', group: 'App' },
   { id: 'language', label: 'Language', title: 'Language', glyph: 'globe', group: 'App' },
-  // Currency: only until the first record (Wallet's checklist links here); not in the list.
+  // Currency: only until the first record (Home's checklist links here); not in the list.
   { id: 'general', label: 'Currency', title: 'Currency', glyph: 'money', group: 'App', hidden: true },
   { id: 'widgets', label: 'Home screen widgets', title: 'Home screen widgets', glyph: 'phone', group: 'App', app: true },
   // 'claude' stays the id: links and older Android builds open it by that name.
@@ -76,15 +67,9 @@ export function SettingsPage({
 
   if (open) {
     const head = (action?: ReactNode) => (
-      <header className="stack tight">
-        <a className="back" href={href('settings')}>
-          <Icon d={icons.back} /> {t('Settings')}
-        </a>
-        <div className="page-head">
-          <h1>{t(open.title)}</h1>
-          {action}
-        </div>
-      </header>
+      <SubHead back={href('settings')} from={t('Settings')} title={t(open.title)}>
+        {action}
+      </SubHead>
     );
     return (
       <section className="stack loose">
@@ -235,15 +220,15 @@ function Accounts({ head }: { head: Head }) {
   return (
     <>
       {head(
-        <button type="button" className="secondary" onClick={() => setEditing('new')}>
-          {t('Add account')}
+        <button type="button" className="round" aria-label={t('Add account')} onClick={() => setEditing('new')}>
+          <Icon d={icons.plus} />
         </button>,
       )}
-      <ul className="list card flush" aria-label={t('Accounts')}>
+      <ul className="list card flush account-rows" aria-label={t('Accounts')}>
         {w.accounts.map((a) => (
           <li key={a.id}>
             <button type="button" className="record" aria-label={t('Edit account {name}', { name: a.name })} onClick={() => setEditing(a)}>
-              <CategoryIcon icon={accountKinds[a.kind].glyph} color={a.color} />
+              <AccountMark account={a} />
               <span className="grow">
                 <span className="record-title">
                   {a.name} {a.archived && <span className="badge quiet">{t('archived')}</span>}
@@ -529,16 +514,18 @@ function Categories({ head }: { head: Head }) {
   return (
     <>
       {head(
-        <button type="button" className="secondary" onClick={() => setEditing('new')}>
-          {t('Add category')}
+        <button type="button" className="round" aria-label={t('Add category')} onClick={() => setEditing('new')}>
+          <Icon d={icons.plus} />
         </button>,
       )}
       {(['expense', 'income'] as const).map((kind) => {
         const mains = inOrder(w.categories).filter((c) => c.kind === kind && !isSubcategory(c, w.categories));
         const title = kind === 'expense' ? t('Expenses') : t('Income');
         return (
-          <section key={kind} className="stack tight" aria-label={title}>
-            <span className="muted small">{title}</span>
+          <section key={kind} aria-label={title}>
+            <div className="section-head">
+              <h2>{title}</h2>
+            </div>
             {/* A row per main category, its subcategories named small under it; it opens to show them as chips. */}
             <ul className="card category-list" role="list">
               {mains.map((m) => {
@@ -1094,7 +1081,7 @@ const vpassSource: PaymentsFile = {
  */
 /**
  * Any statement, chosen or pasted, before saying whose it is: it is read
- * as any bank's file, which goes on to RudWallet's own import for it if
+ * as any bank's file, which goes on to Fund's own import for it if
  * there is one (BankImport).
  */
 function AnyStatement({ onText }: { onText: (text: string) => void }) {

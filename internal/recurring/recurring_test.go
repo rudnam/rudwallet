@@ -280,3 +280,20 @@ func TestIdentify(t *testing.T) {
 		}
 	}
 }
+
+// Rent is the same every month too, but it's a bill.
+func TestSuggestCallsHouseholdPaymentsBills(t *testing.T) {
+	var ps []Payment
+	for i, on := range []string{"2026-08-27", "2026-09-27", "2026-10-27", "2026-11-27"} {
+		rent := pay(int64(i+1), on, 72000, "Rent")
+		rent.household = true
+		ps = append(ps, rent, pay(int64(i+11), on, 1590, "Netflix"))
+	}
+	got := map[string]string{}
+	for _, s := range Suggest(newestFirst(ps), nil, nil, day("2026-12-01")) {
+		got[s.Name] = s.Kind
+	}
+	if got["Rent"] != "bill" || got["Netflix"] != "subscription" {
+		t.Errorf("suggested %v, want Rent a bill and Netflix a subscription", got)
+	}
+}

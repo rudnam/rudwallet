@@ -10,7 +10,7 @@ import { TransactionForm } from '../../components/TransactionForm';
 import { formatDay, formatTime } from '../../money';
 import { slideAway } from '../../motion';
 import { useRecords } from '../../useRecords';
-import { CategoryIcon, Icon, icons } from '../../components/Icon';
+import { Icon, icons } from '../../components/Icon';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
 import { t, t as tr, tn } from '../../i18n';
@@ -79,25 +79,22 @@ export function ReviewPage({
   }
 
   if (records === null || records.length === 0) return null;
-  // What the payments waiting add up to: spending less refunds.
-  const waiting = records.reduce((sum, t) => sum + (t.kind === 'income' ? t.amount : t.kind === 'expense' ? -t.amount : 0), 0);
   return (
     <section className="to-check" aria-label={t('Payments to review')}>
-      <div className="to-check-head">
+      <div className="section-head">
         <h2>{t('{n} to check', { n: records.length })}</h2>
-        {waiting !== 0 && <span className="to-check-total">{w.money(waiting, true)}</span>}
+        {ready.length > 1 && (
+          <button type="button" className="link" disabled={confirmingAll} onClick={confirmAll}>
+            {ready.length === records.length ? t('Confirm all {n}', { n: ready.length }) : t('Confirm {n} with a category', { n: ready.length })}
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {ready.length > 1 && (
-        <button type="button" className="confirm-all" disabled={confirmingAll} onClick={confirmAll}>
-          {ready.length === records.length ? t('Confirm all {n}', { n: ready.length }) : t('Confirm {n} with a category', { n: ready.length })}
-        </button>
-      )}
-      <ul className="review-list">
+      <ul className="list card flush review-list">
         {records.map((t) => (
           <ReviewItem
             key={t.id}
@@ -268,7 +265,6 @@ function ReviewItem({
                 {t.amount > 0 ? w.money(t.kind === 'income' ? t.amount : -t.amount, true) : tr('Amount?')}
               </strong>
               <span className="muted small">
-                {account && <span className="mini-card" style={{ '--c': account.color } as CSSProperties} aria-hidden="true" />}
                 {paidWith}
               </span>
             </span>
@@ -277,12 +273,11 @@ function ReviewItem({
             {!needsCategory && (
               <button
                 type="button"
-                className="pick"
+                className="pick suggested"
                 disabled={busy}
                 aria-label={cat ? tr('File {name} under {category}', { name: title, category: cat.name }) : undefined}
                 onClick={() => confirm()}
               >
-                {cat && <CategoryIcon icon={cat.icon} name={cat.name} color={cat.color} size="small" />}
                 <span className="ellipsis">{cat ? cat.name : tr('Confirm')}</span>
               </button>
             )}

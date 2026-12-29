@@ -57,7 +57,7 @@ export function Budgets({
         )}
       </div>
       {budgets.length > 0 && (
-        <ul className="tally" aria-label={t('Budgets')}>
+        <ul className="list card flush" aria-label={t('Budgets')}>
           {budgets.map((b) => {
             const c = w.category(b.category_id);
             const spent = spentOn(b);
@@ -68,7 +68,7 @@ export function Budgets({
                 {c ? (
                   <CategoryIcon icon={c.icon} name={c.name} color={c.color} />
                 ) : (
-                  <span className="cat-icon" aria-hidden="true">
+                  <span className="cat-icon plain" aria-hidden="true">
                     <Icon d={icons.budgets} className="glyph" />
                   </span>
                 )}
@@ -120,8 +120,7 @@ export function Budgets({
       )}
       {heading && !changing && (
         <p className="heading-for">
-          <span>{heading.label}</span>
-          <strong>{w.money(heading.amount)}</strong>
+          <span>{heading.label}</span> <strong>{w.money(heading.amount)}</strong>
         </p>
       )}
       {editing && (

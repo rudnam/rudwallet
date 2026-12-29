@@ -56,6 +56,8 @@ type Payment struct {
 	key        string // wallet.PayeeKey(Label)
 	categoryID *int64
 	accountID  int64
+	// household is true in a category whose steady payments are bills.
+	household bool
 	// toAccountID is where a transfer went.
 	toAccountID *int64
 }

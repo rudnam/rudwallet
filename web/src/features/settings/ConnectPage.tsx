@@ -66,7 +66,7 @@ export function ConnectPage({ route, email }: { route: Route; email: string }) {
         <>
           <h1>{t('Connect {app}', { app: client.client_name })}</h1>
           <p>
-            {tx('{app} is asking to reach your wallet, signed in as {email}. It will be able to:', {
+            {tx('{app} is asking to reach Fund, signed in as {email}. It will be able to:', {
               app: <strong>{client.client_name}</strong>,
               email: <strong>{email}</strong>,
             })}
@@ -107,7 +107,7 @@ export function ConnectPage({ route, email }: { route: Route; email: string }) {
           <p role="alert" className="error">
             {error}
           </p>
-          <a href={href('home')}>{t('Go to your wallet')}</a>
+          <a href={href('home')}>{t('Go to Fund')}</a>
         </>
       )}
     </div>

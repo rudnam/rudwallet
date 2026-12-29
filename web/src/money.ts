@@ -4,8 +4,8 @@ import { t } from './i18n';
 import { locale } from './language';
 
 /**
- * Japanese writes the yen sign full-width (￥); the app's figures are set in
- * PT Serif, which draws the plain ¥, so that one is used everywhere.
+ * Japanese writes the yen sign full-width (￥); the app's font
+ * draws the plain ¥, so that one is used everywhere.
  */
 const plainYen = (s: string) => s.replace(/￥/g, '¥');
 
@@ -89,6 +89,26 @@ export function formatMonth(d: Date): string {
 export function dayKey(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** YYYY-MM-DD as local midnight. */
+export function parseDay(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** "Dec", or in Japanese 12月. */
+export function formatMonthShort(d: Date): string {
+  return d.toLocaleDateString(locale(), { month: 'short' });
+}
+
+/** A day as a heading: Today, Yesterday, the last week's by name, then the date. */
+export function dayName(d: Date): string {
+  const today = new Date();
+  const ago = Math.round((parseDay(dayKey(today)).getTime() - parseDay(dayKey(d)).getTime()) / 864e5);
+  if (ago >= 0 && ago < 2) return formatDay(d);
+  if (ago >= 0 && ago < 7) return d.toLocaleDateString(locale(), { weekday: 'long' });
+  return d.toLocaleDateString(locale(), { month: 'long', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 }
 
 export function formatDay(d: Date): string {

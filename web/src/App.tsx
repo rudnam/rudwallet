@@ -13,16 +13,18 @@ import { DuplicatesPage } from './features/review/DuplicatesPage';
 import { AccountPage } from './features/account/AccountPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { prefetchStats, StatsPage } from './features/stats/StatsPage';
+import { GoalsPage } from './features/goals/GoalsPage';
+import { GoalPage } from './features/goals/GoalPage';
 import { addMonths, monthStart } from './money';
 import { initialNotice, type Notice } from './notice';
-import { href, navigate, replaceRoute, useRoute } from './router';
+import { href, navigate, opened, replaceRoute, useRoute } from './router';
 import { t, tx, type Key } from './i18n';
 import { LanguagePicker } from './features/settings/LanguageSettings';
 import { ToastProvider, useToast } from './toast';
 import { useWallet, WalletProvider } from './wallet';
 
 /** The app's name, shown in the sidebar and on the sign-in screen. Also in index.html and the manifest. */
-export const appName = 'Wallet';
+export const appName = 'Fund';
 
 /**
  * The introduction page's "Try the demo" opens /app/?demo. Read once when
@@ -204,17 +206,19 @@ export function App() {
   );
 }
 
-const connectNotice = (): Notice => ({ message: t('Sign in to connect an app such as Claude to your wallet.'), ok: true });
+const connectNotice = (): Notice => ({ message: t('Sign in to connect an app such as Claude to Fund.'), ok: true });
 
 /** The notice the app opened with is shown once, not on every sign-in. */
 let noticeShown = false;
 
-// The tabs. Their pages keep the names they had (records, stats), so links,
-// widgets (android/…/widget) and bookmarks still open them.
-const pages: { page: string; label: Key; icon: string }[] = [
-  { page: 'home', label: 'Home', icon: icons.home },
+// The tabs, and on wide screens Settings under them (on phones it's at the
+// top of Home). Their pages keep the names they had (records, stats), so
+// links, widgets (android/…/widget) and bookmarks still open them.
+const pages: { page: string; label: Key; icon: string; on?: string }[] = [
+  { page: 'home', label: 'Home', icon: icons.home, on: icons.homeOn },
   { page: 'records', label: 'Activity', icon: icons.records },
   { page: 'stats', label: 'Insights', icon: icons.stats },
+  { page: 'goals', label: 'Goals', icon: icons.goals, on: icons.goalsOn },
   { page: 'settings', label: 'Settings', icon: icons.settings },
 ];
 
@@ -229,11 +233,10 @@ function prefetchPages() {
   api.prefetch.recurring();
   api.prefetch.upcoming();
   api.prefetch.tags();
+  api.prefetch.worth();
+  api.prefetch.plan();
   prefetchStats();
 }
-
-/** Pages outside the main navigation, and the entry they belong under. */
-const subpages: Record<string, string> = { card: 'home', account: 'home', review: 'records', duplicates: 'records', recurring: 'home', upcoming: 'home' };
 
 function Shell({
   me,
@@ -264,8 +267,8 @@ function Shell({
   // Bumped after adding a record, so the page reloads its data.
   const [version, setVersion] = useState(0);
   const { refresh } = w;
-  const current = pages.some((p) => p.page === route.page) || route.page in subpages ? route.page : 'home';
-  const navPage = subpages[current] ?? current;
+  const current = pages.some((p) => p.page === route.page) || route.page in opened ? route.page : 'home';
+  const navPage = opened[current] ?? current;
 
   // #/add opens the record sheet, e.g. from a link or a bookmark.
   useEffect(() => {
@@ -320,10 +323,16 @@ function Shell({
       break;
     case 'recurring':
     case 'upcoming':
-      page = <RecurringPage />;
+      page = <RecurringPage route={route} />;
       break;
     case 'account':
       page = <AccountPage route={route} />;
+      break;
+    case 'goals':
+      page = <GoalsPage route={route} />;
+      break;
+    case 'goal':
+      page = <GoalPage route={route} />;
       break;
     case 'settings':
       page = <SettingsPage route={route} me={me} onSignOut={onSignOut} onDeleted={onDeleted} />;
@@ -349,10 +358,10 @@ function Shell({
               )}
               <a
                 href={href(p.page)}
-                className={navPage === p.page ? 'nav-link on' : 'nav-link'}
+                className={['nav-link', navPage === p.page ? 'on' : '', p.page === 'settings' ? 'wide-only' : ''].filter(Boolean).join(' ')}
                 aria-current={navPage === p.page ? 'page' : undefined}
               >
-                <Icon d={p.icon} />
+                <Icon d={(navPage === p.page && p.on) || p.icon} className={navPage === p.page && p.on ? 'nav-icon filled' : 'nav-icon'} />
                 <span>{t(p.label)}</span>
                 {p.page === 'records' && w.review_count > 0 && (
                   <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>
@@ -373,10 +382,17 @@ function Shell({
         {me.demo && <DemoBanner onCreateAccount={onCreateAccount} />}
         {me.confirm_email && <ConfirmEmail email={me.email} />}
         <div className="page-body">
-          {/* On wide screens, at the top right of every page; on phones it's the one among the tabs. */}
-          <button type="button" className="new-record" aria-label={t('Add record')} onClick={() => setAdding(true)}>
-            <Plus /> {t('New record')}
-          </button>
+          {/* On wide screens, at the top right of every page; on phones search is Home's and Activity's, and adding is among the tabs. */}
+          <div className="page-tools">
+            {navPage !== 'records' && (
+              <a className="round" href={href('records', { search: 1 })} aria-label={t('Search records')}>
+                <Icon d={icons.search} />
+              </a>
+            )}
+            <button type="button" className="new-record" aria-label={t('Add record')} onClick={() => setAdding(true)}>
+              <Plus /> {t('New record')}
+            </button>
+          </div>
           <div className="page-content">{page}</div>
         </div>
       </main>

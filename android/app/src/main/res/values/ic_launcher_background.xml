@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The middle of web/public/icon.svg's cream tile, behind the splash-screen wallet.
-         The launcher icon uses the full gradient (drawable/ic_launcher_gradient). -->
-    <color name="ic_launcher_background">#EFE9DE</color>
+    <!-- Behind Fund's mark, on the launcher and the splash screen. -->
+    <color name="ic_launcher_background">#171614</color>
 </resources>

@@ -1,4 +1,4 @@
-// Importing a file from any bank or card: RudWallet reads it by itself where
+// Importing a file from any bank or card: Fund reads it by itself where
 // it can, the user checks a few rows, and only if they look wrong is asked,
 // one column at a time, where the date, the amount and the description are.
 // The answer is remembered for the next file like it.
@@ -65,7 +65,7 @@ function bothWays(s: string): { dmy: string; mdy: string } | null {
 }
 
 /**
- * Any bank's or card's file. One that RudWallet has an import of its own
+ * Any bank's or card's file. One that Fund has an import of its own
  * for, which reads more from it, goes there (onSource, with its text).
  * initial: a file's text already read (chosen or pasted on the import page).
  */

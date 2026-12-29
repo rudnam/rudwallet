@@ -8,13 +8,7 @@ const root = process.argv[2];
 const square = readFileSync(`${root}/web/public/icon.svg`, 'utf8'); // full bleed: platforms mask it
 const rounded = readFileSync(`${root}/web/public/favicon.svg`, 'utf8'); // already shaped
 const res = `${root}/android/app/src/main/res`;
-// Android 8+'s adaptive icon: the wallet without its tile, on the 108dp canvas with the
-// tile's 512 units in the middle 72dp (the part every launcher mask shows). The tile's
-// colour is drawable/ic_launcher_gradient. A vector can't draw the leather's grain or
-// soft shadows, so this layer is a bitmap.
-const foreground = square
-  .replace(/<rect id="tile"[^>]*\/>/, '')
-  .replace('viewBox="0 0 512 512"', 'viewBox="-128 -128 768 768"');
+// Android 8+'s adaptive icon is drawn from vectors: res/drawable/ic_launcher_*.xml.
 const densities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 
 // [file, svg, canvas px, share of the canvas the icon fills]
@@ -23,11 +17,11 @@ const jobs = [
   [`${root}/web/public/icon-512.png`, square, 512, 1],
   [`${root}/web/public/favicon-32.png`, rounded, 32, 1],
   [`${root}/android/store_icon.png`, square, 512, 1],
+  [`${root}/android/core/designsystem/src/main/res/drawable-nodpi/core_designsystem_logo.png`, rounded, 192, 1],
 ];
 for (const [d, x] of Object.entries(densities)) {
   // Launchers before Android 8 show this as is; later ones use the adaptive icon.
   jobs.push([`${res}/mipmap-${d}/ic_launcher.png`, rounded, 48 * x, 0.92]);
-  jobs.push([`${res}/mipmap-${d}/ic_launcher_foreground.png`, foreground, 108 * x, 1]);
 }
 jobs.push([`${root}/web/public/favicon-48.tmp.png`, rounded, 48, 1]);
 

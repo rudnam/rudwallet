@@ -1,11 +1,34 @@
 // Records grouped by day, newest first.
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Transaction } from '../api';
 import { comeIn } from '../motion';
 import { t as tr } from '../i18n';
-import { dayKey, formatDay, formatTime } from '../money';
+import { dayKey, dayName, formatTime } from '../money';
 import { useWallet } from '../wallet';
 import { CategoryIcon, Icon, icons } from './Icon';
+
+/** Which records this list didn't show last time, to come in; on first draw, none are. */
+function useFresh(records: Transaction[]): (id: number) => boolean {
+  const shown = useRef<Set<number> | null>(null);
+  const added = shown.current === null ? [] : records.filter((t) => !shown.current!.has(t.id));
+  useEffect(() => {
+    shown.current = new Set(records.map((t) => t.id));
+  }, [records]);
+  // One or two: a record just added or filed. More is another list.
+  return (id) => added.length <= 2 && added.some((t) => t.id === id);
+}
+
+/** Records in one group, whatever their day. */
+export function TransactionRows({ records, onOpen, label }: { records: Transaction[]; onOpen: (t: Transaction) => void; label: string }) {
+  const fresh = useFresh(records);
+  return (
+    <ul className="list flush card" aria-label={label}>
+      {records.map((t) => (
+        <Row key={t.id} t={t} onOpen={onOpen} fresh={fresh(t.id)} />
+      ))}
+    </ul>
+  );
+}
 
 export function TransactionList({
   records,
@@ -14,7 +37,6 @@ export function TransactionList({
   selected,
   onToggle,
   detail,
-  totals = true,
 }: {
   records: Transaction[];
   onOpen: (t: Transaction) => void;
@@ -24,18 +46,9 @@ export function TransactionList({
   onToggle?: (t: Transaction) => void;
   /** Under each amount: the account (the default), the time on an account's own page, or nothing on an investment account's. */
   detail?: 'account' | 'time' | 'fund';
-  /** Beside each day, what it came to. */
-  totals?: boolean;
 }) {
   const w = useWallet();
-  // Records this list didn't show last time come in; on first draw, none do.
-  const shown = useRef<Set<number> | null>(null);
-  const added = shown.current === null ? [] : records.filter((t) => !shown.current!.has(t.id));
-  // One or two: a record just added or filed. More is another list.
-  const fresh = (id: number) => added.length <= 2 && added.some((t) => t.id === id);
-  useEffect(() => {
-    shown.current = new Set(records.map((t) => t.id));
-  }, [records]);
+  const fresh = useFresh(records);
   const days: { key: string; date: Date; items: Transaction[] }[] = [];
   for (const t of records) {
     const date = new Date(t.occurred_at);
@@ -55,13 +68,13 @@ export function TransactionList({
             key={day.key}
             className="day"
             role="listitem"
-            aria-label={formatDay(day.date)}
+            aria-label={dayName(day.date)}
             ref={day.items.every((t) => fresh(t.id)) ? comeInOnce : undefined}
           >
             <div className="day-head">
-              <span>{formatDay(day.date)}</span>
+              <h2>{dayName(day.date)}</h2>
               {/* Nothing confirmed yet that day: no total, rather than ¥0. */}
-              {totals && net !== 0 && <span>{w.money(net, true)}</span>}
+              {net !== 0 && <span className="muted">{w.money(net, true)}</span>}
             </div>
             <ul className="list flush card">
               {day.items.map((t) => (
@@ -113,7 +126,7 @@ function Row({
   const title =
     fund?.name ??
     (t.kind === 'transfer'
-      ? tr('Transfer to {account}', { account: w.account(t.to_account_id)?.name ?? '?' })
+      ? tr('To {account}', { account: w.account(t.to_account_id)?.name ?? '?' })
       : t.payee || cat?.name || (t.kind === 'income' ? tr('Income') : tr('Expense')));
   // Under the name, what it was; under the amount, where it was paid from
   // (or, on an account's own page, when).
@@ -124,7 +137,9 @@ function Row({
         ? tr('Sold')
         : fund && detail === 'fund'
           ? ''
-          : tr('from {account}', { account: account?.name ?? '?' })
+          : detail === 'time'
+            ? tr('from {account}', { account: account?.name ?? '?' })
+            : tr('Transfer')
       : waiting
         ? tr('Choose a category')
         : (cat?.name ?? tr('No category'));
@@ -135,7 +150,7 @@ function Row({
   const content = (
     <>
         {t.kind === 'transfer' ? (
-          <span className="cat-icon" aria-hidden="true">
+          <span className="cat-icon transfer" aria-hidden="true">
             <Icon d={icons.transfer} className="glyph" />
           </span>
         ) : (
@@ -168,7 +183,6 @@ function Row({
           <span className={`amount ${t.kind}`}>{t.amount === 0 && t.status === 'review' ? tr('Amount?') : amount}</span>
           {side && (
             <span className="muted small">
-              {detail === 'account' && account && <span className="mini-card" style={{ '--c': account.color } as CSSProperties} aria-hidden="true" />}
               {side}
             </span>
           )}

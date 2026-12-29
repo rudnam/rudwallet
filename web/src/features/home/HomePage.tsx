@@ -1,104 +1,187 @@
-// Home: what's there in all and in each account, how the month stands, what's
-// coming up, and the latest records.
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
+// Home: what the user has in all and how it got there, how the month and the
+// next goal stand, what's coming up, each account, and the latest records.
+import { useCallback, useEffect, useState } from 'react';
 import { withSubcategories } from '../../categories';
-import { api, errorMessage, type Account, type Budget, type Category, type Transaction, type Upcoming } from '../../api';
-import { TransactionForm } from '../../components/TransactionForm';
-import { TransactionList } from '../../components/TransactionList';
-import { addMonths, currencyName, currencyOptions, currencySymbol, daysInMonth, formatMoney, monthStart } from '../../money';
-import { Dialog } from '../../components/Dialog';
-import { href, openingCard } from '../../router';
-import { Icon, icons, Logo } from '../../components/Icon';
-import { BudgetBar } from '../../components/charts';
+import { api, type Budget, type Category, type Goal, type Plan, type Stats, type Transaction, type Upcoming, type Worth, type WorthPoint } from '../../api';
+import { LineChart, MiniBars, Ring } from '../../components/charts';
 import { Figure } from '../../components/Figure';
-import { AccountForm } from '../settings/SettingsPage';
+import { CategoryIcon, Icon, icons } from '../../components/Icon';
+import { Periods } from '../../components/Periods';
+import { TransactionForm } from '../../components/TransactionForm';
+import { TransactionRows } from '../../components/TransactionList';
+import { t, type Key } from '../../i18n';
+import { locale } from '../../language';
+import { addMonths, dayKey, formatMonthShort, monthStart, parseDay } from '../../money';
+import { href } from '../../router';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
-import { t, tn, tx } from '../../i18n';
-import { shortDate } from '../recurring/RecurringPage';
-import { locale } from '../../language';
+import { whenReady } from '../goals/when';
+import { AccountList } from './AccountList';
+import { SetUp, WelcomeCurrency } from './Welcome';
 
 export function HomePage({ onAdd }: { onAdd: () => void }) {
   const w = useWallet();
   const [month] = useState(() => monthStart(new Date()));
-  const { records, reload } = useRecords({ from: month, to: addMonths(month, 1) });
+  const { records, reload: reloadRecords } = useRecords({ from: month, to: addMonths(month, 1) });
   const [budgets, setBudgets] = useState<Budget[] | null>(() => api.seen.budgets() ?? null);
-  const [open, setOpen] = useState<Transaction | null>(null);
   const [upcoming, setUpcoming] = useState<Upcoming | null>(() => api.seen.upcoming() ?? null);
+  const [worth, setWorth] = useState<Worth | null>(() => api.seen.worth() ?? null);
+  const [plan, setPlan] = useState<Plan | null>(() => api.seen.plan() ?? null);
+  const [six, setSix] = useState<Stats | null>(() => api.seen.sixMonths() ?? null);
+  const [open, setOpen] = useState<Transaction | null>(null);
 
-  useEffect(() => {
-    api.budgets().then(setBudgets, () => setBudgets([]));
-    api.upcoming().then(setUpcoming, () => setUpcoming(null));
+  const load = useCallback(() => {
+    api.budgets().then(setBudgets, () => setBudgets((b) => b ?? []));
+    // Offline, what was seen last stays.
+    const kept = () => {};
+    api.upcoming().then(setUpcoming, kept);
+    api.worth().then(setWorth, kept);
+    api.plan().then(setPlan, kept);
+    api.sixMonths().then(setSix, kept);
   }, []);
+  useEffect(load, [load]);
 
-  const confirmed = (records ?? []).filter((t) => t.status === 'confirmed');
-  const spent = sum(confirmed.filter((t) => t.kind === 'expense'));
   const accounts = w.accounts.filter((a) => !a.archived);
   const total = accounts.reduce((s, a) => s + a.balance, 0);
+  const latest = records?.filter((r) => r.status !== 'review').slice(0, 6) ?? null;
 
   return (
     <section className="wide home">
-      <header className="page-head">
-        <h1>{t('Home')}</h1>
-        <a className="icon-button" href={href('records', { search: 1 })} aria-label={t('Search records')}>
-          <Icon d={icons.search} />
-        </a>
-      </header>
+      <h1 className="sr-only">{t('Home')}</h1>
       {w.settings.currency_chosen === false && !w.me.demo && <WelcomeCurrency />}
-
-      <div className="columns">
+      <div className="home-columns">
         <div>
-          <section className="balance" aria-label={t('Total balance')}>
-            <div className="balance-head">
-              <div>
-                <span className="balance-label">{t('Total balance')}</span>
-                <span className="hero-figure">
-                  <Figure id="total" amount={total} />
-                </span>
-              </div>
-              <HideAmounts />
-            </div>
-            <CardStack accounts={accounts} />
-          </section>
-
-          {records !== null && budgets !== null && !w.me.demo && (
-            <SetUp hasRecords={records.length > 0} hasBudget={budgets.length > 0} />
-          )}
-
-          <MonthNow month={month} spent={records === null ? null : spent} budgets={budgets} confirmed={confirmed} />
-
-          {upcoming && <ComingUp upcoming={upcoming} />}
-        </div>
-
-        <section>
-          <div className="stack">
+          <NetWorth total={total} worth={worth} />
+          <section className="home-accounts" aria-label={t('Accounts')}>
             <div className="section-head">
-              <h2>{t('Latest records')}</h2>
-              <a href={href('records')}>{t('All records')}</a>
-              {/* On wide screens it's in the page's head. */}
-              <a className="phone-search" href={href('records', { search: 1 })} aria-label={t('Search records')}>
-                <Icon d={icons.search} />
-              </a>
+              <h2>{t('Accounts')}</h2>
             </div>
-            {records === null ? (
-              <p className="muted">{t('Loading…')}</p>
-            ) : records.length === 0 ? (
-              <div className="stack empty">
-                <p className="muted">{t('Nothing recorded this month yet.')}</p>
-                <button type="button" className="secondary" onClick={onAdd}>
-                  {t('Add a record')}
-                </button>
-              </div>
-            ) : (
-              <TransactionList records={records.slice(0, 8)} onOpen={setOpen} label={t('Latest records')} totals={false} />
-            )}
+            <AccountList accounts={accounts} />
+          </section>
+        </div>
+        <div>
+          {records !== null && budgets !== null && !w.me.demo && <SetUp hasRecords={records.length > 0} hasBudget={budgets.length > 0} />}
+          <div className="tiles">
+            <MonthTile month={month} records={records} budgets={budgets} six={six} />
+            <GoalTile plan={plan} />
           </div>
-        </section>
+          {upcoming && <ComingUp upcoming={upcoming} />}
+          <section className="home-latest" aria-label={t('Latest')}>
+            <div className="section-head">
+              <h2>{t('Latest')}</h2>
+              {latest !== null && latest.length > 0 && (
+                <a href={href('records')} aria-label={t('All records')}>
+                  {t('All')}
+                </a>
+              )}
+            </div>
+            {latest === null ? (
+              <div className="card waiting" />
+            ) : latest.length === 0 ? (
+              <button type="button" className="card add-first" onClick={onAdd}>
+                <Icon d={icons.plus} />
+                {t('Add a record')}
+              </button>
+            ) : (
+              <TransactionRows records={latest} onOpen={setOpen} label={t('Latest records')} />
+            )}
+          </section>
+        </div>
       </div>
-
-      {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
+      {open && (
+        <TransactionForm
+          record={open}
+          onClose={() => setOpen(null)}
+          onSaved={async () => {
+            load();
+            await reloadRecords();
+          }}
+        />
+      )}
     </section>
   );
+}
+
+type Range = '1m' | '6m' | '1y' | 'all';
+const ranges: { value: Range; label: Key; over?: Key; months: number }[] = [
+  { value: '1m', label: '1M', over: 'in a month', months: 1 },
+  { value: '6m', label: '6M', over: 'in 6 months', months: 6 },
+  { value: '1y', label: '1Y', over: 'in a year', months: 12 },
+  { value: 'all', label: 'All', months: Infinity },
+];
+
+/** What the user has, how it changed over the period chosen, and any day of it under the finger. */
+function NetWorth({ total, worth }: { total: number; worth: Worth | null }) {
+  const w = useWallet();
+  const [range, setRange] = useState<Range>('1y');
+  const [at, setAt] = useState<number | null>(null);
+  const chosen = ranges.find((r) => r.value === range)!;
+  const points = worth ? pointsIn(worth, chosen.months, total) : [];
+  // Shorter than the period asked for: from when it starts.
+  const whole = worth !== null && (range === '1m' ? points.length > 28 : points.length > chosen.months);
+  const point = at === null ? undefined : points[at];
+  const change = points.length > 1 ? total - points[0].value : 0;
+  return (
+    <section className="net-worth" aria-label={t('Net worth')}>
+      <div className="net-worth-head">
+        <span className="muted">{t('Net worth')}</span>
+        <HideAmounts />
+        <span className="grow" />
+        <a className="round phone-only" href={href('records', { search: 1 })} aria-label={t('Search records')}>
+          <Icon d={icons.search} />
+        </a>
+        <a className="round phone-only" href={href('settings')} aria-label={t('Settings')}>
+          <Icon d={icons.settings} />
+        </a>
+      </div>
+      <span className="big-figure">{point ? w.money(point.value) : <Figure id="total" amount={total} />}</span>
+      <p className="net-worth-change">
+        {point ? (
+          <span className="muted">{longDay(point.day)}</span>
+        ) : points.length > 1 ? (
+          <>
+            <strong className={change > 0 ? 'income' : undefined}>{w.money(change, true)}</strong>{' '}
+            <span className="muted">{whole && chosen.over ? t(chosen.over) : t('since {date}', { date: longDay(points[0].day) })}</span>
+          </>
+        ) : null}
+      </p>
+      {worth === null ? (
+        <div className="line-chart waiting" />
+      ) : (
+        points.length > 1 && (
+          <>
+            <LineChart key={range} values={points.map((p) => p.value)} ticks={ticksFor(points, range)} onPoint={setAt} label={t('Net worth over time')} />
+            <Periods options={ranges.map((r) => ({ value: r.value, label: t(r.label) }))} value={range} onChange={setRange} label={t('Period')} />
+          </>
+        )
+      )}
+    </section>
+  );
+}
+
+/** The points of the last months, the last of them what's there now (records not sent yet count already). */
+function pointsIn(worth: Worth, months: number, total: number): WorthPoint[] {
+  // Too new for months: its days.
+  const list = months === 1 || worth.months.length < 3 ? worth.days : worth.months.slice(months === Infinity ? 0 : -months - 1);
+  return list.map((p, i) => (i === list.length - 1 ? { ...p, value: total } : p));
+}
+
+const longDay = (day: string) => parseDay(day).toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' });
+
+/** At most five labels: days within a month, months within two years, then years. */
+function ticksFor(points: WorthPoint[], range: Range): { at: number; label: string }[] {
+  const last = points.length - 1;
+  const dates = points.map((p) => parseDay(p.day));
+  if (range === 'all' && points.length > 24) {
+    const years = dates.flatMap((d, i) => (d.getMonth() === 0 ? [{ at: i, label: d.toLocaleDateString(locale(), { year: 'numeric' }) }] : []));
+    const every = Math.ceil(years.length / 5);
+    return years.filter((_, i) => i % every === 0);
+  }
+  const daily = last > 0 && dates[last].getTime() - dates[0].getTime() < 40 * 864e5;
+  // Evenly apart, counted back from now.
+  const step = Math.max(1, Math.ceil(last / 4));
+  const at = dates.map((_, i) => i).filter((i) => (last - i) % step === 0);
+  return at.map((i) => ({ at: i, label: daily ? dates[i].toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : formatMonthShort(dates[i]) }));
 }
 
 /** The eye beside the total: amounts out of sight, on every page. */
@@ -107,7 +190,7 @@ function HideAmounts() {
   return (
     <button
       type="button"
-      className="icon-button"
+      className="hide-amounts"
       aria-label={w.hideAmounts ? t('Show amounts') : t('Hide amounts')}
       aria-pressed={w.hideAmounts}
       onClick={w.toggleHideAmounts}
@@ -117,529 +200,126 @@ function HideAmounts() {
   );
 }
 
-/**
- * The month so far: what's spent and, with a budget for everything (one with
- * no category), how that stands and what a day can still take. Opens Insights.
- */
-function MonthNow({
-  month,
-  spent,
-  budgets,
-  confirmed,
-}: {
-  month: Date;
-  /** null while the month's records load. */
-  spent: number | null;
-  budgets: Budget[] | null;
-  confirmed: Transaction[];
-}) {
-  const w = useWallet();
-  const name = month.toLocaleDateString(locale(), { month: 'long' });
-  const days = daysInMonth(month);
-  const today = new Date().getDate();
-  const left = days - today + 1; // today included
+/** This month: what its budget (one for everything) still leaves, or else what's spent, beside the five before it. */
+function MonthTile({ month, records, budgets, six }: { month: Date; records: Transaction[] | null; budgets: Budget[] | null; six: Stats | null }) {
+  const ready = records !== null && budgets !== null;
+  const spent = ready ? budgetSpent({ category_id: null }, records) : 0;
   const overall = budgets?.find((b) => b.category_id === null);
-  const used = overall ? budgetSpent(overall, confirmed) : 0;
+  const left = overall ? overall.amount - spent : 0;
+  const bars = Array.from({ length: 6 }, (_, i) => {
+    const ym = dayKey(addMonths(month, i - 5)).slice(0, 7);
+    if (i === 5 && ready) return spent;
+    return (six?.days ?? []).filter((d) => d.day.startsWith(ym)).reduce((sum, d) => sum + d.spent, 0);
+  });
   return (
-    <section aria-label={name}>
-      <a className="month-now" href={href('stats')}>
-        <div className="section-head">
-          <h2>{name}</h2>
-          <span className="muted small">
-            {overall && spent !== null && (
-              <>
-                {used > overall.amount ? (
-                  <span className="over">{t('{amount} over', { amount: w.money(used - overall.amount) })}</span>
-                ) : (
-                  t('{amount} a day', { amount: w.money(Math.floor((overall.amount - used) / left)) })
-                )}
-                {' · '}
-              </>
-            )}
-            {tn(left, '{n} day left', '{n} days left')}
-          </span>
-        </div>
-        <p className={spent === null ? 'spent-line pending' : 'spent-line'}>
-          <span className="month-figure">
-            <Figure key={spent === null ? 'loading' : 'known'} id={spent === null ? undefined : 'month'} amount={spent ?? 0} />
-          </span>
-          <span>{overall ? t('spent of {amount}', { amount: w.money(overall.amount) }) : t('spent')}</span>
-        </p>
-        {overall && <BudgetBar id="everything" spent={used} limit={overall.amount} format={(n) => w.money(n)} today={today / days} />}
-      </a>
-    </section>
+    <a className="tile" href={href('stats')}>
+      <span className="tile-name spend">{month.toLocaleDateString(locale(), { month: 'long' })}</span>
+      <span className={ready ? 'tile-figure' : 'tile-figure pending'}>
+        <Figure key={ready ? 'known' : 'loading'} id={ready ? 'month' : undefined} amount={overall ? Math.abs(left) : spent} />
+      </span>
+      <span className={overall && left < 0 ? 'small over-text' : 'muted small'}>{overall ? (left < 0 ? t('over budget') : t('left to spend')) : t('spent')}</span>
+      <MiniBars name="home" amounts={bars} />
+    </a>
   );
 }
 
-/** The next two payments, and a warning when an account won't cover them. The whole list is on Upcoming. */
+/** The next goal: what's saved, when it'll all be there, and how far along that is. */
+function GoalTile({ plan }: { plan: Plan | null }) {
+  const w = useWallet();
+  const goal: Goal | undefined = plan?.goals.find((g) => !g.done_at);
+  if (!goal) {
+    return (
+      <a className="tile" href={href('goals', plan ? { new: 1 } : {})}>
+        <span className="tile-name goal">{t('Goals')}</span>
+        {plan && <strong className="tile-empty">{t('Set a goal')}</strong>}
+        <span className="tile-foot">
+          <span className="grow" />
+          <Ring name="none" share={0} size={44} stroke={7} />
+        </span>
+      </a>
+    );
+  }
+  return (
+    <a className="tile" href={href('goal', { id: goal.id })}>
+      <span className="tile-name goal ellipsis">{goal.name}</span>
+      <span className="tile-figure">
+        <Figure id={`goal-${goal.id}`} amount={goal.saved} />
+      </span>
+      <span className="muted small ellipsis">{t('of {amount}', { amount: w.money(goal.amount) })}</span>
+      <span className="tile-foot">
+        <strong className="small">{goal.saved >= goal.amount ? t('Ready') : goal.ready ? whenReady(goal.ready, plan!.settings) : ''}</strong>
+        <Ring name={`tile-${goal.id}`} share={goal.saved / goal.amount} size={44} stroke={7} moves={`goal-${goal.id}`} />
+      </span>
+    </a>
+  );
+}
+
+/** The next payments, and a warning when an account won't cover them; nothing at all with nothing due. */
 function ComingUp({ upcoming }: { upcoming: Upcoming }) {
   const w = useWallet();
   const { soon } = upcoming;
-  const next = upcoming.upcoming.filter((it) => it.status !== 'paid').slice(0, 2);
-  const account = w.accounts.find((a) => a.id === soon.short_account_id)?.name;
+  const next = upcoming.upcoming.filter((it) => it.status !== 'paid').slice(0, 3);
+  if (next.length === 0) return null;
+  const short = soon.short ? (w.account(soon.short_account_id ?? null)?.name ?? t('An account')) : null;
   return (
-    <section className="coming-up" aria-label={t('Coming up')}>
+    <section aria-label={t('Coming up')}>
       <div className="section-head">
         <h2>{t('Coming up')}</h2>
-        <a href={href('upcoming')} aria-label={next.length > 0 ? t('Upcoming payments') : undefined}>
-          {next.length > 0 ? t('All') : t('Add a payment')}
+        <a href={href('upcoming')} aria-label={t('Everything coming up')}>
+          {t('All')}
         </a>
       </div>
-      {soon.short && (
-        <a className="short" href={href('upcoming')}>
-          <Icon d={icons.warning} className="glyph" />
-          {t('{account} won’t cover what’s coming up', { account: account ?? t('An account') })}
-        </a>
-      )}
-      {next.length > 0 && (
-        <ul>
-          {next.map((it) => (
+      <ul className="list card flush">
+        {short && (
+          <li>
+            <a className="record short" href={href('upcoming')}>
+              <span className="cat-icon">
+                <Icon d={icons.warning} className="glyph" />
+              </span>
+              <span className="grow">{t('{account} won’t cover what’s coming up', { account: short })}</span>
+            </a>
+          </li>
+        )}
+        {next.map((it) => {
+          const c = w.category(it.category_id);
+          return (
             <li key={`${it.type}-${it.id}`}>
-              <span className={it.status === 'late' ? 'due late' : 'due'}>{shortDate(it.due_date)}</span>
-              <span className="grow">{it.name}</span>
-              <strong className={it.kind === 'income' ? 'amount income' : undefined}>
-                {it.kind === 'income' ? w.money(it.amount, true) : w.money(it.amount)}
-              </strong>
+              <a className="record" href={href('upcoming')}>
+                {it.kind === 'transfer' ? <TransferIcon /> : <CategoryIcon icon={c?.icon} name={c?.name ?? it.name} color={c?.color} />}
+                <span className="grow">
+                  <span className="record-title">{it.name}</span>
+                  <span className={it.status === 'late' ? 'small late' : 'muted small'}>{shortDate(it.due_date)}</span>
+                </span>
+                <span className="record-side">
+                  <span className={it.kind === 'income' ? 'amount income' : 'amount'}>{w.money(it.amount, it.kind === 'income')}</span>
+                  <span className="muted small">{w.account(it.account_id)?.name}</span>
+                </span>
+              </a>
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ul>
     </section>
   );
 }
 
-/**
- * A new wallet's first question: its currency, starting on the server's
- * guess from the browser's language and region, so most people only press
- * Continue. A preview of Wallet's cards shows money in the currency chosen;
- * Change opens every currency, searchable by name or code. Closed without
- * choosing, it asks again next time. (The Android app's WelcomeScreen.)
- */
-function WelcomeCurrency() {
-  const w = useWallet();
-  const guessed = w.settings.currency;
-  const [currency, setCurrency] = useState(guessed);
-  const [choosing, setChoosing] = useState(false);
-  const [closed, setClosed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  if (closed) return null;
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await api.updateSettings({ ...w.settings, currency });
-      await w.refresh();
-    } catch (err) {
-      setError(errorMessage(err));
-      setBusy(false);
-    }
-  }
+/** A YYYY-MM-DD day as "Jan 1", without the year: upcoming days are at most two months away. */
+export function shortDate(day: string): string {
+  return parseDay(day).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
+}
+
+export function TransferIcon() {
   return (
-    <Dialog title={t('Welcome to Wallet')} className="welcome" onClose={() => setClosed(true)}>
-      <form className="stack" onSubmit={submit}>
-        <div className="welcome-hero">
-          <Logo />
-          <p className="welcome-title" aria-hidden="true">
-            {t('Welcome to Wallet')}
-          </p>
-        </div>
-        {!choosing && <WelcomePreview currency={currency} />}
-        {choosing ? (
-          <CurrencyPicker
-            chosen={currency}
-            suggested={[guessed, ...commonCurrencies]}
-            onChoose={(code) => {
-              setCurrency(code);
-              setChoosing(false);
-            }}
-          />
-        ) : (
-          <div className="welcome-currency" role="group" aria-label={t('Which currency do you use?')}>
-            <span className="welcome-symbol" aria-hidden="true">
-              {currencySymbol({ currency })}
-            </span>
-            <span className="grow">
-              <strong>{currencyName(currency)}</strong>
-              <span className="muted small">
-                {currency} · {currency === guessed ? t("From your browser's language") : t('Your choice')}
-              </span>
-            </span>
-            <button type="button" className="secondary" onClick={() => setChoosing(true)}>
-              {t('Change')}
-            </button>
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="welcome-continue" disabled={busy || choosing} data-autofocus>
-          {t('Continue')}
-        </button>
-        <p className="muted small welcome-later">{t('It can’t be changed after your first record.')}</p>
-      </form>
-    </Dialog>
+    <span className="cat-icon transfer" aria-hidden="true">
+      <Icon d={icons.transfer} className="glyph" />
+    </span>
   );
 }
 
-/** The most used worldwide, suggested after the guess (Currencies.common in the Android app). */
-const commonCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'INR', 'CAD', 'AUD'];
-
-/** What Wallet will look like: a bank card behind a cash card, in currency. */
-function WelcomePreview({ currency }: { currency: string }) {
-  const s = { currency, currency_exponent: exponentOf(currency) };
-  const major = 10 ** s.currency_exponent;
-  const cards = [
-    { name: t('Bank account'), color: '#3b82c4', amount: 182_400 * major, front: false },
-    { name: t('Cash'), color: '#2f5d50', amount: 12_850 * major, front: true },
-  ];
-  return (
-    <div className="welcome-cards" aria-hidden="true" key={currency}>
-      {cards.map((c) => (
-        <div
-          key={c.name}
-          className={`wallet-card ${inkOn(c.color)}${c.front ? ' front' : ''}`}
-          style={{ '--c': c.color } as CSSProperties}
-        >
-          <span className="wallet-card-head">
-            <span>{c.name}</span>
-          </span>
-          <span className="wallet-card-big">{formatMoney(c.amount, s)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** A currency's digits after the point, as the browser knows it (JPY 0, USD 2, BHD 3). */
-function exponentOf(currency: string): number {
-  try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
-
-/**
- * Every currency, as radio buttons: a search field, then suggested (the
- * guess first), then all of them by name. Searching lists only the matches.
- */
-function CurrencyPicker({
-  chosen,
-  suggested,
-  onChoose,
-}: {
-  chosen: string;
-  suggested: string[];
-  onChoose: (code: string) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const all = currencyOptions(chosen);
-  const q = query.trim().toLowerCase();
-  const found = q ? all.filter((c) => c.label.toLowerCase().includes(q) || currencySymbol({ currency: c.code }).toLowerCase() === q) : null;
-  const top = [...new Set(suggested)].slice(0, 6);
-  const list = (codes: { code: string; label: string }[], name: string) => (
-    <fieldset className="welcome-choices" aria-label={name}>
-      {codes.map((c) => (
-        <label key={c.code}>
-          <input
-            type="radio"
-            name="currency"
-            checked={c.code === chosen}
-            onChange={() => onChoose(c.code)}
-            // Choosing the one already chosen changes nothing, but closes the list all the same.
-            onClick={() => c.code === chosen && onChoose(c.code)}
-          />
-          <span className="grow">
-            {currencyName(c.code)}
-            <span className="muted small">
-              {c.code}
-              {currencySymbol({ currency: c.code }) !== c.code && ` · ${currencySymbol({ currency: c.code })}`}
-            </span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
-  return (
-    <div className="welcome-picker">
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={t('Find a currency')}
-        aria-label={t('Find a currency')}
-        data-autofocus
-        autoFocus
-      />
-      {found ? (
-        found.length ? (
-          list(found, t('Currencies found'))
-        ) : (
-          <p className="muted small">{tx('No currency matches “{q}”.', { q: query.trim() })}</p>
-        )
-      ) : (
-        <>
-          <h3 className="section-label">{t('Suggested')}</h3>
-          {list(
-            top.map((code) => all.find((c) => c.code === code)!).filter(Boolean),
-            t('Suggested'),
-          )}
-          <h3 className="section-label">{t('All currencies')}</h3>
-          {list(all, t('All currencies'))}
-        </>
-      )}
-    </div>
-  );
-}
-
-const setupDoneKey = 'wallet:setup-dismissed';
-
-/**
- * The first things a new user does, ticked off as they go: their real
- * accounts, payment notifications and a budget. Hidden once done or dismissed.
- */
-function SetUp({ hasRecords, hasBudget }: { hasRecords: boolean; hasBudget: boolean }) {
-  const w = useWallet();
-  const [hidden, setHidden] = useState(() => localStorage.getItem(setupDoneKey) === '1');
-  // Done once the phone has sent a payment app's notification.
-  const [notified, setNotified] = useState<boolean | null>(null);
-  const [addingAccount, setAddingAccount] = useState(false);
-
-  useEffect(() => {
-    if (!hidden) api.notifications().then((r) => setNotified(r.notifications.length > 0), () => setNotified(false));
-  }, [hidden]);
-
-  const steps = [
-    {
-      done: w.accounts.length > 1,
-      title: t('Add your accounts'),
-      action: (
-        <button type="button" className="link" onClick={() => setAddingAccount(true)}>
-          {t('Add account')}
-        </button>
-      ),
-    },
-    {
-      done: !!notified,
-      title: t('Turn on payment notifications'),
-      action: <a href={href('settings', { section: 'notifications' })}>{t('Set up')}</a>,
-    },
-    {
-      done: hasBudget,
-      title: t('Set a monthly budget'),
-      action: <a href={href('budgets')}>{t('Add budget')}</a>,
-    },
-  ];
-  const left = steps.filter((s) => !s.done).length;
-  if (hidden || notified === null || left === 0) return null;
-
-  return (
-    <div className="stack setup" aria-label={t('Get set up')}>
-      <div className="section-head">
-        <h2>{t('Get set up')}</h2>
-        <span className="muted small">{t('{done} of {total}', { done: steps.length - left, total: steps.length })}</span>
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            localStorage.setItem(setupDoneKey, '1');
-            setHidden(true);
-          }}
-        >
-          {t('Hide')}
-        </button>
-      </div>
-      <ol className="setup-steps">
-        {steps.map((s) => (
-          <li key={s.title} className={s.done ? 'done' : ''}>
-            <span className="setup-mark" aria-hidden="true">
-              {s.done && <Icon d={icons.check} className="inline-icon" />}
-            </span>
-            <span className="grow">
-              <strong>{s.title}</strong>
-              {s.done && <span className="sr-only"> {t('(done)')}</span>}
-            </span>
-            {!s.done && s.action}
-          </li>
-        ))}
-      </ol>
-      {!hasRecords && (
-        <p className="muted small">
-          {tx('Amounts are in {currency}. {change} before your first record. Coming from BudgetBakers? {import}.', {
-            currency: w.settings.currency,
-            change: <a href={href('settings', { section: 'general' })}>{t('Change currency')}</a>,
-            import: <a href={href('settings', { section: 'import' })}>{t('Import your history')}</a>,
-          })}
-        </p>
-      )}
-      {addingAccount && <AccountForm onClose={() => setAddingAccount(false)} />}
-    </div>
-  );
-}
-
-function sum(list: Transaction[]): number {
-  return list.reduce((s, t) => s + t.amount, 0);
-}
-
-/** A main category's budget counts its subcategories too ([categories]). */
-export function budgetSpent(b: Budget, list: Transaction[], categories: Category[] = []): number {
+/** What's spent on a budget; a main category's counts its subcategories too ([categories]). */
+export function budgetSpent(b: Pick<Budget, 'category_id'>, list: Transaction[], categories: Category[] = []): number {
   const ids = b.category_id === null ? null : withSubcategories(b.category_id, categories);
   return list
     .filter((t) => t.kind === 'expense' && t.status === 'confirmed' && (ids === null || (t.category_id !== null && ids.has(t.category_id))))
     .reduce((s, t) => s + t.amount, 0);
-}
-
-/** How far each card in the pile sits below the one behind it, and the front one's height. */
-const edge = 46;
-const front = 52;
-
-/**
- * The accounts as a pile of cards, each showing its name and balance, the
- * first in front. Each opens its account; held, it can be moved.
- */
-function CardStack({ accounts }: { accounts: Account[] }) {
-  const w = useWallet();
-  // Top to bottom as drawn: the back card first, the front card (accounts[0]) last.
-  const drawn = [...accounts].reverse();
-  // The order just dropped, shown until the wallet comes back with it.
-  const [held, setHeld] = useState<number[] | null>(null);
-  const [drag, setDrag] = useState<{ id: number; from: number; dy: number } | null>(null);
-  const press = useRef<{ id: number; from: number; x: number; y: number; timer: number; pointer: number } | null>(null);
-  const dragged = useRef(false); // a drag just ended: the click it makes doesn't open the card
-  const stack = useRef<HTMLDivElement>(null);
-  const slot = useRef(-1);
-
-  const ids = held && held.length === drawn.length && drawn.every((a) => held.includes(a.id)) ? held : drawn.map((a) => a.id);
-  const byId = new Map(accounts.map((a) => [a.id, a]));
-  const last = ids.length - 1;
-  const to = drag ? Math.max(0, Math.min(last, Math.round((drag.from * edge + drag.dy) / edge))) : -1;
-  const order = drag ? move(ids, drag.from, to) : ids;
-
-  // While a card is held, the finger moves it, not the page.
-  useEffect(() => {
-    const el = stack.current;
-    if (!el) return;
-    const stop = (e: TouchEvent) => {
-      if (drag) e.preventDefault();
-    };
-    el.addEventListener('touchmove', stop, { passive: false });
-    return () => el.removeEventListener('touchmove', stop);
-  }, [drag]);
-
-  useEffect(() => {
-    if (held && held.join() === drawn.map((a) => a.id).join()) setHeld(null);
-  }, [held, drawn]);
-
-  if (accounts.length === 0) return null;
-
-  function down(e: PointerEvent<HTMLAnchorElement>, id: number, from: number) {
-    if (e.button !== 0 || accounts.length < 2) return;
-    const p = { id, from, x: e.clientX, y: e.clientY, pointer: e.pointerId, timer: 0 };
-    p.timer = window.setTimeout(() => {
-      stack.current?.setPointerCapture(p.pointer);
-      slot.current = from;
-      setDrag({ id, from, dy: 0 });
-    }, 400);
-    press.current = p;
-  }
-
-  function moveTo(e: PointerEvent<HTMLDivElement>) {
-    const p = press.current;
-    if (!p) return;
-    if (!drag) {
-      // Moved before the hold: a scroll or a swipe, not a drag.
-      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) cancel();
-      return;
-    }
-    const dy = e.clientY - p.y;
-    const next = Math.max(0, Math.min(last, Math.round((drag.from * edge + dy) / edge)));
-    if (next !== slot.current) {
-      slot.current = next;
-    }
-    setDrag({ ...drag, dy });
-  }
-
-  function up() {
-    const p = press.current;
-    cancel();
-    if (!p || !drag) return;
-    dragged.current = true;
-    setTimeout(() => (dragged.current = false), 0);
-    if (to === drag.from) return;
-    setHeld(order);
-    // Front first, as the server keeps them.
-    api.setAccountOrder([...order].reverse()).then(w.refresh, () => setHeld(null));
-  }
-
-  function cancel() {
-    if (press.current) clearTimeout(press.current.timer);
-    press.current = null;
-    setDrag(null);
-  }
-
-  return (
-    <div
-      ref={stack}
-      className={drag ? 'card-stack arranging' : 'card-stack'}
-      role="list"
-      aria-label={t('Accounts')}
-      style={{ height: last * edge + front }}
-      onPointerMove={moveTo}
-      onPointerUp={up}
-      onPointerCancel={cancel}
-    >
-      {order.map((id, i) => {
-        const a = byId.get(id)!;
-        const isFront = i === last;
-        const lifted = drag?.id === id;
-        const top = lifted ? drag.from * edge + drag.dy : i * edge;
-        return (
-          <a
-            key={id}
-            role="listitem"
-            className={`wallet-card${isFront ? ' front' : ''}${lifted ? ' lifted' : ''} ${inkOn(a.color)}`}
-            style={{ top, zIndex: lifted ? ids.length + 1 : i + 1, '--c': a.color } as CSSProperties}
-            data-card={id}
-            href={href('account', { id })}
-            draggable={false}
-            onPointerDown={(e) => down(e, id, ids.indexOf(id))}
-            onContextMenu={(e) => e.preventDefault()}
-            onClick={(e) => {
-              if (dragged.current) e.preventDefault();
-              else openingCard(id, e.currentTarget);
-            }}
-          >
-            <span className="wallet-card-head">
-              <span className="ellipsis">{a.name}</span>
-              <span className="wallet-card-amount">{w.money(a.balance)}</span>
-            </span>
-          </a>
-        );
-      })}
-    </div>
-  );
-}
-
-/** ids with the one at from moved to to. */
-function move(ids: number[], from: number, to: number): number[] {
-  const out = ids.filter((_, i) => i !== from);
-  out.splice(to, 0, ids[from]);
-  return out;
-}
-
-/** Ink for text on a card's colour: light on dark colours, dark on light ones. */
-export function inkOn(color: string): 'ink-light' | 'ink-dark' {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-  if (!m) return 'ink-light';
-  const [r, g, b] = m.slice(1).map((h) => {
-    const c = parseInt(h, 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  // White unless the colour is too light for it (3:1 is enough at this size).
-  return 1.05 / (l + 0.05) >= 3 ? 'ink-light' : 'ink-dark';
 }

@@ -1,24 +1,25 @@
-// One account, opened from its card on Wallet: the card in full, this
-// month in and out, and its records. Cash, the one account that can't fill
+// One account, opened from its row on Home: what's in it, this month in and
+// out, and its records. Cash, the one account that can't fill
 // itself in, can be counted: what's actually in the wallet becomes the
 // balance, and the difference is recorded as an adjustment. Nothing here
 // asks on a schedule.
-import { useState, type CSSProperties, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { api, errorMessage, type Transaction } from '../../api';
+import { AccountMark, accountKinds } from '../../components/AccountMark';
 import { Dialog } from '../../components/Dialog';
 import { Figure } from '../../components/Figure';
 import { Icon, icons } from '../../components/Icon';
+import { SubHead } from '../../components/SubHead';
 import { TransactionForm } from '../../components/TransactionForm';
 import { TransactionList } from '../../components/TransactionList';
 import { t } from '../../i18n';
-import { addMonths, amountInput, currencySymbol, monthStart, parseAmount } from '../../money';
+import { addMonths, amountInput, currencySymbol, formatDay, monthStart, parseAmount, parseDay } from '../../money';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
 import { useRecords } from '../../useRecords';
 import { useWallet } from '../../wallet';
-import { inkOn } from '../home/HomePage';
-import { accountKinds } from '../settings/SettingsPage';
 import { locale } from '../../language';
+import { AccountForm } from '../settings/SettingsPage';
 import { InvestmentDetails, useInvestments } from './InvestmentDetails';
 
 export function AccountPage({ route }: { route: Route }) {
@@ -31,15 +32,15 @@ export function AccountPage({ route }: { route: Route }) {
   const { records, reload } = useRecords(invests ? { account_id: id } : { account_id: id, from: month, to: addMonths(month, 1) });
   const [open, setOpen] = useState<Transaction | null>(null);
   const [counting, setCounting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // The day pointed at in an investment's chart: its value shows in place of today's.
+  const [point, setPoint] = useState<{ day: string; value: number } | null>(null);
 
   if (!account) {
     return (
-      <section className="stack">
-        <a className="back" href={href('home')}>
-          <Icon d={icons.back} />
-          {t('Home')}
-        </a>
-        <p className="muted">{t('This account no longer exists.')}</p>
+      <section>
+        <SubHead back={href('home')} from={t('Home')} title={t('Accounts')} />
+        <p className="card nothing">{t('This account no longer exists.')}</p>
       </section>
     );
   }
@@ -53,40 +54,35 @@ export function AccountPage({ route }: { route: Route }) {
   const monthName = month.toLocaleDateString(locale(), { month: 'long' });
 
   return (
-    <section className="stack loose wide">
-      <header className="page-head">
-        <a className="back" href={href('home')}>
-          <Icon d={icons.back} />
-          {t('Home')}
-        </a>
-        <a className="icon-button" href={href('settings', { section: 'accounts' })} aria-label={t('Edit {name}', { name: account.name })}>
+    <section className="wide account-page">
+      <SubHead back={href('home')} from={t('Home')} title={account.name}>
+        <button type="button" className="round" aria-label={t('Edit {name}', { name: account.name })} onClick={() => setEditing(true)}>
           <Icon d={icons.edit} />
-        </a>
-      </header>
+        </button>
+      </SubHead>
 
       <div className="columns">
         <div>
-          <div className={`wallet-card front static ${inkOn(account.color)}`} style={{ '--c': account.color } as CSSProperties} data-card={account.id}>
-            <span className="wallet-card-head">
-              <h1 className="ellipsis">{account.name}</h1>
-              {t(accountKinds[account.kind]?.label ?? 'Other') !== account.name && (
-                <span className="wallet-card-kind">{t(accountKinds[account.kind]?.label ?? 'Other')}</span>
-              )}
+          <div className="account-hero">
+            <span className="account-kind muted">
+              <AccountMark account={account} moves />
+              {point ? formatDay(parseDay(point.day)) : t(accountKinds[account.kind]?.label ?? 'Other')}
             </span>
-            <span className="wallet-card-big"><Figure id={`account-${id}`} amount={account.balance} /></span>
+            <span className="big-figure" data-move={`account-${id}-amount`}>
+              {point ? w.money(point.value) : <Figure id={`account-${id}`} amount={account.balance} />}
+            </span>
           </div>
 
           {account.kind === 'cash' && (
-            <button type="button" className="secondary wide" onClick={() => setCounting(true)}>
-              <Icon d={icons.count} />
+            <button type="button" className="secondary count-cash" onClick={() => setCounting(true)}>
               {t('Count cash')}
             </button>
           )}
 
           {invests ? (
-            <Invested id={id} balance={account.balance} />
+            <Invested id={id} balance={account.balance} onPoint={setPoint} />
           ) : (
-            <p className="figs" role="group" aria-label={monthName}>
+            <div className="card figs" role="group" aria-label={monthName}>
               <span>
                 <span className="muted small">{t('Out in {month}', { month: monthName })}</span>
                 <strong>{w.money(out)}</strong>
@@ -95,15 +91,15 @@ export function AccountPage({ route }: { route: Route }) {
                 <span className="muted small">{t('In')}</span>
                 <strong>{w.money(into)}</strong>
               </span>
-            </p>
+            </div>
           )}
         </div>
 
         <div>
           {records === null ? (
-            <p className="muted">{t('Loading…')}</p>
+            <div className="card waiting" />
           ) : records.length === 0 ? (
-            !invests && <p className="muted">{t('Nothing recorded in this account this month.')}</p>
+            !invests && <p className="card nothing">{t('Nothing recorded in this account this month.')}</p>
           ) : (
             <TransactionList records={records} onOpen={setOpen} label={t('Records')} detail={invests ? 'fund' : 'time'} />
           )}
@@ -111,14 +107,15 @@ export function AccountPage({ route }: { route: Route }) {
       </div>
 
       {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
+      {editing && <AccountForm account={account} onClose={() => setEditing(false)} />}
       {counting && <CountCash id={id} onClose={() => setCounting(false)} onCounted={reload} />}
     </section>
   );
 }
 
-function Invested({ id, balance }: { id: number; balance: number }) {
+function Invested({ id, balance, onPoint }: { id: number; balance: number; onPoint: (p: { day: string; value: number } | null) => void }) {
   const { data, error, reload } = useInvestments(id, balance);
-  return <InvestmentDetails accountId={id} data={data} error={error} onChanged={reload} />;
+  return <InvestmentDetails accountId={id} onPoint={onPoint} data={data} error={error} onChanged={reload} />;
 }
 
 /** What's in the wallet now: the difference from the app's balance is recorded. */

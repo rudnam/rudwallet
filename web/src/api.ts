@@ -155,6 +155,68 @@ export interface Budget {
   amount: number;
 }
 
+/** Net worth on a day (YYYY-MM-DD, in the time zone asked for). */
+export interface WorthPoint {
+  day: string;
+  value: number;
+}
+
+/** Net worth: each of the last 30 days, and each month's end since the first record. The last of both is now. */
+export interface Worth {
+  days: WorthPoint[];
+  months: WorthPoint[];
+}
+
+/** What fills a goal: everything the user has, one account's balance, or what they set aside for it. */
+export type GoalFollows = 'worth' | 'account' | 'set_aside';
+
+/** What POST and PUT on goals take. */
+export interface GoalInput {
+  name: string;
+  icon: string;
+  amount: number;
+  follows: GoalFollows;
+  account_id: number | null;
+  /** Put towards it each month (not with 'worth', which grows by the plan's saving). */
+  monthly: number;
+  /** The day of the month it's set aside by itself; null: by hand. */
+  add_day: number | null;
+  /** The money is gone once it's reached (a car), rather than kept. */
+  spends: boolean;
+  done?: boolean;
+}
+
+export interface Goal extends Omit<GoalInput, 'done'> {
+  id: number;
+  next_add: string | null;
+  done_at: string | null;
+  saved: number;
+  /** YYYY-MM: when it gets there at this rate; null if it doesn't. */
+  ready: string | null;
+  /** Net worth that month. */
+  worth_then: number | null;
+  /** Newest first; only 'set_aside' has any. */
+  deposits: { id: number; amount: number; at: string }[];
+}
+
+/** What the years ahead are worked out from. */
+export interface PlanSettings {
+  /** Saved each month; null: the usual. */
+  monthly: number | null;
+  /** Yearly growth in hundredths of a percent (300 = 3%). */
+  growth: number;
+  birth_year: number | null;
+}
+
+export interface Plan {
+  settings: PlanSettings & { usual: number };
+  /** Soonest first, then the ones never ready, then the ones done. */
+  goals: Goal[];
+  past: WorthPoint[];
+  /** From this month on; further apart as the years go by. */
+  ahead: { month: string; value: number }[];
+}
+
 export type RecurringKind = 'subscription' | 'bill' | 'income';
 
 /** A recurring payment as saved: what POST and PUT /api/recurring take. */
@@ -676,7 +738,7 @@ const lastSeen = new Map<string, unknown>(Object.entries(keptAnswers()));
  * shows them when the server can't be reached.
  */
 function kept(path: string): boolean {
-  return path === '/api/wallet' || path === '/api/budgets' || path.startsWith('/api/transactions?from=');
+  return ['/api/wallet', '/api/budgets', worthPath(), planPath(), sixMonthsPath()].includes(path) || path.startsWith('/api/transactions?from=');
 }
 
 /** Months of records kept at most, the latest seen. */
@@ -701,6 +763,8 @@ function keep(path: string, data: unknown) {
     answers[path] = data;
     const months = Object.keys(answers).filter((p) => p.startsWith('/api/transactions'));
     for (const old of months.slice(0, -keptMonths)) delete answers[old];
+    // Last month's six months, once this month's are here.
+    for (const old of Object.keys(answers)) if (old.startsWith('/api/stats') && old !== sixMonthsPath()) delete answers[old];
     localStorage.setItem(seenKey, JSON.stringify(answers));
   } catch {
     // storage full or blocked: the app just waits for the network
@@ -808,6 +872,26 @@ function statsPath(from: Date, to: Date, accountId?: number): string {
   const p = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   if (accountId) p.set('account_id', String(accountId));
   return `/api/stats?${p}`;
+}
+
+const inZone = () => new URLSearchParams({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+
+function worthPath(): string {
+  return `/api/worth?${inZone()}`;
+}
+
+function planPath(): string {
+  return `/api/plan?${inZone()}`;
+}
+
+/** This month's spending and the five before it, for Home. */
+function sixMonths(): [Date, Date] {
+  const now = new Date();
+  return [new Date(now.getFullYear(), now.getMonth() - 5, 1), new Date(now.getFullYear(), now.getMonth() + 1, 1)];
+}
+
+function sixMonthsPath(): string {
+  return statsPath(...sixMonths());
 }
 
 function upcomingPath(): string {
@@ -957,6 +1041,22 @@ export const api = {
 
   stats: (from: Date, to: Date, accountId?: number) => request<Stats>('GET', statsPath(from, to, accountId)),
 
+  sixMonths: () => request<Stats>('GET', sixMonthsPath()),
+
+  /** Net worth over time. */
+  worth: () => request<Worth>('GET', worthPath()),
+
+  /** The goals and the years ahead. */
+  plan: () => request<Plan>('GET', planPath()),
+  setPlan: (p: PlanSettings) => request<void>('PUT', '/api/plan', p),
+  createGoal: (g: GoalInput) => request<Goal>('POST', '/api/goals', g),
+  /** Replaces the goal; done marks it reached, or takes that back. */
+  updateGoal: (id: number, g: GoalInput) => request<Goal>('PUT', `/api/goals/${id}`, g),
+  deleteGoal: (id: number) => request<void>('DELETE', `/api/goals/${id}`),
+  /** Sets money aside for a goal; a negative amount takes it back out. */
+  addToGoal: (id: number, amount: number) => request<Goal>('POST', `/api/goals/${id}/deposits`, { amount }),
+  deleteDeposit: (id: number, deposit: number) => request<void>('DELETE', `/api/goals/${id}/deposits/${deposit}`),
+
   budgets: () => request<Budget[]>('GET', '/api/budgets'),
   createBudget: (b: Omit<Budget, 'id'>) => request<Budget>('POST', '/api/budgets', b),
   updateBudget: (id: number, b: Omit<Budget, 'id'>) => request<Budget>('PUT', `/api/budgets/${id}`, b),
@@ -1001,6 +1101,9 @@ export const api = {
     tags: () => lastSeen.get('/api/tags') as Tag[] | undefined,
     stats: (from: Date, to: Date, accountId?: number) => lastSeen.get(statsPath(from, to, accountId)) as Stats | undefined,
     investments: (accountId: number) => lastSeen.get(investmentsPath(accountId)) as Investments | undefined,
+    sixMonths: () => lastSeen.get(sixMonthsPath()) as Stats | undefined,
+    worth: () => lastSeen.get(worthPath()) as Worth | undefined,
+    plan: () => lastSeen.get(planPath()) as Plan | undefined,
     rules: () => lastSeen.get('/api/rules') as Rules | undefined,
     notifications: () => lastSeen.get('/api/notifications') as { notifications: PaymentNotification[] } | undefined,
     mcpTokens: () => lastSeen.get('/api/mcp/tokens') as MCPToken[] | undefined,
@@ -1014,6 +1117,8 @@ export const api = {
     recurring: () => prefetch(recurringPath()),
     upcoming: () => prefetch(upcomingPath()),
     tags: () => prefetch('/api/tags'),
+    worth: () => prefetch(worthPath()),
+    plan: () => prefetch(planPath()),
   },
 
   mcpTokens: () => request<MCPToken[]>('GET', '/api/mcp/tokens'),

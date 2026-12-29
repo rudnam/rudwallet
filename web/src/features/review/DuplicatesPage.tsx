@@ -4,7 +4,7 @@
 // matched; "Not a duplicate" puts it back in review.
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorMessage, type SetAsideRecord } from '../../api';
-import { Icon, icons } from '../../components/Icon';
+import { SubHead } from '../../components/SubHead';
 import { formatDay, formatTime } from '../../money';
 import { href } from '../../router';
 import { useToast } from '../../toast';
@@ -48,28 +48,19 @@ export function DuplicatesPage() {
   };
 
   return (
-    <section className="stack">
-      <a className="back" href={href('records')}>
-        <Icon d={icons.back} />
-        {t('Activity')}
-      </a>
-      <h1>{t('Caught duplicates')}</h1>
+    <section className="duplicates">
+      <SubHead back={href('records')} from={t('Activity')} title={t('Caught duplicates')} />
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {records === null && !error && <p className="muted">{t('Loading…')}</p>}
+      {records === null && !error && <div className="card waiting" />}
       {records?.length === 0 && (
-        <div className="card stack empty">
-          <span className="empty-mark" aria-hidden="true">
-            <Icon d={icons.check} className="glyph" />
-          </span>
-          <h2>{t('No duplicates caught lately.')}</h2>
-        </div>
+        <p className="card nothing">{t('No duplicates caught lately.')}</p>
       )}
       {records && records.length > 0 && (
-        <ul className="list card flush " aria-label={t('Caught duplicates')}>
+        <ul className="list card flush" aria-label={t('Caught duplicates')}>
           {records.map((r) => {
             const m = r.duplicate_of;
             const title = r.payee || t('Payment');
