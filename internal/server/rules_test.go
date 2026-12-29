@@ -44,6 +44,7 @@ func confirm(t *testing.T, c *client, r wallet.Transaction, category int64, extr
 }
 
 func TestLearnedRules(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -115,6 +116,7 @@ func TestLearnedRules(t *testing.T) {
 }
 
 func TestConfirmAll(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -151,6 +153,7 @@ func TestConfirmAll(t *testing.T) {
 // A payment from a shop nothing was learned for comes with a suggestion: the
 // category of a similarly named shop, else what a well-known shop usually is.
 func TestSuggestedCategories(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")

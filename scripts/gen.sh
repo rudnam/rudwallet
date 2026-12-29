@@ -20,7 +20,7 @@ docker run --rm -u "$user" -v "$PWD:/src" -w /src "$SQLC_IMAGE" generate
 # As root, for the Go caches shared with verify.sh; then the output is handed
 # back to whoever runs this.
 docker run --rm -v "$PWD:/src" -w /src -e GOFLAGS=-buildvcs=false \
-  -v "$project-gomod:/go/pkg/mod" -v "$project-gobuild:/root/.cache/go-build" \
+  -v "${GO_MOD_CACHE:-wallet-app-gomod}:/go/pkg/mod" -v "${GO_BUILD_CACHE:-wallet-app-gobuild}:/root/.cache/go-build" \
   "$GO_IMAGE" sh -c "go run $TYGO generate && chown -R $user web/src/gen"
 
 if [[ ${1:-} == check ]]; then

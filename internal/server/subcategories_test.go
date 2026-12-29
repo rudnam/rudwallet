@@ -13,6 +13,7 @@ import (
 // A category can go under a main category of the same kind, one level deep;
 // an app that doesn't send parent_id leaves it where it is.
 func TestSubcategories(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, bob := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
@@ -93,6 +94,7 @@ func TestSubcategories(t *testing.T) {
 
 // A main category's budget counts what its subcategories spent.
 func TestSubcategoryBudget(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice := newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -130,6 +132,7 @@ func TestSubcategoryBudget(t *testing.T) {
 
 // with_subcategories lists a main category's records with its subcategories'.
 func TestRecordsWithSubcategories(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -160,6 +163,7 @@ func TestRecordsWithSubcategories(t *testing.T) {
 // A wallet from before the defaults had subcategories is offered to group
 // them like a new wallet's, and only the moves it agrees to are made.
 func TestRegroup(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, bob := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
@@ -231,6 +235,7 @@ func TestRegroup(t *testing.T) {
 // A wallet whose defaults have old names or icons is offered the ones a new
 // wallet has, and only the changes it agrees to are made.
 func TestRefreshDefaults(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, bob := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")

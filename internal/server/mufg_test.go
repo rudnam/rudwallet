@@ -31,6 +31,7 @@ var mufgCSV = strings.Join([]string{
 const employer = "シービーエステクノ(カ"
 
 func TestImportMUFG(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
@@ -237,6 +238,7 @@ func TestImportMUFG(t *testing.T) {
 // between the bank and the card, once each: a payment already recorded by
 // hand is matched, and importing the statement again adds nothing.
 func TestImportMUFGCardCompany(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -280,6 +282,7 @@ func accountByID(t *testing.T, c *client, id int64) wallet.Account {
 }
 
 func TestReconcileAccount(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")

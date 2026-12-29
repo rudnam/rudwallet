@@ -25,6 +25,7 @@ var vpassStatement = []string{
 }
 
 func TestReadVpass(t *testing.T) {
+	t.Parallel()
 	res := ImportResult{}
 	rows, err := readVpass(shiftJIS(t, vpassStatement), &res)
 	if err != nil {
@@ -74,6 +75,7 @@ func TestReadVpass(t *testing.T) {
 }
 
 func TestReadVpassRejectsOtherFiles(t *testing.T) {
+	t.Parallel()
 	for name, lines := range map[string][]string{
 		"MUFG":   mufgStatement,
 		"PayPay": {`取引日,出金金額（円）,入金金額（円）`, `2024/06/03 11:28,1000,-`},

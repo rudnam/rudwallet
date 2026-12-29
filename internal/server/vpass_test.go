@@ -24,6 +24,7 @@ var vpassCSV = strings.Join([]string{
 }, "\r\n") + "\r\n"
 
 func TestImportVpass(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")

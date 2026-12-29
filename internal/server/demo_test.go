@@ -31,6 +31,7 @@ func startDemo(t *testing.T, c *client, lang string) meJSON {
 }
 
 func TestDemoInJapanese(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, withDemo)
 	c := newClient(t, ts)
 	var opts struct{ Demo bool }
@@ -69,6 +70,7 @@ func TestDemoInJapanese(t *testing.T) {
 }
 
 func TestDemoInEnglish(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, withDemo)
 	c := newClient(t, ts)
 	startDemo(t, c, "en-US,en;q=0.9")
@@ -85,6 +87,7 @@ func TestDemoInEnglish(t *testing.T) {
 
 // A demo can't reach outside the app: no access tokens.
 func TestDemoCantReachOutside(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, withDemo)
 	c := newClient(t, ts)
 	startDemo(t, c, "en")
@@ -94,6 +97,7 @@ func TestDemoCantReachOutside(t *testing.T) {
 }
 
 func TestDemoIsDeleted(t *testing.T) {
+	t.Parallel()
 	ts, conn := newTestServerDB(t, withDemo)
 	demos := func() (n int) {
 		t.Helper()
@@ -127,6 +131,7 @@ func TestDemoIsDeleted(t *testing.T) {
 }
 
 func TestDemoCanBeOff(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t) // Demo false
 	c := newClient(t, ts)
 	var opts struct{ Demo bool }

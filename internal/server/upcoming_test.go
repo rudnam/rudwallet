@@ -32,6 +32,7 @@ type upcomingList struct {
 // beside it, each account's balance after them, a warning when the bank
 // won't cover them, and the bill paid by the record that turns up for it.
 func TestUpcomingPayments(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")

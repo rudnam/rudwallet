@@ -6,6 +6,7 @@ import (
 )
 
 func TestPasswordRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, err := HashPassword("correct horse battery")
 	if err != nil {
 		t.Fatal(err)
@@ -25,6 +26,7 @@ func TestPasswordRoundTrip(t *testing.T) {
 }
 
 func TestSessionToken(t *testing.T) {
+	t.Parallel()
 	token, hash, err := newSessionToken()
 	if err != nil {
 		t.Fatal(err)

@@ -40,6 +40,7 @@ func newAccount(t *testing.T, c *client, name, kind string) int64 {
 // payment, listed above it in a newer export, took the payment's number.
 // Those records are found by what they are, not by key.
 func TestImportPayPayOlderKeys(t *testing.T) {
+	t.Parallel()
 	ts, conn := newTestServerDB(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -82,6 +83,7 @@ func TestImportPayPayOlderKeys(t *testing.T) {
 // A preview is the import run and rolled back: its counts are the import's,
 // it follows the choices sent with it, and it changes nothing.
 func TestImportPreviewIsTheImport(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -160,6 +162,7 @@ func TestImportPreviewIsTheImport(t *testing.T) {
 // Each import that adds records is listed, and can be undone in one step:
 // its records go to the trash, from where they can be restored.
 func TestImportHistoryAndUndo(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
@@ -228,6 +231,7 @@ func TestImportHistoryAndUndo(t *testing.T) {
 
 // Undoing an import that set a starting balance puts it back.
 func TestImportUndoPutsBackTheBalance(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -271,6 +275,7 @@ func TestImportUndoPutsBackTheBalance(t *testing.T) {
 // A payment matched while it waits for review counts towards the balance the
 // import matches, so confirming it afterwards leaves the account right.
 func TestMatchBalanceCountsRecordsToReview(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -310,6 +315,7 @@ func TestMatchBalanceCountsRecordsToReview(t *testing.T) {
 // A statement or card read again finds the rows imported before even when
 // their keys changed (e.g. the bank's wording of a row), by what they are.
 func TestImportFindsRowsWhoseKeyChanged(t *testing.T) {
+	t.Parallel()
 	ts, conn := newTestServerDB(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -354,6 +360,7 @@ func TestImportFindsRowsWhoseKeyChanged(t *testing.T) {
 // the last export is found by what it is; and a payment already recorded
 // another way isn't added again.
 func TestImportBudgetBakersDuplicates(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -399,6 +406,7 @@ func TestImportBudgetBakersDuplicates(t *testing.T) {
 // notification's amount is a few percent off; it still isn't added again.
 // A yen payment needs the same amount.
 func TestImportPayPayForeignPaymentMatchesItsNotification(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -430,6 +438,7 @@ func TestImportPayPayForeignPaymentMatchesItsNotification(t *testing.T) {
 // with the whole amount when points paid part; it moves and corrects that
 // record instead of adding the payment again.
 func TestImportPayPayCorrectsNotifiedRecords(t *testing.T) {
+	t.Parallel()
 	ts, conn := newTestServerDB(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")

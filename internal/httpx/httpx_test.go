@@ -10,6 +10,7 @@ import (
 )
 
 func TestHandlerFuncErrors(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		err        error
 		wantStatus int
@@ -30,6 +31,7 @@ func TestHandlerFuncErrors(t *testing.T) {
 }
 
 func TestReadJSON(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		contentType, body string
 		wantStatus        int // 0 means success
@@ -58,6 +60,7 @@ func TestReadJSON(t *testing.T) {
 }
 
 func TestCheckOrigin(t *testing.T) {
+	t.Parallel()
 	h := CheckOrigin("https://app.example.com")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	cases := []struct {
 		method, origin, fetchSite string
@@ -87,6 +90,7 @@ func TestCheckOrigin(t *testing.T) {
 }
 
 func TestRecover(t *testing.T) {
+	t.Parallel()
 	rec := httptest.NewRecorder()
 	Recover(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") })).
 		ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
@@ -96,6 +100,7 @@ func TestRecover(t *testing.T) {
 }
 
 func TestClientIP(t *testing.T) {
+	t.Parallel()
 	r := httptest.NewRequest("GET", "/", nil)
 	r.RemoteAddr = "10.0.0.1:1234"
 	r.Header.Set("X-Forwarded-For", "6.6.6.6, 1.2.3.4")
@@ -113,6 +118,7 @@ func TestClientIP(t *testing.T) {
 }
 
 func TestRateLimiter(t *testing.T) {
+	t.Parallel()
 	l := NewRateLimiter(2, time.Minute)
 	now := time.Now()
 	got := []bool{l.Allow("a", now), l.Allow("a", now), l.Allow("a", now)}
@@ -128,6 +134,7 @@ func TestRateLimiter(t *testing.T) {
 }
 
 func TestLanguage(t *testing.T) {
+	t.Parallel()
 	for header, want := range map[string]string{
 		"":                           "en",
 		"ja":                         "ja",
@@ -146,6 +153,7 @@ func TestLanguage(t *testing.T) {
 }
 
 func TestClientKey(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ ip, want string }{
 		{"1.2.3.4", "1.2.3.4"},
 		{"::ffff:1.2.3.4", "1.2.3.4"},

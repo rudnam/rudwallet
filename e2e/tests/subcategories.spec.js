@@ -19,7 +19,6 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   await foodGroup.click();
   await expect(foodGroup).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: 'Edit category Food & Drinks › Bakeries' })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('settings-subcategories.png'), fullPage: true });
 
   // It wears Food & Drinks' colour, whatever it was saved with, and its form says so.
   const { categories: before } = await (await page.request.get('/api/wallet')).json();
@@ -58,13 +57,11 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   const picker = page.getByRole('dialog', { name: 'Choose a category' });
   const foodRow = picker.getByRole('button', { name: /^Food & Drinks/ });
   await expect(foodRow).toContainText('Groceries · Eating out · Convenience stores · Delivery · Bakeries');
-  await page.screenshot({ path: test.info().outputPath('picker-list.png'), fullPage: true });
   // A row without subcategories picks; Food & Drinks, with a chevron, opens its own page:
   // it in general first, then its subcategories, every row the same shape.
   await foodRow.click();
   const page1 = picker.getByRole('list', { name: 'Food & Drinks' });
   await expect(page1.getByRole('button')).toHaveText(['Food & Drinks (general)', 'Groceries', 'Eating out', 'Convenience stores', 'Delivery', 'Bakeries']);
-  await page.screenshot({ path: test.info().outputPath('picker-open.png'), fullPage: true });
   // Back, and Escape, return to the main categories without closing the picker.
   await picker.getByRole('button', { name: 'Back' }).click();
   await expect(foodRow).toBeVisible();
@@ -79,7 +76,6 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   await expect(picker).toBeHidden();
   // It's chosen, and shown in the Category row.
   await expect(rec.getByRole('group', { name: 'Category' }).getByRole('button')).toContainText('Food & Drinks › Bakeries');
-  await page.screenshot({ path: test.info().outputPath('add-subcategory.png'), fullPage: true });
   await rec.getByLabel('Payee').fill('Doutor');
   await rec.getByRole('button', { name: 'Save' }).click();
   await expect(rec).toBeHidden();
@@ -110,7 +106,6 @@ test('an old wallet gets the names and icons of the new defaults', async ({ page
   const offer = page.getByRole('dialog', { name: 'Match the new default categories' });
   await expect(offer.getByRole('checkbox', { name: 'Restaurants renamed Eating out' })).toBeChecked();
   await expect(offer.getByRole('checkbox', { name: 'Water' })).toBeChecked();
-  await page.screenshot({ path: test.info().outputPath('refresh-offer.png'), fullPage: true });
   await offer.getByRole('button', { name: 'Apply' }).click();
   await expect(offer).toBeHidden();
   await expect(page.getByRole('button', { name: /Match the new default categories/ })).toHaveCount(0);
@@ -132,7 +127,6 @@ test('an old wallet groups its categories like a new one', async ({ page }) => {
     expect((await page.request.put(`/api/categories/${c.id}`, { data: { name: c.name, kind: c.kind, icon: c.icon, color: c.color, parent_id: parent } })).status()).toBe(200);
   }
   await page.goto('/app/#/settings?section=categories');
-  await page.screenshot({ path: test.info().outputPath('categories-list.png'), fullPage: true });
   await page.getByRole('button', { name: /Match the new default categories/ }).click();
   const offer = page.getByRole('dialog', { name: 'Match the new default categories' });
   await expect(offer.getByRole('checkbox', { name: 'Groceries under Food & Drinks' })).toBeChecked();
@@ -140,7 +134,6 @@ test('an old wallet groups its categories like a new one', async ({ page }) => {
   await expect(offer.getByRole('checkbox', { name: 'Other as a main category' })).toBeChecked();
   // Each with its icon.
   await expect(offer.locator('label.check .cat-icon')).toHaveCount(await offer.locator('label.check').count());
-  await page.screenshot({ path: test.info().outputPath('regroup-offer.png'), fullPage: true });
   await offer.getByRole('button', { name: 'Apply' }).click();
   await expect(offer).toBeHidden();
   await expect(page.getByRole('button', { name: /Match the new default categories/ })).toHaveCount(0);

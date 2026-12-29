@@ -111,7 +111,6 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	}, accountStore)
 	accounts.Register(mux)
 	wallet.NewHandler(walletStore).Register(mux, accounts.RequireUser)
-	legacy(mux, accounts.RequireUser)
 	recurringStore := recurring.NewStore(conn)
 	notifyStore := notify.NewStore(conn)
 	notifyService := notify.NewService(notifyStore, walletStore, recurringStore)

@@ -38,6 +38,7 @@ func signInApp(t *testing.T, c *client, email string) {
 }
 
 func TestAppSignIn(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	newClient(t, ts).signup("alice@example.com")
 
@@ -72,6 +73,7 @@ func TestAppSignIn(t *testing.T) {
 }
 
 func TestAppCORS(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	preflight := func(origin string) *http.Response {
 		req, _ := http.NewRequest("OPTIONS", ts.URL+"/api/login", nil)
@@ -146,6 +148,7 @@ func appGoogleSignIn(t *testing.T, ts string, g *fakeGoogle, verifier string) *u
 }
 
 func TestAppGoogleSignIn(t *testing.T) {
+	t.Parallel()
 	ts, g := newGoogleServer(t, withAndroid)
 	back := appGoogleSignIn(t, ts.URL, g, "the app's secret")
 	code := back.Query().Get("code")
@@ -193,6 +196,7 @@ func TestAppGoogleSignIn(t *testing.T) {
 }
 
 func TestWidgetSummary(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice := newClient(t, ts)
 	alice.signup("alice@example.com")

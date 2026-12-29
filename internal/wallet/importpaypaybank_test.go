@@ -20,6 +20,7 @@ var payPayBankStatement = []string{
 }
 
 func TestReadPayPayBank(t *testing.T) {
+	t.Parallel()
 	rows, err := readPayPayBank(shiftJIS(t, payPayBankStatement))
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +60,7 @@ func TestReadPayPayBank(t *testing.T) {
 }
 
 func TestReadPayPayBankRefuses(t *testing.T) {
+	t.Parallel()
 	head := payPayBankStatement[0]
 	for name, csv := range map[string]string{
 		"MUFG's":          strings.Join(mufgStatement, "\n"),
@@ -79,6 +81,7 @@ func TestReadPayPayBankRefuses(t *testing.T) {
 }
 
 func TestClassifyPayPayBank(t *testing.T) {
+	t.Parallel()
 	rows, err := readPayPayBank([]byte(strings.Join(payPayBankStatement, "\n")))
 	if err != nil {
 		t.Fatal(err)

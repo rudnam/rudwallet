@@ -3,6 +3,7 @@ package wallet
 import "testing"
 
 func TestSharedName(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		a, b string
 		want bool

@@ -12,6 +12,7 @@ import (
 // again when an answer was lost: the client_id it names them with keeps
 // each to one record.
 func TestCreateWithClientIDIsSavedOnce(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
