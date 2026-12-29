@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fund's mark, an F whose second arm is a coin, for the launcher and the splash screen. In web/public/icon.svg's coordinates,
+<!-- Save's mark, an S that ends in a coin, for the launcher and the splash screen. In web/public/icon.svg's coordinates,
      its 512 units in the middle 72dp of the 108dp canvas. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="768" android:viewportHeight="768">
     <group android:translateX="128" android:translateY="128">
-        <path android:strokeColor="#FFF6F4F1" android:strokeWidth="66" android:strokeLineCap="round"
-            android:pathData="M176,384 V206 A72,72 0 0 1 248,134 H340" />
+        <path android:strokeColor="#FFF6F4F1" android:strokeWidth="68" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M250,133 H241 A61.5,61.5 0 0 0 241,256 H263 A61.5,61.5 0 0 1 263,379 H176" />
         <path android:fillColor="#FFF0861F"
-            android:pathData="M245,255 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0 Z" />
+            android:pathData="M300,133 a41,41 0 1,0 82,0 a41,41 0 1,0 -82,0 Z" />
     </group>
 </vector>

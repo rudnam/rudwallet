@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<!-- Fund's mark: an F whose second arm is a coin. Full bleed, for platforms that shape it;
+<!-- Save's mark: an S that ends in a coin. Full bleed, for platforms that shape it;
      favicon.svg is the same, rounded. android/icons.sh draws every PNG from these two, and
      android/app/src/main/res/drawable/ic_launcher_*.xml are the same shapes. -->
 <rect width="512" height="512" fill="#171614"/>
-<path d="M176 384V206A72 72 0 0 1 248 134H340" fill="none" stroke="#f6f4f1" stroke-width="66" stroke-linecap="round"/>
-<circle cx="297" cy="255" r="52" fill="#f0861f"/>
+<path d="M250 133H241A61.5 61.5 0 0 0 241 256H263A61.5 61.5 0 0 1 263 379H176" fill="none" stroke="#f6f4f1" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="341" cy="133" r="41" fill="#f0861f"/>
 </svg>

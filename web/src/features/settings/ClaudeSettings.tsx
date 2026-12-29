@@ -25,7 +25,7 @@ export function ClaudeSettings() {
 const mcpURL = `${location.origin}/mcp`;
 
 /** What the user pastes to set up tracking; the steps are in the server's own guide (internal/mcp/email.go), so they can change. */
-const emailPrompt = () => t('Set up email tracking in Fund. Read Fund’s email tracking guide and follow it.');
+const emailPrompt = () => t('Set up email tracking in Save. Read Save’s email tracking guide and follow it.');
 
 function Connections() {
   const [tokens, setTokens] = useState<MCPToken[] | null>(() => api.seen.mcpTokens() ?? null);
@@ -168,7 +168,7 @@ function Connections() {
 
       <div className="stack email-tracking">
         <h2>{t('Track from email')}</h2>
-        <p>{t('Paste this to an assistant that’s connected to Fund and can read your mail.')}</p>
+        <p>{t('Paste this to an assistant that’s connected to Save and can read your mail.')}</p>
         <p className="address">{emailPrompt()}</p>
         <div>
           <button type="button" onClick={() => copy(emailPrompt(), 'email')}>

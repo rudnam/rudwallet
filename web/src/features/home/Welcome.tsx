@@ -39,12 +39,12 @@ export function WelcomeCurrency() {
     }
   }
   return (
-    <Dialog title={t('Welcome to Fund')} className="welcome" onClose={() => setClosed(true)}>
+    <Dialog title={t('Welcome to Save')} className="welcome" onClose={() => setClosed(true)}>
       <form className="stack" onSubmit={submit}>
         <div className="welcome-hero">
           <Logo />
           <p className="welcome-title" aria-hidden="true">
-            {t('Welcome to Fund')}
+            {t('Welcome to Save')}
           </p>
         </div>
         {!choosing && <WelcomePreview currency={currency} />}

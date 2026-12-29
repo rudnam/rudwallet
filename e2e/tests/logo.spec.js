@@ -34,8 +34,8 @@ for (const [name, viewport] of [
   });
 }
 
-test('in dark mode the logo shows on its cream tile', async ({ page }) => {
-  // favicon.svg is one drawing for both themes: the wallet on its own cream tile.
+test('in dark mode the logo shows on its black tile', async ({ page }) => {
+  // favicon.svg is one drawing for both themes: the S on its own black tile.
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 390, height: 844 });
   const shot = (label) => page.screenshot({ path: test.info().outputPath(`dark-logo-${label}.png`) });

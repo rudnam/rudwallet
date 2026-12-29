@@ -41,14 +41,14 @@ async function signUp(page, { currency = 'JPY' } = {}) {
   // Open the emailed link, so screens look as they do for a settled account.
   await page.request.get(await confirmationLink(page.request, email));
   await page.goto('/app/');
-  await base.expect(page.getByText('Total balance')).toBeVisible();
+  await base.expect(page.getByText('Net worth')).toBeVisible();
   if (currency) await chooseCurrency(page, currency); // null leaves the dialog open
   return email;
 }
 
 /** Answers a new wallet's welcome dialog with currency. */
 async function chooseCurrency(page, currency) {
-  const welcome = page.getByRole('dialog', { name: 'Welcome to Wallet' });
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Save' });
   await welcome.getByRole('button', { name: 'Change' }).click();
   await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill(currency);
   await welcome.getByRole('radio', { name: new RegExp(`\\b${currency}\\b`) }).click(); // choosing closes the list

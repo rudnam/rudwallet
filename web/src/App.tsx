@@ -24,7 +24,7 @@ import { ToastProvider, useToast } from './toast';
 import { useWallet, WalletProvider } from './wallet';
 
 /** The app's name, shown in the sidebar and on the sign-in screen. Also in index.html and the manifest. */
-export const appName = 'Fund';
+export const appName = 'Save';
 
 /**
  * The introduction page's "Try the demo" opens /app/?demo. Read once when
@@ -206,7 +206,7 @@ export function App() {
   );
 }
 
-const connectNotice = (): Notice => ({ message: t('Sign in to connect an app such as Claude to Fund.'), ok: true });
+const connectNotice = (): Notice => ({ message: t('Sign in to connect an app such as Claude to Save.'), ok: true });
 
 /** The notice the app opened with is shown once, not on every sign-in. */
 let noticeShown = false;

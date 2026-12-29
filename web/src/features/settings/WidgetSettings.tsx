@@ -10,7 +10,7 @@ export function WidgetSettings() {
       <p className="muted lede">
         {tx('Touch and hold an empty part of the home screen, tap {widgets}, and find {wallet}:', {
           widgets: <strong>{t('Widgets')}</strong>,
-          wallet: <strong>Fund</strong>,
+          wallet: <strong>Save</strong>,
         })}
       </p>
       <ul className="list card flush" aria-label={t('Widgets')}>

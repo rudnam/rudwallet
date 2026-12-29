@@ -1081,7 +1081,7 @@ const vpassSource: PaymentsFile = {
  */
 /**
  * Any statement, chosen or pasted, before saying whose it is: it is read
- * as any bank's file, which goes on to Fund's own import for it if
+ * as any bank's file, which goes on to Save's own import for it if
  * there is one (BankImport).
  */
 function AnyStatement({ onText }: { onText: (text: string) => void }) {

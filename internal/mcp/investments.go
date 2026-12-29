@@ -13,7 +13,7 @@ var investmentTools = []*tool{
 	{
 		Name:  "find_funds",
 		Title: "Find a fund",
-		Description: "Funds whose price RudWallet looks up by itself, by words of their name (e.g. \"slim 米国株式\"), with the code add_fund takes. " +
+		Description: "Funds whose price Save looks up by itself, by words of their name (e.g. \"slim 米国株式\"), with the code add_fund takes. " +
 			"Only some Japanese funds have one; for anything else, the user says what it's worth.",
 		InputSchema: object(map[string]any{"query": map[string]any{"type": "string"}}, "query"),
 		Annotations: readOnly,

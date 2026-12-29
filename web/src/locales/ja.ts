@@ -483,7 +483,7 @@ export const ja = {
 
   // Settings › Currency
   'Main currency': 'メインの通貨',
-  'Welcome to Fund': 'Fundへようこそ',
+  'Welcome to Save': 'Saveへようこそ',
   'Which currency do you use?': 'どの通貨を使いますか？',
   "From your browser's language": 'ブラウザの言語から',
   'Your choice': 'あなたの選択',
@@ -716,9 +716,9 @@ export const ja = {
   'In the Claude app': 'Claudeアプリ',
   'How to connect with a token': 'トークンで接続する方法',
   'Connected {day}': '{day}に接続',
-  'Sign in to connect an app such as Claude to Fund.': 'ClaudeなどのアプリをFundにつなぐには、ログインしてください。',
+  'Sign in to connect an app such as Claude to Save.': 'ClaudeなどのアプリをSaveにつなぐには、ログインしてください。',
   'Connect {app}': '{app}と接続',
-  '{app} is asking to reach Fund, signed in as {email}. It will be able to:': '{app}が、{email} でログイン中のFundへのアクセスを求めています。次のことができるようになります:',
+  '{app} is asking to reach Save, signed in as {email}. It will be able to:': '{app}が、{email} でログイン中のSaveへのアクセスを求めています。次のことができるようになります:',
   'see your accounts, records, categories and budgets': '口座、記録、カテゴリ、予算を見る',
   "It's read-only: it can't change anything in your wallet, or see your password or API key. You can disconnect it at any time in Settings → AI assistants.":
     '読み取り専用です。ウォレットの内容を変更したり、パスワードやAPIキーを見たりすることはできません。設定 → AIアシスタント からいつでも接続を解除できます。',
@@ -730,7 +730,7 @@ export const ja = {
   "You'll go back to {host}.": '{host} に戻ります。',
   Deny: '拒否',
   Allow: '許可',
-  'Go to Fund': 'Fundを開く',
+  'Open Save': 'Saveを開く',
 
   // To review: confirming many at once
   'Confirmed {n} payment': '{n}件の支払いを確定しました',
@@ -852,8 +852,8 @@ export const ja = {
 
   // Tracking from email
   'Track from email': 'メールから記録',
-  'Paste this to an assistant that’s connected to Fund and can read your mail.': 'Fundに接続済みで、メールを読めるアシスタントに貼り付けてください。',
-  'Set up email tracking in Fund. Read Fund’s email tracking guide and follow it.': 'Fundで、メールからの記録を設定して。Fundのメール記録ガイドを読んで、その手順に従って。',
+  'Paste this to an assistant that’s connected to Save and can read your mail.': 'Saveに接続済みで、メールを読めるアシスタントに貼り付けてください。',
+  'Set up email tracking in Save. Read Save’s email tracking guide and follow it.': 'Saveで、メールからの記録を設定して。Saveのメール記録ガイドを読んで、その手順に従って。',
   'Copy prompt': 'プロンプトをコピー',
 
   // Home: net worth, this month, the next goal, the latest records

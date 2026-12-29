@@ -1,6 +1,6 @@
 {
-  "name": "Fund",
-  "short_name": "Fund",
+  "name": "Save",
+  "short_name": "Save",
   "id": "/",
   "start_url": "/app/",
   "scope": "/",
