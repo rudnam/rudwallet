@@ -103,6 +103,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("PUT /api/rules/cards", h.setCardRule)
 	route("DELETE /api/rules/cards", h.deleteCardRule)
 	route("GET /api/stats", h.stats)
+	route("GET /api/worth", h.worth)
 
 	route("GET /api/budgets", h.listBudgets)
 	route("POST /api/budgets", h.createBudget)

@@ -104,6 +104,15 @@ func main() {
 		}
 		c.must("POST", "/api/budgets", map[string]any{"name": b.Name, "category_id": cat, "amount": b.Amount}, nil)
 	}
+	for _, g := range s.Goals {
+		var created struct{ ID int64 }
+		c.must("POST", "/api/goals", map[string]any{"name": g.Name, "icon": g.Icon, "amount": g.Amount, "follows": g.Follows,
+			"monthly": g.Monthly, "add_day": g.AddDay, "spends": g.Spends}, &created)
+		for _, d := range g.Deposits {
+			c.must("POST", fmt.Sprintf("/api/goals/%d/deposits", created.ID), map[string]any{"amount": d.Value, "at": d.At}, nil)
+		}
+	}
+	c.must("PUT", "/api/plan", map[string]any{"growth": s.Growth, "birth_year": s.BirthYear}, nil)
 	// Payments to review arrive as the phone would send them: PayPay Card
 	// payment notifications.
 	jst := time.FixedZone("JST", 9*60*60)
@@ -115,7 +124,7 @@ func main() {
 		})
 	}
 	c.must("POST", "/api/notifications", map[string]any{"notifications": ns}, nil)
-	log.Printf("Seeded %s: %d accounts, %d records, %d budgets, %d payments to review", *email, len(s.Accounts)+1, len(s.Records), len(s.Budgets), len(ns))
+	log.Printf("Seeded %s: %d accounts, %d records, %d budgets, %d goals, %d payments to review", *email, len(s.Accounts)+1, len(s.Records), len(s.Budgets), len(s.Goals), len(ns))
 }
 
 type client struct {

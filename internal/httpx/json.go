@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"time"
 )
 
 // Error is an error with a status code and a message that is safe to show
@@ -83,4 +84,14 @@ func ReadJSON(w http.ResponseWriter, r *http.Request, maxBytes int64, dst any) e
 		return Errorf(http.StatusBadRequest, "request body must be a single JSON object")
 	}
 	return nil
+}
+
+// Zone is the IANA time zone in the request's tz, or UTC without one.
+func Zone(r *http.Request) (*time.Location, error) {
+	tz := r.URL.Query().Get("tz")
+	zone, err := time.LoadLocation(tz) // "" is UTC
+	if err != nil || tz == "Local" {
+		return nil, Errorf(http.StatusBadRequest, "unknown time zone")
+	}
+	return zone, nil
 }

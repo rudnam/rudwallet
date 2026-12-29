@@ -715,9 +715,9 @@ func (h *Handler) investments(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	zone, err := time.LoadLocation(r.URL.Query().Get("tz")) // "" is UTC
-	if err != nil || r.URL.Query().Get("tz") == "Local" {
-		return httpx.Errorf(http.StatusBadRequest, "unknown time zone")
+	zone, err := httpx.Zone(r)
+	if err != nil {
+		return err
 	}
 	in, err := h.store.Investments(r.Context(), userID(r), id, time.Now(), zone)
 	if err != nil {
