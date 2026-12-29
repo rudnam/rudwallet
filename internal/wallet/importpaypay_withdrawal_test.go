@@ -6,6 +6,7 @@ import (
 )
 
 func TestPayPayWithdrawal(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		what, payee string
 		want        bool

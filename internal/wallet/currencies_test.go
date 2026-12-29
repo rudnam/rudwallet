@@ -6,6 +6,7 @@ import (
 )
 
 func TestGuessCurrency(t *testing.T) {
+	t.Parallel()
 	for header, want := range map[string]string{
 		"":                   "",
 		"en-PH,fil-PH;q=0.9": "PHP",
@@ -33,6 +34,7 @@ func TestGuessCurrency(t *testing.T) {
 }
 
 func TestEveryCountryCurrencyIsOffered(t *testing.T) {
+	t.Parallel()
 	for country, c := range countryCurrency {
 		if _, ok := Currencies[c]; !ok {
 			t.Errorf("%s's %s isn't in Currencies", country, c)
@@ -46,6 +48,7 @@ func TestEveryCountryCurrencyIsOffered(t *testing.T) {
 }
 
 func TestCurrencyExponentKeepsOfferedOnes(t *testing.T) {
+	t.Parallel()
 	// The currencies the apps offered before the full list: their exponents must not change.
 	for c, want := range map[string]int{"JPY": 0, "USD": 2, "EUR": 2, "GBP": 2, "PHP": 2, "KRW": 0, "CNY": 2, "TWD": 2,
 		"AUD": 2, "CAD": 2, "SGD": 2, "HKD": 2, "THB": 2, "INR": 2, "VND": 0, "CLP": 0, "KWD": 3, "xyz": 2} {

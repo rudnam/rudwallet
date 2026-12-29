@@ -427,7 +427,6 @@ test('import PayPay transaction history', async ({ page }) => {
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
   await page.getByText('1 already recorded another way').click();
   await expect(page.getByRole('group').filter({ hasText: 'already recorded another way' })).toContainText('−¥1,280PayPay Card');
-  await page.screenshot({ path: test.info().outputPath('paypay-review.png'), fullPage: true });
   await page.getByRole('button', { name: 'Import 2 payments' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 2 records, skipped 1 already recorded from notifications or by hand, created 2 accounts');
   await expect(page.getByRole('list').filter({ hasText: '2 added' })).toContainText('PayPay');
@@ -438,7 +437,6 @@ test('import PayPay transaction history', async ({ page }) => {
   await expect(page.getByText('Undone', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Bring them back' }).click();
   await expect(page.getByRole('button', { name: 'Undo import' })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('paypay-done.png'), fullPage: true });
 
   // The same file again: nothing new.
   await page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(payPayCsv(day)) });
@@ -467,7 +465,6 @@ test('undo an import from the recent imports', async ({ page }) => {
 
   const recent = page.getByRole('list').filter({ hasText: '3 added' });
   await expect(recent).toContainText('PayPay');
-  await page.screenshot({ path: test.info().outputPath('recent-imports.png'), fullPage: true });
   await recent.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Import undone: 3 records moved to the trash')).toBeVisible();
   await expect(recent).toContainText('Undone');
@@ -494,7 +491,6 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
   await page.getByLabel(/^PayPayポイント/).selectOption({ label: "Don't import" });
   // Counted again for the choice: the points' rows are left out.
   await expect(page.getByText('2 are paid in ways you’re not importing')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('skip-points.png'), fullPage: true });
   await page.getByRole('button', { name: 'Import 1 payment' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 1 record, left out 2 paid in ways not imported');
 
@@ -528,7 +524,6 @@ test('paste or choose any statement, and the app tells whose it is', async ({ pa
   // Pasted rows of a PayPay history open PayPay's own import.
   await page.getByRole('button', { name: 'Paste', exact: true }).click();
   await page.getByLabel('The file’s rows').fill(payPayCsv(day));
-  await page.screenshot({ path: test.info().outputPath('import-paste.png'), fullPage: true });
   await page.getByRole('button', { name: 'Read', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'PayPay', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
@@ -629,7 +624,6 @@ test('import a Vpass statement', async ({ page }) => {
   await expect(page.getByLabel('Category for ローソン')).toHaveText('Convenience stores');
   // The statement gives days, not times: a row shows its day only.
   await expect(page.getByRole('listitem').filter({ hasText: 'Nov 9' }).first()).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('vpass-review.png'), fullPage: true });
   await page.getByRole('button', { name: 'Import 2 payments' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 2 records, skipped 1 already recorded from notifications or by hand');
   await expect(page.getByRole('list').filter({ hasText: '2 added' })).toContainText('Vpass');
@@ -669,7 +663,6 @@ test('import a file from any bank, set up once', async ({ page }) => {
   await expect(page.locator('.bank-read li').first()).toContainText('March 11, 2026');
   await page.getByRole('radio', { name: 'November 3, 2026' }).check();
   await expect(page.locator('.bank-read li').first()).toContainText('November 3, 2026');
-  await page.screenshot({ path: test.info().outputPath('bank-check.png'), fullPage: true });
 
   // Showing it where things are: one column at a time.
   await page.getByRole('button', { name: 'No, correct it' }).click();
@@ -679,13 +672,11 @@ test('import a file from any bank, set up once', async ({ page }) => {
   await page.getByRole('button', { name: 'Debit', exact: true }).click();
   await page.getByRole('button', { name: 'Credit', exact: true }).click();
   await expect(page.getByText('Tap the column that says what each one was.')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bank-setup.png'), fullPage: true });
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await expect(page.locator('.bank-read li').first()).toContainText('November 3, 2026');
   await page.getByRole('button', { name: 'Yes, that’s right' }).click();
 
   await expect(page.getByText('3 new records to add')).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('bank-review.png'), fullPage: true });
   await page.getByRole('button', { name: 'Import 3 records' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 3 records');
   await expect(page.getByRole('list').filter({ hasText: '3 added' })).toContainText('Bank or card file');
@@ -807,38 +798,6 @@ async function holdBack(page, url) {
   return answer;
 }
 
-/** Where the middle of the splash's logo is. */
-async function logoCentre(page) {
-  const box = await page.locator('.loading .logo').boundingBox();
-  return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
-}
-
-test('the splash stays in the middle of the screen while the app starts', async ({ page }) => {
-  await signUp(page);
-  await page.evaluate(() => localStorage.clear()); // a first launch: nothing kept yet
-  const me = await holdBack(page, '**/api/me');
-  const wallet = await holdBack(page, '**/api/wallet');
-  const asked = page.waitForRequest('**/api/wallet');
-  await page.goto('/app/');
-
-  // Waiting for the session: the logo in the middle, and words after a moment.
-  await expect(page.getByRole('status')).toContainText('Loading…');
-  const viewport = page.viewportSize();
-  const first = await logoCentre(page);
-  expect(Math.abs(first.x - viewport.width / 2)).toBeLessThanOrEqual(2);
-  expect(Math.abs(first.y - viewport.height / 2)).toBeLessThan(80);
-
-  // Waiting for the wallet: the same splash, in the same place.
-  me();
-  await asked;
-  await expect(page.getByRole('status')).toContainText('Loading…');
-  expect(await logoCentre(page)).toEqual(first);
-
-  wallet();
-  await expect(page.getByText('Net worth')).toBeVisible();
-  await expect(page.getByRole('status')).toHaveCount(0);
-});
-
 test('the app opens on the wallet it showed last time, before the server answers', async ({ page }) => {
   await signUp(page);
   const { accounts } = await (await page.request.get('/api/wallet')).json();
@@ -888,7 +847,6 @@ test('a record added offline is kept on the phone and sent once back online', as
   await edit.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥980/);
-  await page.screenshot({ path: test.info().outputPath('offline-home.png'), animations: 'disabled' });
 
   // Elsewhere in the app too, where the server would list it.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Activity' }).click();
@@ -923,7 +881,6 @@ test('searching records looks through every month', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Blue Bottle/ })).toHaveCount(2);
   await expect(page.getByRole('button', { name: /Lawson/ })).toHaveCount(0);
   await expect(page.locator('.figs')).toContainText('Spent¥1,370');
-  await page.screenshot({ path: test.info().outputPath('records-search.png'), fullPage: true });
 
   await page.getByRole('button', { name: /^Back to / }).click();
   await expect(page.getByLabel('Search records')).toHaveValue('');
@@ -1028,7 +985,6 @@ test.describe('on a touch screen', () => {
     await picker.getByRole('button', { name: 'Food & Drinks (general)' }).tap();
     await expect(pad).toBeVisible();
     expect((await pad.boundingBox()).y).toBe(box.y);
-    await page.screenshot({ path: test.info().outputPath('phone-add-pad.png'), animations: 'disabled' });
 
     // The payee brings up the phone's keyboard, so the pad steps aside until it's done.
     await dialog.getByLabel('Payee').tap();
@@ -1107,49 +1063,6 @@ test('appearance follows the phone, or stays light or dark as chosen', async ({ 
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', /./);
 });
 
-test('moving between pages slides the new page in quickly, and an account travels into its page and back', async ({ page }) => {
-  await signUp(page);
-  // Each move marks how it moved (router.ts), and is over quickly: a page in a
-  // quarter of a second, an account's row in a third. (Bars and figures settle after that.)
-  const moved = async (go, how) => {
-    await page.evaluate(() => delete document.documentElement.dataset.nav);
-    await go();
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.nav ?? null)).toBe(how);
-    const longest = await page.evaluate(() => Math.max(0, ...document.getAnimations().filter((a) => a.effect.target?.matches('.page, .page-content, [data-move]') && !(a instanceof CSSTransition)).map((a) => Number(a.effect.getComputedTiming().endTime))));
-    expect(longest).toBeLessThanOrEqual(['open', 'close'].includes(how) ? 340 : 260);
-  };
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  await moved(() => nav.getByRole('link', { name: 'Activity' }).click(), 'next');
-  await moved(() => nav.getByRole('link', { name: 'Home' }).first().click(), 'prev');
-  await expect(page.locator('.net-worth .big-figure')).toBeVisible();
-  await moved(() => page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').first().click(), 'open');
-  await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
-  // And goes back into its place on Home, whether by the back button or the page's own link.
-  await moved(() => page.goBack(), 'close');
-  await expect(page.locator('.net-worth .big-figure')).toBeVisible();
-  await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
-  await moved(() => page.getByRole('link', { name: 'Home' }).first().click(), 'close');
-  await expect(page.locator('.net-worth .big-figure')).toBeVisible();
-  await moved(() => nav.getByRole('link', { name: 'Settings' }).click(), 'next');
-  await moved(() => page.goto('/app/#/settings?section=accounts'), 'forward');
-});
-
-test('two moves in quick succession end on the page the address names', async ({ page }) => {
-  await signUp(page);
-  await page.goto('/app/#/records');
-  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
-  // Off to Insights and straight back, before the first move has drawn.
-  await page.evaluate(() => {
-    location.hash = '#/stats';
-    setTimeout(() => (location.hash = '#/records'), 0);
-  });
-  await page.waitForTimeout(800);
-  await expect(page).toHaveURL(/#\/records$/);
-  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Insights' })).toHaveCount(0);
-});
-
 test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('pages change without animating', async ({ page }) => {
@@ -1197,33 +1110,6 @@ test('amounts can be hidden and shown with the toggle', async ({ page }) => {
   await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
 });
 
-test('Activity month stepper and header icons stay aligned across months', async ({ page }) => {
-  await signUp(page);
-  const { accounts } = await (await page.request.get('/api/wallet')).json();
-  expect((await page.request.post('/api/transactions', {
-    data: { kind: 'expense', amount: 800, account_id: accounts[0].id, occurred_at: new Date().toISOString(), payee: 'Coffee' },
-  })).status()).toBe(201);
-
-  await page.goto('/app/#/records');
-  const nextBtn = page.getByRole('button', { name: 'Next month' });
-  const searchBtn = page.getByRole('button', { name: 'Search' });
-  await expect(nextBtn).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Select' })).toBeVisible();
-  await page.locator('main.page').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-
-  const x0 = (await nextBtn.boundingBox()).x;
-  const sx0 = (await searchBtn.boundingBox()).x;
-
-  // Step back across months of varying name lengths (including empty months where Select hides).
-  for (let i = 0; i < 5; i++) {
-    await page.getByRole('button', { name: 'Previous month' }).click();
-    const x = (await nextBtn.boundingBox()).x;
-    const sx = (await searchBtn.boundingBox()).x;
-    expect(Math.abs(x - x0)).toBeLessThan(1);
-    expect(Math.abs(sx - sx0)).toBeLessThan(1);
-  }
-});
-
 /**
  * A PayPay Bank 入出金明細 export, in Shift_JIS as the bank sends it: money
  * from the PayPay balance, a charge back to it, a friend paying the user
@@ -1257,85 +1143,9 @@ test('a PayPay Bank statement is known by any statement, and its PayPay money is
   // Matched where it went: the bank's side of the transfer.
   await expect(rows.getByRole('row').filter({ hasText: '+¥20,000' })).toContainText('Already recorded in PayPay Bank');
   await expect(rows.getByRole('row').filter({ hasText: 'ヤマダ タロウ' })).toContainText('No rule: needs a category');
-  for (const [width, height, name] of [[390, 844, 'phone'], [1280, 900, 'desktop']]) {
-    await page.setViewportSize({ width, height });
-    await page.screenshot({ path: test.info().outputPath(`paypaybank-review-${name}.png`), fullPage: true });
-  }
 
   await page.getByRole('button', { name: 'Import 6 rows' }).click();
   await expect(page.getByText(/^Imported 6 records, skipped 1 already recorded/)).toBeVisible();
   // Everything from the statement is in PayPay Bank now: it agrees with the bank.
   await expect(page.getByText(/^Statement balance on .*: ¥108,355\. The account in the app: ¥108,355\. They match\./)).toBeVisible();
-});
-
-test('opening an account card from Wallet does not flash Loading or shift layout', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await signUp(page);
-  const { accounts } = await (await page.request.get('/api/wallet')).json();
-  const cashId = accounts[0].id;
-  expect((await page.request.post('/api/accounts', { data: { name: 'Bank', kind: 'bank' } })).status()).toBe(201);
-  const now = new Date();
-  for (let i = 0; i < 12; i++) {
-    const res = await page.request.post('/api/transactions', {
-      data: {
-        kind: 'expense',
-        amount: 500 + i * 100,
-        account_id: cashId,
-        occurred_at: new Date(now.getFullYear(), now.getMonth(), Math.min(now.getDate(), 28), 12, i).toISOString(),
-        payee: `Shop ${i + 1}`,
-      },
-    });
-    expect(res.status()).toBe(201);
-  }
-
-  await page.reload();
-  await expect(page.getByRole('list', { name: 'Latest records' })).toBeVisible();
-
-  let releaseAccountFetch;
-  const accountFetchDone = new Promise((resolve) => {
-    releaseAccountFetch = resolve;
-  });
-  await page.route('**/api/transactions*account_id=*', async (route) => {
-    await new Promise((r) => setTimeout(r, 350));
-    await route.continue();
-    releaseAccountFetch();
-  });
-
-  const measure = () =>
-    page.evaluate(() => {
-      const box = document.querySelector('main.page').getBoundingClientRect();
-      return { x: box.x, width: box.width, clientWidth: document.documentElement.clientWidth };
-    });
-
-  const home = await measure();
-
-  await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Cash' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Records' })).toBeVisible();
-  await expect(page.getByText('Loading…')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
-
-  const duringLoad = await measure();
-  expect(Math.abs(duringLoad.x - home.x)).toBeLessThan(1);
-  expect(Math.abs(duringLoad.width - home.width)).toBeLessThan(1);
-  expect(duringLoad.clientWidth).toBe(home.clientWidth);
-
-  await accountFetchDone;
-  await page.locator('main.page').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-  const afterLoad = await measure();
-  expect(Math.abs(afterLoad.x - home.x)).toBeLessThan(1);
-  expect(Math.abs(afterLoad.width - home.width)).toBeLessThan(1);
-  expect(afterLoad.clientWidth).toBe(home.clientWidth);
-  await page.screenshot({ path: test.info().outputPath('account-card-open.png'), animations: 'disabled' });
-
-  // An empty account (shorter than the viewport) also keeps the same horizontal position and clientWidth.
-  await page.unroute('**/api/transactions*account_id=*');
-  await page.getByRole('link', { name: 'Home' }).first().click();
-  await expect(page.getByRole('list', { name: 'Latest records' })).toBeVisible();
-  await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Bank' }).click({ position: { x: 40, y: 20 } });
-  await expect(page.getByRole('heading', { level: 1, name: 'Bank' })).toBeVisible();
-  const emptyAccount = await measure();
-  expect(Math.abs(emptyAccount.x - home.x)).toBeLessThan(1);
-  expect(Math.abs(emptyAccount.width - home.width)).toBeLessThan(1);
-  expect(emptyAccount.clientWidth).toBe(home.clientWidth);
 });

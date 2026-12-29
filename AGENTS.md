@@ -5,10 +5,7 @@ Go API (`internal/`, one package per feature), SQLite (README.md, "Writing SQL")
 ## Before making changes
 
 - **State your plan and confirm first.** Before editing files, running state-changing commands (git, PRs, deploys, browser actions), or installing tools, briefly explain what you plan to do and wait for the user to confirm—unless the user explicitly tells you to go ahead without asking.
-- **Always render UI for the user, before and after.** Whenever a change touches anything the user sees (web or Android: a new screen, a moved control, new text, a changed layout), show it to them rendered, never only described:
-  - **Send renders as image files, not inline widgets.** The user often follows along on their phone over Remote Control, where inline drawings (show_widget) don't appear. Write the mockup as an HTML file, take a PNG screenshot of it (or use CI's screenshots), and send it with SendUserFile.
-  - **Before implementing:** render a mockup of what it will look like (at phone width first) and get the user's sign-off before changing the actual UI code. Choosing between options in a question isn't a substitute: render the chosen design. When the request is a choice of layouts, render each option.
-  - **After implementing:** once CI has screenshots, send the user the screenshots of what changed (web at phone and desktop width, and Android) in the chat with SendUserFile, along with the PR link. Don't make them open the PR to see it. If CI's screenshots can't be had, render the finished screens inline instead and say they're a rendering, not a screenshot.
+- **Render UI changes before and after.** Whenever a change touches anything the user sees (web or Android), render a phone-width HTML mockup as a PNG and get sign-off before editing UI code; after implementing, share CI's web/Android screenshots (or a rendered PNG if CI isn't available) alongside the PR link.
 
 ## Verify your work before calling it done
 
@@ -21,10 +18,10 @@ Go API (`internal/`, one package per feature), SQLite (README.md, "Writing SQL")
 
 ### Targeted local checks (fast host checks only)
 
-Run only fast, lightweight host checks while iterating, and let CI run `./verify.sh` and the browser tests:
+Run `./scripts/check.sh` after every edit (`go vet ./...`, `go test -race -count=1 ./...`, and `web` TypeScript typecheck), and let CI run `./verify.sh` and the browser tests:
 
-- **Go:** `go vet ./internal/<pkg>` and `go test ./internal/<pkg> -run <TestName>`. Every test, integration tests included, runs with plain `go test` (each makes its own SQLite file). API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). After changing `internal/account/queries.sql` or an `api.go`, run `scripts/gen.sh` and commit what it writes.
-- **Web:** `cd web && npm run typecheck` (run `npm install` first if needed; the Docker build type-checks the frontend, so a TypeScript error fails `./verify.sh`).
+- **Go:** `go vet ./internal/<pkg>` and `go test -race -count=1 ./internal/<pkg> -run <TestName>` for narrower runs. Every test, integration tests included, runs with plain `go test` against its own SQLite file (`internal/testdb`). API tests live in `internal/server/<feature>_test.go` and run the whole API against a real database (most feature packages have no tests of their own, so a change to `internal/wallet` is tested there). After changing `internal/account/queries.sql` or an `api.go`, run `scripts/gen.sh` and commit what it writes.
+- **Web:** `cd web && npm run typecheck` (included in `./scripts/check.sh`; the Docker build type-checks the frontend, so a TypeScript error fails `./verify.sh`).
 - **Android:** `cd android && ./gradlew :<module>:testDebugUnitTest --tests '*<TestName>'` (and `./gradlew lintNative` when checking lint). `./verify.sh` tests the server and the website, not `android/`; let CI's `android` job run the full test suite, lint, and release build.
 
 ### Local verify (only if explicitly requested or offline)
@@ -59,6 +56,8 @@ The user reviews changes in the pull request—not by deploying them, and not in
 - **Fetch and merge `origin/main` into your branch before starting work** (worktrees and local branches may be branched from a stale `main`), before choosing a migration number, and again before opening a pull request. Merge rather than rebase a branch you've pushed.
 - **Keep the API backward compatible.** Phones run their installed Android build, which can be months old (older ones still run the web app bundled in them), against the current server. Add fields and endpoints; don't rename, remove or change the meaning of existing ones.
 - Every query on user data is scoped by user ID in the feature's `Store`. Another user's row is a 404, not a 403.
+- **Test against real SQLite via `internal/testdb` (`testdb.Open(t)`).** Never introduce mocked DB/Store interfaces.
+- **Never weaken test assertions, skip tests, loosen linters, or delete checks** to make failing tests pass.
 - Handlers return errors: `httpx.Errorf(status, msg)` for messages the user should see, and any other error for a logged 500. Don't leak internal errors to the client.
 - Keep dependencies minimal: standard library first in Go; no new npm packages without a clear reason.
 - When you add or change an endpoint, a setting or a package, update its table in README.md (API, Configuration, or How the code is organized).

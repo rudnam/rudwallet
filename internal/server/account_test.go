@@ -7,6 +7,7 @@ import (
 )
 
 func TestAuthFlow(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 
@@ -51,6 +52,7 @@ func TestAuthFlow(t *testing.T) {
 }
 
 func TestSignupCanBeClosed(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, func(c *config.Config) { c.AllowSignup = false })
 	if code := newClient(t, ts).do("POST", "/api/signup", map[string]string{"email": "a@example.com", "password": password}, nil); code != 403 {
 		t.Fatalf("signup while closed: %d, want 403", code)
@@ -58,6 +60,7 @@ func TestSignupCanBeClosed(t *testing.T) {
 }
 
 func TestAuthIsRateLimited(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, func(c *config.Config) { c.AuthRateLimit = 2 })
 	c := newClient(t, ts)
 	bad := map[string]string{"email": "a@example.com", "password": "wrong password!"}
@@ -70,6 +73,7 @@ func TestAuthIsRateLimited(t *testing.T) {
 
 // An IPv6 connection has a whole /64 to itself, so its addresses share a limit.
 func TestAuthLimitCountsAnIPv6NetworkOnce(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, func(c *config.Config) { c.AuthRateLimit, c.TrustProxy = 2, true })
 	c := newClient(t, ts)
 	bad := []byte(`{"email":"a@example.com","password":"wrong password!"}`)

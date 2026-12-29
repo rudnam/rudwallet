@@ -36,6 +36,7 @@ func shiftJIS(t *testing.T, lines []string) []byte {
 }
 
 func TestNormalizeMUFG(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"カ－ド":          "カード",
 		"カード":          "カード",
@@ -53,6 +54,7 @@ func TestNormalizeMUFG(t *testing.T) {
 }
 
 func TestReadMUFG(t *testing.T) {
+	t.Parallel()
 	rows, err := readMUFG(shiftJIS(t, mufgStatement))
 	if err != nil {
 		t.Fatal(err)
@@ -89,6 +91,7 @@ func TestReadMUFG(t *testing.T) {
 // Re-exported with different padding, dashes or widths, a row keeps its key,
 // so importing it again is a no-op.
 func TestMUFGKeyStable(t *testing.T) {
+	t.Parallel()
 	again := append([]string{}, mufgStatement...)
 	again[3] = `"2026/10/14","カード ","","5,000","","12,007","","",""`
 	again[7] = `"2026/10/25","振込1","シービーエステクノ(カ","","250,000","255,897","","",""`
@@ -108,6 +111,7 @@ func TestMUFGKeyStable(t *testing.T) {
 }
 
 func TestMUFGNewestFirst(t *testing.T) {
+	t.Parallel()
 	lines := []string{mufgStatement[0]}
 	for i := len(mufgStatement) - 1; i > 0; i-- {
 		lines = append(lines, mufgStatement[i])
@@ -122,6 +126,7 @@ func TestMUFGNewestFirst(t *testing.T) {
 }
 
 func TestMUFGBalancesMustAddUp(t *testing.T) {
+	t.Parallel()
 	for name, edit := range map[string]func([]string) []string{
 		"missing row": func(l []string) []string { return append(append([]string{}, l[:4]...), l[5:]...) },
 		"edited amount": func(l []string) []string {
@@ -138,6 +143,7 @@ func TestMUFGBalancesMustAddUp(t *testing.T) {
 }
 
 func TestReadMUFGRefuses(t *testing.T) {
+	t.Parallel()
 	for name, csv := range map[string]string{
 		"not MUFG":    "取引日,出金金額（円）\n2026/10/01,100",
 		"both":        mufgStatement[0] + "\n" + `"2026/10/13","振込１","x","1","1","7","","",""`,
@@ -152,6 +158,7 @@ func TestReadMUFGRefuses(t *testing.T) {
 }
 
 func TestClassifyMUFG(t *testing.T) {
+	t.Parallel()
 	rows, err := readMUFG([]byte(strings.Join(mufgStatement, "\n")))
 	if err != nil {
 		t.Fatal(err)
@@ -186,6 +193,7 @@ func TestClassifyMUFG(t *testing.T) {
 // money, so it's skipped, not refused. Debit card purchases (デビット１)
 // start with an approval number, which isn't part of the payee.
 func TestMUFGNewAccountAndDebit(t *testing.T) {
+	t.Parallel()
 	rows, err := readMUFG(shiftJIS(t, []string{
 		mufgStatement[0],
 		`"2025/10/14","ご新規","Ｓフツウダンカイキンリ","","0","0","","","振替入金"`,
@@ -207,6 +215,7 @@ func TestMUFGNewAccountAndDebit(t *testing.T) {
 }
 
 func TestParseMinor(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		in, cur string
 		want    int64
@@ -232,6 +241,7 @@ func TestParseMinor(t *testing.T) {
 // 口座振替 does, and money back from the company comes from the card. A debit
 // card purchase is an expense, whatever the shop's name.
 func TestClassifyMUFGCardCompany(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		row        mufgRow
 		kind, role string
@@ -251,6 +261,7 @@ func TestClassifyMUFGCardCompany(t *testing.T) {
 }
 
 func TestFormatMinor(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		amount   int64
 		currency string

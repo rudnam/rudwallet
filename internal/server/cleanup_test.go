@@ -15,6 +15,7 @@ import (
 // What is kept for a while goes by itself, with nobody using the app; what
 // is still within its time stays.
 func TestCleanUp(t *testing.T) {
+	t.Parallel()
 	conn := testdb.Open(t)
 	exec := func(q string, args ...any) {
 		t.Helper()
@@ -59,6 +60,7 @@ func TestCleanUp(t *testing.T) {
 
 // Opening the wallet doesn't wait for a long write, such as an import.
 func TestReadsDontWaitForWrites(t *testing.T) {
+	t.Parallel()
 	ts, conn := newTestServerDB(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")

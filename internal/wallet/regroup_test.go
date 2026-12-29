@@ -8,6 +8,7 @@ import (
 // An old wallet's categories are offered where a new wallet has them; what's
 // there already, and what has subcategories of its own, isn't.
 func TestRegroupMoves(t *testing.T) {
+	t.Parallel()
 	id := func(n int64) *int64 { return &n }
 	cats := []Category{
 		{ID: 1, Name: "Food & Drinks", Kind: "expense"},
@@ -53,6 +54,7 @@ func TestRegroupMoves(t *testing.T) {
 // Every main category has two to four subcategories, except the catch-alls; and
 // what imports file things under is a default.
 func TestDefaultTree(t *testing.T) {
+	t.Parallel()
 	subs := map[string]int{}
 	for _, p := range defaultParents {
 		subs[p]++

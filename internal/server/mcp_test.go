@@ -53,6 +53,7 @@ type mcpToken struct {
 }
 
 func TestMCP(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -325,6 +326,7 @@ func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
 // The budget tools add, change and delete the user's budgets, with limits as
 // decimal amounts, and never another user's.
 func TestBudgetTools(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, bob := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")

@@ -12,6 +12,7 @@ import (
 // A client that asks for scope=read (RudDash) gets a connection that can
 // call read tools only, and the Connect page and Settings say so.
 func TestMCPReadOnly(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice := newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -98,6 +99,7 @@ func TestMCPReadOnly(t *testing.T) {
 // list_budgets counts spending the way the Budgets page does: a category's
 // budget includes its subcategories; one without a category, everything.
 func TestListBudgets(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -172,6 +174,7 @@ func TestListBudgets(t *testing.T) {
 // A client that asks for every scope the metadata lists (Gemini: "wallet
 // read") gets full access; "read" alone is what makes a connection read-only.
 func TestMCPAllScopesIsFullAccess(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice := newClient(t, ts)
 	alice.signup("alice@example.com")

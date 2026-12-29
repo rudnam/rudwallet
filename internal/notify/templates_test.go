@@ -26,6 +26,7 @@ func taps(t *testing.T, n Notification, amount, shop string) Taught {
 }
 
 func TestTemplates(t *testing.T) {
+	t.Parallel()
 	type next struct {
 		title, text string
 		status      string
@@ -135,6 +136,7 @@ func TestTemplates(t *testing.T) {
 }
 
 func TestLearnMistakes(t *testing.T) {
+	t.Parallel()
 	n := Notification{Title: "GCash", Text: "You have paid PHP 250.00 to JOLLIBEE on 12-01-2026."}
 	for _, c := range []struct{ amount, shop, want string }{
 		{"", "", "Tap the amount."},

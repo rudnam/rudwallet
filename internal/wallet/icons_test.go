@@ -10,6 +10,7 @@ import (
 // (web/src/components/Icon.tsx) and Android's (WalletIcons.glyphs). An icon
 // either one lacks shows as the category's initial.
 func TestDefaultIconsAreGlyphs(t *testing.T) {
+	t.Parallel()
 	sources := map[string]*regexp.Regexp{
 		"../../web/src/components/Icon.tsx": regexp.MustCompile(`(?m)^  '?(\w+)'?: \{\s*label:`),
 		"../../android/core/designsystem/src/main/kotlin/com/rudnam/wallet/core/designsystem/icon/WalletIcons.kt": regexp.MustCompile(`(?m)^        "(\w+)" to `),

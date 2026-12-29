@@ -70,6 +70,7 @@ type me struct {
 }
 
 func TestEmailConfirmation(t *testing.T) {
+	t.Parallel()
 	f := &fakeMail{}
 	ts := newTestServer(t, withMail(f))
 	c := newClient(t, ts)
@@ -111,6 +112,7 @@ func TestEmailConfirmation(t *testing.T) {
 }
 
 func TestNoReminderWithoutMail(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("ada@example.com")
@@ -124,6 +126,7 @@ func TestNoReminderWithoutMail(t *testing.T) {
 }
 
 func TestDeleteAccount(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("ada@example.com")

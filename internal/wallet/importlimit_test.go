@@ -14,6 +14,7 @@ import (
 // Files are imported one at a time: a second waits for the first, and is
 // told to try again if that takes too long.
 func TestImportsTakeTurns(t *testing.T) {
+	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		h := NewHandler(nil)
 		running, most := 0, 0
@@ -51,6 +52,7 @@ func TestImportsTakeTurns(t *testing.T) {
 }
 
 func TestImportSizeLimit(t *testing.T) {
+	t.Parallel()
 	for size, want := range map[int]bool{maxImport: true, maxImport + 1: false} {
 		r := httptest.NewRequest("POST", "/api/import/bank", strings.NewReader(strings.Repeat("x", size)))
 		r.Header.Set("Content-Type", "text/csv")

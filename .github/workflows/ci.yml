@@ -28,6 +28,9 @@ jobs:
   verify:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    concurrency:
+      group: verify-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     permissions:
       contents: write # PR artifact image upload grant
       pull-requests: write # PR artifact publishing
@@ -73,13 +76,38 @@ jobs:
             --mode web \
             --root e2e/test-results
 
+  # Skip the Android Gradle build on pull requests that don't touch Android
+  # (always run on pushes to main).
+  android-changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- android/ internal/wallet/icons_test.go .github/workflows/ci.yml | grep -q .; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Builds the Android app (android/README.md) as its preview build, which
   # needs no signing key, so its native code is checked on every change. Releases
   # are android-release.yml, run by hand. Not required by
   # deploy: the server doesn't ship with the app.
   android:
-    if: github.event_name != 'workflow_dispatch'
+    needs: android-changes
+    if: >-
+      always() && github.event_name != 'workflow_dispatch' &&
+      (github.event_name != 'pull_request' || needs.android-changes.outputs.run == 'true')
     runs-on: ubuntu-latest
+    concurrency:
+      group: android-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     permissions:
       contents: write # the pull request's preview APK, as a pre-release
       pull-requests: write # the comment linking to it
@@ -233,15 +261,12 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # The instance runs exactly the Compose files of this commit. It also
-      # gets deploy/pg2sqlite.sql, which rudnam-pg2sqlite runs when it copies
-      # the data over from PostgreSQL (it fills transaction_tags).
+      # The instance runs exactly the Compose files of this commit.
       - name: Upload Compose files
         run: |
           dest="s3://${{ vars.DEPLOY_BUCKET }}/apps/$APP/$SHA"
           aws s3 cp docker-compose.yml "$dest/docker-compose.yml"
           aws s3 cp deploy/aws.yml "$dest/deploy/aws.yml"
-          aws s3 cp deploy/pg2sqlite.sql "$dest/deploy/pg2sqlite.sql"
 
       - name: Deploy on the instance
         run: |

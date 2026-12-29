@@ -15,6 +15,7 @@ import (
 // and silently skip the other on every database that already ran it. CI
 // runs on a pull request merged with main, so this catches the clash there.
 func TestMigrationNumbersAreUnique(t *testing.T) {
+	t.Parallel()
 	entries, err := migrationFiles.ReadDir("migrations")
 	if err != nil {
 		t.Fatal(err)
@@ -34,6 +35,7 @@ func TestMigrationNumbersAreUnique(t *testing.T) {
 }
 
 func TestLowerFoldsEveryLetter(t *testing.T) {
+	t.Parallel()
 	conn, err := Open(context.Background(), filepath.Join(t.TempDir(), "app.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +52,7 @@ func TestLowerFoldsEveryLetter(t *testing.T) {
 }
 
 func TestTimesAreStoredAsUTC(t *testing.T) {
+	t.Parallel()
 	conn, err := Open(context.Background(), filepath.Join(t.TempDir(), "app.db"))
 	if err != nil {
 		t.Fatal(err)

@@ -43,6 +43,7 @@ func pkce(verifier string) string {
 }
 
 func TestMCPSignIn(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
