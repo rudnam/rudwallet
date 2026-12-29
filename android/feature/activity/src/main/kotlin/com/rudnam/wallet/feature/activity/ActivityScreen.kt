@@ -116,7 +116,7 @@ interface ActivityNavigation {
 }
 
 @Composable
-internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, openSearch: Boolean = false, viewModel: ActivityViewModel = hiltViewModel()) {
+internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, viewModel: ActivityViewModel = hiltViewModel(), openSearch: Boolean = false) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val res = LocalResources.current
 
