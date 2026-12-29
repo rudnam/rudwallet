@@ -24,7 +24,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
 import java.time.Instant
+import java.time.YearMonth
 
 class NetworkTest {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
@@ -62,6 +65,34 @@ class NetworkTest {
         assertEquals(TransactionStatus.Review, record.status)
         assertNull(record.categoryId)
         assertEquals(listOf("coffee"), record.tags)
+    }
+
+    @Test
+    fun `goals and the years ahead read as the server writes them, and a goal is sent back the same`() {
+        val plan = json.decodeFromString<NetworkPlan>(
+            """{"settings":{"monthly":null,"usual":60000,"growth":300,"birth_year":1998},
+               "goals":[
+                 {"id":1,"name":"Trip","icon":"travel","amount":180000,"follows":"set_aside","account_id":null,"monthly":15000,"add_day":25,"next_add":"2026-11-25",
+                  "spends":true,"done_at":null,"saved":112000,"ready":"2027-03","worth_then":1200000,"deposits":[{"id":3,"amount":15000,"at":"2026-11-01T00:00:00Z"}]},
+                 {"id":2,"name":"House","icon":"home","amount":6000000,"follows":"worth","account_id":null,"monthly":0,"add_day":null,"next_add":null,
+                  "spends":false,"done_at":null,"saved":1011600,"ready":null,"worth_then":null,"deposits":[]}],
+               "past":[{"day":"2026-11-14","value":1011600}],"ahead":[{"month":"2026-11","value":1011600},{"month":"2026-12","value":1074100}]}""",
+        ).asModel()
+        assertEquals(60_000L, plan.settings.saving)
+        val (trip, house) = plan.goals
+        assertEquals(YearMonth.of(2027, 3), trip.ready)
+        // 68,000 left at 15,000 a month is five months, this month's still to come.
+        assertEquals(YearMonth.of(2027, 3), trip.readyAt(15_000, YearMonth.of(2026, 11)))
+        assertNull(trip.readyAt(0, YearMonth.of(2026, 11)))
+        assertNull(house.ready)
+        assertEquals(28, plan.settings.ageIn(YearMonth.of(2026, 11)))
+        assertEquals(
+            """{"name":"Trip","icon":"travel","amount":180000,"follows":"set_aside","monthly":15000,"add_day":25,"spends":true,"done":false}""",
+            json.encodeToString(trip.input.asNetwork()),
+        )
+        assertEquals("worth", house.input.asNetwork().follows)
+        // The usual, and no age, are left out.
+        assertEquals("""{"growth":300}""", json.encodeToString(NetworkPlanInput(null, 300, null)))
     }
 
     @Test

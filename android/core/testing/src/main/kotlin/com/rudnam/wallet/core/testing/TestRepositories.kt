@@ -11,6 +11,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import java.time.Instant
+import com.rudnam.wallet.core.data.repository.ChangeResult
+import com.rudnam.wallet.core.data.repository.Fetched
+import com.rudnam.wallet.core.data.repository.GoalRepository
+import com.rudnam.wallet.core.model.GoalInput
+import com.rudnam.wallet.core.model.Plan
+import com.rudnam.wallet.core.model.PlanSettings
+import com.rudnam.wallet.core.model.Worth
+import java.time.ZoneId
 
 /** A [WalletRepository] the test fills in, and whose refreshes it decides. */
 class TestWalletRepository : WalletRepository {
@@ -223,6 +231,43 @@ class TestRecurringRepository(
     override suspend fun createOneOff(input: com.rudnam.wallet.core.model.OneOffInput) = result.also { createdOneOffs += input }
     override suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.model.OneOffInput) = result
     override suspend fun deleteOneOff(id: Long) = result
+}
+
+/** A [GoalRepository] that answers [planAnswer] and [worthAnswer] (or [failure]), and keeps what it's asked. */
+class TestGoalRepository(
+    var planAnswer: Plan = Plan(PlanSettings(null, 0, 300, null), emptyList(), emptyList(), emptyList()),
+    var worthAnswer: Worth = Worth(emptyList(), emptyList()),
+) : GoalRepository {
+    var failure: Fetched<Nothing>? = null
+    var result: ChangeResult = ChangeResult.Saved
+    val created = mutableListOf<GoalInput>()
+    val updated = mutableListOf<Pair<Long, GoalInput>>()
+    val deleted = mutableListOf<Long>()
+    val deposits = mutableListOf<Pair<Long, Long>>()
+    val deletedDeposits = mutableListOf<Long>()
+    val plans = mutableListOf<Triple<Long?, Int, Int?>>()
+
+    override val worth = MutableStateFlow<Worth?>(null)
+    override val plan = MutableStateFlow<Plan?>(null)
+
+    override suspend fun refreshWorth(zone: ZoneId): Fetched<Worth> {
+        failure?.let { return it }
+        worth.value = worthAnswer
+        return Fetched.Done(worthAnswer)
+    }
+
+    override suspend fun refreshPlan(zone: ZoneId): Fetched<Plan> {
+        failure?.let { return it }
+        plan.value = planAnswer
+        return Fetched.Done(planAnswer)
+    }
+
+    override suspend fun create(input: GoalInput) = result.also { created += input }
+    override suspend fun update(id: Long, input: GoalInput) = result.also { updated += id to input }
+    override suspend fun delete(id: Long) = result.also { deleted += id }
+    override suspend fun deposit(id: Long, amount: Long) = result.also { deposits += id to amount }
+    override suspend fun deleteDeposit(id: Long, deposit: Long) = result.also { deletedDeposits += deposit }
+    override suspend fun setPlan(monthly: Long?, growth: Int, birthYear: Int?) = result.also { plans += Triple(monthly, growth, birthYear) }
 }
 
 /** A [SettingsRepository] that keeps what it's asked, and answers [result]. */

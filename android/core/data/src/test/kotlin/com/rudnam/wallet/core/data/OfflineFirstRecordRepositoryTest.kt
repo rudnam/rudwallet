@@ -1,5 +1,9 @@
 package com.rudnam.wallet.core.data
 
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
+import com.rudnam.wallet.core.network.model.NetworkWorth
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.data.repository.OfflineFirstRecordRepository
@@ -70,6 +74,15 @@ class OfflineFirstRecordRepositoryTest {
             if (offline) throw IOException("offline")
             refuse?.let { throw ApiException(400, it) }
         }
+
+        override suspend fun worth(zone: String): NetworkWorth = error("unused")
+        override suspend fun plan(zone: String): NetworkPlan = error("unused")
+        override suspend fun setPlan(input: NetworkPlanInput) = error("unused")
+        override suspend fun createGoal(input: NetworkGoalInput) = error("unused")
+        override suspend fun updateGoal(id: Long, input: NetworkGoalInput) = error("unused")
+        override suspend fun deleteGoal(id: Long) = error("unused")
+        override suspend fun addToGoal(id: Long, amount: Long) = error("unused")
+        override suspend fun deleteDeposit(goalId: Long, id: Long) = error("unused")
 
         override suspend fun wallet() = NetworkWallet(NetworkSettings("JPY"), listOf(NetworkAccount(1, "Cash", "cash", balance = 10_000), NetworkAccount(2, "Bank", "bank", balance = 50_000)), emptyList())
         override suspend fun transactions(from: Instant, to: Instant) = check().let { records }

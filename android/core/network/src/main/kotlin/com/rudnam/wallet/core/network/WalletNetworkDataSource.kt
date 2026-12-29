@@ -36,6 +36,10 @@ import com.rudnam.wallet.core.network.model.NetworkTransaction
 import com.rudnam.wallet.core.network.model.NetworkWallet
 import com.rudnam.wallet.core.network.model.NetworkRegroupInput
 import java.time.Instant
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
+import com.rudnam.wallet.core.network.model.NetworkWorth
 
 /**
  * The API, as the data layer sees it. An interface, so tests can answer
@@ -83,6 +87,25 @@ interface WalletNetworkDataSource {
     suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.network.model.NetworkOneOffInput)
 
     suspend fun deleteOneOff(id: Long)
+
+    /** Net worth over time, its days in [zone]. */
+    suspend fun worth(zone: String): NetworkWorth
+
+    /** The goals and the years ahead, dated in [zone]. */
+    suspend fun plan(zone: String): NetworkPlan
+
+    suspend fun setPlan(input: NetworkPlanInput)
+
+    suspend fun createGoal(input: NetworkGoalInput)
+
+    suspend fun updateGoal(id: Long, input: NetworkGoalInput)
+
+    suspend fun deleteGoal(id: Long)
+
+    /** Puts [amount] aside for a goal, now. */
+    suspend fun addToGoal(id: Long, amount: Long)
+
+    suspend fun deleteDeposit(goalId: Long, id: Long)
 
     /** Payment notifications the phone has sent (for the first-run checklist). */
     suspend fun notifications(): NetworkNotifications

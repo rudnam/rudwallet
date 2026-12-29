@@ -9,7 +9,9 @@ import com.rudnam.wallet.core.data.repository.ServerAuthRepository
 import com.rudnam.wallet.core.data.repository.ImportRepository
 import com.rudnam.wallet.core.data.repository.InsightsRepository
 import com.rudnam.wallet.core.data.repository.InvestmentRepository
+import com.rudnam.wallet.core.data.repository.GoalRepository
 import com.rudnam.wallet.core.data.repository.RecurringRepository
+import com.rudnam.wallet.core.data.repository.ServerGoalRepository
 import com.rudnam.wallet.core.data.repository.ServerRecurringRepository
 import com.rudnam.wallet.core.data.repository.ServerImportRepository
 import com.rudnam.wallet.core.data.repository.ServerSettingsRepository
@@ -59,6 +61,9 @@ internal interface DataModule {
 
     @Binds
     fun insightsRepository(impl: ServerInsightsRepository): InsightsRepository
+
+    @Binds
+    fun goalRepository(impl: ServerGoalRepository): GoalRepository
 
     @Binds
     fun recurringRepository(impl: ServerRecurringRepository): RecurringRepository

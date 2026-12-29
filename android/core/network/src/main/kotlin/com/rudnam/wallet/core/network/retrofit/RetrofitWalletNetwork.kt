@@ -70,6 +70,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.rudnam.wallet.core.network.model.NetworkDepositInput
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
+import com.rudnam.wallet.core.network.model.NetworkWorth
 
 /** README.md's API table: the parts the native screens use so far. */
 internal interface WalletApi {
@@ -179,6 +184,30 @@ internal interface WalletApi {
 
     @DELETE("api/upcoming/{id}")
     suspend fun deleteOneOff(@Path("id") id: Long): Response<Unit>
+
+    @GET("api/worth")
+    suspend fun worth(@Query("tz") zone: String): NetworkWorth
+
+    @GET("api/plan")
+    suspend fun plan(@Query("tz") zone: String): NetworkPlan
+
+    @PUT("api/plan")
+    suspend fun setPlan(@Body input: NetworkPlanInput): Response<Unit>
+
+    @POST("api/goals")
+    suspend fun createGoal(@Body input: NetworkGoalInput): Response<Unit>
+
+    @PUT("api/goals/{id}")
+    suspend fun updateGoal(@Path("id") id: Long, @Body input: NetworkGoalInput): Response<Unit>
+
+    @DELETE("api/goals/{id}")
+    suspend fun deleteGoal(@Path("id") id: Long): Response<Unit>
+
+    @POST("api/goals/{id}/deposits")
+    suspend fun addToGoal(@Path("id") id: Long, @Body input: NetworkDepositInput): Response<Unit>
+
+    @DELETE("api/goals/{goal}/deposits/{id}")
+    suspend fun deleteDeposit(@Path("goal") goalId: Long, @Path("id") id: Long): Response<Unit>
 
     @GET("api/notifications")
     suspend fun notifications(): NetworkNotifications
@@ -389,6 +418,22 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
     override suspend fun updateOneOff(id: Long, input: com.rudnam.wallet.core.network.model.NetworkOneOffInput) = call { api.updateOneOff(id, input).orThrow() }
 
     override suspend fun deleteOneOff(id: Long) = call { api.deleteOneOff(id).orThrow() }
+
+    override suspend fun worth(zone: String) = call { api.worth(zone) }
+
+    override suspend fun plan(zone: String) = call { api.plan(zone) }
+
+    override suspend fun setPlan(input: NetworkPlanInput) = call { api.setPlan(input).orThrow() }
+
+    override suspend fun createGoal(input: NetworkGoalInput) = call { api.createGoal(input).orThrow() }
+
+    override suspend fun updateGoal(id: Long, input: NetworkGoalInput) = call { api.updateGoal(id, input).orThrow() }
+
+    override suspend fun deleteGoal(id: Long) = call { api.deleteGoal(id).orThrow() }
+
+    override suspend fun addToGoal(id: Long, amount: Long) = call { api.addToGoal(id, NetworkDepositInput(amount)).orThrow() }
+
+    override suspend fun deleteDeposit(goalId: Long, id: Long) = call { api.deleteDeposit(goalId, id).orThrow() }
 
     override suspend fun notifications() = call { api.notifications() }
 

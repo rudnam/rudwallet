@@ -20,6 +20,14 @@ import com.rudnam.wallet.core.model.TransactionStatus
 import com.rudnam.wallet.core.model.ValuePoint
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.WalletSettings
+import com.rudnam.wallet.core.model.Goal
+import com.rudnam.wallet.core.model.GoalFollows
+import com.rudnam.wallet.core.model.Plan
+import com.rudnam.wallet.core.model.PlanSettings
+import com.rudnam.wallet.core.model.Worth
+import com.rudnam.wallet.core.model.WorthPoint
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -68,6 +76,50 @@ object SampleWallet {
             UpcomingSoon(1, 46_770, LocalDate.of(2026, 11, 27), short = false, shortAccountId = null),
         )
     }
+
+    private fun goal(id: Long, name: String, icon: String, amount: Long, follows: GoalFollows, saved: Long, monthly: Long = 0, account: Long? = null, addDay: Int? = null, ready: YearMonth?, spends: Boolean = false, deposits: List<Goal.Deposit> = emptyList()) =
+        Goal(
+            id, name, icon, amount, follows, account, monthly, addDay, nextAdd = addDay?.let { LocalDate.of(2026, 11, it) }, spends, doneAt = null, saved, ready,
+            worthThen = ready?.let { 1_011_600 + ChronoUnit.MONTHS.between(YearMonth.of(2026, 11), it) * SAVING }, deposits,
+        )
+
+    private const val SAVING = 60_000L
+
+    /** Three goals, one of each kind, and the years ahead at [SAVING] a month. */
+    private fun plan(trip: String, laptop: String, home: String): Plan {
+        val start = YearMonth.of(2026, 11)
+        var value = 1_011_600.0
+        val ahead = mutableListOf(Plan.Ahead(start, value.toLong()))
+        for (m in 1..(41 * 12)) {
+            value = value * 1.0025 + SAVING
+            if (m <= 24 || m % 6 == 0) ahead += Plan.Ahead(start.plusMonths(m.toLong()), value.toLong())
+        }
+        return Plan(
+            settings = PlanSettings(monthly = null, usual = SAVING, growth = 300, birthYear = 1998),
+            goals = listOf(
+                goal(
+                    1, trip, "travel", 180_000, GoalFollows.SetAside, 112_000, 15_000, addDay = 25, ready = YearMonth.of(2027, 3), spends = true,
+                    deposits = listOf(Goal.Deposit(3, 15_000, at(1, 9, 0)), Goal.Deposit(2, 15_000, Instant.parse("2026-10-25T00:00:00Z")), Goal.Deposit(1, 82_000, Instant.parse("2026-09-25T00:00:00Z"))),
+                ),
+                goal(2, laptop, "laptop", 320_000, GoalFollows.SetAside, 96_000, 12_000, ready = YearMonth.of(2028, 6), spends = true, deposits = listOf(Goal.Deposit(4, 96_000, at(3, 9, 0)))),
+                goal(3, home, "home", 6_000_000, GoalFollows.Worth, 1_011_600, ready = YearMonth.of(2033, 1)),
+            ),
+            past = worth.months,
+            ahead = ahead,
+        )
+    }
+
+    /** Net worth up to now: day by day, and a point a month since the spring. */
+    val worth = Worth(
+        days = (0L..30L).map { i ->
+            val base = if (i < 4) 742_600 else if (i < 26) 812_000 - (i - 4) * 3_100 else 1_016_500
+            WorthPoint(LocalDate.of(2026, 11, 14).minusDays(30 - i), base - (i * 37 % 11) * 900)
+        }.dropLast(1) + WorthPoint(LocalDate.of(2026, 11, 14), 1_011_600),
+        months = listOf(402_000L, 455_300, 498_100, 540_700, 611_900, 668_400, 742_600).mapIndexed { i, v -> WorthPoint(YearMonth.of(2026, 4).plusMonths(i.toLong()).atEndOfMonth(), v) } +
+            WorthPoint(LocalDate.of(2026, 11, 14), 1_011_600),
+    )
+
+    val plan = plan("Trip to Okinawa", "Laptop", "A place of our own")
 
     private fun record(
         id: Long, kind: TransactionKind, amount: Long, account: Long, category: Long?, day: Int, h: Int, m: Int, payee: String,
@@ -144,6 +196,8 @@ object SampleWallet {
         val records = SampleWallet.records.map { it.copy(payee = payee(it.payee)) }
         val budgets = SampleWallet.budgets
         val upcoming = upcoming("Credit card bill", "Music subscription")
+        val worth = SampleWallet.worth
+        val plan = plan("Trip to Iceland", "Laptop", "A place of our own")
     }
 
     /** The same wallet with its categories, budgets and cash named in Japanese: the Japanese store listing's. */
@@ -156,5 +210,7 @@ object SampleWallet {
         )
         val records = SampleWallet.records
         val budgets = listOf(Budget(1, "すべて", null, 60_000), Budget(2, "外食", 10, 8_000))
+        val worth = SampleWallet.worth
+        val plan = plan("沖縄旅行", "パソコン", "マイホーム")
     }
 }
