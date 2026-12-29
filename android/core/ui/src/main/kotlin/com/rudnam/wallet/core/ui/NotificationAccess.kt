@@ -1,11 +1,15 @@
 package com.rudnam.wallet.core.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /** The app's NotificationListenerService (the app module's notify/), by name: feature modules can't see its class. */
@@ -46,4 +51,25 @@ fun openNotificationAccess(context: Context) {
     } catch (e: ActivityNotFoundException) {
         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
+}
+
+/**
+ * On Android 13+ without permission to post notifications: asks for it.
+ * Null when it's allowed (always, before 13), checked again on coming back.
+ * [onAnswer]: once they've said yes or no.
+ */
+@Composable
+fun rememberAlertPermission(onAnswer: () -> Unit = {}): (() -> Unit)? {
+    if (Build.VERSION.SDK_INT < 33) return null
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        onPauseOrDispose {}
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        onAnswer()
+    }
+    return if (allowed) null else ({ launcher.launch(Manifest.permission.POST_NOTIFICATIONS) })
 }

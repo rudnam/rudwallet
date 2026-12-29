@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -116,7 +117,7 @@ interface ActivityNavigation {
 }
 
 @Composable
-internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, viewModel: ActivityViewModel = hiltViewModel(), openSearch: Boolean = false) {
+internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, toCheck: LazyListScope.(first: Boolean) -> Unit, viewModel: ActivityViewModel = hiltViewModel(), openSearch: Boolean = false) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val res = LocalResources.current
 
@@ -127,13 +128,6 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
 
     ShowMessages(viewModel.messages, viewModel::messageShown) { message ->
         val text = when (message) {
-            is ActivityMessage.ConfirmedOne -> {
-                val payee = message.record.payee.ifEmpty { res.getString(R.string.feature_activity_payment) }
-                message.category?.let { res.getString(R.string.feature_activity_filed_payee, payee, it) } ?: res.getString(R.string.feature_activity_confirmed_payee, payee)
-            }
-            is ActivityMessage.Confirmed -> res.getQuantityString(R.plurals.feature_activity_confirmed, message.count, message.count)
-            is ActivityMessage.DeletedOne -> res.getString(R.string.feature_activity_deleted_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
-            is ActivityMessage.DiscardedOne -> res.getString(R.string.feature_activity_discarded_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
             is ActivityMessage.Restored ->
                 if (message.count == 1) res.getString(R.string.feature_activity_restored_one) else res.getQuantityString(R.plurals.feature_activity_restored, message.count, message.count)
             ActivityMessage.Offline -> res.getString(R.string.feature_activity_offline)
@@ -151,11 +145,8 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
                 if (message.skipped > 0) done + " " + res.getQuantityString(R.plurals.feature_activity_didnt_fit, message.skipped, message.skipped) else done
             }
         }
-        // Filing a payment can be undone, and so can a delete: the server keeps deleted records a day.
+        // A delete can be undone: the server keeps deleted records a day.
         val undo: (() -> Unit)? = when (message) {
-            is ActivityMessage.ConfirmedOne -> ({ viewModel.unconfirm(message.record) })
-            is ActivityMessage.DeletedOne -> ({ viewModel.restore(listOf(message.id)) })
-            is ActivityMessage.DiscardedOne -> ({ viewModel.restore(listOf(message.id)) })
             is ActivityMessage.Bulk -> (message.change as? BulkChange.Delete)?.ids?.takeIf { message.changed > 0 }?.let { ids -> { viewModel.restore(ids) } }
             else -> null
         }
@@ -171,14 +162,14 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
     ) { s ->
         when (s) {
             ActivityUiState.Loading -> PageLoading(Modifier.fillMaxSize())
-            is ActivityUiState.Ready -> ActivityScreen(s, viewModel, navigation, openSearch = openSearch)
+            is ActivityUiState.Ready -> ActivityScreen(s, viewModel, navigation, toCheck, openSearch = openSearch)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActions, navigation: ActivityNavigation, now: Instant = Instant.now(), openSearch: Boolean = false) {
+internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActions, navigation: ActivityNavigation, toCheck: LazyListScope.(first: Boolean) -> Unit = {}, now: Instant = Instant.now(), openSearch: Boolean = false) {
     val format = rememberMoneyFormat(state.wallet.settings)
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val choosing = state.selected != null
@@ -257,9 +248,7 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
-                        if (showInbox && pageState.toReview.isNotEmpty()) {
-                            toCheck(pageState, format, actions, navigation, now)
-                        }
+                        if (showInbox && !pChoosing) toCheck(false)
                         if (showInbox && pageState.caught > 0 && !pChoosing) {
                             item(key = "caught", contentType = "caught") { Box(Modifier.animateItem()) { Caught(pageState.caught, navigation) } }
                         }

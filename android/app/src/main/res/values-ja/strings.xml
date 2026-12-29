@@ -4,4 +4,8 @@
     <string name="notify_access_channel">決済通知へのアクセス</string>
     <string name="notify_access_lost">支払いが記録されていません</string>
     <string name="notify_access_lost_detail">通知へのアクセスがオフです。タップしてオンにしてください。</string>
+    <string name="notify_ask_channel">支払いのカテゴリ</string>
+    <string name="notify_ask_at">%2$sで%1$s</string>
+    <string name="notify_ask_from">%2$sから%1$s</string>
+    <string name="notify_ask_filed">%1$sを「%2$s」に記録しました</string>
 </resources>

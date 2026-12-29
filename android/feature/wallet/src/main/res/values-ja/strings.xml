@@ -14,19 +14,6 @@
     <string name="feature_wallet_update_unnamed">新しいバージョンが利用できます。</string>
     <string name="feature_wallet_update_install">アップデート</string>
     <string name="feature_wallet_update_later">あとで</string>
-    <string name="feature_wallet_setup_title">はじめの準備</string>
-    <string name="feature_wallet_setup_progress">%1$d / %2$d</string>
-    <string name="feature_wallet_setup_hide">閉じる</string>
-    <string name="feature_wallet_setup_accounts">口座を登録する</string>
-    <string name="feature_wallet_setup_accounts_action">口座を追加</string>
-    <string name="feature_wallet_setup_notifications">決済通知をオンにする</string>
-    <string name="feature_wallet_setup_notifications_action">設定する</string>
-    <string name="feature_wallet_setup_budget">月の予算を決める</string>
-    <string name="feature_wallet_setup_budget_action">予算を追加</string>
-    <string name="feature_wallet_setup_done">完了</string>
-    <string name="feature_wallet_setup_currency">金額の単位は%sです。</string>
-    <string name="feature_wallet_setup_change_currency">通貨を変更</string>
-    <string name="feature_wallet_setup_import">履歴を取り込む</string>
     <string name="feature_wallet_confirm">メールアドレスの確認: %s にお送りしたリンクを開いてください。</string>
     <string name="feature_wallet_confirm_sent">送信しました。%s の受信箱をご確認ください。</string>
     <string name="feature_wallet_confirm_again">再送する</string>
@@ -60,4 +47,11 @@
     <string name="feature_wallet_ready">達成</string>
     <string name="feature_wallet_latest">最近の記録</string>
     <string name="feature_wallet_all_upcoming">これからの支払いをすべて見る</string>
+    <string name="feature_wallet_payday">給料日</string>
+    <string name="feature_wallet_share_it_out">振り分ける</string>
+    <string name="feature_wallet_look_back">振り返る</string>
+    <string name="feature_wallet_kept">残った金額</string>
+    <string name="feature_wallet_more_out">支出が収入を超過</string>
+    <string name="feature_wallet_until">%sまで</string>
+    <string name="feature_wallet_short">不足</string>
 </resources>

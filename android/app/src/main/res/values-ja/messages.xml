@@ -10,4 +10,12 @@
     <string name="message_restored">記録を元に戻しました</string>
     <string name="message_undo_failed">元に戻せませんでした: %s</string>
     <string name="message_offline">サーバーに接続できません。</string>
+    <string name="message_added_under">%1$sを「%2$s」に記録しました</string>
+    <string name="message_filed">%1$sを「%2$s」に登録しました</string>
+    <string name="message_confirmed_one">%sを確定しました</string>
+    <string name="message_dropped">%sは記録しませんでした</string>
+    <string name="message_dropped_twice">%sを削除しました</string>
+    <string name="message_payment">支払い</string>
+    <plurals name="message_filed_all"><item quantity="other">%d件の支払いを確定しました</item></plurals>
+    <plurals name="message_shop"><item quantity="other">%1$d件を「%2$s」にしました</item></plurals>
 </resources>

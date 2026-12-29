@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.data.repository.ChangeResult
+import com.rudnam.wallet.core.designsystem.component.SheetContent
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.model.GoalFollows

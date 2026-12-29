@@ -1,17 +1,13 @@
 package com.rudnam.wallet.feature.settings
 
-import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PersistableBundle
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -63,10 +59,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
@@ -96,7 +90,9 @@ import com.rudnam.wallet.core.ui.AddAppSheet
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.ServerText
+import com.rudnam.wallet.core.ui.builtInApps
 import com.rudnam.wallet.core.ui.openNotificationAccess
+import com.rudnam.wallet.core.ui.rememberAlertPermission
 import com.rudnam.wallet.core.ui.rememberNotificationAccess
 import com.rudnam.wallet.core.ui.serverText
 import java.time.Instant
@@ -305,23 +301,6 @@ private fun AddShop(wallet: Wallet, onAdd: (String, Long) -> Unit) {
 }
 
 // ---------- Payment notifications ----------
-
-/**
- * On Android 13+ without permission to post notifications: asks for it.
- * Null when it's allowed (always, before 13), checked again on coming back.
- */
-@Composable
-private fun rememberAlertPermission(): (() -> Unit)? {
-    if (Build.VERSION.SDK_INT < 33) return null
-    val context = LocalContext.current
-    var allowed by remember { mutableStateOf(true) }
-    LifecycleResumeEffect(Unit) {
-        allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        onPauseOrDispose {}
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-    return if (allowed) null else ({ launcher.launch(Manifest.permission.POST_NOTIFICATIONS) })
-}
 
 @Composable
 internal fun NotificationsDestination(navigation: SettingsNavigation, snackbar: SnackbarHostState, viewModel: NotificationsViewModel = hiltViewModel()) {

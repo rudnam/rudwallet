@@ -172,6 +172,13 @@ object ServerText {
         "Choose what it was, or skip it." to "内容の列を選ぶか、スキップしてください。",
         "Which comes first in the dates, the day or the month?" to "日付は日と月のどちらが先ですか？",
         "No records were found in the file. Check the date's and the amount's columns." to "ファイルに記録が見つかりませんでした。日付と金額の列を確認してください。",
+        "that's more than was left over" to "余りより多い金額です",
+        "that's more than you've set aside" to "取り分けた金額より多い金額です",
+        "no such pay" to "この給料は見つかりません",
+        "a goal is there twice" to "同じ目標が2回入っています",
+        "what's saved can be up to the goal's amount" to "貯まっている分は目標の金額までです",
+        "that's too many accounts" to "口座が多すぎます",
+        "the demo can't do this; create an account to use it" to "デモではこの操作はできません。使うにはアカウントを作成してください",
     )
 }
 

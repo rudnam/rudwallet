@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -63,4 +64,15 @@ fun kindName(kind: AccountKind): Int = when (kind) {
     AccountKind.Savings -> R.string.core_ui_kind_savings
     AccountKind.Investment -> R.string.core_ui_kind_investment
     AccountKind.Other -> R.string.core_ui_kind_other
+}
+
+/** The colour an account of a kind starts with. */
+fun kindColor(kind: AccountKind): String = when (kind) {
+    AccountKind.Bank -> "#3b6ea8"
+    AccountKind.CreditCard -> "#c8463d"
+    AccountKind.EMoney -> "#d4553f"
+    AccountKind.Cash -> "#4f8a4c"
+    AccountKind.Savings -> "#b08a3e"
+    AccountKind.Investment -> "#5b4a8a"
+    AccountKind.Other -> "#6f6c63"
 }

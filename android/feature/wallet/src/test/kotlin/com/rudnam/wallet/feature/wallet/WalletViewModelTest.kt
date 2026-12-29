@@ -4,13 +4,14 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.model.AppUpdate
+import com.rudnam.wallet.core.model.Upcoming
 import com.rudnam.wallet.core.testing.MainDispatcherRule
 import com.rudnam.wallet.core.testing.SampleWallet
 import com.rudnam.wallet.core.testing.TestAccountRepository
 import com.rudnam.wallet.core.testing.TestGoalRepository
 import com.rudnam.wallet.core.testing.TestInsightsRepository
+import com.rudnam.wallet.core.testing.TestMomentsRepository
 import com.rudnam.wallet.core.testing.TestUpdateRepository
-import com.rudnam.wallet.core.testing.TestUserPreferences
 import com.rudnam.wallet.core.testing.TestWalletRepository
 import java.time.Clock
 import kotlinx.coroutines.flow.first
@@ -28,13 +29,13 @@ class WalletViewModelTest {
 
     private val wallet = TestWalletRepository()
     private val updates = TestUpdateRepository()
-    private val preferences = TestUserPreferences()
+    private val moments = TestMomentsRepository()
     private val users = com.rudnam.wallet.core.testing.TestUserRepository()
     private val goals = TestGoalRepository(SampleWallet.plan, SampleWallet.worth)
     private val insights = TestInsightsRepository()
     private val clock = Clock.fixed(SampleWallet.now, SampleWallet.zone)
 
-    private fun viewModel() = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights)
+    private fun viewModel() = WalletViewModel(wallet, updates, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights, moments)
 
     @Test
     fun `shows what's on the phone, this month's latest six, and refreshes once`() = runTest {
@@ -73,16 +74,20 @@ class WalletViewModelTest {
     }
 
     @Test
-    fun `the checklist shows until it's done or put away`() = runTest {
-        wallet.notificationsSent = false
-        wallet.send(SampleWallet.wallet, emptyList(), emptyList())
+    fun `pay to share out comes before the month that ended, and what's left of it is followed after`() = runTest {
+        wallet.send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records)
+        moments.payday.value = SampleWallet.payday
+        moments.monthEnd.value = SampleWallet.monthEnd
         val vm = viewModel()
         vm.uiState.test {
-            val setup = awaitReady().setup!!
-            assertEquals(1, setup.done) // accounts, yes; notifications and a budget, not yet
-            assertTrue(setup.noRecordsYet)
-            vm.dismissSetup()
-            assertNull(awaitReady().setup)
+            val asking = awaitUntil { it.moment != null && it.plan != null }
+            assertEquals(Moment.Pay(SampleWallet.payday), asking.moment)
+            assertNull(asking.following) // not before it's shared out
+            val shared = SampleWallet.payday.copy(shared = true, ask = false, follow = true)
+            moments.payday.value = shared
+            val after = awaitUntil { it.following != null }
+            assertEquals(shared, after.following)
+            assertEquals(Moment.Month(SampleWallet.monthEnd), after.moment)
         }
     }
 
@@ -132,6 +137,10 @@ class WalletViewModelTest {
         return state
     }
 
+    private suspend fun ReceiveTurbine<WalletUiState>.awaitUntil(reached: (WalletUiState.Ready) -> Boolean): WalletUiState.Ready {
+        while (true) (awaitItem() as? WalletUiState.Ready)?.takeIf(reached)?.let { return it }
+    }
+
     private suspend fun ReceiveTurbine<WalletUiState>.awaitReady(): WalletUiState.Ready = awaitSettled() as WalletUiState.Ready
 
     @Test
@@ -141,7 +150,7 @@ class WalletViewModelTest {
         recurring.upcomingAnswer = recurring.upcomingAnswer.copy(
             soon = com.rudnam.wallet.core.model.UpcomingSoon(1, 46_770, java.time.LocalDate.of(2026, 11, 27), short = true, shortAccountId = 2),
         )
-        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, recurring, goals, insights)
+        val vm = WalletViewModel(wallet, updates, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, recurring, goals, insights, moments)
         val ready = vm.uiState.first { (it as? WalletUiState.Ready)?.upcoming != null } as WalletUiState.Ready
         assertEquals(true, ready.upcoming?.soon?.short)
         assertEquals(46_770L, ready.upcoming?.soon?.total)
@@ -164,7 +173,7 @@ class WalletViewModelTest {
         wallet.send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records)
         val auth = com.rudnam.wallet.core.testing.TestAuthRepository()
         val unconfirmed = com.rudnam.wallet.core.testing.TestUserRepository(com.rudnam.wallet.core.model.Me("new@example.com", hasPassword = true, confirmEmail = true))
-        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), unconfirmed, auth, clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights)
+        val vm = WalletViewModel(wallet, updates, TestAccountRepository(), unconfirmed, auth, clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights, moments)
         vm.uiState.first { (it as? WalletUiState.Ready)?.me?.confirmEmail == true }
         vm.resendConfirmation()
         assertEquals(Confirmation.Sent, (vm.uiState.first { (it as? WalletUiState.Ready)?.confirmation == Confirmation.Sent } as WalletUiState.Ready).confirmation)

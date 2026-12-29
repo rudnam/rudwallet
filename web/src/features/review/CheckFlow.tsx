@@ -84,7 +84,7 @@ export function CheckFlow({ waiting, onClose }: { waiting: Waiting; onClose: () 
                       setFiled((ids) => [...new Set([...ids, ...all.map((r) => r.category_id!)])]);
                     }}
                   >
-                    {waiting.ready.length === list.length ? t('Confirm all {n}', { n: list.length }) : t('Confirm {n} with a category', { n: waiting.ready.length })}
+                    {waiting.ready.length === list.length ? t('Confirm all {n}', { n: list.length }) : t('Confirm {n} ready', { n: waiting.ready.length })}
                   </button>
                 )}
               </div>

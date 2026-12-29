@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.AppUpdate
+import com.rudnam.wallet.core.model.MonthEnd
+import com.rudnam.wallet.core.model.Payday
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.Worth
 import com.rudnam.wallet.core.testing.SampleWallet
@@ -41,14 +43,15 @@ class WalletScreenshotTest {
         override fun openPage(path: String) {}
         override fun openRecord(record: Transaction) {}
         override fun addRecord() {}
+        override fun openPayday() {}
+        override fun openMonthEnd() {}
     }
 
-    private fun ready(update: AppUpdate? = null, setup: SetupChecklist? = null, empty: Boolean = false, accessLost: Boolean = false, world: Boolean = false, japanese: Boolean = false, short: Boolean = false) = WalletUiState.Ready(
+    private fun ready(update: AppUpdate? = null, empty: Boolean = false, accessLost: Boolean = false, world: Boolean = false, japanese: Boolean = false, short: Boolean = false, payday: Payday? = null, monthEnd: MonthEnd? = null) = WalletUiState.Ready(
         wallet = sample(world, japanese),
         accounts = sample(world, japanese).activeAccounts,
         month = monthSoFar(if (empty) emptyList() else SampleWallet.records, if (empty) emptyList() else SampleWallet.budgets, YearMonth.of(2026, 11), if (empty) null else SampleWallet.sixMonths),
         latest = if (empty) emptyList() else (if (world) SampleWallet.World.records else SampleWallet.records).filter { it.confirmed }.take(6),
-        setup = setup,
         update = update,
         refreshing = false,
         notificationAccessLost = accessLost,
@@ -61,6 +64,8 @@ class WalletScreenshotTest {
             else -> SampleWallet.plan
         },
         upcoming = if (empty) null else (if (world) SampleWallet.World.upcoming else SampleWallet.upcoming).let { if (short) it.copy(soon = it.soon.copy(short = true, shortAccountId = 2)) else it },
+        payday = payday,
+        monthEnd = monthEnd,
     )
 
     private fun sample(world: Boolean, japanese: Boolean) = when {
@@ -73,7 +78,7 @@ class WalletScreenshotTest {
         compose.setContent {
             WalletTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalToggleHideAmounts provides {}) {
-                    WalletScreen(state, navigation, onRefresh = {}, onDismissSetup = {}, onUpdateLater = {})
+                    WalletScreen(state, navigation, onRefresh = {}, onUpdateLater = {})
                 }
             }
         }
@@ -114,7 +119,7 @@ class WalletScreenshotTest {
     @Config(qualifiers = "w411dp-h1400dp-xxhdpi")
     fun newUser() = shot(
         "new",
-        ready(update = AppUpdate(42, "2.1.42", ""), setup = SetupChecklist(accountsAdded = true, notificationsOn = false, budgetSet = false, noRecordsYet = true), empty = true),
+        ready(update = AppUpdate(42, "2.1.42", ""), empty = true),
     )
 
     /** Notification access went off after payments had been read from notifications. */
@@ -127,6 +132,22 @@ class WalletScreenshotTest {
 
     @Test
     fun notificationsOffDark() = shot("notifications-off-dark", ready(accessLost = true), dark = true)
+
+    /** Pay came in: it asks to be shared out. */
+    @Test
+    fun payday() = shot("payday", ready(payday = SampleWallet.payday))
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun paydayJapanese() = shot("payday-ja", ready(payday = SampleWallet.payday, japanese = true))
+
+    /** Shared out: what's left of it, until the next. */
+    @Test
+    fun following() = shot("following", ready(payday = SampleWallet.payday.copy(shared = true, ask = false, follow = true)))
+
+    /** A month that's over, to look back at. */
+    @Test
+    fun monthEnd() = shot("month-end", ready(monthEnd = SampleWallet.monthEnd), dark = true)
 
     @Test
     fun unavailable() = shot("unavailable", WalletUiState.Unavailable)

@@ -14,7 +14,7 @@
     <string name="feature_check_dont_record">Don’t record</string>
     <string name="feature_check_confirm">Confirm</string>
     <string name="feature_check_confirm_all">Confirm all %d</string>
-    <string name="feature_check_confirm_some">Confirm %d with a category</string>
+    <string name="feature_check_confirm_some">Confirm %d ready</string>
     <string name="feature_check_enter_amount">Enter the amount</string>
     <string name="feature_check_recorded_already">Recorded already?</string>
     <string name="feature_check_same_payment">Same payment</string>

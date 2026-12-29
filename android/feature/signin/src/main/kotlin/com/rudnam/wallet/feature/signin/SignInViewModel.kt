@@ -67,7 +67,7 @@ class SignInViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(
         SignInUiState(
-            mode = SignInMode.SignIn,
+            mode = if (route.signUp) SignInMode.SignUp else SignInMode.SignIn,
             notice = if (route.deleted) SignInNotice.Deleted else null,
         ),
     )
@@ -119,7 +119,7 @@ class SignInViewModel @Inject constructor(
     /** Signed in, the app moves on by itself (it follows the session); otherwise, why not. */
     private fun finish(result: SignInResult) = _state.update {
         when (result) {
-            SignInResult.SignedIn -> it.copy(busy = false, password = "")
+            SignInResult.SignedIn -> it.copy(password = "")
             SignInResult.Offline -> it.copy(busy = false, notice = SignInNotice.Offline)
             is SignInResult.Refused -> it.copy(busy = false, notice = SignInNotice.Server(result.message))
             is SignInResult.GoogleFailed -> it.copy(busy = false, notice = SignInNotice.Google(result.reason))

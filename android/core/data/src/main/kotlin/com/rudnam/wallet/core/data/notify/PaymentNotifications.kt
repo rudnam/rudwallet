@@ -102,9 +102,9 @@ class PaymentNotificationOutbox @Inject constructor(
     }
 
     /** What the server couldn't file, asked about on the phone while it's still fresh in mind. */
-    private fun ask(sent: List<NetworkIncomingNotification>, answers: List<NetworkNotification>) {
+    private suspend fun ask(sent: List<NetworkIncomingNotification>, answers: List<NetworkNotification>) {
         val since = clock.millis() - ASK_WITHIN_MS
-        sent.zip(answers).filter { (n, _) -> n.whenMillis >= since }.mapNotNull { (_, a) -> a.ask?.asModel() }.forEach(asker::ask)
+        sent.zip(answers).filter { (n, _) -> n.whenMillis >= since }.mapNotNull { (_, a) -> a.ask?.asModel() }.forEach { asker.ask(it) }
     }
 
     private companion object {
@@ -124,7 +124,7 @@ class PaymentNotificationOutbox @Inject constructor(
 
 /** Asks the user, with a notification, where a payment goes (the app's CategoryAsk). */
 interface PaymentAsker {
-    fun ask(payment: PaymentAsk)
+    suspend fun ask(payment: PaymentAsk)
 }
 
 /** Sends the waiting payment notifications once there's a connection; WorkManager runs it even with the app closed. */

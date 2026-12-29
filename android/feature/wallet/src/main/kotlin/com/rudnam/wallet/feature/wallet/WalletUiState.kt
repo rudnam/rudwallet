@@ -4,6 +4,8 @@ import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.Me
+import com.rudnam.wallet.core.model.MonthEnd
+import com.rudnam.wallet.core.model.Payday
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.model.Stats
 import com.rudnam.wallet.core.model.Transaction
@@ -27,7 +29,6 @@ sealed interface WalletUiState {
         val month: MonthSoFar,
         /** The latest six of this month's records, those to check left out. */
         val latest: List<Transaction>,
-        val setup: SetupChecklist?,
         val update: AppUpdate?,
         val refreshing: Boolean,
         /** Who's signed in: an address still to confirm says so. */
@@ -41,7 +42,27 @@ sealed interface WalletUiState {
         val worth: Worth? = null,
         /** The goals, of which Home shows the next; likewise. */
         val plan: Plan? = null,
-    ) : WalletUiState
+        /** The last pay, to share out or follow. */
+        val payday: Payday? = null,
+        /** The month that just ended, until it's been looked at. */
+        val monthEnd: MonthEnd? = null,
+    ) : WalletUiState {
+        /** What to step in with, one at a time: the pay first, for what's left of the month depends on it. */
+        val moment: Moment?
+            get() = when {
+                payday?.ask == true && plan != null -> Moment.Pay(payday)
+                monthEnd != null -> Moment.Month(monthEnd)
+                else -> null
+            }
+
+        /** What's left of the pay, once it's been shared out. */
+        val following: Payday? get() = payday?.takeIf { it.follow && !it.ask && plan != null }
+    }
+}
+
+sealed interface Moment {
+    data class Pay(val payday: Payday) : Moment
+    data class Month(val month: MonthEnd) : Moment
 }
 
 /** Sending the link to confirm the address again. */
@@ -74,15 +95,3 @@ fun monthSoFar(records: List<Transaction>, budgets: List<Budget>, month: YearMon
 }
 
 internal const val MONTHS_SHOWN = 6
-
-/** The first things a new user does, ticked off as they go, until done or put away. */
-data class SetupChecklist(
-    val accountsAdded: Boolean,
-    val notificationsOn: Boolean,
-    val budgetSet: Boolean,
-    /** Before the first record: the currency can still change, and history can be imported. */
-    val noRecordsYet: Boolean,
-) {
-    val done: Int get() = listOf(accountsAdded, notificationsOn, budgetSet).count { it }
-    val total: Int get() = 3
-}

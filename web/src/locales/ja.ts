@@ -677,7 +677,7 @@ export const ja = {
   'Open Save': 'Saveを開く',
 
   // To review: confirming many at once
-  'Confirm {n} with a category': 'カテゴリのある{n}件を確定',
+  'Confirm {n} ready': 'カテゴリのある{n}件を確定',
 
   // Settings › Home screen widgets
   'Touch and hold an empty part of the home screen, tap {widgets}, and find {wallet}:':

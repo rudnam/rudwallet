@@ -67,7 +67,9 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.ui.Currencies
 import com.rudnam.wallet.core.ui.ServerText
+import com.rudnam.wallet.core.ui.currencyPicker
 import com.rudnam.wallet.core.ui.serverText
+import com.rudnam.wallet.core.ui.suggestedCurrencies
 import java.util.Locale
 
 /** Where Settings' rows lead. */

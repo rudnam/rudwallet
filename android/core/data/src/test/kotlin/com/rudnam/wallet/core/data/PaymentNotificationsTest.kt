@@ -34,7 +34,7 @@ class PaymentNotificationsTest {
 
     private val asked = mutableListOf<PaymentAsk>()
     private val asker = object : PaymentAsker {
-        override fun ask(payment: PaymentAsk) { asked += payment }
+        override suspend fun ask(payment: PaymentAsk) { asked += payment }
     }
 
     private class Session(token: String?) : SessionStore {

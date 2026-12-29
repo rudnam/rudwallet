@@ -15,19 +15,6 @@
     <string name="feature_wallet_update_unnamed">A new version is available.</string>
     <string name="feature_wallet_update_install">Update</string>
     <string name="feature_wallet_update_later">Later</string>
-    <string name="feature_wallet_setup_title">Get set up</string>
-    <string name="feature_wallet_setup_progress">%1$d of %2$d</string>
-    <string name="feature_wallet_setup_hide">Hide</string>
-    <string name="feature_wallet_setup_accounts">Add your accounts</string>
-    <string name="feature_wallet_setup_accounts_action">Add account</string>
-    <string name="feature_wallet_setup_notifications">Turn on payment notifications</string>
-    <string name="feature_wallet_setup_notifications_action">Set up</string>
-    <string name="feature_wallet_setup_budget">Set a monthly budget</string>
-    <string name="feature_wallet_setup_budget_action">Add budget</string>
-    <string name="feature_wallet_setup_done">Done</string>
-    <string name="feature_wallet_setup_currency">Amounts are in %s.</string>
-    <string name="feature_wallet_setup_change_currency">Change currency</string>
-    <string name="feature_wallet_setup_import">Import your history</string>
     <string name="feature_wallet_confirm">Confirm your email: open the link we sent to %s.</string>
     <string name="feature_wallet_confirm_sent">Sent. Check your inbox at %s.</string>
     <string name="feature_wallet_confirm_again">Send again</string>
@@ -61,4 +48,11 @@
     <string name="feature_wallet_ready">Ready</string>
     <string name="feature_wallet_latest">Latest</string>
     <string name="feature_wallet_all_upcoming">Everything coming up</string>
+    <string name="feature_wallet_payday">Payday</string>
+    <string name="feature_wallet_share_it_out">Share it out</string>
+    <string name="feature_wallet_look_back">Look back</string>
+    <string name="feature_wallet_kept">kept</string>
+    <string name="feature_wallet_more_out">more out than in</string>
+    <string name="feature_wallet_until">Until %s</string>
+    <string name="feature_wallet_short">short</string>
 </resources>

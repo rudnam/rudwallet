@@ -39,7 +39,9 @@ import com.rudnam.wallet.core.ui.sharedBoundsInStack
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
+import com.rudnam.wallet.feature.record.navigation.AddRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
+import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -48,7 +50,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * The pages' motion, frame by frame, on stand-ins for the real pages, with the app's own
@@ -102,6 +103,7 @@ class MotionTest {
                                 }
                             }
                             composable<CardRoute> { Page { Box(Modifier.fillMaxSize().background(Color.Red)) } }
+                            composable<AddRoute> { Page(rises = true) { Box(Modifier.fillMaxSize().background(Color.Red)) } }
                             composable<ActivityRoute> { Page { Box(Modifier.fillMaxSize().background(Color.Yellow)) } }
                         }
                     }
@@ -110,13 +112,13 @@ class MotionTest {
         }
     }
 
-    private class Frame(val ms: Long, val bottom: Int, val left: Int, val right: Int, val cardEnd: Int)
+    private class Frame(val ms: Long, val bottom: Int, val left: Int, val right: Int, val cardEnd: Int, val card: Int)
 
-    /** The screen now: the colour at the bottom middle, at the bottom left and right edges, and where only the account's card reaches (top right). */
+    /** The screen now: the colour at the bottom middle, at the bottom left and right edges, where only the account's card reaches (top right), and Wallet's own card. */
     private fun frame(ms: Long): Frame {
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
         val bottom = image.height - 20
-        return Frame(ms, image.getPixel(image.width / 2, bottom), image.getPixel(4, bottom), image.getPixel(image.width - 5, bottom), image.getPixel(image.width - 20, 80))
+        return Frame(ms, image.getPixel(image.width / 2, bottom), image.getPixel(4, bottom), image.getPixel(image.width - 5, bottom), image.getPixel(image.width - 20, 80), image.getPixel(100, 60))
     }
 
     /** How red a colour is against blue: 1 for the account's page (or Card), 0 for Wallet. */
@@ -229,5 +231,21 @@ class MotionTest {
         // before the left one, and ends up filling the screen.
         assertTrue("the new tab didn't come from the right:\n$all", frames.any { redness(it.right) > redness(it.left) + 0.1f })
         assertTrue("the new tab doesn't fill the screen:\n$all", frames.last().let { redness(it.left) > 0.95f && redness(it.right) > 0.95f })
+    }
+
+    @Test
+    fun `adding a record rises over the page, and goes back down off it`() {
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { nav.navigate(AddRoute) }
+        val up = run("up", 700)
+        assertTrue("it doesn't cover the page:\n${timeline.joinToString("\n")}", redness(up.last().bottom) > 0.95f)
+        // From the bottom: the foot of the screen is covered while the top still shows the page.
+        assertTrue("it doesn't come from the bottom:\n${timeline.joinToString("\n")}", up.any { redness(it.bottom) > 0.9f && isGreen(it.card) })
+        compose.runOnUiThread { nav.popBackStack() }
+        val down = run("down", 700)
+        save("flow")
+        val all = timeline.joinToString("\n")
+        assertTrue("it doesn't go back down:\n$all", down.any { redness(it.bottom) > 0.9f && isGreen(it.card) })
+        assertTrue("it's still there 400 ms after closing:\n$all", redness(down.first { it.ms >= 400 }.bottom) < 0.1f)
     }
 }

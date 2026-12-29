@@ -124,7 +124,7 @@ class InsightsViewModelTest {
 
         insights.failure = null
         val before = insights.asked.size
-        events.send(RecordEvent.Added(500))
+        events.send(RecordEvent.Added(SampleWallet.records.first()))
         vm.uiState.first { (it as? InsightsUiState.Ready)?.problem == null }
         assertTrue(insights.asked.size > before)
     }

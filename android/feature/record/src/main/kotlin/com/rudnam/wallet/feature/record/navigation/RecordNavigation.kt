@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionStatus
+import com.rudnam.wallet.core.ui.Page
 import com.rudnam.wallet.feature.record.AddDestination
 import com.rudnam.wallet.feature.record.PaymentDestination
 import com.rudnam.wallet.feature.record.RecordSheetDestination
@@ -27,8 +28,8 @@ data class RecordRoute(val id: Long)
 fun Transaction.route(): Any = if (status == TransactionStatus.Review || pending != null) RecordRoute(id) else PaymentRoute(id)
 
 fun NavGraphBuilder.recordScreens(onEdit: (Long) -> Unit, onClose: () -> Unit) {
-    composable<AddRoute> { AddDestination(onClose) }
-    composable<PaymentRoute> { PaymentDestination(onEdit, onClose) }
+    composable<AddRoute> { Page(rises = true) { AddDestination(onClose) } }
+    composable<PaymentRoute> { Page { PaymentDestination(onEdit, onClose) } }
     recordSheet(onClose)
 }
 

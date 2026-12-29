@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -71,16 +72,19 @@ import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
+import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.ui.R as UiR
 import com.rudnam.wallet.core.ui.serverText
 
 @Composable
-internal fun SignInDestination(viewModel: SignInViewModel = hiltViewModel()) {
+internal fun SignInDestination(onBack: (() -> Unit)?, viewModel: SignInViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     SignInScreen(
@@ -97,6 +101,7 @@ internal fun SignInDestination(viewModel: SignInViewModel = hiltViewModel()) {
         },
         language = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-'),
         onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) },
+        onBack = onBack,
     )
 }
 
@@ -111,10 +116,10 @@ internal fun SignInScreen(
     onGoogle: () -> Unit,
     language: String,
     onLanguage: (String) -> Unit,
-) {
+    onBack: (() -> Unit)? = null,
+) = Box(Modifier.fillMaxSize().background(WalletTheme.colors.ground)) {
     Column(
         Modifier.fillMaxSize()
-            .background(WalletTheme.colors.ground)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -136,6 +141,9 @@ internal fun SignInScreen(
             }
         }
         Languages(language, onLanguage)
+    }
+    onBack?.let {
+        Box(Modifier.statusBarsPadding().padding(start = PageMargin, top = 14.dp)) { TopBarIconButton(WalletIcons.back, stringResource(UiR.string.core_ui_back), it) }
     }
 }
 

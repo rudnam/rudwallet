@@ -6,6 +6,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,13 +56,14 @@ val LocalPageIsOnTop = compositionLocalOf<((LifecycleOwner) -> Boolean)?> { null
  * A page being closed (back) also fades itself out, whatever the navigation's own transition
  * does with it: on a phone, going back with Android's back, an account's page was seen staying
  * on screen untouched until its card had landed back in Wallet, then vanishing at once. A page
- * that's only covered by another stays in the back stack, and stays as it is.
+ * that's only covered by another stays in the back stack, and stays as it is. One that [rises]
+ * from the bottom fades late, so it's seen going back down.
  */
 @Composable
-fun AnimatedVisibilityScope.Page(content: @Composable () -> Unit) {
+fun AnimatedVisibilityScope.Page(rises: Boolean = false, content: @Composable () -> Unit) {
     val owner = LocalLifecycleOwner.current
     val closing = LocalPageIsOpen.current?.invoke(owner) == false
-    val shown = transition.animateFloat(transitionSpec = { WalletMotion.fadeOut() }, label = "closing") { state ->
+    val shown = transition.animateFloat(transitionSpec = { if (rises) WalletMotion.sinkAway() else WalletMotion.fadeOut() }, label = "closing") { state ->
         if (state == EnterExitState.PostExit && closing) 0f else 1f
     }
     CompositionLocalProvider(LocalPageAnimationScope provides this) {

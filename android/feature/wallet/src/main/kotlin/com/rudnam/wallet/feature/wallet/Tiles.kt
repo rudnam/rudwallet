@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -24,15 +26,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.MiniBars
 import com.rudnam.wallet.core.designsystem.component.Ring
 import com.rudnam.wallet.core.designsystem.component.RollingAmount
+import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.bigFigures
 import com.rudnam.wallet.core.model.Goal
+import com.rudnam.wallet.core.model.Payday
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.goalTileKey
@@ -78,6 +84,39 @@ internal fun MonthTile(month: MonthSoFar, format: MoneyFormat, onClick: () -> Un
         )
         Spacer(Modifier.weight(1f))
         MiniBars("home", month.lastMonths, Modifier.padding(top = 10.dp))
+    }
+}
+
+/** For someone who shares their pay out: what's left of it until the next. */
+@Composable
+internal fun PaydayTile(payday: Payday, lastMonths: List<Long>, format: MoneyFormat, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = WalletTheme.colors
+    val type = MaterialTheme.typography
+    Tile(stringResource(R.string.feature_wallet_until, format.date(payday.until, "MMMd")), colors.spend, onClick, modifier) {
+        RollingAmount(abs(payday.left), format::money, type.headlineSmall.bigFigures(), Modifier.padding(top = 5.dp), name = "left")
+        Text(
+            stringResource(if (payday.left < 0) R.string.feature_wallet_short else R.string.feature_wallet_left_to_spend),
+            style = type.bodySmall,
+            color = if (payday.left < 0) colors.danger else colors.muted,
+        )
+        Spacer(Modifier.weight(1f))
+        MiniBars("home", lastMonths, Modifier.padding(top = 10.dp))
+    }
+}
+
+/** Something that just happened to the money, and what to do with it: the pay came, a month ended. */
+@Composable
+internal fun MomentCard(name: String, amount: Long, words: String?, action: String, format: MoneyFormat, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    val type = MaterialTheme.typography
+    WalletPanel(modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 17.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = type.labelLarge.copy(fontSize = 15.5.sp), color = color, maxLines = 1)
+                Text(format.money(amount), style = type.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp).bigFigures(), maxLines = 1)
+                words?.let { Text(it, style = type.bodySmall, color = WalletTheme.colors.muted, maxLines = 1) }
+            }
+            Button(onClick, Modifier.height(46.dp), contentPadding = PaddingValues(horizontal = 22.dp)) { Text(action, style = type.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        }
     }
 }
 

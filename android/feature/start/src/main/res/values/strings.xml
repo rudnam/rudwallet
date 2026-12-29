@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_start_what">What are you saving for?</string>
+    <string name="feature_start_car">Car</string>
+    <string name="feature_start_trip">Trip</string>
+    <string name="feature_start_home">New home</string>
+    <string name="feature_start_emergencies">Emergencies</string>
+    <string name="feature_start_retirement">Retirement</string>
+    <string name="feature_start_other">Something else</string>
+    <string name="feature_start_just_track">Just track my spending</string>
+    <string name="feature_start_sign_in">Sign in</string>
+    <string name="feature_start_skip">Skip</string>
+    <string name="feature_start_name">Name</string>
+    <string name="feature_start_next">Next</string>
+    <string name="feature_start_how_much">How much is it?</string>
+    <string name="feature_start_currency">Currency: %s</string>
+    <string name="feature_start_have">What do you have now?</string>
+    <string name="feature_start_owe">What you owe on it</string>
+    <string name="feature_start_add">Add</string>
+    <string name="feature_start_your_car">Your car in %s</string>
+    <string name="feature_start_your_trip">Your trip in %s</string>
+    <string name="feature_start_your_home">Your home in %s</string>
+    <string name="feature_start_your_net">Your safety net in %s</string>
+    <string name="feature_start_your_retirement">Your retirement in %s</string>
+    <string name="feature_start_your_other">%1$s in %2$s</string>
+    <string name="feature_start_already">You have it already</string>
+    <string name="feature_start_each_month">Each month</string>
+    <string name="feature_start_saved">Already saved</string>
+    <string name="feature_start_now">Now</string>
+    <string name="feature_start_save_plan">Save this plan</string>
+    <string name="feature_start_bank">Bank</string>
+    <string name="feature_start_cash">Cash</string>
+    <string name="feature_start_card">Credit card</string>
+    <string name="feature_start_investments">Investments</string>
+    <string name="feature_start_apps">Which apps do you pay with?</string>
+    <string name="feature_start_reads">Reads their notifications</string>
+    <string name="feature_start_reads_only">Only from the apps you turn on</string>
+    <string name="feature_start_turn_on">Turn on</string>
+    <string name="feature_start_by_hand">I’ll add payments myself</string>
+    <string name="feature_start_paypay">PayPay</string>
+    <string name="feature_start_another_app">Another app</string>
+</resources>

@@ -39,6 +39,9 @@ object WalletMotion {
     /** A page fading away above another. */
     fun <T> fadeOut(): FiniteAnimationSpec<T> = tween(FADE_OUT, easing = EmphasizedDecelerate)
 
+    /** What rose from the bottom, fading as it's nearly back down. */
+    fun <T> sinkAway(): FiniteAnimationSpec<T> = tween(SINK_FADE, delayMillis = SINK_DELAY, easing = LinearEasing)
+
     /** A step of a flow taking the last one's place. */
     fun <T> step(): FiniteAnimationSpec<T> = tween(STEP, easing = EmphasizedDecelerate)
 
@@ -56,4 +59,6 @@ object WalletMotion {
     private const val FADE_IN = 250
     private const val FADE_DELAY = 50
     private const val FADE_OUT = 220
+    private const val SINK_DELAY = 140
+    private const val SINK_FADE = 120
 }

@@ -1,6 +1,7 @@
 package com.rudnam.wallet.feature.goals
 
 import com.rudnam.wallet.core.testing.SampleWallet
+import com.rudnam.wallet.core.ui.MoneyScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,12 +12,12 @@ class GoalsTest {
     @Test
     fun `the slider goes to twice what's put in, or to ready in half a year, in round steps`() {
         // 224,000 to go in half a year is 37,333.
-        assertEquals(MonthlyScale(max = 38_000, step = 1_000), MonthlyScale.of(laptop.copy(monthly = 0)))
-        assertEquals(MonthlyScale(max = 80_000, step = 2_000), MonthlyScale.of(laptop.copy(monthly = 40_000)))
+        assertEquals(MoneyScale(max = 38_000, step = 1_000), monthlyScale(laptop.copy(monthly = 0)))
+        assertEquals(MoneyScale(max = 80_000, step = 2_000), monthlyScale(laptop.copy(monthly = 40_000)))
         // Next to nothing to go, and it still slides.
-        assertEquals(MonthlyScale(max = 40, step = 1), MonthlyScale.of(laptop.copy(monthly = 0, saved = laptop.amount - 1)))
+        assertEquals(MoneyScale(max = 40, step = 1), monthlyScale(laptop.copy(monthly = 0, saved = laptop.amount - 1)))
         // Set past its end somewhere else, it reaches.
-        assertEquals(52_000L, MonthlyScale(38_000, 1_000).upTo(51_500))
+        assertEquals(52_000L, MoneyScale(38_000, 1_000).upTo(51_500))
     }
 
     private fun scale(vararg marks: LifeMark) = LifeScale(352f, 276f, listOf(1, 2, 3), listOf(0f to 3L, 40f to 100L), marks.toList())

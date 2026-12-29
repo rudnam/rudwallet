@@ -10,6 +10,8 @@ import com.rudnam.wallet.core.model.Fund
 import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.model.GoalFollows
 import com.rudnam.wallet.core.model.Investments
+import com.rudnam.wallet.core.model.MonthEnd
+import com.rudnam.wallet.core.model.Payday
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.model.PlanSettings
 import com.rudnam.wallet.core.model.Stats
@@ -136,6 +138,18 @@ object SampleWallet {
     ) = Transaction(id, kind, amount, account, to, category, at(day, h, m), payee, "", status, source, "", null, at(day, h, m), tags)
 
     /** This month's records, newest first, as the server lists them. */
+    /** The pay that came in on the 10th, not shared out yet. */
+    val payday = Payday(
+        14, "Acme KK", 280_000, LocalDate.of(2026, 11, 10), LocalDate.of(2026, 12, 10), shared = false, ask = true, follow = true,
+        billCount = 6, billTotal = 121_400, goals = listOf(Payday.Share(1, 15_000, 0, 68_000), Payday.Share(2, 8_000, 0, 90_000)), left = 135_600, moved = 0,
+    )
+
+    /** October, over and not looked at yet. */
+    val monthEnd = MonthEnd(
+        YearMonth.of(2026, 10), 312_000, 197_800, 60_000, 54_200,
+        listOf(MonthEnd.Changed(10, 21_300, 38_900), MonthEnd.Changed(12, 14_600, 8_200), MonthEnd.Changed(13, 4_100, 6_900)), goalId = 1,
+    )
+
     val records = listOf(
         record(20, TransactionKind.Expense, 0, 3, null, 14, 8, 55, "FamilyMart", TransactionStatus.Review, TransactionSource.Notification).copy(suggestedCategoryId = 11),
         record(19, TransactionKind.Expense, 480, 3, 13, 14, 8, 10, "Doutor", source = TransactionSource.Notification),

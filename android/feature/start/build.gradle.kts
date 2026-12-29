@@ -7,5 +7,6 @@ android { namespace = "com.rudnam.wallet.feature.start" }
 
 dependencies {
     implementation(project(":core:common"))
+    testImplementation(libs.androidx.navigation.testing)
     testImplementation(libs.robolectric)
 }

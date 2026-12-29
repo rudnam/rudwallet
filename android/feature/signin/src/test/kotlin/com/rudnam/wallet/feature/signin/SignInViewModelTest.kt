@@ -62,6 +62,12 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun `from the first screens it opens on making an account`() = runTest {
+        assertEquals(SignInMode.SignUp, viewModel(SignInRoute(signUp = true)).state.value.mode)
+        assertEquals(SignInMode.SignIn, viewModel().state.value.mode)
+    }
+
+    @Test
     fun `a forgotten password sends a link, and says so whether or not the account exists`() = runTest {
         val vm = viewModel()
         vm.setMode(SignInMode.Forgot)

@@ -8,12 +8,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.model.MonthEnd
 import com.rudnam.wallet.core.model.Payday
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.testing.SampleWallet
-import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -23,15 +21,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-internal val payday = Payday(
-    14, "Acme KK", 280_000, LocalDate.of(2026, 11, 10), LocalDate.of(2026, 12, 10), shared = false, ask = true, follow = true,
-    billCount = 6, billTotal = 121_400, goals = listOf(Payday.Share(1, 15_000, 0, 68_000), Payday.Share(2, 8_000, 0, 90_000)), left = 135_600, moved = 0,
-)
-
-internal val monthEnd = MonthEnd(
-    YearMonth.of(2026, 10), 312_000, 197_800, 60_000, 54_200,
-    listOf(MonthEnd.Changed(10, 21_300, 38_900), MonthEnd.Changed(12, 14_600, 8_200), MonthEnd.Changed(13, 4_100, 6_900)), goalId = 1,
-)
+internal val payday = SampleWallet.payday
+internal val monthEnd = SampleWallet.monthEnd
 
 /** Payday and the end of a month, into build/outputs/roborazzi (CI's native-screenshots). */
 @RunWith(RobolectricTestRunner::class)

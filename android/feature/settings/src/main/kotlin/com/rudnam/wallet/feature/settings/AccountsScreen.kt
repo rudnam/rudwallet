@@ -72,6 +72,7 @@ import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.AccountMark
 import com.rudnam.wallet.core.ui.AccountRowInset
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.kindColor
 import com.rudnam.wallet.core.ui.kindName
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
@@ -80,13 +81,13 @@ import com.rudnam.wallet.core.ui.serverText
 internal data class KindMeta(val glyph: String, val color: String, val names: List<Int>)
 
 internal fun kindMeta(kind: AccountKind) = when (kind) {
-    AccountKind.Bank -> KindMeta("bank", "#3b6ea8", listOf(R.string.feature_settings_name_mufg, R.string.feature_settings_name_smbc, R.string.feature_settings_name_mizuho, R.string.feature_settings_name_rakuten_bank, R.string.feature_settings_name_japan_post))
-    AccountKind.CreditCard -> KindMeta("card", "#c8463d", listOf(R.string.feature_settings_name_paypay_card, R.string.feature_settings_name_rakuten_card, R.string.feature_settings_name_amex, R.string.feature_settings_name_smbc_card))
-    AccountKind.EMoney -> KindMeta("phone", "#d4553f", listOf(R.string.feature_settings_name_paypay, R.string.feature_settings_name_suica, R.string.feature_settings_name_pasmo, R.string.feature_settings_name_icoca, R.string.feature_settings_name_nanaco))
-    AccountKind.Cash -> KindMeta("money", "#4f8a4c", listOf(R.string.feature_settings_name_cash))
-    AccountKind.Savings -> KindMeta("savings", "#b08a3e", listOf(R.string.feature_settings_name_savings, R.string.feature_settings_name_emergency))
-    AccountKind.Investment -> KindMeta("growth", "#5b4a8a", listOf(R.string.feature_settings_name_paypay_securities, R.string.feature_settings_name_sbi_securities, R.string.feature_settings_name_rakuten_securities, R.string.feature_settings_name_nisa))
-    AccountKind.Other -> KindMeta("other", "#6f6c63", emptyList())
+    AccountKind.Bank -> KindMeta("bank", kindColor(AccountKind.Bank), listOf(R.string.feature_settings_name_mufg, R.string.feature_settings_name_smbc, R.string.feature_settings_name_mizuho, R.string.feature_settings_name_rakuten_bank, R.string.feature_settings_name_japan_post))
+    AccountKind.CreditCard -> KindMeta("card", kindColor(AccountKind.CreditCard), listOf(R.string.feature_settings_name_paypay_card, R.string.feature_settings_name_rakuten_card, R.string.feature_settings_name_amex, R.string.feature_settings_name_smbc_card))
+    AccountKind.EMoney -> KindMeta("phone", kindColor(AccountKind.EMoney), listOf(R.string.feature_settings_name_paypay, R.string.feature_settings_name_suica, R.string.feature_settings_name_pasmo, R.string.feature_settings_name_icoca, R.string.feature_settings_name_nanaco))
+    AccountKind.Cash -> KindMeta("money", kindColor(AccountKind.Cash), listOf(R.string.feature_settings_name_cash))
+    AccountKind.Savings -> KindMeta("savings", kindColor(AccountKind.Savings), listOf(R.string.feature_settings_name_savings, R.string.feature_settings_name_emergency))
+    AccountKind.Investment -> KindMeta("growth", kindColor(AccountKind.Investment), listOf(R.string.feature_settings_name_paypay_securities, R.string.feature_settings_name_sbi_securities, R.string.feature_settings_name_rakuten_securities, R.string.feature_settings_name_nisa))
+    AccountKind.Other -> KindMeta("other", kindColor(AccountKind.Other), emptyList())
 }
 
 /** The colours offered for accounts and categories, as on the website. */

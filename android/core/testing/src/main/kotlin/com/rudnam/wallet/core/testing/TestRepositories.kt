@@ -498,6 +498,7 @@ class TestPaymentApps(
     override fun installed() = phone
     override fun pick(app: com.rudnam.wallet.core.model.PhoneApp) {
         state.value = (state.value.filterNot { it.packageName == app.packageName } + app).sortedBy { it.label }
+        setOn(app.packageName, true)
     }
     override fun unpick(packageName: String) {
         state.value = state.value.filterNot { it.packageName == packageName }
