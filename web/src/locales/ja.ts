@@ -942,6 +942,7 @@ export const ja = {
   // Payday
   'Payday': '給料日',
   'Share it out': '振り分ける',
+  'Bills to pay': '支払い予定',
   'Left to spend until {date}': '{date}までに使える金額',
   'Short until {date}': '{date}までの不足',
   '{n} before {date}': '{date}までに{n}件',

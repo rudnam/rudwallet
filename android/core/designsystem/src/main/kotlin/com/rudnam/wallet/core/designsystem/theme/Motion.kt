@@ -2,8 +2,8 @@ package com.rudnam.wallet.core.designsystem.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -39,6 +39,10 @@ object WalletMotion {
     /** A page fading away above another. */
     fun <T> fadeOut(): FiniteAnimationSpec<T> = tween(FADE_OUT, easing = EmphasizedDecelerate)
 
+    /** A step of a flow taking the last one's place. */
+    fun <T> step(): FiniteAnimationSpec<T> = tween(STEP, easing = EmphasizedDecelerate)
+
+    private const val STEP = 300
     private const val PAGE_STIFFNESS = 450f
     /**
      * Under the back gesture, which follows the finger: how far it's dragged is how far along

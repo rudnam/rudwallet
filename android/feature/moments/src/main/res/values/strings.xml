@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_moments_payday">Payday</string>
+    <string name="feature_moments_left_until">Left to spend until %s</string>
+    <string name="feature_moments_short_until">Short until %s</string>
+    <string name="feature_moments_less_for">Less for %s</string>
+    <string name="feature_moments_more_for">More for %s</string>
+    <string name="feature_moments_amount_for">%1$s: %2$s</string>
+    <string name="feature_moments_set_aside">Set aside %s</string>
+    <string name="feature_moments_set_nothing">Set nothing aside</string>
+    <string name="feature_moments_month_over">%s is over</string>
+    <string name="feature_moments_kept">You kept</string>
+    <string name="feature_moments_over">More went out than came in</string>
+    <string name="feature_moments_came_in">Came in</string>
+    <string name="feature_moments_spent">Spent</string>
+    <string name="feature_moments_aside">Set aside</string>
+    <string name="feature_moments_left_over">Left over</string>
+    <string name="feature_moments_changed_most">Changed most</string>
+    <string name="feature_moments_less">%s less</string>
+    <string name="feature_moments_more">%s more</string>
+    <string name="feature_moments_put_toward">Put %1$s toward %2$s?</string>
+    <string name="feature_moments_from_left_over">From what’s left over</string>
+    <string name="feature_moments_put_in">Put it in</string>
+    <string name="feature_moments_leave">Leave it</string>
+    <string name="feature_moments_ready">Ready</string>
+    <string name="feature_moments_bills">Bills to pay</string>
+    <string name="feature_moments_next">Next</string>
+    <plurals name="feature_moments_bills_before">
+        <item quantity="one">%1$d before %2$s</item>
+        <item quantity="other">%1$d before %2$s</item>
+    </plurals>
+</resources>

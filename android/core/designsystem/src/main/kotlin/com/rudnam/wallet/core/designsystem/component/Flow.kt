@@ -1,6 +1,12 @@
 package com.rudnam.wallet.core.designsystem.component
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.R
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 /**
@@ -212,3 +219,13 @@ fun FactRow(name: String, value: String, modifier: Modifier = Modifier, color: C
         trailing?.invoke()
     }
 }
+
+/** From one step of a flow to the next: it comes in a short way from the right as the last one fades, and going back, from the left. */
+fun stepTransition(forward: Boolean) = ContentTransform(
+    slideInHorizontally(WalletMotion.step()) { (if (forward) it else -it) / STEP_SHARE } + fadeIn(WalletMotion.step()),
+    fadeOut(tween(STEP_OUT, easing = LinearEasing)),
+    sizeTransform = null,
+)
+
+private const val STEP_SHARE = 14
+private const val STEP_OUT = 90

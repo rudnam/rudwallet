@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_moments_payday">給料日</string>
+    <string name="feature_moments_left_until">%sまでに使える金額</string>
+    <string name="feature_moments_short_until">%sまでの不足</string>
+    <string name="feature_moments_less_for">%sを減らす</string>
+    <string name="feature_moments_more_for">%sを増やす</string>
+    <string name="feature_moments_amount_for">%1$s：%2$s</string>
+    <string name="feature_moments_set_aside">%sを取り分ける</string>
+    <string name="feature_moments_set_nothing">取り分けない</string>
+    <string name="feature_moments_month_over">%sが終わりました</string>
+    <string name="feature_moments_kept">残った金額</string>
+    <string name="feature_moments_over">収入より多く使った金額</string>
+    <string name="feature_moments_came_in">入った金額</string>
+    <string name="feature_moments_spent">支出</string>
+    <string name="feature_moments_aside">取り分け</string>
+    <string name="feature_moments_left_over">余り</string>
+    <string name="feature_moments_changed_most">変化が大きいもの</string>
+    <string name="feature_moments_less">%s減</string>
+    <string name="feature_moments_more">%s増</string>
+    <string name="feature_moments_put_toward">%1$sを「%2$s」に入れますか？</string>
+    <string name="feature_moments_from_left_over">余りから</string>
+    <string name="feature_moments_put_in">入れる</string>
+    <string name="feature_moments_leave">そのままにする</string>
+    <string name="feature_moments_ready">達成</string>
+    <string name="feature_moments_bills">支払い予定</string>
+    <string name="feature_moments_next">次へ</string>
+    <plurals name="feature_moments_bills_before">
+        <item quantity="other">%2$sまでに%1$d件</item>
+    </plurals>
+</resources>

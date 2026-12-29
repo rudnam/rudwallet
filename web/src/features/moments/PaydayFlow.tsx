@@ -100,7 +100,7 @@ export function PaydayFlow({ payday, plan, onClose, onSaved }: { payday: Payday;
                     <Icon d={glyphs.receipt.d} className="glyph" />
                   </span>
                   <span className="grow">
-                    <span className="record-title">{t('Bills')}</span>
+                    <span className="record-title">{t('Bills to pay')}</span>
                     <span className="muted small">{t('{n} before {date}', { n: payday.bills.count, date: shortDate(payday.until) })}</span>
                   </span>
                   <span className="amount">{w.money(payday.bills.total)}</span>

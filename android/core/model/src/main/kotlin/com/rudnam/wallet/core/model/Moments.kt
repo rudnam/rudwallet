@@ -38,7 +38,7 @@ data class Payday(
     )
 
     /** What's left to spend with [aside] set aside in all. */
-    fun leftWith(aside: Long): Long = left + maxOf(goals.sumOf { it.put }, moved) - maxOf(aside, moved)
+    fun leftWith(aside: Long): Long = left + maxOf(goals.sumOf { it.amount }, moved) - maxOf(aside, moved)
 }
 
 /** An amount towards a goal. */
