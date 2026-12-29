@@ -20,6 +20,7 @@ import (
 	"github.com/rudnam/wallet-app/internal/httpx"
 	"github.com/rudnam/wallet-app/internal/mailer"
 	"github.com/rudnam/wallet-app/internal/mcp"
+	"github.com/rudnam/wallet-app/internal/moments"
 	"github.com/rudnam/wallet-app/internal/notify"
 	"github.com/rudnam/wallet-app/internal/prices"
 	"github.com/rudnam/wallet-app/internal/recurring"
@@ -121,6 +122,7 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	recurringHandler := recurring.NewHandler(recurringStore, walletStore)
 	recurringHandler.Register(mux, accounts.RequireUser)
 	goals.NewHandler(goalStore).Register(mux, accounts.RequireUser)
+	moments.New(conn, walletStore, goalStore, recurringHandler).Register(mux, accounts.RequireUser)
 	mcp.NewHandler(mcp.NewStore(conn), walletStore, goalStore, recurringHandler, notifyService, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
 
 	// Unknown API paths get a JSON 404 rather than the web page.

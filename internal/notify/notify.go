@@ -61,6 +61,9 @@ type Notification struct {
 	Learned bool `json:"learned"`
 	// Duplicate is set when this notification had already been received.
 	Duplicate bool `json:"duplicate,omitempty"`
+	// Ask is set when the payment waits for the user, for the phone to ask
+	// where it goes (only when it's received).
+	Ask *wallet.Ask `json:"ask,omitempty"`
 
 	templateID *int64
 }
@@ -417,6 +420,12 @@ func (h *Handler) receive(w http.ResponseWriter, r *http.Request) error {
 		n, err := h.service.Receive(r.Context(), userID, in, time.Now())
 		if err != nil {
 			return err
+		}
+		if n.Status == "payment" && n.TransactionID != nil && !n.Duplicate {
+			// Recorded either way: without the question, it waits in the app.
+			if n.Ask, err = h.service.wallet.Ask(r.Context(), userID, *n.TransactionID); err != nil {
+				slog.Error("payment notification: what to ask", "notification_id", n.ID, "user_id", userID, "err", err)
+			}
 		}
 		out.Notifications = append(out.Notifications, n)
 	}

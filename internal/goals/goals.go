@@ -161,6 +161,12 @@ func (s *Store) goal(ctx context.Context, userID, id int64) (Goal, error) {
 	return Goal{}, db.ErrNotFound
 }
 
+// Check tidies a goal the user is about to add, or says what's wrong with it.
+func (s *Store) Check(ctx context.Context, userID int64, g Goal) (Goal, error) {
+	err := s.check(ctx, userID, &g)
+	return g, err
+}
+
 // check tidies what the user gave for a goal, and says what's wrong with it.
 func (s *Store) check(ctx context.Context, userID int64, g *Goal) error {
 	g.Name = strings.TrimSpace(g.Name)

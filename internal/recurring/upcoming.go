@@ -222,7 +222,11 @@ func (s *Store) matchPaid(ctx context.Context, userID int64, list []OneOff, zone
 // UpcomingFor lists the user's upcoming payments as of now in zone: the
 // one-offs, and each active recurring payment's next within horizonDays.
 func (h *Handler) UpcomingFor(ctx context.Context, userID int64, zone *time.Location) (Upcoming, error) {
-	now := time.Now()
+	return h.UpcomingAt(ctx, userID, time.Now(), zone)
+}
+
+// UpcomingAt is UpcomingFor as of now.
+func (h *Handler) UpcomingAt(ctx context.Context, userID int64, now time.Time, zone *time.Location) (Upcoming, error) {
 	today := dateOf(now.In(zone))
 	records, err := h.store.payments(ctx, userID, now.Add(-history), zone)
 	if err != nil {

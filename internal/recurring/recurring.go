@@ -225,7 +225,7 @@ func (s *Store) payments(ctx context.Context, userID int64, since time.Time, zon
 			return nil, err
 		}
 		p.Label = label(payee, note)
-		p.household = slices.Contains(householdIcons, icon)
+		p.household, p.salary = slices.Contains(householdIcons, icon), slices.Contains(salaryIcons, icon)
 		p.key = wallet.PayeeKey(p.Label)
 		p.categoryID, p.toAccountID = ptr(cat), ptr(to)
 		p.Date = dateOf(at.In(zone))
