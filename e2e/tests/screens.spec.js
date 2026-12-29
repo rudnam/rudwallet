@@ -342,6 +342,37 @@ for (const [name, viewport] of [
     await expect(page.getByRole('heading', { name: 'Connect Claude' })).toBeVisible();
     await shot('13-connect-claude');
 
+    // An investment account: half a year of buys, and what they came to.
+    const api = page.request;
+    const { accounts } = await (await api.get('/api/wallet')).json();
+    const bank = accounts.find((a) => a.name === 'MUFG').id;
+    const nisa = await (await api.post('/api/accounts', { data: { name: 'NISA', kind: 'investment', color: '#5b4a8a' } })).json();
+    const fund = await (await api.post(`/api/accounts/${nisa.id}/funds`, { data: { name: 'World stocks' } })).json();
+    for (let ago = 5, worth = 0; ago >= 0; ago--) {
+      const at = new Date(Date.now() - (ago * 30 + 1) * 864e5);
+      const buy = { kind: 'transfer', amount: 30000, account_id: bank, to_account_id: nisa.id, fund_id: fund.id, occurred_at: at.toISOString() };
+      expect((await api.post('/api/transactions', { data: buy })).status()).toBe(201);
+      worth = Math.round((worth + 30000) * 1.02);
+      const said = await api.put(`/api/funds/${fund.id}/value`, { data: { value: worth, at: new Date(at.getTime() + 36e5).toISOString() } });
+      expect(said.status(), await said.text()).toBe(200);
+    }
+    await page.goto('/app/#/'); // off the consent page, so the app starts afresh
+    await page.goto(`/app/#/account?id=${nisa.id}`);
+    await expect(page.getByRole('list', { name: 'Funds' })).toContainText('World stocks');
+    await shot('14-investment');
+    await page.getByRole('list', { name: 'Funds' }).getByRole('button', { name: /World stocks/ }).click();
+    await expect(page.getByRole('dialog', { name: 'World stocks' })).toBeVisible();
+    await shot('14-investment-fund');
+    await page.keyboard.press('Escape');
+    await page.goto('/app/#/');
+    await page.getByRole('button', { name: 'Add record' }).click();
+    const buying = page.getByRole('dialog', { name: 'New record' });
+    await buying.getByRole('radio', { name: 'Transfer' }).check();
+    await buying.getByRole('radiogroup', { name: 'To' }).getByRole('radio', { name: 'NISA' }).check();
+    await expect(buying.getByRole('radio', { name: 'World stocks' })).toBeChecked();
+    await shot('14-investment-buy');
+    await page.keyboard.press('Escape');
+
     await page.goto('/app/#/settings');
     await page.getByRole('button', { name: 'Delete account' }).click();
     await expect(page.getByRole('dialog', { name: 'Delete account' })).toBeVisible();

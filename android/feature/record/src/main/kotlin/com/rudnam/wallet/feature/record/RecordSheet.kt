@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -43,8 +42,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -75,7 +72,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -83,13 +79,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -111,17 +107,26 @@ import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.designsystem.theme.parseHexColor
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.FundInput
+import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.model.unitsInput
+import com.rudnam.wallet.core.ui.AddFundSheet
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
+import com.rudnam.wallet.core.ui.DetailLabelWidth
+import com.rudnam.wallet.core.ui.DetailRow
+import com.rudnam.wallet.core.ui.FundSaved
+import com.rudnam.wallet.core.ui.InlineField
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
 import java.time.Instant
 import kotlinx.coroutines.launch
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
+import com.rudnam.wallet.core.ui.R as UiR
 
 @Composable
 internal fun RecordSheetDestination(onDone: () -> Unit, viewModel: RecordViewModel = hiltViewModel()) {
@@ -145,6 +150,10 @@ internal fun RecordSheetDestination(onDone: () -> Unit, viewModel: RecordViewMod
             override fun payee(payee: String) = viewModel.setPayee(payee)
             override fun account(id: Long) { haptics.select(); viewModel.setAccount(id) }
             override fun toAccount(id: Long) { haptics.select(); viewModel.setToAccount(id) }
+            override fun fund(id: Long?) { haptics.select(); viewModel.setFund(id) }
+            override fun units(units: String) = viewModel.setUnits(units)
+            override suspend fun searchFunds(query: String) = viewModel.searchFunds(query)
+            override suspend fun addFund(input: FundInput) = viewModel.addFund(input)
             override fun time(at: Instant) = viewModel.setTime(at)
             override fun note(note: String) = viewModel.setNote(note)
             override fun addTag(text: String) = viewModel.addTag(text)
@@ -171,6 +180,11 @@ internal interface RecordActions {
     fun payee(payee: String)
     fun account(id: Long)
     fun toAccount(id: Long)
+    /** The fund a transfer buys or sells, or null for none. */
+    fun fund(id: Long?)
+    fun units(units: String)
+    suspend fun searchFunds(query: String): List<MarketFund>
+    suspend fun addFund(input: FundInput): FundSaved
     fun time(at: Instant)
     fun note(note: String)
     fun addTag(text: String)
@@ -541,6 +555,7 @@ private fun Details(state: RecordUiState.Ready, format: MoneyFormat, actions: Re
                     HorizontalDivider(color = colors.border)
                     CompactAccountRow(stringResource(R.string.feature_record_to), state.wallet, form.toAccountId, actions::toAccount)
                 }
+                state.invested?.let { FundRows(it, state, actions) }
                 HorizontalDivider(color = colors.border)
                 DateTimeRow(form.occurredAt, format, actions::time) { formatted, open ->
                     DetailRow(stringResource(R.string.feature_record_date), Modifier.clickable(onClick = open)) {
@@ -561,37 +576,6 @@ private fun Details(state: RecordUiState.Ready, format: MoneyFormat, actions: Re
     }
 }
 
-/** A row of the details: its label in a column of its own, then the field, which starts in line with the others'. */
-@Composable
-private fun DetailRow(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(LabelWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { content() }
-    }
-}
-
-private val LabelWidth = 92.dp
-
-/** Typing in a [DetailRow], without a box of its own; [name] is for TalkBack. */
-@Composable
-private fun InlineField(value: String, onChange: (String) -> Unit, name: String, hint: String, keyboard: KeyboardOptions, enabled: Boolean = true, onDone: (() -> Unit)? = null) {
-    val colors = WalletTheme.colors
-    if (value.isEmpty()) {
-        Text(hint, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium, color = colors.muted.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        enabled = enabled,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.text),
-        cursorBrush = SolidColor(colors.action),
-        keyboardOptions = keyboard,
-        keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = name },
-    )
-}
-
 /** What stands on a sunken part of the sheet (a key, the chosen kind, an offered name): white, or in the dark a lighter grey. */
 @Composable
 private fun raised(): Color = if (WalletTheme.colors.isDark) WalletTheme.colors.border else WalletTheme.colors.surface
@@ -608,7 +592,7 @@ private fun Offered(text: String, onClick: () -> Unit) {
 @Composable
 private fun OfferedRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp + LabelWidth, end = 14.dp, bottom = 2.dp),
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp + DetailLabelWidth, end = 14.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
 }
@@ -667,6 +651,46 @@ private fun CompactAccountRow(label: String, wallet: Wallet, chosen: Long, onCho
             }
         }
     }
+}
+
+/** The fund a transfer into or out of [account] buys or sells, and how many, for one counted in units. */
+@Composable
+private fun FundRows(account: Account, state: RecordUiState.Ready, actions: RecordActions) {
+    val colors = WalletTheme.colors
+    val label = stringResource(UiR.string.core_ui_fund)
+    val none = stringResource(UiR.string.core_ui_no_fund)
+    var open by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    HorizontalDivider(color = colors.border)
+    Box {
+        DetailRow(label, Modifier.clickable { open = true }) {
+            Text(state.fund?.name ?: none, style = MaterialTheme.typography.bodyMedium, color = if (state.fund == null) colors.muted else colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            fun choose(id: Long?) {
+                open = false
+                actions.fund(id)
+            }
+            for (f in state.wallet.fundsIn(account.id)) DropdownMenuItem(text = { Text(f.name) }, onClick = { choose(f.id) })
+            DropdownMenuItem(text = { Text(none) }, onClick = { choose(null) })
+            HorizontalDivider(color = colors.border)
+            DropdownMenuItem(
+                text = { Text(stringResource(UiR.string.core_ui_add_fund)) },
+                onClick = {
+                    open = false
+                    adding = true
+                },
+            )
+        }
+    }
+    if (state.fund?.priced == true) {
+        val units = stringResource(UiR.string.core_ui_units)
+        HorizontalDivider(color = colors.border)
+        DetailRow(units) {
+            InlineField(state.form.units, actions::units, units, stringResource(R.string.feature_record_optional), KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done))
+        }
+    }
+    if (adding) AddFundSheet(state.wallet.settings, actions::searchFunds, actions::addFund, onDismiss = { adding = false })
 }
 
 /** The tags it has, each taken off with a tap, a field for another, and the ones used lately. */
@@ -728,6 +752,7 @@ private fun Problem(state: RecordUiState.Ready) {
         RecordProblem.NoAmount -> stringResource(
             if (state.wallet.settings.currencyExponent == 0) R.string.feature_record_no_amount_yen else R.string.feature_record_no_amount_cents,
         )
+        RecordProblem.BadUnits -> stringResource(UiR.string.core_ui_bad_units)
         RecordProblem.Offline -> stringResource(R.string.feature_record_offline)
         RecordProblem.SentMeanwhile -> stringResource(R.string.feature_record_sent_meanwhile)
         RecordProblem.SignedOut -> stringResource(R.string.feature_record_signed_out)
@@ -866,6 +891,8 @@ private fun Change.Field.label(): Int = when (this) {
     Change.Field.Account -> R.string.feature_record_account
     Change.Field.From -> R.string.feature_record_from
     Change.Field.To -> R.string.feature_record_to
+    Change.Field.Fund -> UiR.string.core_ui_fund
+    Change.Field.Units -> UiR.string.core_ui_units
     Change.Field.Date -> R.string.feature_record_date
     Change.Field.Note -> R.string.feature_record_note
     Change.Field.Tags -> R.string.feature_record_tags
@@ -885,6 +912,8 @@ private fun describe(v: Change.Value, wallet: Wallet, format: MoneyFormat): Stri
         is Change.Value.Money -> format.money(v.amount)
         is Change.Value.Category -> wallet.categoryPath(v.id) ?: none
         is Change.Value.Account -> wallet.account(v.id)?.name ?: none
+        is Change.Value.Fund -> wallet.fund(v.id)?.name ?: none
+        is Change.Value.Units -> v.units?.let(::unitsInput) ?: none
         is Change.Value.Text -> v.text.ifEmpty { none }
         is Change.Value.Time -> format.dateTime(v.at)
         is Change.Value.Tags -> v.tags.joinToString(" ") { "#$it" }.ifEmpty { none }

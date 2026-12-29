@@ -31,6 +31,7 @@ export const accountKinds: Record<AccountKind, { label: Key; glyph: string; colo
   e_money: { label: 'E-money', glyph: 'phone', color: '#d4553f', names: ['PayPay', 'Suica', 'PASMO', 'ICOCA', 'nanaco'] },
   cash: { label: 'Cash', glyph: 'money', color: '#4f8a4c', names: ['Cash'] },
   savings: { label: 'Savings', glyph: 'savings', color: '#b08a3e', names: ['Savings', 'Emergency fund'] },
+  investment: { label: 'Investment', glyph: 'growth', color: '#5b4a8a', names: ['PayPay Securities', 'SBI Securities', 'Rakuten Securities', 'NISA'] },
   other: { label: 'Other', glyph: 'other', color: '#6f6c63', names: [] },
 };
 
@@ -369,7 +370,11 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
 
   const cur = w.settings.currency;
   const balanceLabel = t(
-    account ? (card ? 'Owed at the start ({currency})' : 'Starting balance ({currency})') : card ? 'Owed today ({currency})' : 'Balance today ({currency})',
+    kind === 'investment'
+      ? 'Cash, not in a fund ({currency})' // what its funds are worth isn't typed here
+      : account
+        ? card ? 'Owed at the start ({currency})' : 'Starting balance ({currency})'
+        : card ? 'Owed today ({currency})' : 'Balance today ({currency})',
     { currency: cur },
   );
 
@@ -457,7 +462,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
           </button>
         </div>
       </form>
-      {account && !account.archived && <ReconcileForm account={account} onDone={onClose} />}
+      {account && !account.archived && account.kind !== 'investment' && <ReconcileForm account={account} onDone={onClose} />}
       {account && deleting && (
         <AskDeleteAccount
           account={account}
@@ -1318,6 +1323,7 @@ const statementRoles: Record<Exclude<MUFGRole, 'bank'>, Key> = {
   'paypay-card': 'PayPay Card (monthly payment)',
   'smbc-card': 'SMBC card (monthly payment)',
   paypay: 'PayPay balance (charges)',
+  'paypay-securities': 'PayPay Securities (investing)',
 };
 
 /** Reads a bank's CSV file, which is Shift_JIS unless it was saved again as UTF-8. */

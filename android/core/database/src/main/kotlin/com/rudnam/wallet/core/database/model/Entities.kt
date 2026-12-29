@@ -9,6 +9,7 @@ import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.Fund
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.TransactionSource
@@ -73,6 +74,24 @@ data class TransactionEntity(
     val tags: List<String>,
     /** Since version 7. */
     val suggestedCategoryId: Long? = null,
+    /** Since version 8: the fund a transfer bought or sold, and how many. */
+    val fundId: Long? = null,
+    val units: Long? = null,
+)
+
+/** Since version 8: what the investment accounts hold. */
+@Entity(tableName = "funds")
+data class FundEntity(
+    @PrimaryKey val id: Long,
+    val position: Int,
+    val accountId: Long,
+    val name: String,
+    val code: String,
+    val value: Long,
+    val putIn: Long,
+    val units: Long?,
+    val openingUnits: Long,
+    val openingCost: Long,
 )
 
 @Entity(tableName = "budgets")
@@ -93,6 +112,10 @@ fun Account.asEntity(position: Int) = AccountEntity(id, position, name, kind.api
 fun CategoryEntity.asModel() = Category(id, name, CategoryKind.fromApi(kind), icon, color, parentId)
 
 fun Category.asEntity(position: Int) = CategoryEntity(id, position, name, kind.apiName, icon, color, parentId)
+
+fun FundEntity.asModel() = Fund(id, accountId, name, code, value, putIn, units, openingUnits, openingCost)
+
+fun Fund.asEntity(position: Int) = FundEntity(id, position, accountId, name, code, value, putIn, units, openingUnits, openingCost)
 
 fun BudgetEntity.asModel() = Budget(id, name, categoryId, amount)
 
@@ -115,9 +138,11 @@ fun TransactionEntity.asModel() = Transaction(
     createdAt = createdAt,
     tags = tags,
     suggestedCategoryId = suggestedCategoryId,
+    fundId = fundId,
+    units = units,
 )
 
 fun Transaction.asEntity() = TransactionEntity(
     id, kind.apiName, amount, accountId, toAccountId, categoryId, occurredAt, payee, note,
-    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt, tags, suggestedCategoryId,
+    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt, tags, suggestedCategoryId, fundId, units,
 )

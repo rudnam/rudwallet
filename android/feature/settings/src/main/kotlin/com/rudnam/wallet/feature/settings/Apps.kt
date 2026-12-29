@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -44,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -73,26 +76,30 @@ internal val builtInApps = listOf(
 
 /**
  * Payment notifications › Apps: the apps whose notifications are read, the
- * built-in ones and those the user added alike, each with how it's read,
- * and Add an app. Tapping an added app opens [AppSheet].
+ * built-in ones and those the user added alike, each with its switch, and
+ * Add an app. Tapping an added app opens [AppSheet].
  */
 @Composable
 internal fun Apps(
     builtIn: List<PhoneApp>,
     picked: List<PhoneApp>,
     learned: Set<String>,
+    off: Set<String>,
     icon: (String) -> ImageBitmap?,
+    onSwitch: (PhoneApp, Boolean) -> Unit,
     onOpen: (PhoneApp) -> Unit,
     onAdd: () -> Unit,
 ) {
     WalletPanel(Modifier.fillMaxWidth()) {
         for (app in builtIn) {
-            AppRow(app, icon, stringResource(R.string.feature_settings_app_built_in))
+            val on = app.packageName !in off
+            AppRow(app, icon, on, onSwitch, Modifier.toggleable(on, role = Role.Switch) { onSwitch(app, it) }, ownSwitch = false)
             RowDivider()
         }
         for (app in picked) {
-            val status = if (app.packageName in learned) R.string.feature_settings_app_learned else R.string.feature_settings_app_learning
-            AppRow(app, icon, stringResource(status), Modifier.clickable { onOpen(app) })
+            val on = app.packageName !in off
+            val learning = on && app.packageName !in learned
+            AppRow(app, icon, on, onSwitch, Modifier.clickable { onOpen(app) }, ownSwitch = true, status = if (learning) stringResource(R.string.feature_settings_app_learning) else null)
             RowDivider()
         }
         WalletListItem(
@@ -107,13 +114,29 @@ internal fun Apps(
     }
 }
 
+/** An app and its switch. [ownSwitch]: the row does something else, so the switch is tapped (and read out) by itself. */
 @Composable
-private fun AppRow(app: PhoneApp, icon: (String) -> ImageBitmap?, status: String, modifier: Modifier = Modifier) {
+private fun AppRow(
+    app: PhoneApp,
+    icon: (String) -> ImageBitmap?,
+    on: Boolean,
+    onSwitch: (PhoneApp, Boolean) -> Unit,
+    modifier: Modifier,
+    ownSwitch: Boolean,
+    status: String? = null,
+) {
     WalletListItem(
         modifier = modifier,
         headline = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supporting = { Text(status, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supporting = status?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         leading = { AppIcon(app, icon) },
+        trailing = {
+            if (ownSwitch) {
+                Switch(checked = on, onCheckedChange = { onSwitch(app, it) }, modifier = Modifier.semantics { contentDescription = app.label })
+            } else {
+                Switch(checked = on, onCheckedChange = null)
+            }
+        },
     )
 }
 

@@ -49,11 +49,13 @@ internal data class Snapshot(
     val createdAt: String,
     val tags: List<String> = emptyList(),
     val suggestedCategoryId: Long? = null,
+    val fundId: Long? = null,
+    val units: Long? = null,
 )
 
 internal fun Transaction.snapshot() = Snapshot(
     id, kind.apiName, amount, accountId, toAccountId, categoryId, occurredAt.toString(), payee, note,
-    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt.toString(), tags, suggestedCategoryId,
+    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt.toString(), tags, suggestedCategoryId, fundId, units,
 )
 
 internal fun Snapshot.asModel(pending: Pending? = null) = Transaction(
@@ -61,7 +63,7 @@ internal fun Snapshot.asModel(pending: Pending? = null) = Transaction(
     categoryId = categoryId, occurredAt = Instant.parse(occurredAt), payee = payee, note = note,
     status = TransactionStatus.fromApi(status), source = TransactionSource.fromApi(source), sourceLabel = sourceLabel,
     duplicateOfId = duplicateOfId, createdAt = Instant.parse(createdAt), tags = tags, pending = pending,
-    suggestedCategoryId = suggestedCategoryId,
+    suggestedCategoryId = suggestedCategoryId, fundId = fundId, units = units,
 )
 
 /** One record a change touches: as it was, and as it is after ([after] null: deleted). */
@@ -155,7 +157,7 @@ internal class PendingChanges @Inject constructor(
             toAccountId = if (input.kind == TransactionKind.Transfer) input.toAccountId else null,
             categoryId = if (input.kind == TransactionKind.Transfer) null else input.categoryId,
             occurredAt = input.occurredAt, payee = input.payee, note = input.note, status = input.status, tags = input.tags,
-            pending = null,
+            fundId = input.fundId, units = input.units, pending = null,
         ).snapshot()
         val body = json.encodeToString(input.asNetwork())
         // Changed again before it went: the last change is all the server needs.

@@ -36,7 +36,8 @@ type Account struct {
 	Name           string `json:"name"`
 	Kind           string `json:"kind"`
 	InitialBalance int64  `json:"initial_balance"`
-	// Balance counts confirmed records only.
+	// Balance counts confirmed records only. For an investment account it is
+	// what it's worth (investments.go).
 	Balance  int64  `json:"balance"`
 	Color    string `json:"color"`
 	Archived bool   `json:"archived"`
@@ -69,6 +70,10 @@ type Transaction struct {
 	SourceLabel   string    `json:"source_label"`
 	DuplicateOfID *int64    `json:"duplicate_of_id"`
 	CreatedAt     time.Time `json:"created_at"`
+	// FundID is what a transfer into an investment account bought, or one out
+	// of it sold, and Units how many of it, if that's known (investments.go).
+	FundID *int64 `json:"fund_id"`
+	Units  *int64 `json:"units"`
 	// Tags are the user's own labels, in the order they added them; never nil.
 	Tags []string `json:"tags"`
 	// SuggestedCategoryID is a category to offer for a record waiting for a
@@ -77,6 +82,9 @@ type Transaction struct {
 	SuggestedCategoryID *int64 `json:"suggested_category_id,omitempty"`
 	// ClientID is the app's own name for a new record (see Create); never sent back.
 	ClientID string `json:"-"`
+	// KeepFund: whoever changes the record didn't mention its fund (older
+	// apps don't know them), so it keeps the one it has if that still fits.
+	KeepFund bool `json:"-"`
 }
 
 type Budget struct {
@@ -88,8 +96,10 @@ type Budget struct {
 
 // Overview is everything the app needs on start-up.
 type Overview struct {
-	Settings    Settings   `json:"settings"`
-	Accounts    []Account  `json:"accounts"`
+	Settings Settings  `json:"settings"`
+	Accounts []Account `json:"accounts"`
+	// Funds are what the investment accounts hold.
+	Funds       []Fund     `json:"funds"`
 	Categories  []Category `json:"categories"`
 	ReviewCount int        `json:"review_count"`
 	// SetAsideCount is how many possible duplicates are set aside
@@ -98,7 +108,7 @@ type Overview struct {
 }
 
 var (
-	accountKinds = []string{"cash", "bank", "credit_card", "e_money", "savings", "other"}
+	accountKinds = []string{"cash", "bank", "credit_card", "e_money", "savings", kindInvestment, "other"}
 
 	// defaultCategories are every new user's categories, each main one
 	// followed by its subcategories (defaultParents). Icons are glyph keys
@@ -388,6 +398,9 @@ func (s *Store) Overview(ctx context.Context, userID int64) (Overview, error) {
 		return o, err
 	}
 	if o.Accounts, err = s.Accounts(ctx, userID); err != nil {
+		return o, err
+	}
+	if o.Funds, err = s.Funds(ctx, userID); err != nil {
 		return o, err
 	}
 	if o.Categories, err = s.Categories(ctx, userID); err != nil {

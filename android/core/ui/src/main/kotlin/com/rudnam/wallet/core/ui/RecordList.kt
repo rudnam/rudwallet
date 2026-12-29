@@ -1,7 +1,6 @@
 package com.rudnam.wallet.core.ui
 
 import com.rudnam.wallet.core.model.Account
-import com.rudnam.wallet.core.designsystem.theme.mixedWith
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.Crossfade
@@ -34,11 +33,9 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
-import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Pending
@@ -139,7 +136,11 @@ fun RecordRow(
     val colors = WalletTheme.colors
     val category = wallet.category(t.categoryId)
     val account = wallet.account(t.accountId)
+    // A transfer into or out of an investment account buys or sells one of its funds.
+    val fund = wallet.fund(t.fundId)
+    val sold = fund != null && fund.accountId == t.accountId
     val title = when {
+        fund != null -> fund.name
         t.kind == TransactionKind.Transfer -> stringResource(R.string.core_ui_transfer_to, wallet.account(t.toAccountId)?.name ?: "?")
         t.payee.isNotEmpty() -> t.payee
         category != null -> category.name
@@ -149,6 +150,8 @@ fun RecordRow(
     // Waiting for a check and for a category: it says so, in the colour for "needs a look".
     val waiting = !t.confirmed && t.kind != TransactionKind.Transfer && category == null
     val subtitle = when {
+        sold -> stringResource(R.string.core_ui_sold)
+        fund != null && detail == RecordDetail.Fund -> null
         t.kind == TransactionKind.Transfer -> stringResource(R.string.core_ui_transfer_from, account?.name ?: "?")
         waiting -> stringResource(R.string.core_ui_choose_category)
         else -> category?.name ?: stringResource(R.string.core_ui_no_category)
@@ -181,7 +184,7 @@ fun RecordRow(
                 if (isChosen != null) {
                     Checkbox(checked = isChosen, onCheckedChange = null)
                 } else if (t.kind == TransactionKind.Transfer) {
-                    IconCircle(WalletIcons.transfer, TransferColor.mixedWith(Color.Black, colors.categoryMix))
+                    TransferIcon()
                 } else {
                     CategoryIcon(category, waiting = waiting)
                 }
@@ -198,9 +201,9 @@ fun RecordRow(
                 }
             }
         },
-        supporting = {
+        supporting = if (subtitle == null && t.tags.isEmpty()) null else ({
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = if (waiting) colors.attention else colors.muted)
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = if (waiting) colors.attention else colors.muted)
                 if (t.tags.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         for (tag in t.tags) {
@@ -211,7 +214,7 @@ fun RecordRow(
                     }
                 }
             }
-        },
+        }),
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
                 Text(
@@ -224,10 +227,10 @@ fun RecordRow(
                     },
                     maxLines = 1,
                 )
-                if (detail == RecordDetail.Time) {
-                    Text(format.time(t.occurredAt), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted, maxLines = 1)
-                } else {
-                    account?.let { AccountName(it) }
+                when (detail) {
+                    RecordDetail.Time -> Text(format.time(t.occurredAt), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted, maxLines = 1)
+                    RecordDetail.Account -> account?.let { AccountName(it) }
+                    RecordDetail.Fund -> Unit
                 }
             }
         },
@@ -250,5 +253,5 @@ private fun Badge(text: String, background: Color, ink: Color) {
     }
 }
 
-/** What a record's row shows under its amount. */
-enum class RecordDetail { Account, Time }
+/** What a record's row shows under its amount; [Fund], an investment account's own page, nothing: its rows name the fund. */
+enum class RecordDetail { Account, Time, Fund }

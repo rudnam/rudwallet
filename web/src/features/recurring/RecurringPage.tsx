@@ -35,6 +35,10 @@ const kinds: { kind: RecurringKind; label: Key; heading: Key }[] = [
   { kind: 'income', label: 'Income', heading: 'Income' },
 ];
 
+/** What a recurring payment's form offers: a transfer is one that goes into an account of the user's own. */
+type FormKind = RecurringKind | 'transfer';
+const formKinds: { kind: FormKind; label: Key }[] = [...kinds, { kind: 'transfer', label: 'Transfer' }];
+
 const every: Record<number, Key> = {
   1: 'Every month',
   2: 'Every 2 months',
@@ -192,9 +196,12 @@ export function RecurringPage() {
           )}
 
           {kinds.map(({ kind, heading }) => {
-            const items = active.filter((r) => r.kind === kind);
+            const items = active.filter((r) => r.kind === kind && !r.to_account_id);
             return items.length > 0 && <Group key={kind} title={t(heading)} items={items} onOpen={setEditing} />;
           })}
+          {active.some((r) => r.to_account_id) && (
+            <Group title={t('Transfers')} items={active.filter((r) => r.to_account_id)} onOpen={setEditing} />
+          )}
           {stopped.length > 0 && <Group title={t('Stopped')} items={stopped} onOpen={setEditing} />}
         </>
       )}
@@ -243,14 +250,20 @@ function Group({ title, items, onOpen }: { title: string; items: Recurring[]; on
           return (
             <li key={r.id}>
               <button type="button" className="record" aria-label={t('Edit {name}', { name: r.name })} onClick={() => onOpen(r)}>
-                <CategoryIcon icon={c?.icon} name={c?.name ?? r.name} color={c?.color} />
+                {r.to_account_id ? (
+                  <span className="cat-icon" aria-hidden="true">
+                    <Icon d={icons.transfer} className="glyph" />
+                  </span>
+                ) : (
+                  <CategoryIcon icon={c?.icon} name={c?.name ?? r.name} color={c?.color} />
+                )}
                 <span className="grow">
                   <strong className="block ellipsis">{r.name}</strong>
                   <span className={r.active && r.late ? 'small late' : 'muted small'}>{status(r)}</span>
                 </span>
                 <span className="recurring-figures">
                   <strong className="block">
-                    {r.kind === 'bill' && r.payments.length > 1 ? '≈ ' : ''}
+                    {r.kind === 'bill' && !r.to_account_id && r.payments.length > 1 ? '≈ ' : ''}
                     {w.money(r.estimate)}
                   </strong>
                   <span className="muted small">{t(every[r.months])}</span>
@@ -296,12 +309,13 @@ function RecurringForm({
   const exp = w.settings.currency_exponent;
   const saved = recurring && 'id' in recurring ? recurring : undefined;
   const [name, setName] = useState(recurring?.name ?? '');
-  const [kind, setKind] = useState<RecurringKind>(recurring?.kind ?? 'subscription');
+  const [kind, setKind] = useState<FormKind>(recurring?.to_account_id ? 'transfer' : (recurring?.kind ?? 'subscription'));
   const [amount, setAmount] = useState(recurring ? amountInput(saved ? saved.amount : recurring.amount, exp) : '');
   const [months, setMonths] = useState(recurring?.months ?? 1);
   const [start, setStart] = useState(saved?.next_due ?? recurring?.start_date ?? dayKey(new Date()));
   const [categoryId, setCategoryId] = useState<number | null>(recurring?.category_id ?? null);
   const [accountId, setAccountId] = useState<number | null>(recurring?.account_id ?? null);
+  const [toId, setToId] = useState<number | null>(recurring?.to_account_id ?? w.accounts.find((a) => a.kind === 'investment' && !a.archived)?.id ?? null);
   const [matches, setMatches] = useState((recurring?.matches ?? []).join(', '));
   const [active, setActive] = useState(saved?.active ?? true);
   const [picking, setPicking] = useState(false);
@@ -318,9 +332,14 @@ function RecurringForm({
       setError(t('Enter an amount.'));
       return;
     }
+    const transfer = kind === 'transfer';
+    if (transfer && accountId === toId) {
+      setError(t('Choose two different accounts.'));
+      return;
+    }
     const input: RecurringInput = {
-      name: name.trim(),
-      kind,
+      name: name.trim() || (transfer ? (w.account(toId)?.name ?? '') : ''),
+      kind: transfer ? 'bill' : kind,
       matches: matches
         .split(',')
         .map((m) => m.trim())
@@ -328,8 +347,9 @@ function RecurringForm({
       amount: minor,
       months,
       start_date: start,
-      category_id: w.category(categoryId)?.kind === recordKind ? categoryId : null,
+      category_id: !transfer && w.category(categoryId)?.kind === recordKind ? categoryId : null,
       account_id: accountId,
+      to_account_id: transfer ? toId : null,
       active,
     };
     try {
@@ -360,9 +380,9 @@ function RecurringForm({
             className="segmented"
             role="radiogroup"
             aria-label={t('Type')}
-            style={{ '--seg-index': Math.max(0, kinds.findIndex((k) => k.kind === kind)), '--seg-count': kinds.length } as CSSProperties}
+            style={{ '--seg-index': Math.max(0, formKinds.findIndex((k) => k.kind === kind)), '--seg-count': formKinds.length } as CSSProperties}
           >
-            {kinds.map((k) => (
+            {formKinds.map((k) => (
               <label key={k.kind} className={kind === k.kind ? 'on' : ''}>
                 <input type="radio" name="kind" value={k.kind} checked={kind === k.kind} onChange={() => setKind(k.kind)} />
                 {t(k.label)}
@@ -371,7 +391,13 @@ function RecurringForm({
           </div>
           <label className="field">
             {t('Name')}
-            <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+            <input
+              required={kind !== 'transfer'}
+              maxLength={60}
+              value={name}
+              placeholder={kind === 'transfer' ? w.account(toId)?.name : undefined}
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
           <label className="field">
             {kind === 'bill' ? t('About how much ({currency})', { currency: w.settings.currency }) : t('Amount ({currency})', { currency: w.settings.currency })}
@@ -392,25 +418,27 @@ function RecurringForm({
             {t('Next due')}
             <input type="date" required value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
-          <div className="field">
-            <label htmlFor={catId}>{t('Category')}</label>
-            <button
-              id={catId}
-              type="button"
-              className={chosen ? 'picker-trigger' : 'picker-trigger placeholder'}
-              aria-haspopup="dialog"
-              aria-describedby={`${catId}-val`}
-              onClick={() => setPicking(true)}
-            >
-              {chosen && <CategoryIcon icon={chosen.icon} name={chosen.name} color={chosen.color} size="small" />}
-              <span id={`${catId}-val`} className="ellipsis grow">
-                {chosen ? (categoryPath(chosen.id, w.categories) ?? chosen.name) : t('No category')}
-              </span>
-              <Icon d={icons.expand} className="picker-caret" />
-            </button>
-          </div>
+          {kind !== 'transfer' && (
+            <div className="field">
+              <label htmlFor={catId}>{t('Category')}</label>
+              <button
+                id={catId}
+                type="button"
+                className={chosen ? 'picker-trigger' : 'picker-trigger placeholder'}
+                aria-haspopup="dialog"
+                aria-describedby={`${catId}-val`}
+                onClick={() => setPicking(true)}
+              >
+                {chosen && <CategoryIcon icon={chosen.icon} name={chosen.name} color={chosen.color} size="small" />}
+                <span id={`${catId}-val`} className="ellipsis grow">
+                  {chosen ? (categoryPath(chosen.id, w.categories) ?? chosen.name) : t('No category')}
+                </span>
+                <Icon d={icons.expand} className="picker-caret" />
+              </button>
+            </div>
+          )}
           <label className="field">
-            {t('Account')}
+            {kind === 'transfer' ? t('From') : t('Account')}
             <select value={accountId ?? ''} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : null)}>
               <option value="">{t('Any account')}</option>
               {w.accounts
@@ -422,11 +450,29 @@ function RecurringForm({
                 ))}
             </select>
           </label>
-          <label className="field">
-            {t('Records it matches')}
-            <input value={matches} placeholder={name} onChange={(e) => setMatches(e.target.value)} />
-            <span className="muted small">{t('Separate names with commas')}</span>
-          </label>
+          {kind === 'transfer' ? (
+            <label className="field">
+              {t('To')}
+              <select required value={toId ?? ''} onChange={(e) => setToId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="" disabled>
+                  {t('Choose an account')}
+                </option>
+                {w.accounts
+                  .filter((a) => !a.archived || a.id === toId)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : (
+            <label className="field">
+              {t('Records it matches')}
+              <input value={matches} placeholder={name} onChange={(e) => setMatches(e.target.value)} />
+              <span className="muted small">{t('Separate names with commas')}</span>
+            </label>
+          )}
           {saved && (
             <label className="check">
               <input type="checkbox" checked={!active} onChange={(e) => setActive(!e.target.checked)} />
@@ -564,7 +610,7 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
                 <span className="recurring-figures">
                   <strong className={it.kind === 'income' ? 'block income' : 'block'}>
                     {it.kind === 'income' ? '+' : ''}
-                    {it.type === 'recurring' && it.kind !== 'income' && it.months > 0 ? '≈ ' : ''}
+                    {it.type === 'recurring' && it.kind === 'expense' && it.months > 0 ? '≈ ' : ''}
                     {w.money(it.amount)}
                   </strong>
                   {it.balance_after !== null && it.status !== 'paid' && (

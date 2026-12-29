@@ -33,6 +33,7 @@ export function PaceChart({
   usualKey,
   label,
   hint,
+  tell,
 }: {
   /** Spent by the end of each day so far. */
   spent: number[];
@@ -47,6 +48,8 @@ export function PaceChart({
   usualKey: string;
   label: string;
   hint: string;
+  /** What to write for a day pointed at, if it isn't spending. */
+  tell?: (index: number) => string;
 }) {
   const days = Math.max(usual?.length ?? 0, spent.length);
   const [hover, setHover] = useState<number | null>(null);
@@ -94,13 +97,15 @@ export function PaceChart({
   const told =
     hover === null
       ? null
-      : hover <= last
-        ? u !== null
-          ? t('{amount}, usually {before}', { amount: format(spent[hover]), before: format(u) })
-          : format(spent[hover])
-        : u !== null
-          ? t('Usually {amount} by then', { amount: format(u) })
-          : '';
+      : tell
+        ? tell(hover)
+        : hover <= last
+          ? u !== null
+            ? t('{amount}, usually {before}', { amount: format(spent[hover]), before: format(u) })
+            : format(spent[hover])
+          : u !== null
+            ? t('Usually {amount} by then', { amount: format(u) })
+            : '';
 
   return (
     <div className="pace" ref={box}>
@@ -131,7 +136,8 @@ export function PaceChart({
               <path className="area" d={`${line(spent)} L${x(last)},${y(0)} L${x(0)},${y(0)} Z`} />
               <path className="spent" d={line(spent)} />
             </g>
-            {last < days - 1 && <circle className="end" cx={x(last)} cy={y(spent[last])} r={4.5} />}
+            {/* Where it stands today; a period that's over has no today. */}
+            {(last < days - 1 || tell) && <circle className="end" cx={x(last)} cy={y(spent[last])} r={4.5} />}
           </>
         )}
         {hover !== null && (

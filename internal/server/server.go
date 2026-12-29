@@ -20,6 +20,7 @@ import (
 	"github.com/rudnam/wallet-app/internal/mailer"
 	"github.com/rudnam/wallet-app/internal/mcp"
 	"github.com/rudnam/wallet-app/internal/notify"
+	"github.com/rudnam/wallet-app/internal/prices"
 	"github.com/rudnam/wallet-app/internal/recurring"
 	"github.com/rudnam/wallet-app/internal/wallet"
 	"github.com/rudnam/wallet-app/internal/widget"
@@ -35,19 +36,20 @@ func init() {
 type App struct {
 	http.Handler
 	accounts *account.Handler
-	cleanUp  []func(context.Context) error
+	hourly   []func(context.Context) error
 }
 
-// CleanUp deletes what is only kept for a while (expired demos, the trash,
-// the text of notifications that weren't payments), now and then every hour,
-// until ctx ends: it goes on time, whether or not anyone uses the app.
-func (a *App) CleanUp(ctx context.Context) {
+// RunHourly deletes what is only kept for a while (expired demos, the trash,
+// the text of notifications that weren't payments) and looks up fund prices,
+// now and then every hour, until ctx ends: on time, whether or not anyone
+// uses the app.
+func (a *App) RunHourly(ctx context.Context) {
 	hourly := time.NewTicker(time.Hour)
 	defer hourly.Stop()
 	for {
-		for _, f := range a.cleanUp {
+		for _, f := range a.hourly {
 			if err := f(ctx); err != nil && ctx.Err() == nil {
-				slog.Error("clean up", "err", err)
+				slog.Error("hourly work", "err", err)
 			}
 		}
 		select {
@@ -111,11 +113,12 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	wallet.NewHandler(walletStore).Register(mux, accounts.RequireUser)
 	recurringStore := recurring.NewStore(conn)
 	notifyStore := notify.NewStore(conn)
-	notify.NewHandler(notifyStore, notify.NewService(notifyStore, walletStore, recurringStore)).Register(mux, accounts.RequireUser)
+	notifyService := notify.NewService(notifyStore, walletStore, recurringStore)
+	notify.NewHandler(notifyStore, notifyService).Register(mux, accounts.RequireUser)
 	widget.NewHandler(walletStore).Register(mux, accounts.RequireUser)
 	recurringHandler := recurring.NewHandler(recurringStore, walletStore)
 	recurringHandler.Register(mux, accounts.RequireUser)
-	mcp.NewHandler(mcp.NewStore(conn), walletStore, recurringHandler, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
+	mcp.NewHandler(mcp.NewStore(conn), walletStore, recurringHandler, notifyService, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
 
 	// Unknown API paths get a JSON 404 rather than the web page.
 	mux.Handle("/api/", httpx.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
@@ -123,11 +126,15 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	}))
 	mux.Handle("/", webApp(static))
 
-	return &App{accounts: accounts, cleanUp: []func(context.Context) error{
+	hourlyWork := []func(context.Context) error{
 		accountStore.DeleteExpiredDemos,
 		walletStore.EmptyTrash,
 		func(ctx context.Context) error { return notifyStore.ForgetUnread(ctx, time.Now()) },
-	}, Handler: httpx.Chain(mux,
+	}
+	if cfg.FundPricesURL != "" {
+		hourlyWork = append(hourlyWork, prices.NewUpdater(conn, cfg.FundPricesURL).Update)
+	}
+	return &App{accounts: accounts, hourly: hourlyWork, Handler: httpx.Chain(mux,
 		httpx.LogRequests,
 		httpx.Recover,
 		httpx.SecurityHeaders,

@@ -39,7 +39,7 @@ func identify(list []Recurring, records []Payment, accountID, amount int64, day 
 	}
 	name, found := "", 0
 	for _, r := range list {
-		if !r.Active || r.Kind == "income" {
+		if !r.Active || r.Kind == "income" || r.ToAccountID != nil {
 			continue
 		}
 		r.status(records, day)

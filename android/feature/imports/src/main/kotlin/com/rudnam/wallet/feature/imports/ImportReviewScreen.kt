@@ -327,6 +327,7 @@ private fun groupLabel(source: ImportSource, key: String): String = when (source
         "paypay-card" -> stringResource(R.string.feature_imports_role_paypay_card)
         "smbc-card" -> stringResource(R.string.feature_imports_role_smbc_card)
         "paypay" -> stringResource(R.string.feature_imports_role_paypay)
+        "paypay-securities" -> stringResource(R.string.feature_imports_role_paypay_securities)
         else -> key
     }
     ImportSource.IcCard -> if (key == "top-up") stringResource(R.string.feature_imports_role_top_up) else stringResource(R.string.feature_imports_role_card)

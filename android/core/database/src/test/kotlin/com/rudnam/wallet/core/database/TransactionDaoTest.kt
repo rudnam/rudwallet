@@ -82,4 +82,18 @@ class TransactionDaoTest {
         assertEquals(listOf("confirmed", "confirmed", "review"), listOf(1L, 2L, 3L).map { october.getValue(it).status })
         assertEquals(7L, october.getValue(2).categoryId)
     }
+
+    @Test
+    fun `an investment account's records are those into and out of it, and are replaced alone`() = runTest {
+        val dao = db.transactionDao()
+        fun buy(id: Long, from: Long, to: Long) = record(id, "2026-11-0${id}T12:00:00Z").copy(kind = "transfer", accountId = from, toAccountId = to, fundId = 61, units = 100)
+        dao.upsert(listOf(buy(1, from = 2, to = 6), buy(2, from = 6, to = 2), record(3, "2026-11-03T12:00:00Z")))
+        assertEquals(listOf(2L, 1L), dao.observeAccount(6).first().map { it.id })
+        assertEquals(61L to 100L, dao.observeAccount(6).first().last().asModel().let { it.fundId to it.units })
+
+        // One was deleted elsewhere.
+        dao.replaceAccount(6, listOf(buy(1, from = 2, to = 6)))
+        assertEquals(listOf(1L), dao.observeAccount(6).first().map { it.id })
+        assertEquals(listOf(3L, 1L), dao.observeRange(Instant.EPOCH, Instant.parse("2027-01-01T00:00:00Z")).first().map { it.id })
+    }
 }

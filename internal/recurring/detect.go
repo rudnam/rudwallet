@@ -118,7 +118,7 @@ func Suggest(records []Payment, list []Recurring, dismissed map[string]bool, tod
 	byKey := map[string]*group{}
 	var groups []*group
 	for _, r := range records {
-		if r.key == "" {
+		if r.key == "" || r.kind == "transfer" {
 			continue
 		}
 		k := r.kind + "\x00" + r.key

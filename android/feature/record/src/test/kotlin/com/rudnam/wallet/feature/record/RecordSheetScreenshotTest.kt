@@ -8,8 +8,12 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.TransactionKind
+import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.testing.SampleWallet
+import com.rudnam.wallet.core.ui.AddFundContent
 import com.rudnam.wallet.core.ui.CategoryPickerContent
+import com.rudnam.wallet.core.ui.EditFundContent
+import com.rudnam.wallet.core.ui.FundSaved
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +43,10 @@ class RecordSheetScreenshotTest {
         override fun payee(payee: String) {}
         override fun account(id: Long) {}
         override fun toAccount(id: Long) {}
+        override fun fund(id: Long?) {}
+        override fun units(units: String) {}
+        override suspend fun searchFunds(query: String) = emptyList<com.rudnam.wallet.core.model.MarketFund>()
+        override suspend fun addFund(input: com.rudnam.wallet.core.model.FundInput) = com.rudnam.wallet.core.ui.FundSaved.Done
         override fun time(at: Instant) {}
         override fun note(note: String) {}
         override fun addTag(text: String) {}
@@ -169,4 +177,40 @@ class RecordSheetScreenshotTest {
 
     @Test
     fun transfer() = shot("transfer", state(newRecord.copy(kind = TransactionKind.Transfer, amount = "10,000", accountId = 2, toAccountId = 3)))
+
+    /** A buy: a transfer into an investment account, and the fund it goes into. */
+    private fun buying(): RecordUiState.Ready {
+        val wallet = SampleWallet.Investing.wallet
+        val form = newRecord.copy(kind = TransactionKind.Transfer, amount = "30,000", accountId = 2, toAccountId = SampleWallet.Investing.ACCOUNT, units = "7,020")
+        return state(form).copy(wallet = wallet, invested = form.invested(wallet), fund = wallet.fund(61))
+    }
+
+    @Test
+    fun buy() = shot("buy", buying())
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun buyInJapanese() = shot("buy-ja", buying())
+
+    private fun sheet(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent { WalletTheme { Surface(color = WalletTheme.colors.surface) { content() } } }
+        // The search waits a moment for the typing to stop.
+        compose.mainClock.advanceTimeBy(300)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/fund-$name.png")
+    }
+
+    private val market = listOf("eMAXIS Slim 米国株式（S&P500）", "eMAXIS Slim 全世界株式（オール・カントリー）", "eMAXIS Slim 先進国株式インデックス").mapIndexed { i, n -> MarketFund("$i", n) }
+
+    @Test
+    fun fundSearch() = sheet("search") { AddFundContent(SampleWallet.wallet.settings, { market }, { FundSaved.Done }, {}, initialQuery = "eMAXIS Slim") }
+
+    @Test
+    fun fundAdd() = sheet("add") { AddFundContent(SampleWallet.wallet.settings, { market }, { FundSaved.Done }, {}, initialPicked = market[0]) }
+
+    @Test
+    fun fundEdit() = sheet("edit") { EditFundContent(SampleWallet.Investing.wallet.fund(61)!!, SampleWallet.wallet.settings, { _, _ -> FundSaved.Done }, { FundSaved.Done }, {}) }
+
+    @Test
+    fun fundWorth() = sheet("worth") { EditFundContent(SampleWallet.Investing.wallet.fund(62)!!, SampleWallet.wallet.settings, { _, _ -> FundSaved.Done }, { FundSaved.Done }, {}) }
 }

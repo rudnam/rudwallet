@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.animateFloatAsState
 import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
+import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.mixedWith
@@ -79,3 +80,7 @@ fun categoryColor(category: Category?): Color {
 
 /** The grey of a transfer's circle, and of what has no category. */
 internal val TransferColor = Color(0xFF6B727C)
+
+/** What stands for a category on a transfer, which has none. */
+@Composable
+fun TransferIcon() = IconCircle(WalletIcons.transfer, TransferColor.mixedWith(Color.Black, WalletTheme.colors.categoryMix))

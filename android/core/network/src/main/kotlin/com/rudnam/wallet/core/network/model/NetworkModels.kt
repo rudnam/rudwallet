@@ -47,6 +47,7 @@ data class NetworkWallet(
     val accounts: List<NetworkAccount>,
     val categories: List<NetworkCategory>,
     @SerialName("review_count") val reviewCount: Int = 0,
+    val funds: List<NetworkFund> = emptyList(),
 )
 
 @Serializable
@@ -99,6 +100,8 @@ data class NetworkTransaction(
     val tags: List<String> = emptyList(),
     /** For a record to review without a category: one to offer. */
     @SerialName("suggested_category_id") val suggestedCategoryId: Long? = null,
+    @SerialName("fund_id") val fundId: Long? = null,
+    val units: Long? = null,
 )
 
 /** A possible duplicate the server set aside: the record's own fields, and when and what it matched. */
@@ -150,6 +153,12 @@ data class NetworkRecordInput(
     val remember: Boolean? = null,
     /** The app's own name for a new record: sending it again answers with the record saved the first time. */
     @SerialName("client_id") val clientId: String? = null,
+    /** Always sent, null as JSON null: left out, the server keeps the record's fund (as for older apps). */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault
+    @SerialName("fund_id")
+    val fundId: JsonElement = JsonNull,
+    val units: Long? = null,
 )
 
 @Serializable
@@ -395,6 +404,7 @@ fun NetworkWallet.asModel() = Wallet(
     accounts = accounts.map { Account(it.id, it.name, AccountKind.fromApi(it.kind), it.initialBalance, it.balance, it.color, it.archived) },
     categories = categories.map { it.asModel() },
     reviewCount = reviewCount,
+    funds = funds.map { it.asModel() },
 )
 
 fun NetworkTransaction.asModel(): Transaction {
@@ -417,6 +427,8 @@ fun NetworkTransaction.asModel(): Transaction {
         createdAt = createdAt?.let { OffsetDateTime.parse(it).toInstant() } ?: occurred,
         tags = tags,
         suggestedCategoryId = suggestedCategoryId,
+        fundId = fundId,
+        units = units,
     )
 }
 
@@ -433,6 +445,8 @@ fun RecordInput.asNetwork(clientId: String? = null) = NetworkRecordInput(
     tags = tags,
     remember = remember,
     clientId = clientId,
+    fundId = fundId?.let(::JsonPrimitive) ?: JsonNull,
+    units = units,
 )
 
 fun NetworkBudget.asModel() = Budget(id, name, categoryId, amount)

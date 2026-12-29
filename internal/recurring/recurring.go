@@ -15,6 +15,7 @@ package recurring
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -59,6 +60,10 @@ type Recurring struct {
 	StartDate  Date   `json:"start_date"`
 	CategoryID *int64 `json:"category_id"`
 	AccountID  *int64 `json:"account_id"`
+	// ToAccountID is the user's own account it goes into, such as a monthly
+	// buy's investment account: then it's a transfer, not spending, though
+	// its kind still says bill, for apps from before these.
+	ToAccountID *int64 `json:"to_account_id"`
 	// Active is false for one that stopped (a cancelled subscription):
 	// kept, but not expected any more.
 	Active bool `json:"active"`
@@ -81,7 +86,7 @@ func NewStore(conn *sql.DB) *Store { return &Store{db: conn} }
 
 func (s *Store) List(ctx context.Context, userID int64) ([]Recurring, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, name, kind, matches, amount, months, start_date, category_id, account_id, active
+		SELECT id, name, kind, matches, amount, months, start_date, category_id, account_id, active, to_account_id
 		FROM recurring_payments WHERE user_id = $1 ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
@@ -91,14 +96,14 @@ func (s *Store) List(ctx context.Context, userID int64) ([]Recurring, error) {
 	for rows.Next() {
 		var r Recurring
 		var start string
-		var cat, acc sql.NullInt64
-		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, db.ScanJSON(&r.Matches), &r.Amount, &r.Months, &start, &cat, &acc, &r.Active); err != nil {
+		var cat, acc, to sql.NullInt64
+		if err := rows.Scan(&r.ID, &r.Name, &r.Kind, db.ScanJSON(&r.Matches), &r.Amount, &r.Months, &start, &cat, &acc, &r.Active, &to); err != nil {
 			return nil, err
 		}
 		if r.StartDate, err = parseDate(start); err != nil {
 			return nil, err
 		}
-		r.CategoryID, r.AccountID = ptr(cat), ptr(acc)
+		r.CategoryID, r.AccountID, r.ToAccountID = ptr(cat), ptr(acc), ptr(to)
 		if r.Matches == nil {
 			r.Matches = []string{}
 		}
@@ -123,26 +128,29 @@ func (s *Store) Create(ctx context.Context, userID int64, r Recurring) (Recurrin
 		return r, httpx.Errorf(http.StatusConflict, "you can keep up to 100 recurring payments")
 	}
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO recurring_payments (user_id, name, kind, matches, amount, months, start_date, category_id, account_id, active)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-		userID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active).Scan(&r.ID)
+		INSERT INTO recurring_payments (user_id, name, kind, matches, amount, months, start_date, category_id, account_id, active, to_account_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+		userID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active, r.ToAccountID).Scan(&r.ID)
 	return r, err
 }
 
 func (s *Store) Update(ctx context.Context, userID int64, r Recurring) error {
 	return rowsChanged(s.db.ExecContext(ctx, `
 		UPDATE recurring_payments SET name = $3, kind = $4, matches = $5, amount = $6, months = $7,
-			start_date = $8, category_id = $9, account_id = $10, active = $11
+			start_date = $8, category_id = $9, account_id = $10, active = $11, to_account_id = $12
 		WHERE user_id = $1 AND id = $2`,
-		userID, r.ID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active))
+		userID, r.ID, r.Name, r.Kind, db.JSONList(r.Matches), r.Amount, r.Months, db.Day(r.StartDate.Time), r.CategoryID, r.AccountID, r.Active, r.ToAccountID))
 }
 
-// exists reports whether the user has the recurring payment.
-func (s *Store) exists(ctx context.Context, userID, id int64) (bool, error) {
-	var ok bool
+// toAccount is the account the user's recurring payment goes into, if one.
+func (s *Store) toAccount(ctx context.Context, userID, id int64) (*int64, error) {
+	var to sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM recurring_payments WHERE user_id = $1 AND id = $2)`, userID, id).Scan(&ok)
-	return ok, err
+		`SELECT to_account_id FROM recurring_payments WHERE user_id = $1 AND id = $2`, userID, id).Scan(&to)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, db.ErrNotFound
+	}
+	return ptr(to), err
 }
 
 func (s *Store) Delete(ctx context.Context, userID, id int64) error {
@@ -184,14 +192,16 @@ func (s *Store) dismissed(ctx context.Context, userID int64) (map[string]bool, e
 	return out, rows.Err()
 }
 
-// payments returns the user's income and expenses since the given time,
-// newest first, dated in zone. Records to review count: they are payments
+// payments returns the user's income and expenses since the given time, and
+// transfers into an account a recurring one goes into, newest first, dated
+// in zone. Records to review count: they are payments
 // made, only not confirmed yet.
 func (s *Store) payments(ctx context.Context, userID int64, since time.Time, zone *time.Location) ([]Payment, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, kind, amount, payee, note, category_id, account_id, occurred_at, status = 'confirmed'
+		SELECT id, kind, amount, payee, note, category_id, account_id, to_account_id, occurred_at, status = 'confirmed'
 		FROM transactions
-		WHERE user_id = $1 AND kind IN ('expense', 'income') AND occurred_at >= $2
+		WHERE user_id = $1 AND occurred_at >= $2 AND (kind IN ('expense', 'income')
+			OR to_account_id IN (SELECT r.to_account_id FROM recurring_payments r WHERE r.user_id = $1))
 		ORDER BY occurred_at DESC, id DESC`, userID, since)
 	if err != nil {
 		return nil, err
@@ -201,14 +211,14 @@ func (s *Store) payments(ctx context.Context, userID int64, since time.Time, zon
 	for rows.Next() {
 		var p Payment
 		var payee, note string
-		var cat sql.NullInt64
+		var cat, to sql.NullInt64
 		var at time.Time
-		if err := rows.Scan(&p.TransactionID, &p.kind, &p.Amount, &payee, &note, &cat, &p.accountID, &at, &p.Confirmed); err != nil {
+		if err := rows.Scan(&p.TransactionID, &p.kind, &p.Amount, &payee, &note, &cat, &p.accountID, &to, &at, &p.Confirmed); err != nil {
 			return nil, err
 		}
 		p.Label = label(payee, note)
 		p.key = wallet.PayeeKey(p.Label)
-		p.categoryID = ptr(cat)
+		p.categoryID, p.toAccountID = ptr(cat), ptr(to)
 		p.Date = dateOf(at.In(zone))
 		out = append(out, p)
 	}
@@ -301,15 +311,28 @@ type Input struct {
 	CategoryID *int64   `json:"category_id"`
 	AccountID  *int64   `json:"account_id"`
 	Active     *bool    `json:"active"`
+	// ToAccountID is the account it goes into, if it's a transfer.
+	ToAccountID *int64 `json:"to_account_id"`
 }
 
-// read checks a recurring payment sent by the user.
-func (h *Handler) read(w http.ResponseWriter, r *http.Request) (Recurring, error) {
-	var in Input
+// read checks a recurring payment sent by the user. to is the account it
+// goes into when to_account_id was left out, as older apps do.
+func (h *Handler) read(w http.ResponseWriter, r *http.Request, to *int64) (Recurring, error) {
+	var in struct {
+		Input
+		ToAccountID json.RawMessage `json:"to_account_id"`
+	}
 	if err := httpx.ReadJSON(w, r, 64<<10, &in); err != nil {
 		return Recurring{}, err
 	}
-	return h.Check(r.Context(), userID(r), in)
+	in.Input.ToAccountID = to
+	if len(in.ToAccountID) > 0 {
+		in.Input.ToAccountID = nil
+		if json.Unmarshal(in.ToAccountID, &in.Input.ToAccountID) != nil {
+			return Recurring{}, httpx.Errorf(http.StatusBadRequest, "to_account_id must be an account's id, or null")
+		}
+	}
+	return h.Check(r.Context(), userID(r), in.Input)
 }
 
 // Check checks a recurring payment sent by the user against their
@@ -320,7 +343,7 @@ func (h *Handler) Check(ctx context.Context, uid int64, in Input) (Recurring, er
 	}
 	rec := Recurring{
 		Name: strings.TrimSpace(in.Name), Kind: in.Kind, Amount: in.Amount, Months: in.Months,
-		CategoryID: in.CategoryID, AccountID: in.AccountID, Active: in.Active == nil || *in.Active,
+		CategoryID: in.CategoryID, AccountID: in.AccountID, ToAccountID: in.ToAccountID, Active: in.Active == nil || *in.Active,
 	}
 	if rec.Months == 0 {
 		rec.Months = 1
@@ -376,11 +399,23 @@ func (h *Handler) Check(ctx context.Context, uid int64, in Input) (Recurring, er
 	if rec.AccountID != nil && !slices.ContainsFunc(o.Accounts, func(a wallet.Account) bool { return a.ID == *rec.AccountID }) {
 		return bad("no such account")
 	}
+	if to := rec.ToAccountID; to != nil {
+		switch {
+		case rec.Kind == "income":
+			return bad("income doesn't go into another account of yours")
+		case rec.CategoryID != nil:
+			return bad("a transfer has no category")
+		case rec.AccountID == nil || *rec.AccountID == *to:
+			return bad("a transfer needs two different accounts")
+		case !slices.ContainsFunc(o.Accounts, func(a wallet.Account) bool { return a.ID == *to }):
+			return bad("no such account")
+		}
+	}
 	return rec, nil
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
-	rec, err := h.read(w, r)
+	rec, err := h.read(w, r, nil)
 	if err != nil {
 		return err
 	}
@@ -412,12 +447,11 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	// Another user's is not found, before anything in it is checked.
-	if ok, err := h.store.exists(r.Context(), userID(r), id); err != nil {
-		return err
-	} else if !ok {
-		return notFound(db.ErrNotFound)
+	to, err := h.store.toAccount(r.Context(), userID(r), id)
+	if err != nil {
+		return notFound(err)
 	}
-	rec, err := h.read(w, r)
+	rec, err := h.read(w, r, to)
 	if err != nil {
 		return err
 	}

@@ -102,9 +102,10 @@ func accountNamed(ctx context.Context, tx *sql.Tx, userID int64, name, kind stri
 	if !errors.Is(err, sql.ErrNoRows) {
 		return 0, false, err
 	}
+	column, invests := storedKind(kind)
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO wallet_accounts (user_id, name, kind) VALUES ($1, $2, $3) RETURNING id`,
-		userID, name, kind).Scan(&id)
+		`INSERT INTO wallet_accounts (user_id, name, kind, invests) VALUES ($1, $2, $3, $4) RETURNING id`,
+		userID, name, column, invests).Scan(&id)
 	return id, err == nil, err
 }
 

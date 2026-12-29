@@ -98,6 +98,12 @@ class OfflineFirstRecordRepositoryTest {
             bulks += change
             return com.rudnam.wallet.core.network.model.NetworkBulkResult(change.ids.size, 0)
         }
+        override suspend fun investments(accountId: Long, zone: String): com.rudnam.wallet.core.network.model.NetworkInvestments = error("not used")
+        override suspend fun searchFunds(query: String) = emptyList<com.rudnam.wallet.core.network.model.NetworkMarketFund>()
+        override suspend fun createFund(accountId: Long, input: com.rudnam.wallet.core.network.model.NetworkFundInput): com.rudnam.wallet.core.network.model.NetworkFund = error("not used")
+        override suspend fun updateFund(id: Long, input: com.rudnam.wallet.core.network.model.NetworkFundInput) = Unit
+        override suspend fun setFundValue(id: Long, value: Long) = Unit
+        override suspend fun deleteFund(id: Long) = Unit
         override suspend fun reconcile(accountId: Long, balance: Long) = com.rudnam.wallet.core.network.model.NetworkReconcileResult()
         override suspend fun setAccountOrder(ids: List<Long>) = Unit
         override suspend fun tags() = listOf(NetworkTag("trip", 3))
@@ -221,6 +227,27 @@ class OfflineFirstRecordRepositoryTest {
         val list = wallet.transactions(month.first, month.second).first()
         assertTrue(list.none { it.pending != null })
         assertTrue(list.any { it.payee == "Ramen Taro" })
+    }
+
+    @Test
+    fun `a buy made offline keeps its fund, and so does changing its amount`() = runTest {
+        val network = FakeNetwork().apply { offline = true }
+        val io = StandardTestDispatcher(testScheduler)
+        val records = OfflineFirstRecordRepository(
+            network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+        )
+        val buy = RecordInput(TransactionKind.Transfer, 10_000, 1, 2, null, at, "", "", TransactionStatus.Confirmed, emptyList(), fundId = 61, units = 2_251)
+        records.add(buy)
+        val waiting = db.outboxDao().all().single()
+        records.update(-waiting.localId, buy.copy(amount = 12_000, units = 2_700))
+        assertEquals(61L to 2_700L, records.get(-waiting.localId)!!.let { it.fundId to it.units })
+
+        network.offline = false
+        records.sendPending()
+        val sent = network.created.single()
+        assertEquals(12_000L, sent.amount)
+        assertEquals("61" to 2_700L, sent.fundId.toString() to sent.units)
     }
 
     @Test

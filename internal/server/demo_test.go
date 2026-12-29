@@ -41,7 +41,7 @@ func TestDemoInJapanese(t *testing.T) {
 	startDemo(t, c, "ja")
 
 	o := overview(t, c)
-	if len(o.Accounts) != 4 || o.Accounts[0].Name != "現金" {
+	if len(o.Accounts) != 5 || o.Accounts[0].Name != "現金" {
 		t.Fatalf("accounts %+v", o.Accounts)
 	}
 	categoryID(t, o, "食費")

@@ -27,4 +27,24 @@
     <string name="core_ui_kind_cash">Cash</string>
     <string name="core_ui_kind_savings">Savings</string>
     <string name="core_ui_kind_other">Other</string>
+    <string name="core_ui_kind_investment">Investment</string>
+    <string name="core_ui_sold">Sold</string>
+    <string name="core_ui_fund">Fund</string>
+    <string name="core_ui_no_fund">No fund</string>
+    <string name="core_ui_add_fund">Add fund</string>
+    <string name="core_ui_fund_name">Name</string>
+    <string name="core_ui_use_name">Use “%s”</string>
+    <string name="core_ui_units">Units</string>
+    <string name="core_ui_units_held">Units held</string>
+    <string name="core_ui_worth_now">Worth now</string>
+    <string name="core_ui_put_in">Put in</string>
+    <string name="core_ui_optional">Optional</string>
+    <string name="core_ui_no_amount_yen">Enter an amount, like 1200.</string>
+    <string name="core_ui_no_amount_cents">Enter an amount, like 12.50.</string>
+    <string name="core_ui_bad_units">Enter units as a whole number.</string>
+    <string name="core_ui_no_cost">Enter what you paid for them.</string>
+    <string name="core_ui_no_units">Enter how many units you hold.</string>
+    <string name="core_ui_no_name">Give it a name.</string>
+    <string name="core_ui_needs_connection">Can’t reach the server. Changes need a connection.</string>
+    <string name="core_ui_delete_fund">Delete %s?</string>
 </resources>

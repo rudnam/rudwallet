@@ -23,3 +23,10 @@ fun parseAmount(text: String, exponent: Int): Long? {
 
 /** An amount as it's typed back into a field: 1250 with 2 decimals is "12.50", with none "1250". */
 fun amountInput(minor: Long, exponent: Int): String = BigDecimal.valueOf(minor, exponent).toPlainString()
+
+/** "12000.5" → "12,000.5": thousands marked. */
+fun grouped(plain: String): String {
+    val whole = plain.substringBefore('.')
+    val marked = whole.reversed().chunked(3).joinToString(",").reversed()
+    return if ('.' in plain) marked + "." + plain.substringAfter('.') else marked
+}

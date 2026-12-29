@@ -19,13 +19,16 @@ import { useWallet } from '../../wallet';
 import { inkOn } from '../home/HomePage';
 import { accountKinds } from '../settings/SettingsPage';
 import { locale } from '../../language';
+import { InvestmentDetails, useInvestments } from './InvestmentDetails';
 
 export function AccountPage({ route }: { route: Route }) {
   const w = useWallet();
   const id = Number(route.params.get('id'));
   const account = w.account(id);
   const [month] = useState(() => monthStart(new Date()));
-  const { records, reload } = useRecords({ account_id: id, from: month, to: addMonths(month, 1) });
+  const invests = account?.kind === 'investment';
+  // A few buys a month: all of them, since what it's worth is what they all came to.
+  const { records, reload } = useRecords(invests ? { account_id: id } : { account_id: id, from: month, to: addMonths(month, 1) });
   const [open, setOpen] = useState<Transaction | null>(null);
   const [counting, setCounting] = useState(false);
 
@@ -80,25 +83,29 @@ export function AccountPage({ route }: { route: Route }) {
             </button>
           )}
 
-          <p className="figs" role="group" aria-label={monthName}>
-            <span>
-              <span className="muted small">{t('Out in {month}', { month: monthName })}</span>
-              <strong>{w.money(out)}</strong>
-            </span>
-            <span>
-              <span className="muted small">{t('In')}</span>
-              <strong>{w.money(into)}</strong>
-            </span>
-          </p>
+          {invests ? (
+            <Invested id={id} balance={account.balance} />
+          ) : (
+            <p className="figs" role="group" aria-label={monthName}>
+              <span>
+                <span className="muted small">{t('Out in {month}', { month: monthName })}</span>
+                <strong>{w.money(out)}</strong>
+              </span>
+              <span>
+                <span className="muted small">{t('In')}</span>
+                <strong>{w.money(into)}</strong>
+              </span>
+            </p>
+          )}
         </div>
 
         <div>
           {records === null ? (
             <p className="muted">{t('Loading…')}</p>
           ) : records.length === 0 ? (
-            <p className="muted">{t('Nothing recorded in this account this month.')}</p>
+            !invests && <p className="muted">{t('Nothing recorded in this account this month.')}</p>
           ) : (
-            <TransactionList records={records} onOpen={setOpen} label={t('Records')} detail="time" />
+            <TransactionList records={records} onOpen={setOpen} label={t('Records')} detail={invests ? 'fund' : 'time'} />
           )}
         </div>
       </div>
@@ -107,6 +114,11 @@ export function AccountPage({ route }: { route: Route }) {
       {counting && <CountCash id={id} onClose={() => setCounting(false)} onCounted={reload} />}
     </section>
   );
+}
+
+function Invested({ id, balance }: { id: number; balance: number }) {
+  const { data, error, reload } = useInvestments(id, balance);
+  return <InvestmentDetails accountId={id} data={data} error={error} onChanged={reload} />;
 }
 
 /** What's in the wallet now: the difference from the app's balance is recorded. */

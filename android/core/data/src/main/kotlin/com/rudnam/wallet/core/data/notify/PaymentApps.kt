@@ -36,6 +36,11 @@ interface PaymentApps {
 
     fun unpick(packageName: String)
 
+    /** The apps switched off, built-in or picked: theirs aren't read. */
+    val off: StateFlow<Set<String>>
+
+    fun setOn(packageName: String, on: Boolean)
+
     /** The app's icon, if the phone still has it. */
     fun icon(packageName: String): Drawable?
 
@@ -62,6 +67,15 @@ class PhonePaymentApps @Inject constructor(@ApplicationContext private val conte
         _picked.value = load()
     }
 
+    private val _off = MutableStateFlow(prefs.getStringSet(OFF, emptySet()).orEmpty().toSet())
+    override val off: StateFlow<Set<String>> = _off.asStateFlow()
+
+    override fun setOn(packageName: String, on: Boolean) {
+        val off = if (on) _off.value - packageName else _off.value + packageName
+        prefs.edit(commit = true) { putStringSet(OFF, off) }
+        _off.value = off
+    }
+
     override fun installed(): List<PhoneApp> {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(launcher, 0)
@@ -75,7 +89,10 @@ class PhonePaymentApps @Inject constructor(@ApplicationContext private val conte
     private fun label(packageName: String): String =
         runCatching { pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString() }.getOrDefault(packageName)
 
-    override fun pick(app: PhoneApp) = save(_picked.value.filterNot { it.packageName == app.packageName } + app)
+    override fun pick(app: PhoneApp) {
+        save(_picked.value.filterNot { it.packageName == app.packageName } + app)
+        setOn(app.packageName, true)
+    }
 
     override fun unpick(packageName: String) = save(_picked.value.filterNot { it.packageName == packageName })
 
@@ -83,6 +100,7 @@ class PhonePaymentApps @Inject constructor(@ApplicationContext private val conte
 
     private companion object {
         const val PICKED = "apps"
+        const val OFF = "apps-off"
     }
 }
 

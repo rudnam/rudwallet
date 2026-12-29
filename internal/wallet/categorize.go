@@ -214,9 +214,12 @@ func (s *Store) SetAccount(ctx context.Context, userID, id, accountID int64, toA
 		return t, err
 	}
 	if (t.Source == "email" || t.Source == "notification") && t.SourceLabel != "" && t.Kind != "transfer" {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO source_rules (user_id, source, account_id) VALUES ($1, $2, $3)
-			 ON CONFLICT (user_id, source) DO UPDATE SET account_id = EXCLUDED.account_id`,
+		query := `INSERT INTO source_rules (user_id, source, account_id) VALUES ($1, $2, $3)
+			 ON CONFLICT (user_id, source) DO UPDATE SET account_id = EXCLUDED.account_id`
+		if t.Source == "email" { // see learn
+			query = `UPDATE source_rules SET account_id = $3 WHERE user_id = $1 AND source = $2`
+		}
+		if _, err := tx.ExecContext(ctx, query,
 			userID, t.SourceLabel, t.AccountID); err != nil {
 			return t, err
 		}

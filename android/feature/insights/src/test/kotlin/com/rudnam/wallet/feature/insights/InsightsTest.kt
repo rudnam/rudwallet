@@ -1,5 +1,6 @@
 package com.rudnam.wallet.feature.insights
 
+import com.rudnam.wallet.core.ui.niceMax
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind

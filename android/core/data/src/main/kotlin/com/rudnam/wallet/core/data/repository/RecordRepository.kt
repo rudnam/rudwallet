@@ -36,6 +36,8 @@ data class RecordHabits(
     val categoryUse: Map<Long, Int>,
     /** The tags in use, the most used first. */
     val tags: List<String>,
+    /** The fund last bought in each investment account. */
+    val funds: Map<Long, Long> = emptyMap(),
 )
 
 /** The server's last [RecordHabits], kept for the next record sheet; emptied when someone signs out. */

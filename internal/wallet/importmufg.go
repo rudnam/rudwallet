@@ -768,6 +768,9 @@ func (s *Store) mufgAccounts(ctx context.Context, userID int64, b statementBank,
 		case MUFGPayPay:
 			a.NewName, a.NewKind = "PayPay", "e_money"
 			found = like("e_money", "PayPay")
+		case PayPaySecurities:
+			a.NewName, a.NewKind = "PayPay証券", kindInvestment
+			found = like(kindInvestment, "PayPay")
 		}
 		if id, ok := learned[role]; ok && slices.ContainsFunc(all, func(x Account) bool { return x.ID == id }) {
 			a.AccountID = &id
@@ -882,10 +885,11 @@ func (s *Store) importStatement(ctx context.Context, userID int64, b statementBa
 			id = *a.AccountID
 		}
 		if id == 0 {
+			kind, invests := storedKind(a.NewKind)
 			err := tx.QueryRowContext(ctx,
-				`INSERT INTO wallet_accounts (user_id, name, kind) VALUES ($1, $2, $3)
+				`INSERT INTO wallet_accounts (user_id, name, kind, invests) VALUES ($1, $2, $3, $4)
 				 ON CONFLICT (user_id, name) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
-				userID, a.NewName, a.NewKind).Scan(&id)
+				userID, a.NewName, kind, invests).Scan(&id)
 			if err != nil {
 				return res, err
 			}
@@ -1024,5 +1028,6 @@ func (b statementBank) roleLabel(role string) string {
 	}
 	return map[string]string{
 		MUFGCash: "cash", MUFGPayPayCard: "PayPay Card", MUFGSMBCCard: "SMBC card", MUFGPayPay: "PayPay balance",
+		PayPaySecurities: "PayPay証券",
 	}[role]
 }

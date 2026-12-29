@@ -226,9 +226,9 @@ function ReviewItem({
   const canConfirm = t.amount > 0 && !t.duplicate_of_id;
   // Filing needs a category (a transfer has none): without one, only Choose.
   const needsCategory = t.kind !== 'transfer' && offered === null;
-  // The card that paid, where it says more than the account's name.
+  // The card that paid, where it says more than the account's name (an email's sender doesn't).
   const account = w.account(t.account_id);
-  const paidWith = t.source_label && t.source_label !== account?.name ? t.source_label : account?.name;
+  const paidWith = t.source_label && t.source_label !== account?.name && !t.source_label.includes('@') ? t.source_label : account?.name;
   const swipe = useSwipe(
     canConfirm && !needsCategory && !busy ? () => confirm() : undefined,
     !t.duplicate_of_id && !busy ? () => remove('discard') : undefined,

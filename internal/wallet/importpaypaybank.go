@@ -33,6 +33,7 @@ import (
 // is money sent from the PayPay balance to it. Those are transfers, matched
 // to the ones RudWallet has already, such as a withdrawal read from
 // PayPay's notification, so neither side is counted twice.
+// PAYPAYシヨウケン is money to or from PayPay証券, an investment account.
 // Everything else is recorded by the shared statementBank import.
 
 // payPayBankKeyPrefix starts the import_key of each imported row.
@@ -42,9 +43,12 @@ const payPayBankKeyPrefix = "ppb:"
 // source_rules (account for a role) and payee_rules (category for a payee).
 const payPayBankRulePrefix = "paypaybank-csv:"
 
+// PayPaySecurities is the role of the user's PayPay証券 account.
+const PayPaySecurities = "paypay-securities"
+
 var statementPayPayBank = statementBank{
 	source: SourcePayPayBank, name: "PayPay Bank", keyPrefix: payPayBankKeyPrefix, rulePrefix: payPayBankRulePrefix,
-	roles: []string{MUFGBank, MUFGPayPay}, bankName: "PayPay Bank",
+	roles: []string{MUFGBank, MUFGPayPay, PayPaySecurities}, bankName: "PayPay Bank",
 	bankWords: []string{"PayPay銀行", "PayPay Bank", "ペイペイ銀行", "ジャパンネット"},
 	read:      readPayPayBank, classify: classifyPayPayBank,
 }
@@ -155,6 +159,8 @@ func payPayBankKey(r mufgRow, seq string) string {
 func classifyPayPayBank(r mufgRow) mufgRecord {
 	s := normalizeMUFG(r.summary)
 	switch {
+	case strings.Contains(s, "PAYPAY") && (strings.Contains(s, "シヨウケン") || strings.Contains(s, "ショウケン") || strings.Contains(s, "証券")):
+		return mufgRecord{kind: "transfer", role: PayPaySecurities, rule: true}
 	case strings.Contains(s, "PAYPAY") && strings.Contains(s, "チャージ"):
 		return mufgRecord{kind: "transfer", role: MUFGPayPay, rule: true}
 	// 振込 ＰＡＹＰＡＹ, 振込 PayPay残高連携: sent from the PayPay balance.

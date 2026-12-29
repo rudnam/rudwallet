@@ -34,11 +34,14 @@ data class OutboxEntity(
     val version: Int = 0,
     /** Why the server refused it, if it did: then it waits for the user. */
     val error: String? = null,
+    /** Since version 8. */
+    val fundId: Long? = null,
+    val units: Long? = null,
 )
 
 fun OutboxEntity.input() = RecordInput(
     TransactionKind.fromApi(kind), amount, accountId, toAccountId, categoryId, occurredAt, payee, note,
-    TransactionStatus.fromApi(status), tags,
+    TransactionStatus.fromApi(status), tags, fundId = fundId, units = units,
 )
 
 fun OutboxEntity.asTransaction(): Transaction =
@@ -47,5 +50,5 @@ fun OutboxEntity.asTransaction(): Transaction =
 fun RecordInput.asOutbox(clientId: String, createdAt: Instant) = OutboxEntity(
     clientId = clientId, kind = kind.apiName, amount = amount, accountId = accountId, toAccountId = toAccountId,
     categoryId = categoryId, occurredAt = occurredAt, payee = payee, note = note, status = status.apiName,
-    tags = tags, createdAt = createdAt,
+    tags = tags, createdAt = createdAt, fundId = fundId, units = units,
 )

@@ -150,3 +150,10 @@ export function currencyOptions(current: string): { code: string; label: string 
     .map((code) => ({ code, label: `${currencyName(code)} (${code})` }))
     .sort((a, b) => a.label.localeCompare(b.label, locale()));
 }
+
+/** "12000.5" → "12,000.5": thousands marked, as an amount is tapped in or shown to edit (parseAmount drops the commas). */
+export function grouped(plain: string): string {
+  const [whole, frac] = plain.split('.');
+  const w = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === undefined ? w : `${w}.${frac}`;
+}
