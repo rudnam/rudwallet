@@ -65,10 +65,11 @@ func newTestServerDB(t *testing.T, edit ...func(*config.Config)) (*httptest.Serv
 
 // client is a browser-like API client with its own cookie jar.
 type client struct {
-	t       *testing.T
-	base    string
-	http    *http.Client
-	headers map[string]string
+	t        *testing.T
+	base     string
+	http     *http.Client
+	headers  map[string]string
+	lastBody string
 }
 
 func newClient(t *testing.T, ts *httptest.Server) *client {
@@ -96,12 +97,25 @@ func (c *client) do(method, path string, body any, out any) int {
 		c.t.Fatal(err)
 	}
 	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.t.Fatalf("%s %s: status %d: read body: %v", method, path, resp.StatusCode, err)
+	}
+	c.lastBody = string(raw)
 	if out != nil {
-		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-			c.t.Fatalf("%s %s: decode: %v", method, path, err)
+		if err := json.Unmarshal(raw, out); err != nil {
+			c.t.Fatalf("%s %s: status %d: decode: %v\nbody: %s", method, path, resp.StatusCode, err, c.lastBody)
 		}
 	}
 	return resp.StatusCode
+}
+
+// mustDo sends a JSON request, failing with status and response body if the status != want.
+func (c *client) mustDo(method, path string, want int, body, out any) {
+	c.t.Helper()
+	if code := c.do(method, path, body, out); code != want {
+		c.t.Fatalf("%s %s: status %d, want %d\nbody: %s", method, path, code, want, c.lastBody)
+	}
 }
 
 const password = "a long password"
@@ -109,7 +123,7 @@ const password = "a long password"
 func (c *client) signup(email string) {
 	c.t.Helper()
 	if code := c.do("POST", "/api/signup", map[string]string{"email": email, "password": password}, nil); code != 201 {
-		c.t.Fatalf("signup %s: status %d", email, code)
+		c.t.Fatalf("signup %s: status %d\nbody: %s", email, code, c.lastBody)
 	}
 }
 
@@ -137,9 +151,14 @@ func (c *client) send(path, contentType string, body []byte, headers map[string]
 		c.t.Fatal(err)
 	}
 	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.t.Fatalf("POST %s: status %d: read body: %v", path, resp.StatusCode, err)
+	}
+	c.lastBody = string(raw)
 	if out != nil {
-		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-			c.t.Fatalf("POST %s: decode: %v", path, err)
+		if err := json.Unmarshal(raw, out); err != nil {
+			c.t.Fatalf("POST %s: status %d: decode: %v\nbody: %s", path, resp.StatusCode, err, c.lastBody)
 		}
 	}
 	return resp.StatusCode

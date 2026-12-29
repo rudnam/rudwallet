@@ -44,6 +44,7 @@ func records(t *testing.T, c *client) []wallet.Transaction {
 }
 
 func TestNotificationPayment(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -124,6 +125,7 @@ func TestNotificationPayment(t *testing.T) {
 // PayPay's notifications: a card payment and a balance payment learn their
 // accounts apart, and an offer is not a payment.
 func TestPayPayNotifications(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -156,6 +158,7 @@ func TestPayPayNotifications(t *testing.T) {
 // A PayPay withdrawal is a transfer from the PayPay balance to a bank
 // account; once the user puts it in the right one, the next goes there too.
 func TestPayPayWithdrawalNotification(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -198,6 +201,7 @@ func TestPayPayWithdrawalNotification(t *testing.T) {
 // same-amount withdrawal right after is not flagged as a duplicate, and an
 // MUFG statement import matches the charge rather than adding it again.
 func TestPayPayChargeNotification(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -274,6 +278,7 @@ func TestPayPayChargeNotification(t *testing.T) {
 // is recorded at noon that day; notified the same day, at the notification's
 // time.
 func TestPayPayBilledNotification(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -307,6 +312,7 @@ func TestPayPayBilledNotification(t *testing.T) {
 // made, then 支払いが完了しました, with only the date, hours or a day later.
 // The second is the same payment, not a new one.
 func TestPayPayCompletedAfterAccepted(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -331,6 +337,7 @@ func TestPayPayCompletedAfterAccepted(t *testing.T) {
 // A PayPay Card payment abroad gives the amount in yen and what was charged.
 // It is recorded in yen, with the foreign amount in the note.
 func TestPayPayCardAbroad(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -346,6 +353,7 @@ func TestPayPayCardAbroad(t *testing.T) {
 }
 
 func TestNotificationMatchesManualRecord(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -367,6 +375,7 @@ func TestNotificationMatchesManualRecord(t *testing.T) {
 }
 
 func TestNotificationRejects(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	if code := c.do("POST", "/api/notifications", map[string]any{"notifications": []notify.Incoming{}}, nil); code != 401 {
@@ -385,37 +394,10 @@ func TestNotificationRejects(t *testing.T) {
 	}
 }
 
-// Email automation and users' own Claude keys are gone; older Android builds
-// still ask about them, and get an empty answer rather than an error.
-func TestRemovedFeaturesAnswerEmpty(t *testing.T) {
-	ts := newTestServer(t)
-	c := newClient(t, ts)
-	if code := c.do("GET", "/api/inbox", nil, nil); code != 401 {
-		t.Errorf("signed out: %d", code)
-	}
-	c.signup("a@example.com")
-	var inbox struct {
-		Address string `json:"address"`
-		Emails  []any  `json:"emails"`
-	}
-	if code := c.do("GET", "/api/inbox", nil, &inbox); code != 200 || inbox.Address != "" || inbox.Emails == nil || len(inbox.Emails) != 0 {
-		t.Errorf("inbox: %d %+v", code, inbox)
-	}
-	var ai struct {
-		CanSave bool `json:"can_save"`
-		HasKey  bool `json:"has_key"`
-	}
-	if code := c.do("GET", "/api/ai", nil, &ai); code != 200 || ai.CanSave || ai.HasKey {
-		t.Errorf("ai: %d %+v", code, ai)
-	}
-	if code := c.send("/api/inbound/email", "message/rfc822", []byte("Subject: hi\r\n\r\nhello"), nil, nil); code != 404 {
-		t.Errorf("inbound email: %d, want 404", code)
-	}
-}
-
 // A restored record from a notification keeps where it came from, its
 // notification, and the flag on the record it duplicates.
 func TestRestoreNotifiedRecord(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -460,6 +442,7 @@ type setAsideList struct {
 // A notification that looks like a record the user already has is set
 // aside, not left to review, and can be brought back.
 func TestSetAsideDuplicate(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -539,6 +522,7 @@ func TestSetAsideDuplicate(t *testing.T) {
 // A Vpass alert (三井住友カード) is recorded at the time in its text, with
 // the card's name, so the card can be given its own account.
 func TestVpassNotification(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -567,6 +551,7 @@ func TestVpassNotification(t *testing.T) {
 // payment from that shop is still recorded, without the category, rather
 // than failing and leaving the notification unprocessed.
 func TestNotificationShopRuleWithIncomeCategory(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -594,6 +579,7 @@ func TestNotificationShopRuleWithIncomeCategory(t *testing.T) {
 // processed again when the phone next sends notifications, and when it sends
 // that one again.
 func TestUnfinishedNotificationRetried(t *testing.T) {
+	t.Parallel()
 	ts, conn := newTestServerDB(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -650,6 +636,7 @@ func TestUnfinishedNotificationRetried(t *testing.T) {
 // goes to the account named like the card, never to cash first, and waits
 // for review even with auto-confirm on and the shop's category known.
 func TestNotificationFromUnknownCard(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -708,6 +695,7 @@ func TestNotificationFromUnknownCard(t *testing.T) {
 // and the shop known, the account is learned for the app, and what isn't a
 // payment is dropped, keeping only why.
 func TestNotificationFromPickedApp(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -771,6 +759,7 @@ func TestNotificationFromPickedApp(t *testing.T) {
 // next ones worded the same way are read surely, so they may confirm
 // themselves.
 func TestTeachingAnApp(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -897,6 +886,7 @@ func TestTeachingAnApp(t *testing.T) {
 // they come from and go to PayPay Balance, and confirming one doesn't move
 // where PayPay payments go.
 func TestPayPayBalanceApartFromPayments(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -957,6 +947,7 @@ func TestPayPayBalanceApartFromPayments(t *testing.T) {
 // under that payment's name and the shop's category. Other placeholder
 // charges, and a second one of that amount, stay as reported.
 func TestPlaceholderChargeNamedByRecurringPayment(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")

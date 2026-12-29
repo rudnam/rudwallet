@@ -44,6 +44,7 @@ var icHistory = []string{
 }
 
 func TestReadICCard(t *testing.T) {
+	t.Parallel()
 	idm, rows, err := readICCard(ICCardRead{IDm: "01120312ab34cd56", History: icHistory})
 	if err != nil {
 		t.Fatal(err)
@@ -86,6 +87,7 @@ func TestReadICCard(t *testing.T) {
 }
 
 func TestReadICCardRejects(t *testing.T) {
+	t.Parallel()
 	good := icBlock(0x16, 0x01, "2026-10-01", "", 1000, 1)
 	for name, read := range map[string]ICCardRead{
 		"no idm":      {History: []string{good}},
@@ -112,6 +114,7 @@ func icSet(block string, set map[int]byte) string {
 }
 
 func TestICStations(t *testing.T) {
+	t.Parallel()
 	history := []string{
 		// A bus: 京王バス (company C4C).
 		icSet(icBlock(0x05, 0x0d, "2026-10-04", "", 1420, 4), map[int]byte{6: 0x0c, 7: 0x4c}),

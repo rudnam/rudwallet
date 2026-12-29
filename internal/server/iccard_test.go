@@ -27,6 +27,7 @@ func icEntry(terminal, process byte, day, balance, seq int) string {
 }
 
 func TestImportICCard(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")

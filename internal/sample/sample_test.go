@@ -8,6 +8,7 @@ import (
 // The home page hides "Spending by category" when this month has no spending,
 // so the demo needs some from the very start of the month.
 func TestSpendingFromTheFirstMinuteOfTheMonth(t *testing.T) {
+	t.Parallel()
 	for _, now := range []time.Time{
 		time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), // a Sunday
 		time.Date(2026, 11, 1, 2, 22, 0, 0, time.UTC),

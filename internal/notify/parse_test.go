@@ -15,6 +15,7 @@ const (
 const vpassAlert = "◇ご利用カード：Ａｍａｚｏｎマスター　◇日時：2026/11/08 10:22　◇利用先：ＡＭＡＺＯＮ．ＣＯ．ＪＰ　◇金額：1,798円"
 
 func TestParse(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, pkg, title, text string
 		status                 string
@@ -105,6 +106,7 @@ func TestParse(t *testing.T) {
 
 // A PayPay withdrawal is a transfer to the bank account it names.
 func TestParsePayPayWithdrawal(t *testing.T) {
+	t.Parallel()
 	r := Parse(pp, "PayPay", "＊＊＊＊＊45の　2,000円の出金を受け付けました。\n2026-12-16に処理されます。", "JPY")
 	if p := r.Payment; r.Status != "payment" || !p.Transfer || p.To != "*****45" || p.Amount != 2000 || p.Refund {
 		t.Errorf("withdrawal %+v", r)
@@ -113,6 +115,7 @@ func TestParsePayPayWithdrawal(t *testing.T) {
 
 // A PayPay charge is a transfer into the PayPay balance from a funding account.
 func TestParsePayPayCharge(t *testing.T) {
+	t.Parallel()
 	r := Parse(pp, "PayPay", "PayPay残高を　５０，０００円チャージしました（取引番号：02429040354345066500）", "JPY")
 	if p := r.Payment; r.Status != "payment" || !p.Transfer || p.Source != "PayPay charge" || p.ToSource != "PayPay balance" || p.To != "" || p.Amount != 50000 || p.Refund {
 		t.Errorf("charge %+v", r)
@@ -121,6 +124,7 @@ func TestParsePayPayCharge(t *testing.T) {
 
 // A PayPay Card payment carries its own time, in Japan time.
 func TestParsePayPayTime(t *testing.T) {
+	t.Parallel()
 	r := Parse(pp, "支払いを受け付けました", "お店：Visa国内加盟店\n金額：864円\n日時：2026年10月16日 18:20", "JPY")
 	if want := time.Date(2026, 10, 16, 9, 20, 0, 0, time.UTC); !r.Payment.OccurredAt.Equal(want) {
 		t.Errorf("occurred at %v, want %v", r.Payment.OccurredAt, want)
@@ -129,6 +133,7 @@ func TestParsePayPayTime(t *testing.T) {
 
 // A card payment abroad is recorded in yen, noting what was charged.
 func TestParsePayPayAbroad(t *testing.T) {
+	t.Parallel()
 	r := Parse(pp, "支払いを受け付けました", "お店：Visa海外加盟店\n金額：3,477円（22 USD）\n日時：2026年11月3日 08:09", "JPY")
 	if r.Payment.Amount != 3477 || r.Payment.Currency != "JPY" || r.Payment.Note != "Charged 22 USD." {
 		t.Errorf("payment %+v", r.Payment)
@@ -137,6 +142,7 @@ func TestParsePayPayAbroad(t *testing.T) {
 
 // A billed payment gives only its date: noon that day, Japan time.
 func TestParsePayPayDate(t *testing.T) {
+	t.Parallel()
 	r := Parse(pp, "支払いが完了しました", "お店：ソフトバンクM\n金額：7,065円\n日時：2026年10月15日", "JPY")
 	if want := time.Date(2026, 10, 15, 3, 0, 0, 0, time.UTC); !r.Payment.OccurredAt.Equal(want) {
 		t.Errorf("occurred at %v, want %v", r.Payment.OccurredAt, want)
@@ -148,6 +154,7 @@ func TestParsePayPayDate(t *testing.T) {
 
 // A Vpass alert carries its own time, in Japan time.
 func TestParseVpassTime(t *testing.T) {
+	t.Parallel()
 	r := Parse(vp, "ご利用のお知らせ", vpassAlert, "JPY")
 	if want := time.Date(2026, 11, 8, 1, 22, 0, 0, time.UTC); !r.Payment.OccurredAt.Equal(want) {
 		t.Errorf("occurred at %v, want %v", r.Payment.OccurredAt, want)
@@ -157,6 +164,7 @@ func TestParseVpassTime(t *testing.T) {
 // Google Wallet in other countries: in the phone's language and the shop's
 // currency, read for a wallet in mine.
 func TestParseGoogleWalletAbroad(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, mine, title, text string
 		status                  string
@@ -246,6 +254,7 @@ func TestParseGoogleWalletAbroad(t *testing.T) {
 }
 
 func TestMinorUnits(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		in       string
 		exponent int
@@ -265,6 +274,7 @@ func TestMinorUnits(t *testing.T) {
 }
 
 func TestPlaceholder(t *testing.T) {
+	t.Parallel()
 	for _, m := range []string{"Visa国内加盟店", "Visa海外加盟店", "Mastercard加盟店", "ＶＩＳＡ国内加盟店", "加盟店", "JCB 国内加盟店"} {
 		if !placeholder(m) {
 			t.Errorf("%q is a placeholder", m)

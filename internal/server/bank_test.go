@@ -10,6 +10,7 @@ import (
 // confirms them once, and the next file laid out the same way is read at
 // once, its rows imported before left alone.
 func TestBankFileImport(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")

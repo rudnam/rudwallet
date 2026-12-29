@@ -14,6 +14,7 @@ import (
 )
 
 func TestHealth(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	resp, body := get(t, ts.URL+"/healthz")
 	if resp.StatusCode != 200 || body != `{"status":"ok","version":"test"}`+"\n" {
@@ -22,6 +23,7 @@ func TestHealth(t *testing.T) {
 }
 
 func TestUnknownAPIPathIsJSON404(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	resp, body := get(t, ts.URL+"/api/nope")
 	if resp.StatusCode != 404 || !strings.Contains(body, `"error"`) {
@@ -33,6 +35,7 @@ func TestUnknownAPIPathIsJSON404(t *testing.T) {
 }
 
 func TestServesWebApp(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	cases := []struct {
 		path, wantBody, wantCache string
@@ -70,6 +73,7 @@ func TestServesWebApp(t *testing.T) {
 }
 
 func TestAndroidAssetLinks(t *testing.T) {
+	t.Parallel()
 	if resp, _ := get(t, newTestServer(t).URL+"/.well-known/assetlinks.json"); resp.StatusCode != 404 {
 		t.Errorf("without config: %d, want 404", resp.StatusCode)
 	}
@@ -91,6 +95,7 @@ func TestAndroidAssetLinks(t *testing.T) {
 }
 
 func TestAndroidDownload(t *testing.T) {
+	t.Parallel()
 	// None configured: nothing offered.
 	ts := newTestServer(t)
 	if _, body := get(t, ts.URL+"/api/downloads"); body != `{"android":null}`+"\n" {

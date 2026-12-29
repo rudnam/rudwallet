@@ -13,6 +13,7 @@ import (
 )
 
 func TestDownloadsChangelog(t *testing.T) {
+	t.Parallel()
 	manifest, err := os.ReadFile("testdata/AndroidManifest.xml")
 	if err != nil {
 		t.Fatal(err)

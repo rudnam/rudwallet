@@ -5,6 +5,7 @@ import "testing"
 // An older wallet's defaults get the names and icons a new wallet has; a
 // category of the user's own, or one whose new name is taken, keeps its name.
 func TestRefreshes(t *testing.T) {
+	t.Parallel()
 	cats := []Category{
 		{ID: 1, Name: "Restaurants", Kind: "expense", Icon: "🍜"},          // former name, emoji icon
 		{ID: 2, Name: "Eating out", Kind: "expense", Icon: "dining"},      // already as new

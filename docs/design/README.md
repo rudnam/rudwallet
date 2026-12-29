@@ -1,9 +1,6 @@
 # Design direction
 
-How Wallet looks and moves. The images are the website at phone width with
-the demo's data, light and dark (`<screen>-dark.png`): `home`, `activity`,
-`insights`, `settings`, `account` (opened from its card) and `add`. Colours,
-sizes and the easing curve are tokens at the top of `web/src/styles.css`.
+How Wallet looks and moves. Current screenshots of the main screens (light and dark, phone and desktop) are published in CI PR artifacts (`web-screenshots` and `android-screenshots`). Colours, sizes and the easing curve are tokens at the top of `web/src/styles.css`.
 
 ## Look
 

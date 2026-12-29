@@ -9,6 +9,7 @@ import (
 // An assistant adds and corrects records, accounts and categories, and
 // reads totals and tags, through the MCP tools.
 func TestMCPRecordTools(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")

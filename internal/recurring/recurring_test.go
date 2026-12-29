@@ -27,6 +27,7 @@ func newestFirst(ps []Payment) []Payment {
 }
 
 func TestAddMonthsKeepsTheDay(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		from     string
 		n, day   int
@@ -45,6 +46,7 @@ func TestAddMonthsKeepsTheDay(t *testing.T) {
 }
 
 func TestNextDue(t *testing.T) {
+	t.Parallel()
 	last := day("2026-11-02")
 	if got := nextDue(1, day("2026-01-01"), &last, day("2026-11-26")); got != day("2026-12-02") {
 		t.Errorf("a month after the last: %s", got)
@@ -71,6 +73,7 @@ func TestNextDue(t *testing.T) {
 }
 
 func TestStatusMatchesTextAndAmount(t *testing.T) {
+	t.Parallel()
 	r := Recurring{Kind: "subscription", Matches: []string{"netflix"}, Amount: 1590, Months: 1, StartDate: day("2026-01-06"), Active: true}
 	records := newestFirst([]Payment{
 		pay(1, "2026-09-06", 1590, "Netflix - ネットフリックス"),
@@ -109,6 +112,7 @@ func TestStatusMatchesTextAndAmount(t *testing.T) {
 }
 
 func TestMonth(t *testing.T) {
+	t.Parallel()
 	today := day("2026-11-20")
 	records := newestFirst([]Payment{
 		pay(1, "2026-10-02", 600, "Amazon Prime"),
@@ -164,6 +168,7 @@ func monthly(id int64, dom int, amounts func(m int) int64, payee string) []Payme
 }
 
 func TestSuggest(t *testing.T) {
+	t.Parallel()
 	today := day("2026-11-26")
 	var records []Payment
 	// A subscription named two ways: an import until September, then a
@@ -219,6 +224,7 @@ func TestSuggest(t *testing.T) {
 
 // Pay with a bonus is still pay, and the bonus doesn't raise the next estimate.
 func TestPayWithBonus(t *testing.T) {
+	t.Parallel()
 	income := func(id int64, date string, amount int64) Payment {
 		p := pay(id, date, amount, "給料")
 		p.kind = "income"
@@ -244,6 +250,7 @@ func TestPayWithBonus(t *testing.T) {
 }
 
 func TestIdentify(t *testing.T) {
+	t.Parallel()
 	card := int64(1)
 	gym := Recurring{ID: 8, Name: "FIT-EASY", Kind: "subscription", Matches: []string{"フィットイージー"}, Amount: 7128,
 		Months: 1, StartDate: day("2026-01-15"), Active: true}

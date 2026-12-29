@@ -10,6 +10,7 @@ import (
 // Statement files as banks around the world write them: which columns are
 // guessed, and what the records become.
 func TestBankFiles(t *testing.T) {
+	t.Parallel()
 	type rec struct {
 		day    string
 		kind   string
@@ -109,6 +110,7 @@ func TestBankFiles(t *testing.T) {
 }
 
 func TestBankText(t *testing.T) {
+	t.Parallel()
 	sjis, _ := japanese.ShiftJIS.NewEncoder().Bytes([]byte("日付,金額\n2026/12/01,100\n"))
 	if s, err := decodeText(sjis); err != nil || s != "日付,金額\n2026/12/01,100\n" {
 		t.Errorf("Shift_JIS: %q %v", s, err)

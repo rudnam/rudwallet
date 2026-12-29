@@ -7,6 +7,7 @@ import (
 )
 
 func TestPlan(t *testing.T) {
+	t.Parallel()
 	today := mustDate(t, "2026-12-19")
 	bank, card, amazon, paypayBank := int64(1), int64(2), int64(3), int64(4)
 	accounts := []wallet.Account{

@@ -5,6 +5,7 @@ import "testing"
 // Notifications as banks, e-wallets and bank texts word them, from apps a
 // user picked (Settings › Payment notifications › Other apps).
 func TestParseAny(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, app, title, text, mine string
 		status                       string

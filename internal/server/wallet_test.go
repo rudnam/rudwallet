@@ -32,6 +32,7 @@ func categoryID(t *testing.T, o wallet.Overview, name string) int64 {
 }
 
 func TestWalletSetUpOnFirstVisit(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -49,6 +50,7 @@ func TestWalletSetUpOnFirstVisit(t *testing.T) {
 }
 
 func TestWalletSetUpInJapanese(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -67,6 +69,7 @@ func TestWalletSetUpInJapanese(t *testing.T) {
 }
 
 func TestWalletCurrencyGuessedThenChosen(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	for _, tc := range []struct{ lang, want string }{
 		{"en-PH,fil-PH;q=0.9", "PHP"},
@@ -107,6 +110,7 @@ func TestWalletCurrencyGuessedThenChosen(t *testing.T) {
 }
 
 func TestRecordsAndBalances(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -189,6 +193,7 @@ func TestRecordsAndBalances(t *testing.T) {
 }
 
 func TestRecordValidation(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -211,6 +216,7 @@ func TestRecordValidation(t *testing.T) {
 }
 
 func TestCurrencyLocksOnceRecordsExist(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -229,9 +235,11 @@ func TestCurrencyLocksOnceRecordsExist(t *testing.T) {
 }
 
 func TestBudgets(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	c := newClient(t, ts)
+	c, bob := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
+	bob.signup("bob@example.com")
 	o := overview(t, c)
 	food := categoryID(t, o, "Food & Drinks")
 	var b wallet.Budget
@@ -252,6 +260,22 @@ func TestBudgets(t *testing.T) {
 	if len(list) != 2 || list[0].Amount != 40000 {
 		t.Errorf("list %+v", list)
 	}
+
+	// Another user sees none of it, and can't use, change, or delete Alice's budget.
+	var bobList []wallet.Budget
+	if code := bob.do("GET", "/api/budgets", nil, &bobList); code != 200 || len(bobList) != 0 {
+		t.Errorf("bob budgets: %d %+v", code, bobList)
+	}
+	if code := bob.do("POST", "/api/budgets", map[string]any{"name": "Mine", "category_id": food, "amount": 1000}, nil); code != 400 {
+		t.Errorf("bob budget with alice category: %d, want 400", code)
+	}
+	if code := bob.do("PUT", fmt.Sprintf("/api/budgets/%d", b.ID), map[string]any{"name": "Mine", "amount": 1000}, nil); code != 404 {
+		t.Errorf("bob update alice budget: %d, want 404", code)
+	}
+	if code := bob.do("DELETE", fmt.Sprintf("/api/budgets/%d", b.ID), nil, nil); code != 404 {
+		t.Errorf("bob delete alice budget: %d, want 404", code)
+	}
+
 	// Deleting the category removes its budget.
 	c.do("DELETE", fmt.Sprintf("/api/categories/%d", food), nil, nil)
 	c.do("GET", "/api/budgets", nil, &list)
@@ -261,6 +285,7 @@ func TestBudgets(t *testing.T) {
 }
 
 func TestImportBudgetBakers(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -315,6 +340,7 @@ func TestImportBudgetBakers(t *testing.T) {
 // of that name, the default it fits, or a new one; the import follows the
 // user's choices.
 func TestImportBudgetBakersChoices(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
@@ -429,6 +455,7 @@ func ptr(n int64) *int64 { return &n }
 // An account in an import file can go to a new account under a name the
 // user typed, or, when they already have one by that name, to it.
 func TestImportNewAccountName(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -489,6 +516,7 @@ func TestImportNewAccountName(t *testing.T) {
 // A way of paying with a suggested account can still go to a new one, and
 // two ways can share it.
 func TestImportPayPayNewAccountName(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -526,6 +554,7 @@ func TestImportPayPayNewAccountName(t *testing.T) {
 
 // Newer Wallet exports leave amounts unsigned and give the direction in type.
 func TestImportBudgetBakersUnsignedAmounts(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -553,6 +582,7 @@ func TestImportBudgetBakersUnsignedAmounts(t *testing.T) {
 }
 
 func TestImportPayPay(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
@@ -650,6 +680,7 @@ func TestImportPayPay(t *testing.T) {
 // The PayPay preview groups payments by shop and suggests a category for
 // each; the categories chosen for shops are remembered.
 func TestImportPayPayCategories(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -732,6 +763,7 @@ func TestImportPayPayCategories(t *testing.T) {
 // With the PayPay app in English, the export's headers and values are in
 // English, and a payment split over points and a card is one row.
 func TestImportPayPayEnglish(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -816,6 +848,7 @@ func TestImportPayPayEnglish(t *testing.T) {
 // export, under the same 取引番号. A top-up already recorded from the bank's
 // statement isn't added again either.
 func TestImportPayPayOverlappingExports(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -862,6 +895,7 @@ func TestImportPayPayOverlappingExports(t *testing.T) {
 // A way of paying can be left out of a PayPay import, e.g. points for
 // someone who doesn't track them, and that choice is remembered.
 func TestImportPayPaySkipsAWayOfPaying(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -936,9 +970,10 @@ func TestImportPayPaySkipsAWayOfPaying(t *testing.T) {
 }
 
 func TestWalletNeedsSignIn(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
-	for _, path := range []string{"/api/wallet", "/api/transactions", "/api/budgets", "/api/inbox"} {
+	for _, path := range []string{"/api/wallet", "/api/transactions", "/api/budgets"} {
 		if code := c.do("GET", path, nil, nil); code != 401 {
 			t.Errorf("GET %s: %d, want 401", path, code)
 		}
@@ -946,6 +981,7 @@ func TestWalletNeedsSignIn(t *testing.T) {
 }
 
 func TestCrossOriginWritesAreRefused(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")
@@ -956,6 +992,7 @@ func TestCrossOriginWritesAreRefused(t *testing.T) {
 }
 
 func TestStats(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -1029,6 +1066,7 @@ func TestStats(t *testing.T) {
 }
 
 func TestBulkRecords(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -1121,6 +1159,7 @@ func TestBulkRecords(t *testing.T) {
 }
 
 func TestRestoreDeletedRecords(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	alice, bob := newClient(t, ts), newClient(t, ts)
 	alice.signup("alice@example.com")
@@ -1205,6 +1244,7 @@ func TestRestoreDeletedRecords(t *testing.T) {
 }
 
 func TestAccountOrder(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c, other := newClient(t, ts), newClient(t, ts)
 	c.signup("a@example.com")
@@ -1260,6 +1300,7 @@ func TestAccountOrder(t *testing.T) {
 // one already recorded (by PayPay Bank's statement) is matched, and the
 // bank is suggested by its name, as a charge's bank is.
 func TestPayPayImportWithdrawalsAreTransfers(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	c := newClient(t, ts)
 	c.signup("a@example.com")

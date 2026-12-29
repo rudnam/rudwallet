@@ -5,6 +5,7 @@ import "testing"
 // Every default category has a Japanese name, so a wallet set up in
 // Japanese never gets an English one, and a new default can't be missed.
 func TestJapaneseNames(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, c := range defaultCategories {
 		ja, ok := japaneseNames[c.Name]
@@ -22,6 +23,7 @@ func TestJapaneseNames(t *testing.T) {
 }
 
 func TestDefaultsInEitherLanguage(t *testing.T) {
+	t.Parallel()
 	ja := []Category{{ID: 1, Name: "食費", Kind: "expense"}, {ID: 2, Name: "給与", Kind: "income"}}
 	if id := findCategory(ja, "expense", "Food & Drinks"); id == nil || *id != 1 {
 		t.Error("Food & Drinks didn't find 食費")
@@ -59,6 +61,7 @@ func TestDefaultsInEitherLanguage(t *testing.T) {
 // A newer default's broader one is a default too, of the same kind, and a
 // wallet set up before the newer one existed is offered the broader one.
 func TestBroaderDefaults(t *testing.T) {
+	t.Parallel()
 	kinds := map[string]string{}
 	for _, c := range defaultCategories {
 		kinds[c.Name] = c.Kind

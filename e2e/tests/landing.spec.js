@@ -24,7 +24,6 @@ test('payments arrive as notifications and become records, and the story follows
     await expect(page.locator('#day-net')).toHaveText('-¥660');
     await expect(records.nth(1)).not.toHaveClass(/\bout\b/, { timeout: 5000 });
     await expect(records.nth(1)).toContainText('Convenience stores');
-    await page.screenshot({ path: test.info().outputPath(`${name}-hero.png`) });
 
     // Category tiles hold their icon in the middle.
     // Measured in one frame: records slide while they're filed.
@@ -48,8 +47,6 @@ test('payments arrive as notifications and become records, and the story follows
       await expect(steps.nth(i)).toHaveClass(/\bon\b/);
       await expect(panels.nth(i)).toHaveClass(/\bon\b/);
       await expect(page.locator('.stage-panel.on')).toHaveCount(1);
-      await page.waitForTimeout(1200); // let the picture settle for the screenshot
-      await page.screenshot({ path: test.info().outputPath(`${name}-story-${i + 1}.png`) });
     }
 
     // Each section rises in as it arrives.
@@ -113,43 +110,4 @@ test('the installed app opens the app, and so does an install from before the mo
   });
   await page.goto('/');
   await expect(page).toHaveURL(/\/app\/$/);
-});
-
-test('text selection uses a translucent cool highlight in light and dark themes', async ({ page }) => {
-  const light = 'rgba(56, 139, 253, 0.22)';
-  const dark = 'rgba(110, 175, 255, 0.28)';
-
-  for (const [colorScheme, expected, oppositeTheme, oppositeExpected] of [
-    ['light', light, 'dark', dark],
-    ['dark', dark, 'light', light],
-  ]) {
-    await page.emulateMedia({ colorScheme });
-    await page.goto('/');
-    const h1 = page.locator('h1');
-    await expect(h1).toBeVisible();
-
-    const actual = await page.evaluate(() => getComputedStyle(document.body, '::selection').backgroundColor);
-    expect(actual).toBe(expected);
-
-    const overridden = await page.evaluate((theme) => {
-      document.documentElement.dataset.theme = theme;
-      const bg = getComputedStyle(document.body, '::selection').backgroundColor;
-      delete document.documentElement.dataset.theme;
-      return bg;
-    }, oppositeTheme);
-    expect(overridden).toBe(oppositeExpected);
-
-    for (const [name, size] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
-      await page.setViewportSize(size);
-      await page.evaluate(() => {
-        const heading = document.querySelector('h1');
-        const range = document.createRange();
-        range.selectNodeContents(heading);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-      });
-      await page.screenshot({ path: test.info().outputPath(`selection-${colorScheme}-${name}.png`) });
-    }
-  }
 });

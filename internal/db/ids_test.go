@@ -12,6 +12,7 @@ import (
 // that row is gone, and anything that still names the old one (a phone's
 // copy, a deleted record kept to restore) would name the new one.
 func TestIDsAreNeverReused(t *testing.T) {
+	t.Parallel()
 	conn, err := Open(context.Background(), filepath.Join(t.TempDir(), "app.db"))
 	if err != nil {
 		t.Fatal(err)
