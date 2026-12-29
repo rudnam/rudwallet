@@ -15,8 +15,8 @@ import com.rudnam.wallet.core.database.dao.WalletDao
 import com.rudnam.wallet.core.database.model.AccountEntity
 import com.rudnam.wallet.core.database.model.AnswerEntity
 import com.rudnam.wallet.core.database.model.BudgetEntity
-import com.rudnam.wallet.core.database.model.ChangeEntity
 import com.rudnam.wallet.core.database.model.CategoryEntity
+import com.rudnam.wallet.core.database.model.ChangeEntity
 import com.rudnam.wallet.core.database.model.FundEntity
 import com.rudnam.wallet.core.database.model.OutboxEntity
 import com.rudnam.wallet.core.database.model.TransactionEntity
@@ -34,7 +34,7 @@ import com.rudnam.wallet.core.database.model.WalletEntity
         WalletEntity::class, AccountEntity::class, CategoryEntity::class, TransactionEntity::class, BudgetEntity::class,
         OutboxEntity::class, AnswerEntity::class, ChangeEntity::class, FundEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), // 2: the outbox
@@ -42,6 +42,7 @@ import com.rudnam.wallet.core.database.model.WalletEntity
         AutoMigration(from = 4, to = 5), // 5: changes to records made offline
         AutoMigration(from = 6, to = 7), // 7: a category to offer for a record to check
         AutoMigration(from = 7, to = 8), // 8: funds, and the one a transfer bought or sold
+        AutoMigration(from = 8, to = 9), // 9: more than one category to offer for a record to check
     ],
 )
 @TypeConverters(Converters::class)

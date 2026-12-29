@@ -1,8 +1,8 @@
 package com.rudnam.wallet.core.database
 
 import androidx.room.TypeConverter
-import kotlinx.serialization.json.Json
 import java.time.Instant
+import kotlinx.serialization.json.Json
 
 internal class Converters {
     @TypeConverter
@@ -16,4 +16,10 @@ internal class Converters {
 
     @TypeConverter
     fun jsonToTags(value: String): List<String> = Json.decodeFromString(value)
+
+    @TypeConverter
+    fun idsToJson(value: List<Long>): String = Json.encodeToString(value)
+
+    @TypeConverter
+    fun jsonToIds(value: String): List<Long> = Json.decodeFromString(value)
 }

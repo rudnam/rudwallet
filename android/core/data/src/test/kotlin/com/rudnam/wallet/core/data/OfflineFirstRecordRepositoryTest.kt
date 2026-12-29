@@ -42,6 +42,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,7 +61,7 @@ class OfflineFirstRecordRepositoryTest {
     @After
     fun close() = db.close()
 
-    private class FakeNetwork : WalletNetworkDataSource {
+    private class FakeNetwork : WalletNetworkDataSource by unusedNetwork() {
         var offline = false
         var refuse: String? = null
         val created = mutableListOf<NetworkRecordInput>()
@@ -121,8 +122,9 @@ class OfflineFirstRecordRepositoryTest {
         override suspend fun setAccountOrder(ids: List<Long>) = Unit
         override suspend fun tags() = listOf(NetworkTag("trip", 3))
         override suspend fun widgetSummary(from: Instant, to: Instant) = com.rudnam.wallet.core.network.model.NetworkWidgetSummary()
-        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>) {
+        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>): com.rudnam.wallet.core.network.model.NetworkNotifications {
             sentNotifications += notifications
+            return com.rudnam.wallet.core.network.model.NetworkNotifications()
         }
         val sentNotifications = mutableListOf<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>()
         override suspend fun authOptions() = com.rudnam.wallet.core.network.model.NetworkAuthOptions()
@@ -209,7 +211,7 @@ class OfflineFirstRecordRepositoryTest {
         var scheduled = 0
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() { scheduled++ } }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() { scheduled++ } }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
         val month = Instant.parse("2026-11-01T00:00:00Z") to Instant.parse("2026-12-01T00:00:00Z")
@@ -247,7 +249,7 @@ class OfflineFirstRecordRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         val buy = RecordInput(TransactionKind.Transfer, 10_000, 1, 2, null, at, "", "", TransactionStatus.Confirmed, emptyList(), fundId = 61, units = 2_251)
         records.add(buy)
@@ -268,7 +270,7 @@ class OfflineFirstRecordRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         records.add(expense(800, "Shop"))
         network.offline = false
@@ -293,7 +295,7 @@ class OfflineFirstRecordRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
         val activity = OfflineFirstActivityRepository(network, db.transactionDao(), db.walletDao(), changes(io), io)

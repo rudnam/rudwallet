@@ -102,6 +102,8 @@ data class NetworkTransaction(
     @SerialName("suggested_category_id") val suggestedCategoryId: Long? = null,
     @SerialName("fund_id") val fundId: Long? = null,
     val units: Long? = null,
+    /** For a record to review: the likeliest categories, best first. */
+    @SerialName("guessed_category_ids") val guessedCategoryIds: List<Long> = emptyList(),
 )
 
 /** A possible duplicate the server set aside: the record's own fields, and when and what it matched. */
@@ -209,7 +211,7 @@ data class NetworkMe(
 
 /** The ways the server offers to sign in. */
 @Serializable
-data class NetworkAuthOptions(val google: Boolean = false, val reset: Boolean = false)
+data class NetworkAuthOptions(val google: Boolean = false, val reset: Boolean = false, val currency: String = "")
 
 @Serializable
 data class NetworkCredentials(val email: String, val password: String)
@@ -302,6 +304,8 @@ data class NetworkNotification(
     val detail: String = "",
     val teachable: Boolean = false,
     val learned: Boolean = false,
+    /** Only in the answer to sending it: the payment waits for a category. */
+    val ask: NetworkAsk? = null,
 )
 
 @Serializable
@@ -425,6 +429,7 @@ fun NetworkTransaction.asModel(): Transaction {
         suggestedCategoryId = suggestedCategoryId,
         fundId = fundId,
         units = units,
+        guessedCategoryIds = guessedCategoryIds,
     )
 }
 

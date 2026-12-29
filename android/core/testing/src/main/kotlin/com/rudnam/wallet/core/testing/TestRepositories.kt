@@ -3,18 +3,28 @@ package com.rudnam.wallet.core.testing
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.GoalRepository
+import com.rudnam.wallet.core.data.repository.MomentsRepository
+import com.rudnam.wallet.core.data.repository.StartRepository
 import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.data.repository.UpdateRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
+import com.rudnam.wallet.core.model.Again
 import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Budget
 import com.rudnam.wallet.core.model.GoalInput
+import com.rudnam.wallet.core.model.GoalPart
+import com.rudnam.wallet.core.model.MonthEnd
+import com.rudnam.wallet.core.model.Payday
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.model.PlanSettings
+import com.rudnam.wallet.core.model.Shop
+import com.rudnam.wallet.core.model.Start
 import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.Worth
 import java.time.Instant
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,6 +98,15 @@ class TestRecordRepository(private val wallet: TestWalletRepository? = null) : c
     var refreshed: com.rudnam.wallet.core.data.repository.RecordHabits? = null
     override suspend fun refreshHabits() = refreshed ?: habits
     override suspend fun lastAccount() = lastAccount
+    val filed = mutableListOf<Pair<Long, Long>>()
+    override suspend fun file(id: Long, categoryId: Long) = next.also { filed += id to categoryId }
+    override val again = MutableStateFlow<List<Again>>(emptyList())
+    override suspend fun refreshAgain() = Unit
+    var shop: Shop? = null
+    override suspend fun shop(payee: String, kind: TransactionKind, zone: ZoneId) = shop
+    val filedShops = mutableListOf<Pair<String, Long>>()
+    var shopChanged: Fetched<Int> = Fetched.Done(24)
+    override suspend fun fileShop(payee: String, categoryId: Long) = shopChanged.also { filedShops += payee to categoryId }
     override suspend fun sendPending() = SyncResult.Done
 }
 
@@ -268,6 +287,48 @@ class TestGoalRepository(
     override suspend fun deposit(id: Long, amount: Long) = result.also { deposits += id to amount }
     override suspend fun deleteDeposit(id: Long, deposit: Long) = result.also { deletedDeposits += deposit }
     override suspend fun setPlan(monthly: Long?, growth: Int, birthYear: Int?) = result.also { plans += Triple(monthly, growth, birthYear) }
+}
+
+/** A [MomentsRepository] the test fills in, and that keeps what it's asked. */
+class TestMomentsRepository : MomentsRepository {
+    override val payday = MutableStateFlow<Payday?>(null)
+    override val monthEnd = MutableStateFlow<MonthEnd?>(null)
+    var result: ChangeResult = ChangeResult.Saved
+    val shared = mutableListOf<Pair<Long, List<GoalPart>>>()
+    val closed = mutableListOf<Pair<YearMonth, GoalPart?>>()
+
+    override suspend fun refresh(zone: ZoneId) = Unit
+    override suspend fun share(transactionId: Long, parts: List<GoalPart>, zone: ZoneId) = result.also { shared += transactionId to parts }
+    override suspend fun close(month: YearMonth, part: GoalPart?, zone: ZoneId) = result.also {
+        closed += month to part
+        if (it == ChangeResult.Saved) monthEnd.value = null
+    }
+}
+
+/** A [StartRepository] that keeps the start it's given, and answers [result] when it's sent. */
+class TestStartRepository(knownHere: Boolean = false) : StartRepository {
+    override val waiting = MutableStateFlow(false)
+    override val askApps = MutableStateFlow(false)
+    override val knownHere = MutableStateFlow(knownHere)
+    var result: ChangeResult = ChangeResult.Saved
+    var kept: Start? = null
+    var sent = 0
+
+    override suspend fun keep(start: Start) {
+        kept = start
+        waiting.value = true
+        askApps.value = true
+    }
+
+    override suspend fun send(): ChangeResult {
+        sent++
+        if (result == ChangeResult.Saved) waiting.value = false
+        return result
+    }
+
+    override suspend fun appsAsked() {
+        askApps.value = false
+    }
 }
 
 /** A [SettingsRepository] that keeps what it's asked, and answers [result]. */

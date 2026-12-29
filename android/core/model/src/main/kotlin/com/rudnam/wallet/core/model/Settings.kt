@@ -10,7 +10,12 @@ data class Me(
 )
 
 /** The ways the server offers to sign in, besides email and password. */
-data class AuthOptions(val google: Boolean, val reset: Boolean)
+data class AuthOptions(
+    val google: Boolean,
+    val reset: Boolean,
+    /** What people using the phone's language tend to use; empty if the server couldn't be asked. */
+    val currency: String = "",
+)
 
 /** A new account, or an account's new details. [initialBalance] is what's owed, negative, for a card. */
 data class AccountInput(

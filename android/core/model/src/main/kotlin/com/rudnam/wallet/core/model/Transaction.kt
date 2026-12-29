@@ -65,6 +65,8 @@ data class Transaction(
     val fundId: Long? = null,
     /** How many, once known; for a fund whose price is looked up. */
     val units: Long? = null,
+    /** While it waits for a check: the categories it's most likely for, best first. */
+    val guessedCategoryIds: List<Long> = emptyList(),
 ) {
     val confirmed: Boolean get() = status == TransactionStatus.Confirmed
 

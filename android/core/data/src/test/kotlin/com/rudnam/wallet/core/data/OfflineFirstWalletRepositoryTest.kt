@@ -68,7 +68,7 @@ class OfflineFirstWalletRepositoryTest {
     @After
     fun close() = db.close()
 
-    private class FakeNetwork : WalletNetworkDataSource {
+    private class FakeNetwork : WalletNetworkDataSource by unusedNetwork() {
         var failure: Exception? = null
         val funds = mutableListOf(com.rudnam.wallet.core.network.model.NetworkFund(61, 6, "S&P500", "253266", 101_250, 90_000, 23_410))
         var records = listOf(
@@ -165,8 +165,9 @@ class OfflineFirstWalletRepositoryTest {
         override suspend fun setAccountOrder(ids: List<Long>) = Unit
         override suspend fun tags() = emptyList<com.rudnam.wallet.core.network.model.NetworkTag>()
         override suspend fun widgetSummary(from: Instant, to: Instant) = com.rudnam.wallet.core.network.model.NetworkWidgetSummary()
-        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>) {
+        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>): com.rudnam.wallet.core.network.model.NetworkNotifications {
             sentNotifications += notifications
+            return com.rudnam.wallet.core.network.model.NetworkNotifications()
         }
         val sentNotifications = mutableListOf<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>()
         override suspend fun authOptions() = com.rudnam.wallet.core.network.model.NetworkAuthOptions()

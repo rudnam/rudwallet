@@ -72,6 +72,36 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[HIDE_AMOUNTS] = hide }
     }
 
+    /** What was answered on the first screens, as it's sent, and when (epoch millis); null once it's sent. */
+    data class KeptStart(val body: String, val at: Long)
+
+    val start: Flow<KeptStart?> = dataStore.data.map { p -> p[START]?.let { KeptStart(it, p[START_AT] ?: 0) } }
+
+    /** The apps the user pays with are still to ask about. */
+    val askApps: Flow<Boolean> = dataStore.data.map { it[ASK_APPS] ?: false }
+
+    /** Someone has signed in here before. */
+    val knownHere: Flow<Boolean> = dataStore.data.map { it[KNOWN_HERE] ?: false }
+
+    suspend fun keepStart(body: String, at: Long) {
+        dataStore.edit {
+            it[START] = body
+            it[START_AT] = at
+            it[ASK_APPS] = true
+        }
+    }
+
+    suspend fun clearStart() {
+        dataStore.edit {
+            it.remove(START)
+            it.remove(START_AT)
+        }
+    }
+
+    suspend fun appsAsked() {
+        dataStore.edit { it.remove(ASK_APPS) }
+    }
+
     /** Who was signed in when the server last said, so Settings can show it offline; null once they sign out. */
     val me: Flow<Me?> = dataStore.data.map { p ->
         p[ME_EMAIL]?.let { Me(it, hasPassword = p[ME_PASSWORD] ?: true, confirmEmail = p[ME_CONFIRM] ?: false) }
@@ -85,6 +115,7 @@ class UserPreferencesRepository @Inject constructor(
                 it.remove(ME_CONFIRM)
             } else {
                 it[ME_EMAIL] = me.email
+                it[KNOWN_HERE] = true
                 it[ME_PASSWORD] = me.hasPassword
                 it[ME_CONFIRM] = me.confirmEmail
             }
@@ -92,6 +123,10 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     private companion object {
+        val START = stringPreferencesKey("start")
+        val START_AT = longPreferencesKey("start_at")
+        val ASK_APPS = booleanPreferencesKey("ask_apps")
+        val KNOWN_HERE = booleanPreferencesKey("known_here")
         val LAST_ACCOUNT = longPreferencesKey("last_account")
         val ME_EMAIL = stringPreferencesKey("me_email")
         val ME_PASSWORD = booleanPreferencesKey("me_has_password")

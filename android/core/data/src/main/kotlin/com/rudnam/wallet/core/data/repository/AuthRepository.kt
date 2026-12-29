@@ -83,7 +83,7 @@ internal class ServerAuthRepository @Inject constructor(
 ) : AuthRepository {
     override suspend fun options(): AuthOptions = withContext(io) {
         try {
-            network.authOptions().let { AuthOptions(it.google, it.reset) }
+            network.authOptions().let { AuthOptions(it.google, it.reset, it.currency) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

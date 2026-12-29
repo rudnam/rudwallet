@@ -3,6 +3,7 @@ package com.rudnam.wallet.core.network.retrofit
 import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkAccountInput
+import com.rudnam.wallet.core.network.model.NetworkAgainList
 import com.rudnam.wallet.core.network.model.NetworkAppCode
 import com.rudnam.wallet.core.network.model.NetworkAuthOptions
 import com.rudnam.wallet.core.network.model.NetworkBudget
@@ -11,7 +12,9 @@ import com.rudnam.wallet.core.network.model.NetworkBulkChange
 import com.rudnam.wallet.core.network.model.NetworkBulkResult
 import com.rudnam.wallet.core.network.model.NetworkCardRuleInput
 import com.rudnam.wallet.core.network.model.NetworkCategory
+import com.rudnam.wallet.core.network.model.NetworkCategoryId
 import com.rudnam.wallet.core.network.model.NetworkCategoryInput
+import com.rudnam.wallet.core.network.model.NetworkChanged
 import com.rudnam.wallet.core.network.model.NetworkCredentials
 import com.rudnam.wallet.core.network.model.NetworkDeleteMe
 import com.rudnam.wallet.core.network.model.NetworkDepositInput
@@ -34,8 +37,12 @@ import com.rudnam.wallet.core.network.model.NetworkInvestments
 import com.rudnam.wallet.core.network.model.NetworkMarketFund
 import com.rudnam.wallet.core.network.model.NetworkMcpToken
 import com.rudnam.wallet.core.network.model.NetworkMe
+import com.rudnam.wallet.core.network.model.NetworkMonthClose
+import com.rudnam.wallet.core.network.model.NetworkMonthEndAnswer
 import com.rudnam.wallet.core.network.model.NetworkName
 import com.rudnam.wallet.core.network.model.NetworkNotifications
+import com.rudnam.wallet.core.network.model.NetworkPaydayAnswer
+import com.rudnam.wallet.core.network.model.NetworkPaydayShare
 import com.rudnam.wallet.core.network.model.NetworkPayeeRuleInput
 import com.rudnam.wallet.core.network.model.NetworkPlan
 import com.rudnam.wallet.core.network.model.NetworkPlanInput
@@ -46,6 +53,9 @@ import com.rudnam.wallet.core.network.model.NetworkRegroupInput
 import com.rudnam.wallet.core.network.model.NetworkRules
 import com.rudnam.wallet.core.network.model.NetworkSetAsideList
 import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkShop
+import com.rudnam.wallet.core.network.model.NetworkShopCategory
+import com.rudnam.wallet.core.network.model.NetworkStart
 import com.rudnam.wallet.core.network.model.NetworkStats
 import com.rudnam.wallet.core.network.model.NetworkTag
 import com.rudnam.wallet.core.network.model.NetworkTransaction
@@ -124,6 +134,18 @@ internal interface WalletApi {
 
     @PUT("api/transactions/{id}")
     suspend fun updateTransaction(@Path("id") id: Long, @Body input: NetworkRecordInput): NetworkTransaction
+
+    @POST("api/transactions/{id}/file")
+    suspend fun fileTransaction(@Path("id") id: Long, @Body category: NetworkCategoryId): NetworkTransaction
+
+    @GET("api/transactions/again")
+    suspend fun again(): NetworkAgainList
+
+    @GET("api/shops")
+    suspend fun shop(@Query("payee") payee: String, @Query("kind") kind: String, @Query("tz") zone: String): NetworkShop
+
+    @PUT("api/shops/category")
+    suspend fun fileShop(@Body input: NetworkShopCategory): NetworkChanged
 
     @DELETE("api/transactions/{id}")
     suspend fun deleteTransaction(@Path("id") id: Long): Response<Unit>
@@ -208,6 +230,21 @@ internal interface WalletApi {
     @DELETE("api/goals/{goal}/deposits/{id}")
     suspend fun deleteDeposit(@Path("goal") goalId: Long, @Path("id") id: Long): Response<Unit>
 
+    @GET("api/payday")
+    suspend fun payday(@Query("tz") zone: String): NetworkPaydayAnswer
+
+    @POST("api/payday")
+    suspend fun sharePay(@Query("tz") zone: String, @Body share: NetworkPaydayShare): NetworkPaydayAnswer
+
+    @GET("api/month-end")
+    suspend fun monthEnd(@Query("tz") zone: String): NetworkMonthEndAnswer
+
+    @POST("api/month-end")
+    suspend fun closeMonth(@Query("tz") zone: String, @Body close: NetworkMonthClose): Response<Unit>
+
+    @POST("api/start")
+    suspend fun start(@Body input: NetworkStart): Response<Unit>
+
     @GET("api/notifications")
     suspend fun notifications(): NetworkNotifications
 
@@ -224,7 +261,7 @@ internal interface WalletApi {
     suspend fun widgetSummary(@Query("from") from: String, @Query("to") to: String): NetworkWidgetSummary
 
     @POST("api/notifications")
-    suspend fun sendNotifications(@Body body: NetworkIncomingNotifications): Response<Unit>
+    suspend fun sendNotifications(@Body body: NetworkIncomingNotifications): NetworkNotifications
 
     @GET("api/downloads")
     suspend fun downloads(@Query("since") since: Int? = null): NetworkDownloads
@@ -353,6 +390,14 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
 
     override suspend fun updateRecord(id: Long, input: NetworkRecordInput) = call { api.updateTransaction(id, input) }
 
+    override suspend fun fileRecord(id: Long, categoryId: Long) = call { api.fileTransaction(id, NetworkCategoryId(categoryId)) }
+
+    override suspend fun again() = call { api.again() }
+
+    override suspend fun shop(payee: String, kind: String, zone: String) = call { api.shop(payee, kind, zone) }
+
+    override suspend fun fileShop(input: NetworkShopCategory) = call { api.fileShop(input) }
+
     override suspend fun deleteRecord(id: Long) = call { api.deleteTransaction(id).orThrow() }
 
     override suspend fun restoreRecords(ids: List<Long>) = call { api.restoreTransactions(NetworkIds(ids)).orThrow() }
@@ -431,6 +476,16 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
 
     override suspend fun deleteDeposit(goalId: Long, id: Long) = call { api.deleteDeposit(goalId, id).orThrow() }
 
+    override suspend fun payday(zone: String) = call { api.payday(zone) }
+
+    override suspend fun sharePay(zone: String, share: NetworkPaydayShare) = call { api.sharePay(zone, share) }
+
+    override suspend fun monthEnd(zone: String) = call { api.monthEnd(zone) }
+
+    override suspend fun closeMonth(zone: String, close: NetworkMonthClose) = call { api.closeMonth(zone, close).orThrow() }
+
+    override suspend fun start(input: NetworkStart) = call { api.start(input).orThrow() }
+
     override suspend fun notifications() = call { api.notifications() }
 
     override suspend fun templates() = call { api.templates() }
@@ -442,7 +497,7 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
     override suspend fun widgetSummary(from: Instant, to: Instant) = call { api.widgetSummary(rfc3339(from), rfc3339(to)) }
 
     override suspend fun sendNotifications(notifications: List<NetworkIncomingNotification>) =
-        call { api.sendNotifications(NetworkIncomingNotifications(notifications)).orThrow() }
+        call { api.sendNotifications(NetworkIncomingNotifications(notifications)) }
 
     override suspend fun me() = call { api.me() }
 

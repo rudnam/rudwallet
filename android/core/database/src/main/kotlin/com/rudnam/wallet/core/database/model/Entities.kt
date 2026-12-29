@@ -77,6 +77,8 @@ data class TransactionEntity(
     /** Since version 8: the fund a transfer bought or sold, and how many. */
     val fundId: Long? = null,
     val units: Long? = null,
+    /** Since version 9: the likeliest categories of a record to check. */
+    @ColumnInfo(defaultValue = "[]") val guessedCategoryIds: List<Long> = emptyList(),
 )
 
 /** Since version 8: what the investment accounts hold. */
@@ -140,9 +142,10 @@ fun TransactionEntity.asModel() = Transaction(
     suggestedCategoryId = suggestedCategoryId,
     fundId = fundId,
     units = units,
+    guessedCategoryIds = guessedCategoryIds,
 )
 
 fun Transaction.asEntity() = TransactionEntity(
     id, kind.apiName, amount, accountId, toAccountId, categoryId, occurredAt, payee, note,
-    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt, tags, suggestedCategoryId, fundId, units,
+    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt, tags, suggestedCategoryId, fundId, units, guessedCategoryIds,
 )
