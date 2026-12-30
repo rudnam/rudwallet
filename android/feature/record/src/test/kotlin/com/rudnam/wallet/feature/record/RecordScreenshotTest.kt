@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -122,6 +124,18 @@ class RecordScreenshotTest {
 
     @Test
     fun paymentAlone() = shot("payment-alone") { PaymentScreen(PaymentUiState.Ready(SampleWallet.wallet, SampleWallet.records.first { it.kind == TransactionKind.Transfer }), NoPaymentActions(), {}, {}, SampleWallet.now) }
+
+    @Test
+    fun `tapping a month bar updates the header total and count while keeping the current payment in the list`() {
+        compose.setContent {
+            WalletTheme { PaymentScreen(market(), NoPaymentActions(), {}, {}, SampleWallet.now) }
+        }
+        compose.onNodeWithText("Here in November").assertIsDisplayed()
+        compose.onNodeWithText("¥7,630").assertIsDisplayed()
+        compose.onNodeWithContentDescription("October: ¥11,000").performClick()
+        compose.onNodeWithText("Here in October").assertIsDisplayed()
+        compose.onNodeWithText("¥11,000").assertIsDisplayed()
+    }
 
     @Test
     fun `the amount goes under the category that's tapped`() {

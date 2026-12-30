@@ -1,12 +1,17 @@
 package com.rudnam.wallet.feature.record
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,7 +46,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Cta
-import com.rudnam.wallet.core.designsystem.component.FactRow
 import com.rudnam.wallet.core.designsystem.component.FlowLayout
 import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.PageMargin
@@ -68,6 +74,8 @@ import com.rudnam.wallet.core.ui.TransferIcon
 import com.rudnam.wallet.core.ui.categoryColor
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 
 @Composable
 internal fun PaymentDestination(onEdit: (Long) -> Unit, onClose: () -> Unit, viewModel: PaymentViewModel = hiltViewModel()) {
@@ -171,43 +179,63 @@ internal fun PaymentScreen(state: PaymentUiState, actions: PaymentActions, onEdi
     }
 }
 
-/** This month at the shop, beside the five before it, and the last times there. */
+/** This month at the shop, beside the five before it, and the recent times there. */
 @Composable
 private fun AtShop(shop: Shop, r: Transaction, category: Category?, format: MoneyFormat, now: Instant, onOpen: (Transaction) -> Unit) {
     val colors = WalletTheme.colors
-    val latest = shop.months.lastOrNull() ?: return
-    val month = format.monthName(latest.month)
+    if (shop.months.isEmpty()) return
+    val recordMonth = YearMonth.from(r.occurredAt.atZone(ZoneId.systemDefault()))
+    val initial = shop.months.indexOfFirst { it.month == recordMonth }.takeIf { it >= 0 } ?: shop.months.lastIndex
+    var chosen by remember(shop.payee, r.id) { mutableIntStateOf(initial) }
+    val selected = shop.months.getOrElse(chosen) { shop.months.last() }
+    val month = format.monthName(selected.month)
+    val accent = categoryColor(category)
     WalletPanel(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.padding(horizontal = PageMargin).padding(top = 15.dp, bottom = 14.dp)) {
             Row {
                 Column(Modifier.weight(1f)) {
                     Text(if (r.kind == TransactionKind.Income) month else stringResource(R.string.feature_record_here_in, month), style = MaterialTheme.typography.titleSmall)
-                    Text(format.money(latest.amount), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp, lineHeight = 34.sp), maxLines = 1)
+                    Text(format.money(selected.amount), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp, lineHeight = 34.sp), maxLines = 1)
                 }
-                Text(pluralStringResource(R.plurals.feature_record_payments, latest.count, latest.count), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                Text(pluralStringResource(R.plurals.feature_record_payments, selected.count, selected.count), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             }
             PeriodBars(
                 shop.months.map { PeriodBar(it.month.toString(), format.date(it.month.atDay(1), "MMM"), it.amount, "${format.monthName(it.month)}: ${format.money(it.amount)}") },
-                chosen = shop.months.lastIndex,
-                onChoose = null,
+                chosen = chosen,
+                onChoose = { chosen = it },
                 Modifier.padding(top = 14.dp),
-                color = categoryColor(category),
+                color = accent,
                 height = 104.dp,
             )
         }
     }
-    val others = shop.latest.filter { it.id != r.id }.take(5)
-    if (others.isNotEmpty()) {
-        val times = stringResource(R.string.feature_record_other_times)
+    if (shop.latest.isNotEmpty()) {
+        val times = stringResource(R.string.feature_record_times_here)
         WalletPanel(Modifier.fillMaxWidth().semantics { contentDescription = times }) {
-            others.forEachIndexed { i, t ->
+            shop.latest.forEachIndexed { i, t ->
                 if (i > 0) RowDivider()
-                FactRow(
+                val current = t.id == r.id
+                VisitRow(
                     format.day(t.occurredAt, stringResource(UiR.string.core_ui_today), stringResource(UiR.string.core_ui_yesterday), now),
                     format.money(t.amount, signed = t.kind == TransactionKind.Income),
-                    Modifier.clickable(role = Role.Button) { onOpen(t) },
+                    current = current,
+                    dot = accent,
+                    modifier = if (current) Modifier else Modifier.clickable(role = Role.Button) { onOpen(t) },
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun VisitRow(day: String, amount: String, current: Boolean, dot: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 54.dp).padding(horizontal = PageMargin),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (current) Box(Modifier.size(6.dp).background(dot, CircleShape))
+        Text(day, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(amount, style = MaterialTheme.typography.titleSmall)
     }
 }

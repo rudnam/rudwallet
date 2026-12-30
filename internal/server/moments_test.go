@@ -329,6 +329,16 @@ func TestShop(t *testing.T) {
 		t.Errorf("rules: %+v", rules.Payees)
 	}
 
+	// More than 6 visits across months are all returned in Latest.
+	for i := 1; i <= 5; i++ {
+		prev := now.AddDate(0, -i, 0).Format("2006-01-02 15:04")
+		s.record("expense", prev, int64(100*i), s.food, "ローソン")
+	}
+	s.mustDo("GET", "/api/shops?tz=Asia/Tokyo&payee=%E3%83%AD%E3%83%BC%E3%82%BD%E3%83%B3", 200, nil, &sh)
+	if sh.Records != 9 || len(sh.Latest) != 9 {
+		t.Fatalf("expected all 9 visits in latest, got records=%d latest=%d", sh.Records, len(sh.Latest))
+	}
+
 	// Another user has none of it.
 	b := newClient(t, s.ts)
 	b.signup("b@example.com")
