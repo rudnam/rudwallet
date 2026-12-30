@@ -83,3 +83,46 @@ test('stats over other periods, and how spending compares with usual', async ({ 
   await expect(figure).toHaveText('¥11,000');
   await expect(page.getByRole('list', { name: 'Spending by category' })).toContainText('Food & Drinks');
 });
+
+test('insights expands a main category to show its subcategories and opens their records', async ({ page }) => {
+  await signUp(page);
+  const api = page.request;
+  const overview = await (await api.get('/api/wallet')).json();
+  const food = overview.categories.find((c) => c.name === 'Food & Drinks').id;
+  const groceries = overview.categories.find((c) => c.name === 'Groceries').id;
+  const eatingOut = overview.categories.find((c) => c.name === 'Eating out').id;
+  const cash = overview.accounts[0].id;
+  const now = new Date();
+  const at = new Date(now.getFullYear(), now.getMonth(), 1, 10, 0).toISOString();
+
+  for (const [category_id, amount, payee] of [
+    [groceries, 3000, 'Supermarket'],
+    [eatingOut, 1500, 'Ramen'],
+    [food, 500, 'Snack'],
+  ]) {
+    expect((await api.post('/api/transactions', { data: { kind: 'expense', amount, account_id: cash, category_id, occurred_at: at, payee } })).status()).toBe(201);
+  }
+
+  await page.goto('/app/#/stats');
+  const spending = page.getByRole('list', { name: 'Spending by category' });
+  await expect(spending).toContainText(/Food & Drinks.*¥5,000/);
+
+  // Subcategories are hidden until expanded.
+  const expand = spending.getByRole('button', { name: 'Show subcategories of Food & Drinks' });
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('list', { name: 'Food & Drinks subcategories' })).toHaveCount(0);
+
+  await expand.click();
+  const subs = page.getByRole('list', { name: 'Food & Drinks subcategories' });
+  await expect(subs).toBeVisible();
+  await expect(subs.getByRole('listitem')).toHaveText([
+    /Groceries.*¥3,000/,
+    /Eating out.*¥1,500/,
+    /Food & Drinks \(general\).*¥500/,
+  ]);
+
+  // Clicking a subcategory opens Activity filtered to that subcategory only.
+  await subs.getByRole('link', { name: /Groceries/ }).click();
+  await expect(page.getByRole('button', { name: /Supermarket, −¥3,000/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Ramen/ })).toHaveCount(0);
+});

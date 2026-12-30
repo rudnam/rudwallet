@@ -124,4 +124,6 @@
     <string name="feature_insights_per_month">毎月</string>
     <string name="feature_insights_per_months">%dか月ごと</string>
     <string name="feature_insights_per_year">毎年</string>
+    <string name="feature_insights_show_subcategories">%sのサブカテゴリを表示</string>
+    <string name="feature_insights_hide_subcategories">%sのサブカテゴリを隠す</string>
 </resources>

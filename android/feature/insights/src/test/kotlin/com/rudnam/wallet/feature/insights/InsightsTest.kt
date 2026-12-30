@@ -85,7 +85,7 @@ class InsightsTest {
 
     @Test
     fun `categories are listed the largest first`() {
-        assertEquals(listOf(TallyItem(10, 20_000), TallyItem(11, 10_000)), tally(stats(30_000, 11L to 10_000, 10L to 20_000, 12L to 0), CategoryKind.Expense))
+        assertEquals(listOf(TallyItem(10, 20_000), TallyItem(11, 10_000)), tally(stats(30_000, 11L to 10_000, 10L to 20_000, 12L to 0), CategoryKind.Expense, SampleWallet.wallet))
     }
 
     @Test
@@ -133,5 +133,12 @@ class InsightsTest {
         val byMain = now.byMainCategory(nested).categories
         assertEquals(listOf(10L to 8_000L, 12L to 4_000L), byMain.map { it.categoryId to it.amount })
         assertEquals(2, byMain.first().count)
+        assertEquals(
+            listOf(
+                TallyItem(10, 8_000, listOf(TallySubItem(10, 5_000, general = true), TallySubItem(20, 3_000))),
+                TallyItem(12, 4_000),
+            ),
+            tally(now, CategoryKind.Expense, nested),
+        )
     }
 }

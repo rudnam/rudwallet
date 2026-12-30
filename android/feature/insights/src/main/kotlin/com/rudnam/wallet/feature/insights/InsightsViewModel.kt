@@ -163,8 +163,6 @@ class InsightsViewModel @Inject constructor(
         val now = today
         val days = period.elapsedDays(now)
         val stats = l.stats
-        // By main category, their subcategories counted in.
-        val main = stats?.byMainCategory(w)
         val around = period.around(now)
         val whole = stats != null && period.span == Span.Month && days > 0 && l.selection.accountId == null
         return InsightsUiState.Ready(
@@ -174,8 +172,8 @@ class InsightsViewModel @Inject constructor(
             today = now,
             stats = stats,
             trend = if (stats != null && l.past != null && days > 0) trend(stats, l.past) else null,
-            spending = main?.let { tally(it, CategoryKind.Expense) }.orEmpty(),
-            income = main?.let { tally(it, CategoryKind.Income) }.orEmpty(),
+            spending = stats?.let { tally(it, CategoryKind.Expense, w) }.orEmpty(),
+            income = stats?.let { tally(it, CategoryKind.Income, w) }.orEmpty(),
             budgets = if (whole) budgetPaces(stats, budgets, w) else null,
             heading = if (whole && period.ongoing(now)) heading(stats, period, now, r) else null,
             around = around,

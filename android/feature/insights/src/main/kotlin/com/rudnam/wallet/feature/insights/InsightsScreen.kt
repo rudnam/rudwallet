@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +30,7 @@ import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -91,6 +93,7 @@ import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.R as UiR
 import com.rudnam.wallet.core.ui.categoryColor
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
@@ -446,24 +449,124 @@ private fun WhereItWent(state: InsightsUiState.Ready, format: MoneyFormat, navig
 private fun Tally(name: String, items: List<TallyItem>, state: InsightsUiState.Ready, format: MoneyFormat, navigation: InsightsNavigation) {
     // Records are listed a month at a time.
     val month = if (state.period.span == Span.Month) YearMonth.from(state.period.from) else null
+    val colors = WalletTheme.colors
     val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+    val subStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+    var expanded by rememberSaveable(name, state.period.from, state.period.to, state.accountId) { mutableStateOf(emptySet<Long>()) }
+    val toggle: (Long) -> Unit = { id -> expanded = if (id in expanded) expanded - id else expanded + id }
     WalletPanel {
         items.forEachIndexed { i, item ->
             if (i > 0) RowDivider(start = IconRowInset)
             val category = state.wallet.category(item.categoryId)
-            WalletListItem(
-                modifier = if (month != null) Modifier.clickable { navigation.openRecords(month, item.categoryId ?: RecordFilter.NO_CATEGORY, state.accountId) } else Modifier,
-                leading = { CategoryIcon(category) },
-                headline = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(category?.name ?: stringResource(R.string.feature_insights_no_category), Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(format.money(item.amount), style = style, maxLines = 1)
+            val categoryName = category?.name ?: stringResource(R.string.feature_insights_no_category)
+            val hasSubs = item.categoryId != null && item.subs.isNotEmpty()
+            val isOpen = hasSubs && item.categoryId in expanded
+            val rotation by animateFloatAsState(if (isOpen) 180f else 0f, label = "tally-caret")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                WalletListItem(
+                    modifier = Modifier.weight(1f).then(
+                        when {
+                            month != null -> Modifier.clickable { navigation.openRecords(month, item.categoryId ?: RecordFilter.NO_CATEGORY, state.accountId) }
+                            hasSubs -> Modifier.clickable { toggle(item.categoryId) }
+                            else -> Modifier
+                        },
+                    ),
+                    leading = { CategoryIcon(category) },
+                    headline = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(categoryName, Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(format.money(item.amount), style = style, maxLines = 1)
+                            }
+                            ShareLine("$name-${item.categoryId}", item.amount.toFloat() / items.first().amount, categoryColor(category))
                         }
-                        ShareLine("$name-${item.categoryId}", item.amount.toFloat() / items.first().amount, categoryColor(category))
+                    },
+                    trailing = if (month == null && hasSubs) {
+                        {
+                            LineIcon(
+                                WalletIcons.expand,
+                                contentDescription = null,
+                                Modifier.graphicsLayer { rotationZ = rotation },
+                                tint = colors.muted,
+                                size = 18.dp,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
+                if (month != null && hasSubs) {
+                    IconButton(
+                        onClick = { toggle(item.categoryId) },
+                        modifier = Modifier.padding(end = 6.dp).size(40.dp),
+                    ) {
+                        LineIcon(
+                            WalletIcons.expand,
+                            contentDescription = stringResource(
+                                if (isOpen) R.string.feature_insights_hide_subcategories else R.string.feature_insights_show_subcategories,
+                                categoryName,
+                            ),
+                            Modifier.graphicsLayer { rotationZ = rotation },
+                            tint = colors.muted,
+                            size = 18.dp,
+                        )
                     }
-                },
-            )
+                }
+            }
+            if (hasSubs) {
+                AnimatedVisibility(
+                    visible = isOpen,
+                    enter = fadeIn(WalletMotion.fadeIn()) + expandVertically(),
+                    exit = fadeOut(WalletMotion.fadeOut()) + shrinkVertically(),
+                ) {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        for (sub in item.subs) {
+                            val subCategory = state.wallet.category(sub.categoryId)
+                            val subName = if (sub.general) {
+                                stringResource(UiR.string.core_ui_general, subCategory?.name ?: categoryName)
+                            } else {
+                                subCategory?.name.orEmpty()
+                            }
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .then(
+                                        if (month != null && !sub.general) {
+                                            Modifier.clickable { navigation.openRecords(month, sub.categoryId, state.accountId) }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .semantics(mergeDescendants = true) {}
+                                    .heightIn(min = 44.dp)
+                                    .padding(start = IconRowInset, end = PageMargin, top = 6.dp, bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CategoryIcon(subCategory, Modifier.size(28.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Text(
+                                            subName,
+                                            Modifier.weight(1f),
+                                            style = subStyle,
+                                            color = if (sub.general) colors.muted else colors.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(format.money(sub.amount), style = subStyle, maxLines = 1)
+                                    }
+                                    ShareLine(
+                                        "$name-${sub.categoryId}-${sub.general}",
+                                        sub.amount.toFloat() / item.amount,
+                                        categoryColor(subCategory),
+                                        Modifier.height(4.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

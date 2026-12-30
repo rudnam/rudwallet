@@ -33,12 +33,44 @@ fun trend(now: Stats, past: List<Stats>): Trend? {
     return Trend(if (abs(more) <= usual * USUAL_BAND) Verdict.Usual else if (more > 0) Verdict.More else Verdict.Less, abs(more))
 }
 
-/** A main category's total; [categoryId] null is what has none. */
-data class TallyItem(val categoryId: Long?, val amount: Long)
+/** One subcategory's share of its main category (or direct records on the main category when [general]). */
+data class TallySubItem(val categoryId: Long, val amount: Long, val general: Boolean = false)
+
+/** A main category's total; [categoryId] null is what has none. [subs] is non-empty when subcategories have activity. */
+data class TallyItem(val categoryId: Long?, val amount: Long, val subs: List<TallySubItem> = emptyList())
 
 /** Each main category, its subcategories counted in, the largest first. */
-fun tally(now: Stats, kind: CategoryKind): List<TallyItem> =
-    now.categories.filter { it.kind == kind && it.amount > 0 }.map { TallyItem(it.categoryId, it.amount) }.sortedByDescending { it.amount }
+fun tally(now: Stats, kind: CategoryKind, wallet: Wallet): List<TallyItem> {
+    class Bucket {
+        var amount: Long = 0
+        var direct: Long = 0
+        val subs = LinkedHashMap<Long, Long>()
+    }
+    val byMain = LinkedHashMap<Long?, Bucket>()
+    for (c in now.categories) {
+        if (c.kind != kind || c.amount <= 0) continue
+        val mainId = wallet.mainCategoryId(c.categoryId)
+        val bucket = byMain.getOrPut(mainId) { Bucket() }
+        bucket.amount += c.amount
+        if (c.categoryId != null && c.categoryId != mainId) {
+            bucket.subs[c.categoryId] = (bucket.subs[c.categoryId] ?: 0L) + c.amount
+        } else if (c.categoryId != null) {
+            bucket.direct += c.amount
+        }
+    }
+    return byMain.entries.mapNotNull { (mainId, bucket) ->
+        if (bucket.amount <= 0) return@mapNotNull null
+        val subs = if (mainId != null && bucket.subs.isNotEmpty()) {
+            buildList {
+                for ((subId, amount) in bucket.subs) add(TallySubItem(subId, amount))
+                if (bucket.direct > 0) add(TallySubItem(mainId, bucket.direct, general = true))
+            }.sortedByDescending { it.amount }
+        } else {
+            emptyList()
+        }
+        TallyItem(mainId, bucket.amount, subs)
+    }.sortedByDescending { it.amount }
+}
 
 /** What each of [periods] spent, out of the stats that cover them all. */
 fun spentIn(stats: Stats, periods: List<Period>): List<Long> = periods.map { p -> stats.days.filter { it.day >= p.from && it.day < p.to }.sumOf { it.spent } }
