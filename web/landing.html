@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title data-ja="Save：払うだけ、記録はひとりでに">Save: you pay, it's written down</title>
-<meta name="description" content="Track accounts, budgets and spending. PayPay and Google Wallet payment notifications become records for you." data-ja-content="口座、予算、支出を記録。PayPayやGoogleウォレットの決済通知が、そのまま記録になります。">
+<title data-ja="Save：お金の管理を、シンプルに">Save: finances, made simple</title>
+<meta name="description" content="Your accounts, budgets, and savings goals in one place. Payments arrive from your bank emails and phone." data-ja-content="口座、予算、貯蓄の目標を、ひとつに。銀行やカードのメールとスマホから、記録が集まります。">
 <meta name="theme-color" content="#f4f3f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f0f0e" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -12,19 +12,20 @@
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <!-- The site's introduction, served at /. The app itself is at /app/ (index.html).
-     Everything here is the finished page: landing.ts only adds motion (the
-     payments arriving in the hero, the story beside its picture, sections
-     rising in) and the Japanese, which each text carries in its data-ja. -->
+     No inline styles: the page's CSP allows none, so colours and widths live in
+     landing.css and interactive updates go through DOM style properties in landing.ts. -->
 <script type="module" src="/src/landing.ts"></script>
 </head>
 <body class="landing">
-<header class="landing-bar">
+<header class="landing-bar" id="top">
   <a class="landing-brand" href="/">
     <img class="logo" src="/favicon.svg" width="32" height="32" alt="">
     Save
   </a>
   <nav class="landing-bar-end" aria-label="Site">
-    <a class="landing-nav" href="#how" data-ja="使い方">How it works</a>
+    <a class="landing-nav" href="#goals" data-ja="目標">Goals</a>
+    <a class="landing-nav" href="#spending" data-ja="支出">Spending</a>
+    <a class="landing-nav" href="#tracking" data-ja="自動記録">Tracking</a>
     <a class="landing-nav" href="#android" data-ja="Androidアプリ">Android app</a>
     <button type="button" class="link" id="language-toggle" lang="ja" data-ja="English">日本語</button>
     <a class="button secondary" href="/app/" data-ja="ログイン">Sign in</a>
@@ -32,166 +33,294 @@
 </header>
 
 <main class="home">
-  <!-- One promise, then the thing itself: payments arrive as notifications and become records. -->
+  <!-- Hero + live Home showcase -->
   <section class="hero">
-    <h1 class="display" data-ja="<span class=&quot;line&quot;><span>払うだけ。</span></span> <span class=&quot;line&quot;><span>記録は、ひとりでに。</span></span>"><span class="line"><span>You pay.</span></span> <span class="line"><span>It's written down.</span></span></h1>
-    <p class="lead" data-ja="PayPayやGoogleウォレットの決済通知が、払ったその場で記録になります。あなたは新しいものを確かめるだけ。">PayPay and Google Wallet payment notifications become records the moment you pay. You only check what's new.</p>
+    <h1 class="display" data-ja="<span class=&quot;line&quot;><span>お金の管理を、</span></span><span class=&quot;line&quot;><span>シンプルに。</span></span>">
+      <span class="line"><span>Finances,</span></span>
+      <span class="line"><span>made simple.</span></span>
+    </h1>
+    <p class="lead" data-ja="口座、予算、貯蓄の目標を、ひとつに。">
+      Your accounts, budgets, and savings goals in one place.
+    </p>
     <div class="actions">
       <a class="button" href="/app/#/start"><span data-ja="はじめる">Get started</span></a>
       <a class="button secondary" href="/app/?demo" data-demo-hidden hidden data-ja="デモを試す">Try the demo</a>
     </div>
 
-    <div class="screen" aria-hidden="true">
-      <div class="heads">
-        <div class="notice paypay">
-          <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff0033"/><path fill="#fff" fill-rule="evenodd" d="M8.5 18.5V6h4.6a4 4 0 0 1 0 8h-1.7v4.5zm2.9-9.9v2.8h1.5a1.4 1.4 0 0 0 0-2.8z"/></svg><span>PayPay · <span data-ja="今">now</span></span></div>
-          <strong>支払いを受け付けました</strong>
-          <span class="notice-text">お店：コメダ珈琲店　金額：660円</span>
-        </div>
-        <div class="notice wallet">
-          <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#fff"/><rect x="5" y="6" width="14" height="5" rx="2" fill="#4285f4"/><rect x="5" y="9" width="14" height="5" rx="2" fill="#ea4335"/><rect x="5" y="12" width="14" height="5" rx="2" fill="#fbbc04"/><path fill="#34a853" d="M5 15h5.5c1.2 0 2 .9 2.6 1.8.5.7 1.1 1.2 1.9 1.2s1.4-.5 1.9-1.2c.4-.6.9-1.2 2.1-1.4V17a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/></svg><span data-ja="Googleウォレット · 今">Google Wallet · now</span></div>
-          <strong>ローソン 知立駅前店</strong>
-          <span class="notice-text">¥418 · Visa ••4242</span>
-        </div>
-        <div class="notice paypay">
-          <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff0033"/><path fill="#fff" fill-rule="evenodd" d="M8.5 18.5V6h4.6a4 4 0 0 1 0 8h-1.7v4.5zm2.9-9.9v2.8h1.5a1.4 1.4 0 0 0 0-2.8z"/></svg><span>PayPay · <span data-ja="今">now</span></span></div>
-          <strong>支払いを受け付けました</strong>
-          <span class="notice-text">お店：IKEAオンライン　金額：4,994円</span>
-        </div>
-      </div>
-      <span class="screen-label" data-ja="今月の支出">Spent this month</span>
-      <span class="screen-total" id="month-total">¥86,034</span>
-      <div class="day-head"><span data-ja="今日">Today</span><span id="day-net">-¥6,072</span></div>
-      <!-- The day's records, as the app lists them: newest first. landing.ts
-           brings them in one by one; without it they simply show. -->
-      <ul class="feed">
-        <li class="record" data-amount="660">
-          <span class="cat-tile food"><svg viewBox="0 0 24 24"><path d="M6 3v5a2.5 2.5 0 0 0 5 0V3M8.5 3v18M17.5 21V3c-2 1.5-3 4-3 7v3h3"/></svg></span>
-          <span class="record-main"><span>コメダ珈琲店</span><span class="muted" data-ja="外食">Eating out</span></span>
-          <span class="record-side"><span>-¥660</span><span class="muted">PayPay</span></span>
-        </li>
-        <li class="record" data-amount="418">
-          <span class="cat-tile food"><svg viewBox="0 0 24 24"><path d="M4.5 10.5V20h15v-9.5M3.5 4h17l-1 4.2a2.4 2.4 0 0 1-4.6 0 2.4 2.4 0 0 1-4.8 0 2.4 2.4 0 0 1-4.8 0 2.4 2.4 0 0 1-4.6 0zM10 20v-5.5h4V20"/></svg></span>
-          <span class="record-main"><span>ローソン 知立駅前店</span><span class="muted" data-ja="コンビニ">Convenience stores</span></span>
-          <span class="record-side"><span>-¥418</span><span class="muted" data-ja="クレジットカード">Credit card</span></span>
-        </li>
-        <li class="record" data-amount="4994">
-          <span class="cat-tile question"><svg viewBox="0 0 24 24"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span>
-          <span class="record-main"><span>IKEAオンライン</span><span class="attention" data-ja="カテゴリを選んでください">Choose a category</span></span>
-          <span class="record-side"><span>-¥4,994</span><span class="muted">PayPay</span></span>
-        </li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- How it works: the steps scroll past their picture, which stays in view. -->
-  <section class="story" id="how" aria-labelledby="how-title">
-    <h2 id="how-title" class="sr-only" data-ja="使い方">How it works</h2>
-    <div class="story-inner">
-      <ol class="story-steps">
-        <li class="story-step on">
-          <h3 class="display" data-ja="決済通知が届く。">A payment notification arrives.</h3>
-          <p data-ja="PayPayで払うか、Googleウォレットでタッチ決済。いつもの通知を、Androidアプリが読み取ります。">Pay with PayPay or tap to pay with Google Wallet. Your phone gets its usual notification, and the Android app reads it.</p>
-        </li>
-        <li class="story-step">
-          <h3 class="display" data-ja="それが記録になる。">It becomes a record.</h3>
-          <p data-ja="お店と金額は入力済み。初めてのお店だけ、カテゴリを一度選びます。">The shop and amount are already filled in. For a shop it hasn't seen, you pick a category, once.</p>
-        </li>
-        <li class="story-step">
-          <h3 class="display" data-ja="次からは、ひとりでに。">Next time, it files itself.</h3>
-          <p data-ja="同じお店は、同じカテゴリへそのまま。確認はいりません。">The same shop goes straight to the same category. Nothing to confirm.</p>
-        </li>
-        <li class="story-step">
-          <h3 class="display" data-ja="1か月が、まとまる。">The month adds up.</h3>
-          <p data-ja="口座も予算もカテゴリも一か所に。Webでも、スマホでも。">Every account, budget and category in one place, on the web and on your phone.</p>
-        </li>
-      </ol>
-      <div class="story-stage" aria-hidden="true">
-        <div class="stage-panel on">
-          <div class="notice paypay still">
-            <div class="notice-head"><svg class="app-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff0033"/><path fill="#fff" fill-rule="evenodd" d="M8.5 18.5V6h4.6a4 4 0 0 1 0 8h-1.7v4.5zm2.9-9.9v2.8h1.5a1.4 1.4 0 0 0 0-2.8z"/></svg><span>PayPay · 13:21</span></div>
-            <strong>支払いを受け付けました</strong>
-            <span class="notice-text">お店：テスト書店　金額：3,280円</span>
+    <div class="showcase" data-reveal>
+      <div class="showcase-grid">
+        <div>
+          <span class="nw-label" data-ja="純資産">Net worth</span>
+          <span class="nw-figure num" id="nw-val">¥4,280,500</span>
+          <p class="nw-delta num" id="nw-delta"><strong>+¥612,400</strong> <span class="muted" data-ja="過去1年">in a year</span></p>
+          <div class="nw-chart" id="nw-chart">
+            <svg viewBox="0 0 440 132" aria-hidden="true">
+              <line class="grid" x1="0" y1="20" x2="440" y2="20"/>
+              <line class="grid" x1="0" y1="68" x2="440" y2="68"/>
+              <line class="grid" x1="0" y1="114" x2="440" y2="114"/>
+              <path class="line" d="M 4 106 L 44 100 L 84 95 L 124 88 L 164 92 L 204 79 L 244 72 L 284 64 L 324 55 L 364 46 L 404 34 L 436 22"/>
+              <circle class="pulse-ring" cx="436" cy="22" r="4"/>
+              <circle class="pulse-dot" cx="436" cy="22" r="4"/>
+              <line class="guide" id="nw-guide" x1="436" y1="8" x2="436" y2="114"/>
+              <circle class="dot" id="nw-dot" cx="436" cy="22" r="4.5"/>
+              <text x="4" y="129">May</text>
+              <text x="148" y="129">Sep</text>
+              <text x="292" y="129">Jan</text>
+              <text x="436" y="129" text-anchor="end">Apr</text>
+            </svg>
           </div>
-        </div>
-        <div class="stage-panel">
-          <div class="stage-col">
-            <div class="record card-row">
-              <span class="cat-tile question"><svg viewBox="0 0 24 24"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span>
-              <span class="record-main"><span>テスト書店</span><span class="attention" data-ja="カテゴリを選んでください">Choose a category</span></span>
-              <span class="record-side"><span>-¥3,280</span><span class="muted">PayPay</span></span>
+          <div class="l-tiles">
+            <div class="l-tile">
+              <span class="l-tile-name spend" data-ja="4月">April</span>
+              <span class="l-tile-figure num">¥33,430</span>
+              <span class="l-tile-sub" data-ja="今月の残り">left to spend</span>
+              <div class="l-mini-bars" aria-hidden="true">
+                <span class="mb-1"></span>
+                <span class="mb-2"></span>
+                <span class="mb-3"></span>
+                <span class="mb-4"></span>
+                <span class="mb-5"></span>
+                <span class="mb-6"></span>
+              </div>
             </div>
-            <ul class="chips">
-              <li data-ja="食費">Food &amp; Drinks</li>
-              <li data-ja="外食">Eating out</li>
-              <li class="pick" data-ja="書籍・教材">Books &amp; materials</li>
-              <li data-ja="買い物">Shopping</li>
-              <li data-ja="日用品">Daily goods</li>
-              <li data-ja="交通費">Transport</li>
-            </ul>
+            <div class="l-tile">
+              <span class="l-tile-name goal" data-ja="非常用資金">Emergency fund</span>
+              <span class="l-tile-figure num">¥810,000</span>
+              <span class="l-tile-sub num" data-ja="/ ¥1,500,000">of ¥1,500,000</span>
+              <div class="l-tile-foot">
+                <strong data-ja="2027年11月">Nov 2027</strong>
+                <svg class="l-tile-ring" viewBox="0 0 44 44" aria-hidden="true">
+                  <circle class="track" cx="22" cy="22" r="18.5" stroke-width="7"/>
+                  <circle class="fill" cx="22" cy="22" r="18.5" stroke-width="7" transform="rotate(-90 22 22)"/>
+                </svg>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="stage-panel">
-          <ul class="stage-col filed">
-            <li class="record card-row">
-              <span class="cat-tile books"><svg viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10"/></svg></span>
-              <span class="record-main"><span>テスト書店</span><span class="muted" data-ja="書籍・教材">Books &amp; materials</span></span>
-              <span class="record-side"><span>-¥1,540</span><span class="muted" data-ja="今日">Today</span></span>
+
+        <div>
+          <div class="accounts-head">
+            <h2 data-ja="口座">Accounts</h2>
+          </div>
+          <ul class="card-list" id="acc-list">
+            <li class="acc-item">
+              <button type="button" class="acc-row" aria-expanded="false">
+                <span class="acc-mark bank"><svg viewBox="0 0 256 256"><path d="M24 104h208v16H24zm24 32h24v64H48zm48 0h24v64H96zm48 0h24v64h-24zm48 0h24v64h-24zM24 216h208v16H24zM128 24 24 88h208z"/></svg></span>
+                <span class="acc-name"><span data-ja="銀行口座">Bank account</span><span class="acc-count"> · 2</span></span>
+                <span class="acc-amt num">¥1,277,058</span>
+                <svg class="acc-chev" viewBox="0 0 256 256"><path d="M96 48l80 80-80 80"/></svg>
+              </button>
+              <div class="acc-sub"><div class="acc-sub-inner">
+                <div class="acc-sub-row"><span class="acc-sub-dot bank"></span><span class="acc-sub-name">MUFG</span><span class="num">¥852,058</span></div>
+                <div class="acc-sub-row"><span class="acc-sub-dot bank-alt"></span><span class="acc-sub-name">SMBC</span><span class="num">¥425,000</span></div>
+              </div></div>
             </li>
-            <li class="record card-row">
-              <span class="cat-tile books"><svg viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10"/></svg></span>
-              <span class="record-main"><span>テスト書店</span><span class="muted" data-ja="書籍・教材">Books &amp; materials</span></span>
-              <span class="record-side"><span>-¥3,280</span><span class="muted" data-ja="12月12日">Dec 12</span></span>
+            <li class="acc-item">
+              <button type="button" class="acc-row" aria-expanded="false">
+                <span class="acc-mark card"><svg viewBox="0 0 256 256"><path d="M224 48H32a16 16 0 0 0-16 16v128a16 16 0 0 0 16 16h192a16 16 0 0 0 16-16V64a16 16 0 0 0-16-16zm0 48H32V64h192zm-56 72h32v16h-32z"/></svg></span>
+                <span class="acc-name"><span data-ja="クレジットカード">Credit card</span><span class="acc-count"> · 2</span></span>
+                <span class="acc-amt num">-¥112,420</span>
+                <svg class="acc-chev" viewBox="0 0 256 256"><path d="M96 48l80 80-80 80"/></svg>
+              </button>
+              <div class="acc-sub"><div class="acc-sub-inner">
+                <div class="acc-sub-row"><span class="acc-sub-dot card"></span><span class="acc-sub-name">PayPay Card</span><span class="num">-¥74,800</span></div>
+                <div class="acc-sub-row"><span class="acc-sub-dot card-alt"></span><span class="acc-sub-name">SMBC Card</span><span class="num">-¥37,620</span></div>
+              </div></div>
             </li>
-            <li class="record card-row">
-              <span class="cat-tile books"><svg viewBox="0 0 24 24"><path d="M5 4.5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3zM5 16.5a3 3 0 0 1 3-3h10"/></svg></span>
-              <span class="record-main"><span>テスト書店</span><span class="muted" data-ja="書籍・教材">Books &amp; materials</span></span>
-              <span class="record-side"><span>-¥880</span><span class="muted" data-ja="12月3日">Dec 3</span></span>
+            <li class="acc-item">
+              <button type="button" class="acc-row" aria-expanded="false">
+                <span class="acc-mark emoney"><svg viewBox="0 0 256 256"><path d="M176 16H80a24 24 0 0 0-24 24v176a24 24 0 0 0 24 24h96a24 24 0 0 0 24-24V40a24 24 0 0 0-24-24zm-48 200a12 12 0 1 1 12-12 12 12 0 0 1-12 12zm48-44H80V52h96z"/></svg></span>
+                <span class="acc-name"><span data-ja="電子マネー">E-money</span><span class="acc-count"> · 3</span></span>
+                <span class="acc-amt num">¥18,420</span>
+                <svg class="acc-chev" viewBox="0 0 256 256"><path d="M96 48l80 80-80 80"/></svg>
+              </button>
+              <div class="acc-sub"><div class="acc-sub-inner">
+                <div class="acc-sub-row"><span class="acc-sub-dot emoney"></span><span class="acc-sub-name">PayPay</span><span class="num">¥12,217</span></div>
+                <div class="acc-sub-row"><span class="acc-sub-dot cash"></span><span class="acc-sub-name">Suica</span><span class="num">¥4,203</span></div>
+                <div class="acc-sub-row"><span class="acc-sub-dot savings"></span><span class="acc-sub-name">manaca</span><span class="num">¥2,000</span></div>
+              </div></div>
+            </li>
+            <li class="acc-item">
+              <div class="acc-row">
+                <span class="acc-mark cash"><svg viewBox="0 0 256 256"><path d="M224 56H32a16 16 0 0 0-16 16v112a16 16 0 0 0 16 16h192a16 16 0 0 0 16-16V72a16 16 0 0 0-16-16zm-96 100a28 28 0 1 1 28-28 28 28 0 0 1-28 28z"/></svg></span>
+                <span class="acc-name" data-ja="現金">Cash</span>
+                <span class="acc-amt num">¥22,080</span>
+                <span class="acc-spacer" aria-hidden="true"></span>
+              </div>
+            </li>
+            <li class="acc-item">
+              <div class="acc-row">
+                <span class="acc-mark invest"><svg viewBox="0 0 256 256"><path d="M232 56v64h-16V83.3l-74.3 74.4a8 8 0 0 1-11.4 0L96 123.3l-66.3 66.4-11.4-11.4 72-72a8 8 0 0 1 11.4 0L136 140.7l68.7-68.7H168V56z"/></svg></span>
+                <span class="acc-name" data-ja="投資">Investment</span>
+                <span class="acc-amt num">¥3,075,362</span>
+                <span class="acc-spacer" aria-hidden="true"></span>
+              </div>
             </li>
           </ul>
         </div>
-        <div class="stage-panel">
-          <div class="stage-col month">
-            <span class="muted" data-ja="12月">December</span>
-            <span class="month-total">¥84,210</span>
-            <ul class="bars">
-              <li class="food"><span><span data-ja="食費">Food &amp; Drinks</span><span class="muted">¥31,420</span></span><span class="bar"><span></span></span></li>
-              <li class="bills"><span><span data-ja="水道光熱費">Bills &amp; Utilities</span><span class="muted">¥24,900</span></span><span class="bar"><span></span></span></li>
-              <li class="transport"><span><span data-ja="交通費">Transport</span><span class="muted">¥15,560</span></span><span class="bar"><span></span></span></li>
-              <li class="books"><span><span data-ja="書籍・教材">Books &amp; materials</span><span class="muted">¥12,330</span></span><span class="bar"><span></span></span></li>
-            </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chapter 2: Interactive Goals & Lifetime Projection -->
+  <section class="chapter" id="goals">
+    <div class="split">
+      <div class="split-copy" data-reveal>
+        <h2 class="display" data-ja="いつ届くかが、<br>見えてくる。">Know when<br>you'll get there.</h2>
+        <p data-ja="毎月の積立と投資の残高から、それぞれの目標に届く月を出します。">Your monthly savings and investment accounts show when each goal is ready.</p>
+      </div>
+      <div class="stage" data-reveal data-delay="1">
+        <div class="life-top">
+          <span class="life-saving num" id="life-saving">Saving ¥80,000 a month</span>
+          <span class="life-target num" id="life-target">¥10M by 2031</span>
+        </div>
+        <svg class="life-svg" viewBox="0 0 360 154" aria-hidden="true">
+          <line class="grid" x1="38" y1="22" x2="352" y2="22"/>
+          <line class="grid" x1="38" y1="74" x2="352" y2="74"/>
+          <line class="grid" x1="38" y1="126" x2="352" y2="126"/>
+          <text x="30" y="26" text-anchor="end">¥10M</text>
+          <text x="30" y="78" text-anchor="end">¥5M</text>
+          <text x="30" y="130" text-anchor="end">¥0</text>
+          <line class="goal-line" x1="38" y1="22" x2="352" y2="22"/>
+          <path class="past" d="M 38 118 Q 74 106 108 92"/>
+          <path class="ahead" id="life-ahead" d="M 108 92 C 168 74, 232 48, 294 22"/>
+          <circle class="dot-ring" id="life-ring" cx="294" cy="22" r="4.5"/>
+          <circle class="dot" id="life-dot" cx="294" cy="22" r="4.5"/>
+          <text x="108" y="144" text-anchor="middle">Today</text>
+          <text x="294" y="144" text-anchor="middle" id="life-year">2031</text>
+        </svg>
+        <div class="slider-row">
+          <label for="save-slider" data-ja="毎月の積立">Monthly savings</label>
+          <input id="save-slider" type="range" min="40000" max="180000" step="10000" value="80000">
+        </div>
+        <div class="goal-rows">
+          <div class="goal-row">
+            <span class="l-goal-icon"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V7l8-4z"/></svg></span>
+            <div class="goal-meta">
+              <div class="goal-meta-top"><span data-ja="非常用資金">Emergency fund</span><span class="num">¥1,500,000</span></div>
+              <div class="goal-meta-sub"><span id="g1-when">Ready Nov 2027</span><span class="num">54%</span></div>
+              <span class="goal-track"><span class="g-p54"></span></span>
+            </div>
+          </div>
+          <div class="goal-row">
+            <span class="l-goal-icon"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+            <div class="goal-meta">
+              <div class="goal-meta-top"><span data-ja="住宅頭金">Home down payment</span><span class="num">¥10,000,000</span></div>
+              <div class="goal-meta-sub"><span id="g2-when">Ready May 2031</span><span class="num">31%</span></div>
+              <span class="goal-track"><span class="g-p31"></span></span>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Where the records come from, set large like an index. -->
-  <section class="sources" aria-labelledby="sources-title">
-    <h2 id="sources-title" class="display" data-ja="日本での支払いに合わせて。">Made for paying in Japan.</h2>
+  <!-- Chapter 3: Interactive Month & Budget Pace -->
+  <section class="chapter alt" id="spending">
+    <div class="split flip">
+      <div class="split-copy" data-reveal>
+        <h2 class="display" data-ja="使いすぎないペースを、<br>ひと目で。">The month,<br>without the noise.</h2>
+        <p data-ja="月ごとの支出と予算の進み具合を、そのまま並べて見られます。">See how this month compares to the last few, and whether spending is keeping pace with your budget.</p>
+      </div>
+      <div class="stage" data-reveal data-delay="1">
+        <div class="spend-head">
+          <div>
+            <span class="spend-kicker" id="sp-title">Spent in April</span>
+            <span class="spend-total num" id="sp-total">¥186,570</span>
+            <span class="spend-verdict num less" id="sp-verdict">¥17,274 less than usual</span>
+          </div>
+          <div class="l-steps-buttons">
+            <button type="button" class="l-step-button" id="sp-prev" aria-label="Previous month">
+              <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+            </button>
+            <button type="button" class="l-step-button" id="sp-next" aria-label="Next month" disabled>
+              <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="mbars" id="mbars" role="tablist" aria-label="Monthly spending"></div>
+        <div class="pace">
+          <div class="pace-top">
+            <strong data-ja="今月の予算">Monthly Total</strong>
+            <span class="num muted" id="sp-budget">¥186,570 of ¥220,000</span>
+          </div>
+          <div class="pace-bar">
+            <div class="pace-fill" id="sp-pace-fill"></div>
+            <div class="pace-today" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="cat-bars" id="sp-cats"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chapter 4: Hover-dimmed Tracking Index -->
+  <section class="sources" id="tracking" aria-labelledby="tracking-title">
+    <h2 id="tracking-title" class="display" data-reveal data-ja="手で打ち込まなくていい。">Nothing to type by hand.</h2>
     <ul class="source-list" aria-label="Where records come from">
-      <li><strong class="display">PayPay</strong><span data-ja="支払いの通知から、すぐに記録。カードの利用も。">From its payment notifications, as you pay. PayPay Card too.</span></li>
-      <li><strong class="display" data-ja="Googleウォレット">Google Wallet</strong><span data-ja="タッチ決済の通知から。手で入力済みなら、二重に数えません。">From tap-to-pay notifications. Typed it in already? It's matched, not counted twice.</span></li>
-      <li><strong class="display" data-ja="交通系ICカード">Transit IC cards</strong><span data-ja="Suica、PASMO、ICOCA、manacaをスマホにかざすと、乗車と残高を取り込みます。">Hold a Suica, PASMO, ICOCA or manaca to the phone to bring in its rides and balance.</span></li>
-      <li><strong class="display" data-ja="明細ファイル">Statements</strong><span data-ja="三菱UFJ銀行とPayPayのCSV、BudgetBakersのWalletから。同じものは二度入りません。">CSV files from MUFG and PayPay, and BudgetBakers' Wallet. Nothing comes in twice.</span></li>
+      <li data-reveal>
+        <strong class="display"><span data-ja="メール（AI連携）">Your inbox, via AI</span><span class="live-dot" aria-hidden="true"></span></strong>
+        <span data-ja="銀行やカードの通知メールをAIアシスタントが読み取って記録します。Saveがメールを見ることはありません。">An assistant reads bank, card, and broker emails over MCP. Save never sees your mail.</span>
+      </li>
+      <li data-reveal data-delay="1">
+        <strong class="display" data-ja="PayPay・Googleウォレット">PayPay &amp; Google Wallet</strong>
+        <span data-ja="Androidアプリが決済通知をその場で記録。手入力やメールとは照合して、二重に数えません。">Android reads payment notifications as you pay, matched against what you already logged.</span>
+      </li>
+      <li data-reveal data-delay="2">
+        <strong class="display" data-ja="交通系ICカード">Transit IC cards</strong>
+        <span data-ja="Suica、PASMO、ICOCA、manacaをスマホにかざすと、乗車と残高を取り込みます。">Hold a Suica, PASMO, ICOCA, or manaca to the phone for rides and balance.</span>
+      </li>
+      <li data-reveal data-delay="3">
+        <strong class="display" data-ja="明細ファイル">Statements</strong>
+        <span data-ja="三菱UFJ銀行・PayPay・Vpass・BudgetBakersのCSVから。同じものは二度入りません。">CSV files from MUFG, PayPay, Vpass, and BudgetBakers. Nothing comes in twice.</span>
+      </li>
     </ul>
   </section>
 
-  <!-- The Android app, on a band in the opposite colours. -->
+  <!-- Chapter 5: Inverted Android Band with real Save widgets -->
   <section class="android" id="android" aria-labelledby="android-title">
     <div class="android-inner">
-      <div class="android-intro">
-        <div class="android-copy">
-          <h2 id="android-title" class="display" data-ja="読み取るのは、Androidアプリ。">The Android app does the reading.</h2>
-          <p data-ja="通知とICカードを読み取るのは、このアプリです。ホーム画面のウィジェットで今月の支出も見られます。いまはGoogle Playでテスト中なので、スマホのGoogleアカウントで次の3つを。">It reads payment notifications and IC cards, and its home screen widgets show the month at a glance. It's in testing on Google Play for now, so with the Google account on your phone:</p>
+      <div class="android-top">
+        <div class="android-copy" data-reveal>
+          <h2 id="android-title" class="display" data-ja="ホーム画面にも、同じ数字を。">Right on your home screen.</h2>
+          <p data-ja="通知とICカードを読み取るAndroidアプリ。支出、純資産、目標をホーム画面ウィジェットで見られます。いまはGoogle Playでテスト中なので、スマホのGoogleアカウントで次の3つを。">The Android app reads notifications and IC cards, and puts your month, net worth, and goals on your home screen. It's in testing on Google Play for now, so with the Google account on your phone:</p>
         </div>
-        <!-- The This month widget, one row tall, as on a home screen. -->
-        <div class="widget" aria-hidden="true">
-          <div class="widget-row"><span class="widget-spent">¥84,320</span><span class="widget-check"><span data-ja="確認待ち1件">1 to check</span></span></div>
-          <span class="widget-meter"><span></span></span>
+        <div class="l-widgets" data-reveal data-delay="1" aria-hidden="true">
+          <!-- MonthWidget (widget_month_row.xml) -->
+          <div class="w-card wide">
+            <div class="w-month-row">
+              <span class="w-val num">¥186,570</span>
+              <span class="w-check" data-ja="確認待ち1件">1 to check</span>
+            </div>
+            <span class="w-bar"><span class="w-fill-month"></span></span>
+          </div>
+          <!-- NetWorthWidget (widget_net_worth.xml) -->
+          <div class="w-card">
+            <span class="w-eyebrow grow" data-ja="純資産">Net worth</span>
+            <span class="w-val num">¥4,280,500</span>
+            <div class="w-rows">
+              <div class="w-row"><span>MUFG</span><span class="num">¥852,058</span></div>
+              <div class="w-row"><span data-ja="投資">Investment</span><span class="num">¥3,075,362</span></div>
+            </div>
+          </div>
+          <!-- GoalsWidget (widget_goals.xml) -->
+          <div class="w-card">
+            <span class="w-eyebrow goal" data-ja="目標">Goals</span>
+            <div class="w-goals">
+              <div class="w-goal">
+                <div class="w-row"><span data-ja="非常用資金">Emergency fund</span><span class="num">54%</span></div>
+                <span class="w-bar"><span class="w-fill-g1"></span></span>
+              </div>
+              <div class="w-goal">
+                <div class="w-row"><span data-ja="住宅頭金">Home down payment</span><span class="num">31%</span></div>
+                <span class="w-bar"><span class="w-fill-g2"></span></span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <ol class="android-steps">
+
+      <ol class="android-steps" data-reveal>
         <li>
           <span class="step-n">1</span>
           <strong data-ja="テスターのグループに参加">Join the testers' group</strong>
@@ -215,14 +344,17 @@
   </section>
 
   <section class="landing-close">
-    <h2 class="display" data-ja="まずは<br>カード1枚から。">Start with<br>one card.</h2>
-    <div class="actions">
+    <h2 class="display" data-reveal data-ja="<span class=&quot;line&quot;><span>何を目標に</span></span><span class=&quot;line&quot;><span>始めますか？</span></span>">
+      <span class="line"><span>What are you</span></span>
+      <span class="line"><span>saving for?</span></span>
+    </h2>
+    <div class="actions" data-reveal data-delay="1">
       <a class="button" href="/app/#/start"><span data-ja="はじめる">Get started</span></a>
       <a class="button secondary" href="/app/?demo" data-demo-hidden hidden data-ja="デモを試す">Try the demo</a>
     </div>
-    <p class="muted small" data-demo-hidden hidden data-ja="デモはアカウント不要。サンプルデータで、1日以内に削除されます。">The demo needs no account: it's sample data, deleted within a day.</p>
   </section>
 </main>
+
 <footer class="landing-foot">
   <span>Save</span>
   <span class="landing-foot-links">
