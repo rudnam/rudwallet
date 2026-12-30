@@ -286,27 +286,35 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	ctx, uid := r.Context(), userID(r)
+	o, err := h.OverviewFor(r.Context(), userID(r), z)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, o)
+	return nil
+}
+
+// OverviewFor is the user's recurring payments as of now, and those found in
+// their records that aren't among them.
+func (h *Handler) OverviewFor(ctx context.Context, uid int64, z *time.Location) (Overview, error) {
 	now := time.Now()
 	records, err := h.store.payments(ctx, uid, now.Add(-history), z)
 	if err != nil {
-		return err
+		return Overview{}, err
 	}
 	list, err := h.store.List(ctx, uid)
 	if err != nil {
-		return err
+		return Overview{}, err
 	}
 	dismissed, err := h.store.dismissed(ctx, uid)
 	if err != nil {
-		return err
+		return Overview{}, err
 	}
 	today := dateOf(now.In(z))
 	for i := range list {
 		list[i].status(records, today)
 	}
-	o := Overview{Recurring: list, Suggestions: Suggest(records, list, dismissed, today), Month: month(list, today)}
-	httpx.WriteJSON(w, http.StatusOK, o)
-	return nil
+	return Overview{Recurring: list, Suggestions: Suggest(records, list, dismissed, today), Month: month(list, today)}, nil
 }
 
 // Input is a recurring payment as sent: Active and StartDate may be left out.

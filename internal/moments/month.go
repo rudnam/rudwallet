@@ -10,6 +10,7 @@ import (
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/goals"
 	"github.com/rudnam/wallet-app/internal/httpx"
+	"github.com/rudnam/wallet-app/internal/wallet"
 )
 
 const (
@@ -68,18 +69,74 @@ func (s *Service) MonthEnd(ctx context.Context, userID int64, now time.Time, zon
 	if first > db.Day(from.AddDate(0, 0, 14)) {
 		return nil, nil
 	}
+	m, err := s.month(ctx, userID, from, first, zone)
+	if err != nil {
+		return nil, err
+	}
+	if m.Income == 0 && m.Spent == 0 {
+		return nil, nil
+	}
+	*out = *m
+	// A few yen either way isn't a change.
+	out.Changed = slices.DeleteFunc(out.Changed, func(c Changed) bool {
+		d := abs(c.Spent - c.Usual)
+		return d*10 <= c.Usual || d*50 <= out.Spent
+	})
+	slices.SortStableFunc(out.Changed, func(a, b Changed) int { return cmp.Compare(abs(b.Spent-b.Usual), abs(a.Spent-a.Usual)) })
+	out.Changed = out.Changed[:min(len(out.Changed), changes)]
+
+	plan, err := s.goals.Plan(ctx, userID, now, zone)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range plan.Goals {
+		if g.Follows == goals.SetAside && g.DoneAt == nil && g.Saved < g.Amount {
+			id := g.ID
+			out.GoalID = &id
+			break
+		}
+	}
+	return out, nil
+}
+
+// Month is how the month that begins at from went, the one still going so
+// far: Changed has every main category with something in it, and what's
+// usual for it, the most spent first. There's no GoalID.
+func (s *Service) Month(ctx context.Context, userID int64, from, now time.Time, zone *time.Location) (*MonthEnd, error) {
+	worth, err := s.wallet.Worth(ctx, userID, now, zone)
+	if err != nil {
+		return nil, err
+	}
+	m, err := s.month(ctx, userID, from, worth.Months[0].Day, zone)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(m.Changed, func(a, b Changed) int { return cmp.Compare(b.Spent, a.Spent) })
+	return m, nil
+}
+
+// month is Month, given the day of the user's first record. Without a whole
+// month before it, nothing says what's usual, and Changed is empty.
+func (s *Service) month(ctx context.Context, userID int64, from time.Time, first string, zone *time.Location) (*MonthEnd, error) {
+	to := from.AddDate(0, 1, 0)
+	out := &MonthEnd{Month: from.Format("2006-01"), Changed: []Changed{}}
 	st, err := s.wallet.Stats(ctx, userID, from, to, zone.String(), 0)
 	if err != nil {
 		return nil, err
 	}
-	if out.Income, out.Spent = st.Income, st.Spent; out.Income == 0 && out.Spent == 0 {
-		return nil, nil
-	}
+	out.Income, out.Spent = st.Income, st.Spent
 	if _, out.SetAside, err = s.goals.Between(ctx, userID, from, to); err != nil {
 		return nil, err
 	}
 	out.LeftOver = max(out.Income-out.Spent-out.SetAside, 0)
 
+	start, months := from.AddDate(0, -usualMonths, 0), int64(usualMonths)
+	for months > 0 && db.Day(start) < first { // whole months only
+		start, months = start.AddDate(0, 1, 0), months-1
+	}
+	if months == 0 {
+		return out, nil
+	}
 	cats, err := s.wallet.Categories(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -91,52 +148,23 @@ func (s *Service) MonthEnd(ctx context.Context, userID int64, now time.Time, zon
 			main[c.ID] = *c.ParentID
 		}
 	}
-	spent := func(from, to time.Time) (map[int64]int64, error) {
-		st, err := s.wallet.Stats(ctx, userID, from, to, zone.String(), 0)
+	byMain := func(st wallet.Stats) map[int64]int64 {
 		sums := map[int64]int64{}
 		for _, c := range st.Categories {
 			if c.Kind == "expense" && c.CategoryID != nil {
 				sums[main[*c.CategoryID]] += c.Amount
 			}
 		}
-		return sums, err
+		return sums
 	}
-	start, months := from.AddDate(0, -usualMonths, 0), int64(usualMonths)
-	for months > 0 && db.Day(start) < first { // whole months only
-		start, months = start.AddDate(0, 1, 0), months-1
-	}
-	if months > 0 {
-		this, err := spent(from, to)
-		if err != nil {
-			return nil, err
-		}
-		before, err := spent(start, from)
-		if err != nil {
-			return nil, err
-		}
-		for _, c := range cats {
-			if c.ParentID != nil || this[c.ID] == 0 && before[c.ID] == 0 {
-				continue
-			}
-			ch := Changed{CategoryID: c.ID, Spent: this[c.ID], Usual: before[c.ID] / months}
-			// A few yen either way isn't a change.
-			if d := abs(ch.Spent - ch.Usual); d*10 > ch.Usual && d*50 > out.Spent {
-				out.Changed = append(out.Changed, ch)
-			}
-		}
-		slices.SortStableFunc(out.Changed, func(a, b Changed) int { return cmp.Compare(abs(b.Spent-b.Usual), abs(a.Spent-a.Usual)) })
-		out.Changed = out.Changed[:min(len(out.Changed), changes)]
-	}
-
-	plan, err := s.goals.Plan(ctx, userID, now, zone)
+	past, err := s.wallet.Stats(ctx, userID, start, from, zone.String(), 0)
 	if err != nil {
 		return nil, err
 	}
-	for _, g := range plan.Goals {
-		if g.Follows == goals.SetAside && g.DoneAt == nil && g.Saved < g.Amount {
-			id := g.ID
-			out.GoalID = &id
-			break
+	this, before := byMain(st), byMain(past)
+	for _, c := range cats {
+		if c.ParentID == nil && (this[c.ID] != 0 || before[c.ID] != 0) {
+			out.Changed = append(out.Changed, Changed{CategoryID: c.ID, Spent: this[c.ID], Usual: before[c.ID] / months})
 		}
 	}
 	return out, nil

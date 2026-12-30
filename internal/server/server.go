@@ -123,8 +123,9 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	recurringHandler := recurring.NewHandler(recurringStore, walletStore)
 	recurringHandler.Register(mux, accounts.RequireUser)
 	goals.NewHandler(goalStore).Register(mux, accounts.RequireUser)
-	moments.New(conn, walletStore, goalStore, recurringHandler).Register(mux, accounts.RequireUser)
-	mcp.NewHandler(mcp.NewStore(conn), walletStore, goalStore, recurringHandler, notifyService, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, FormerOrigins: cfg.FormerOrigins, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
+	momentService := moments.New(conn, walletStore, goalStore, recurringHandler)
+	momentService.Register(mux, accounts.RequireUser)
+	mcp.NewHandler(mcp.NewStore(conn), walletStore, goalStore, recurringHandler, notifyService, momentService, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, FormerOrigins: cfg.FormerOrigins, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
 
 	// Unknown API paths get a JSON 404 rather than the web page.
 	mux.Handle("/api/", httpx.HandlerFunc(func(http.ResponseWriter, *http.Request) error {

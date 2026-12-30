@@ -4,6 +4,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/rudnam/wallet-app/internal/wallet"
@@ -46,6 +47,36 @@ var investmentTools = []*tool{
 		}, "fund_id", "value"),
 		Annotations: changes,
 		run:         setFundValue,
+	},
+	{
+		Name:        "investment_history",
+		Title:       "How an investment did",
+		Description: "What an investment account is worth and what was put in, now and over time, its gain or loss, and each fund in it.",
+		InputSchema: object(map[string]any{"account_id": map[string]any{"type": "integer"}, "time_zone": timeZoneArg}, "account_id"),
+		Annotations: readOnly,
+		run:         investmentHistory,
+	},
+	{
+		Name:        "update_fund",
+		Title:       "Update a fund",
+		Description: "Correct a fund (IDs from get_overview): its name, code, or what was held before the first record. Give only what changes.",
+		InputSchema: object(map[string]any{
+			"fund_id":       map[string]any{"type": "integer"},
+			"name":          map[string]any{"type": "string"},
+			"code":          map[string]any{"type": "string", "description": "From find_funds; empty for one whose value the user gives."},
+			"opening_units": map[string]any{"type": "integer", "description": "How many units (口) were held before the first record."},
+			"opening_cost":  map[string]any{"type": "string", "description": "What those had cost, a decimal amount."},
+		}, "fund_id"),
+		Annotations: changes,
+		run:         updateFund,
+	},
+	{
+		Name:        "delete_fund",
+		Title:       "Delete a fund",
+		Description: "Delete a fund no record bought or sold (IDs from get_overview). It can't be undone: ask the user first.",
+		InputSchema: object(map[string]any{"fund_id": map[string]any{"type": "integer"}}, "fund_id"),
+		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false},
+		run:         deleteFund,
 	},
 }
 
@@ -143,4 +174,114 @@ func setFundValue(c *call, args json.RawMessage) (any, error) {
 		return nil, walletErr(err, "fund")
 	}
 	return c.fund(f), nil
+}
+
+// maxHistory is how many points of a line are told: enough for its shape.
+const maxHistory = 60
+
+// thin keeps at most maxHistory of a list, evenly, its last always among them.
+func thin[T any](list []T) []T {
+	step := (len(list) + maxHistory - 1) / maxHistory
+	if step < 2 {
+		return list
+	}
+	out := []T{}
+	for i := (len(list) - 1) % step; i < len(list); i += step {
+		out = append(out, list[i])
+	}
+	return out
+}
+
+func investmentHistory(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		AccountID int64  `json:"account_id"`
+		TimeZone  string `json:"time_zone"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	zone, err := zoneArg(in.TimeZone)
+	if err != nil {
+		return nil, err
+	}
+	v, err := c.h.wallet.Investments(c.r.Context(), c.userID, in.AccountID, time.Now(), zone)
+	if err != nil {
+		return nil, walletErr(err, "investment account")
+	}
+	value, err := c.money(v.Value)
+	if err != nil {
+		return nil, err
+	}
+	putIn, _ := c.money(v.PutIn)
+	gain, _ := c.money(v.Gain)
+	cash, _ := c.money(v.Cash)
+	funds := []outFund{}
+	for _, f := range v.Funds {
+		funds = append(funds, c.fund(f))
+	}
+	history := []map[string]string{}
+	for _, p := range thin(v.History) {
+		value, _ := c.money(p.Value)
+		putIn, _ := c.money(p.PutIn)
+		history = append(history, map[string]string{"day": p.Day, "value": value, "put_in": putIn})
+	}
+	return map[string]any{"currency": c.currency, "value": value, "put_in": putIn, "gain": gain, "cash": cash, "funds": funds, "history": history}, nil
+}
+
+func updateFund(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		FundID       int64   `json:"fund_id"`
+		Name         *string `json:"name"`
+		Code         *string `json:"code"`
+		OpeningUnits *int64  `json:"opening_units"`
+		OpeningCost  *string `json:"opening_cost"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	if _, err := c.money(0); err != nil { // loads the currency
+		return nil, err
+	}
+	list, err := c.h.wallet.Funds(c.r.Context(), c.userID)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(list, func(f wallet.Fund) bool { return f.ID == in.FundID })
+	if i < 0 {
+		return nil, toolErrorf("no such fund")
+	}
+	f := list[i]
+	if in.Name != nil {
+		f.Name = *in.Name
+	}
+	if in.Code != nil {
+		f.Code = *in.Code
+	}
+	if in.OpeningUnits != nil {
+		f.OpeningUnits = *in.OpeningUnits
+	}
+	cost, err := c.optAmount(in.OpeningCost, "opening_cost")
+	if err != nil {
+		return nil, err
+	}
+	if cost != nil {
+		f.OpeningCost = *cost
+	}
+	if f, err = c.h.wallet.UpdateFund(c.r.Context(), c.userID, f); err != nil {
+		return nil, walletErr(err, "fund")
+	}
+	return c.fund(f), nil
+}
+
+func deleteFund(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		FundID int64 `json:"fund_id"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	if err := c.h.wallet.DeleteFund(c.r.Context(), c.userID, in.FundID); err != nil {
+		return nil, walletErr(err, "fund")
+	}
+	return map[string]any{"deleted_fund_id": in.FundID}, nil
 }

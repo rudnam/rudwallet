@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -145,16 +146,19 @@ func parseTime(s, name string, zone *time.Location) (time.Time, error) {
 	return time.Time{}, toolErrorf("%s must be a date like 2026-10-01 or an RFC 3339 time", name)
 }
 
-// toolList is every tool: these, then the investments' (investments.go),
-// goals' (goals.go), upcoming payments' (upcoming.go) and mail's (email.go).
-var toolList = slices.Concat(baseTools, investmentTools, goalTools, upcomingTools, emailTools)
+// toolList is every tool: these, then those for shops and payments to check
+// (shops.go), how it's going (progress.go), investments (investments.go),
+// goals (goals.go), upcoming payments (upcoming.go) and mail (email.go).
+var toolList = slices.Concat(baseTools, shopTools, progressTools, investmentTools, goalTools, upcomingTools, emailTools)
 
 var baseTools = []*tool{
 	{
-		Name:        "get_overview",
-		Title:       "Overview",
-		Description: "The user's currency, accounts with balances (an investment account's is what it's worth), the funds in them, categories (with IDs), and how many records await review or have no category.",
-		InputSchema: object(map[string]any{}),
+		Name:  "get_overview",
+		Title: "Overview",
+		Description: "Where the user stands, in one call: the currency, accounts with balances (an investment account's is what it's worth), the funds in them and categories, all with IDs; " +
+			"net worth and what it changed by in 30 days; this month so far against what's usual; budgets; what's left until payday; goals and the savings plan; " +
+			"payments due in the next two weeks; and what's waiting for the user (payments to check, possible duplicates, uncategorized records, subscriptions found).",
+		InputSchema: object(map[string]any{"time_zone": timeZoneArg}),
 		Annotations: readOnly,
 		run:         overview,
 	},
@@ -168,7 +172,10 @@ var baseTools = []*tool{
 			"time_zone":     timeZoneArg,
 			"account_id":    map[string]any{"type": "integer"},
 			"category_id":   map[string]any{"type": "integer"},
+			"subcategories": map[string]any{"type": "boolean", "description": "With category_id: its subcategories' records too."},
 			"uncategorized": map[string]any{"type": "boolean", "description": "Only records without a category."},
+			"status":        map[string]any{"type": "string", "enum": []string{"confirmed", "review"}, "description": "review: payments waiting for the user to check them; they don't count in balances or spending yet."},
+			"tag":           map[string]any{"type": "string", "description": "Only records with this tag."},
 			"query":         map[string]any{"type": "string", "description": "Text to find in the payee or note."},
 			"limit":         map[string]any{"type": "integer", "description": "At most this many (default 100, max 500)."},
 		}),
@@ -258,12 +265,14 @@ var baseTools = []*tool{
 	{
 		Name:  "update_category",
 		Title: "Update a category",
-		Description: "Rename a category, or move it (parent_id: put it under that main category of the same kind; null: make it a main category). " +
+		Description: "Rename a category, give it another icon or colour, or move it (parent_id: put it under that main category of the same kind; null: make it a main category). " +
 			"Its records stay with it. Give only what changes.",
 		InputSchema: object(map[string]any{
 			"category_id": map[string]any{"type": "integer"},
 			"name":        map[string]any{"type": "string", "description": "1 to 60 characters."},
 			"parent_id":   map[string]any{"type": []string{"integer", "null"}},
+			"icon":        iconArg,
+			"color":       colorArg,
 		}, "category_id"),
 		Annotations: changes,
 		run:         updateCategory,
@@ -346,6 +355,8 @@ var baseTools = []*tool{
 			"name":      map[string]any{"type": "string", "description": "1 to 60 characters."},
 			"kind":      kindArg,
 			"parent_id": map[string]any{"type": "integer", "description": "Optional: the main category to put it under."},
+			"icon":      iconArg,
+			"color":     colorArg,
 		}, "name", "kind"),
 		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
 		run:         createCategory,
@@ -411,6 +422,15 @@ var baseTools = []*tool{
 		}, "account_id"),
 		Annotations: changes,
 		run:         updateAccount,
+	},
+	{
+		Name:  "delete_account",
+		Title: "Delete an account",
+		Description: "Delete an account that has no records or funds (IDs from get_overview). It can't be undone: ask the user first. " +
+			"One with records can't be deleted: archive it with update_account.",
+		InputSchema: object(map[string]any{"account_id": map[string]any{"type": "integer"}}, "account_id"),
+		Annotations: map[string]any{"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false},
+		run:         deleteAccount,
 	},
 	{
 		Name:  "spending_by_category",
@@ -518,7 +538,11 @@ type outCategory struct {
 	ParentID *int64 `json:"parent_id,omitempty"`
 }
 
-func overview(c *call, _ json.RawMessage) (any, error) {
+func overview(c *call, args json.RawMessage) (any, error) {
+	zone, err := zoneOnly(args)
+	if err != nil {
+		return nil, err
+	}
 	ctx := c.r.Context()
 	o, err := c.h.wallet.Overview(ctx, c.userID)
 	if err != nil {
@@ -546,10 +570,19 @@ func overview(c *call, _ json.RawMessage) (any, error) {
 	for _, cat := range o.Categories {
 		cats = append(cats, outCategory{cat.ID, cat.Name, cat.Kind, cat.ParentID})
 	}
-	return map[string]any{
+	duplicates, err := c.h.wallet.SetAsideCount(ctx, c.userID)
+	if err != nil {
+		return nil, err
+	}
+	out, err := c.standing(zone)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(out, map[string]any{
 		"currency": o.Settings.Currency, "accounts": accounts, "funds": funds, "categories": cats,
-		"records_to_review": o.ReviewCount, "uncategorized_records": uncategorized,
-	}, nil
+		"records_to_review": o.ReviewCount, "duplicates_set_aside": duplicates, "uncategorized_records": uncategorized,
+	})
+	return out, nil
 }
 
 type outRecord struct {
@@ -577,7 +610,10 @@ func listRecords(c *call, args json.RawMessage) (any, error) {
 		TimeZone      string `json:"time_zone"`
 		AccountID     int64  `json:"account_id"`
 		CategoryID    int64  `json:"category_id"`
+		Subcategories bool
 		Uncategorized bool
+		Status        string
+		Tag           string
 		Query         string
 		Limit         int
 	}
@@ -588,7 +624,11 @@ func listRecords(c *call, args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := wallet.Filter{AccountID: in.AccountID, CategoryID: in.CategoryID, Uncategorized: in.Uncategorized, Query: in.Query}
+	f := wallet.Filter{AccountID: in.AccountID, CategoryID: in.CategoryID, WithSubcategories: in.Subcategories, Uncategorized: in.Uncategorized,
+		Status: in.Status, Tag: in.Tag, Query: in.Query}
+	if f.Status != "" && f.Status != "confirmed" && f.Status != "review" {
+		return nil, toolErrorf("status must be confirmed or review")
+	}
 	if f.From, err = parseTime(in.From, "from", zone); err != nil {
 		return nil, err
 	}
@@ -608,33 +648,49 @@ func listRecords(c *call, args json.RawMessage) (any, error) {
 	truncated := len(list) > limit
 	list = list[:min(limit, len(list))]
 
-	o, err := c.h.wallet.Overview(ctx, c.userID)
+	name, err := c.names()
 	if err != nil {
 		return nil, err
 	}
-	c.currency = o.Settings.Currency
-	accounts := map[int64]string{}
-	for _, a := range o.Accounts {
-		accounts[a.ID] = a.Name
-	}
-	cats := map[int64]string{}
-	for _, cat := range o.Categories {
-		cats[cat.ID] = cat.Name
-	}
 	out := []outRecord{}
 	for _, t := range list {
-		amount, _ := c.money(t.Amount)
-		rec := outRecord{ID: t.ID, OccurredAt: t.OccurredAt.Format(time.RFC3339), Kind: t.Kind, Amount: amount,
-			Account: accounts[t.AccountID], CategoryID: t.CategoryID, Payee: t.Payee, Note: t.Note, Status: t.Status, Source: t.Source, Tags: t.Tags, FundID: t.FundID, Units: t.Units}
-		if t.ToAccountID != nil {
-			rec.ToAccount = accounts[*t.ToAccountID]
-		}
-		if t.CategoryID != nil {
-			rec.Category = cats[*t.CategoryID]
-		}
-		out = append(out, rec)
+		out = append(out, name.record(c, t))
 	}
 	return map[string]any{"currency": c.currency, "records": out, "truncated": truncated}, nil
+}
+
+// names are what the user's accounts and categories are called.
+type names struct{ accounts, categories map[int64]string }
+
+// names reads them, and the currency.
+func (c *call) names() (names, error) {
+	o, err := c.h.wallet.Overview(c.r.Context(), c.userID)
+	if err != nil {
+		return names{}, err
+	}
+	c.currency = o.Settings.Currency
+	n := names{map[int64]string{}, map[int64]string{}}
+	for _, a := range o.Accounts {
+		n.accounts[a.ID] = a.Name
+	}
+	for _, cat := range o.Categories {
+		n.categories[cat.ID] = cat.Name
+	}
+	return n, nil
+}
+
+// record is a record as the tools answer it.
+func (n names) record(c *call, t wallet.Transaction) outRecord {
+	amount, _ := c.money(t.Amount)
+	rec := outRecord{ID: t.ID, OccurredAt: t.OccurredAt.Format(time.RFC3339), Kind: t.Kind, Amount: amount,
+		Account: n.accounts[t.AccountID], CategoryID: t.CategoryID, Payee: t.Payee, Note: t.Note, Status: t.Status, Source: t.Source, Tags: t.Tags, FundID: t.FundID, Units: t.Units}
+	if t.ToAccountID != nil {
+		rec.ToAccount = n.accounts[*t.ToAccountID]
+	}
+	if t.CategoryID != nil {
+		rec.Category = n.categories[*t.CategoryID]
+	}
+	return rec
 }
 
 func uncategorized(c *call, args json.RawMessage) (any, error) {
@@ -985,6 +1041,7 @@ func updateCategory(c *call, args json.RawMessage) (any, error) {
 		CategoryID int64           `json:"category_id"`
 		Name       *string         `json:"name"`
 		ParentID   json.RawMessage `json:"parent_id"`
+		look
 	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
@@ -993,8 +1050,8 @@ func updateCategory(c *call, args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if in.Name == nil && !move {
-		return nil, toolErrorf("give a name or parent_id to change")
+	if in.Name == nil && !move && in.look == (look{}) {
+		return nil, toolErrorf("give a name, parent_id, icon or color to change")
 	}
 	ctx := c.r.Context()
 	cats, err := c.h.wallet.Categories(ctx, c.userID)
@@ -1014,6 +1071,9 @@ func updateCategory(c *call, args json.RawMessage) (any, error) {
 	}
 	if move {
 		cat.ParentID = parent
+	}
+	if err := in.look.on(&cat.Icon, &cat.Color); err != nil {
+		return nil, err
 	}
 	if cat, err = c.h.wallet.UpdateCategory(ctx, c.userID, cat, move); err != nil {
 		return nil, walletErr(err, "category")
@@ -1052,6 +1112,7 @@ func createCategory(c *call, args json.RawMessage) (any, error) {
 	var in struct {
 		Name, Kind string
 		ParentID   *int64 `json:"parent_id"`
+		look
 	}
 	if err := decode(args, &in); err != nil {
 		return nil, err
@@ -1063,7 +1124,11 @@ func createCategory(c *call, args json.RawMessage) (any, error) {
 	if in.Kind != "expense" && in.Kind != "income" {
 		return nil, toolErrorf("kind must be expense or income")
 	}
-	cat, err := c.h.wallet.CreateCategory(c.r.Context(), c.userID, wallet.Category{Name: name, Kind: in.Kind, Color: "#66706b", ParentID: in.ParentID})
+	cat := wallet.Category{Name: name, Kind: in.Kind, Color: "#66706b", ParentID: in.ParentID}
+	if err := in.look.on(&cat.Icon, &cat.Color); err != nil {
+		return nil, err
+	}
+	cat, err := c.h.wallet.CreateCategory(c.r.Context(), c.userID, cat)
 	if err != nil {
 		return nil, walletErr(err, "category")
 	}
@@ -1160,6 +1225,33 @@ func restoreRecords(c *call, args json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return map[string]int{"restored": n, "not_restored": len(ids) - n}, nil
+}
+
+func deleteAccount(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		AccountID int64 `json:"account_id"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	// The app deletes an account's records with it, after showing what goes;
+	// here nothing that can't be brought back does.
+	ctx := c.r.Context()
+	records, err := c.h.wallet.List(ctx, c.userID, wallet.Filter{AccountID: in.AccountID})
+	if err != nil {
+		return nil, err
+	}
+	funds, err := c.h.wallet.Funds(ctx, c.userID)
+	if err != nil {
+		return nil, err
+	}
+	if len(records) > 0 || slices.ContainsFunc(funds, func(f wallet.Fund) bool { return f.AccountID == in.AccountID }) {
+		return nil, toolErrorf("that account has records or funds: archive it instead, or the user can delete it with everything in it in the app")
+	}
+	if err := c.h.wallet.DeleteAccount(c.r.Context(), c.userID, in.AccountID); err != nil {
+		return nil, walletErr(err, "account")
+	}
+	return map[string]any{"deleted_account_id": in.AccountID}, nil
 }
 
 func updateAccount(c *call, args json.RawMessage) (any, error) {

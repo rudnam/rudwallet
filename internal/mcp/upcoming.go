@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/rudnam/wallet-app/internal/db"
@@ -37,6 +38,23 @@ var upcomingTools = []*tool{
 		}),
 		Annotations: readOnly,
 		run:         listUpcoming,
+	},
+	{
+		Name:  "find_recurring_payments",
+		Title: "Find subscriptions and bills",
+		Description: "Payments that come back regularly in the user's records (subscriptions, bills, salary) but aren't kept as recurring yet, with what each needs for create_upcoming_payment. " +
+			"Ask the user which to add, and dismiss_recurring_payment those they don't want. Also what this month's recurring payments come to.",
+		InputSchema: object(map[string]any{"time_zone": timeZoneArg}),
+		Annotations: readOnly,
+		run:         findRecurring,
+	},
+	{
+		Name:        "dismiss_recurring_payment",
+		Title:       "Stop suggesting a payment",
+		Description: "Don't suggest a payment from find_recurring_payments again (its key), once the user said no to it.",
+		InputSchema: object(map[string]any{"key": map[string]any{"type": "string"}}, "key"),
+		Annotations: changes,
+		run:         dismissRecurring,
 	},
 	{
 		Name:  "create_upcoming_payment",
@@ -407,4 +425,47 @@ func deleteUpcoming(c *call, args json.RawMessage) (any, error) {
 		return nil, upcomingErr(err)
 	}
 	return map[string]any{"deleted": in.ID, "type": in.Type}, nil
+}
+
+func findRecurring(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		TimeZone string `json:"time_zone"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	zone, err := zoneArg(in.TimeZone)
+	if err != nil {
+		return nil, err
+	}
+	o, err := c.h.upcoming.OverviewFor(c.r.Context(), c.userID, zone)
+	if err != nil {
+		return nil, err
+	}
+	paid, err := c.money(o.Month.Paid)
+	if err != nil {
+		return nil, err
+	}
+	toCome, _ := c.money(o.Month.Upcoming)
+	found := []map[string]any{}
+	for _, s := range o.Suggestions {
+		amount, _ := c.money(s.Amount)
+		found = append(found, map[string]any{"key": s.Key, "name": s.Name, "recurring_kind": s.Kind, "matches": s.Matches, "amount": amount, "repeats_months": s.Months,
+			"due_date": s.StartDate.String(), "category_id": s.CategoryID, "account_id": s.AccountID, "times_paid": len(s.Payments)})
+	}
+	return map[string]any{"currency": c.currency, "found": found, "kept": len(o.Recurring), "this_month": map[string]string{"paid": paid, "to_come": toCome}}, nil
+}
+
+func dismissRecurring(c *call, args json.RawMessage) (any, error) {
+	var in struct{ Key string }
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	if in.Key = strings.TrimSpace(in.Key); in.Key == "" || len(in.Key) > 1000 {
+		return nil, toolErrorf("give a key from find_recurring_payments")
+	}
+	if err := c.h.upcoming.Store().Dismiss(c.r.Context(), c.userID, in.Key); err != nil {
+		return nil, err
+	}
+	return map[string]any{"dismissed": in.Key}, nil
 }
