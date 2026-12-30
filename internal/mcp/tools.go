@@ -1072,7 +1072,7 @@ func updateCategory(c *call, args json.RawMessage) (any, error) {
 	if move {
 		cat.ParentID = parent
 	}
-	if err := in.look.on(&cat.Icon, &cat.Color); err != nil {
+	if err := in.on(&cat.Icon, &cat.Color); err != nil {
 		return nil, err
 	}
 	if cat, err = c.h.wallet.UpdateCategory(ctx, c.userID, cat, move); err != nil {
@@ -1125,7 +1125,7 @@ func createCategory(c *call, args json.RawMessage) (any, error) {
 		return nil, toolErrorf("kind must be expense or income")
 	}
 	cat := wallet.Category{Name: name, Kind: in.Kind, Color: "#66706b", ParentID: in.ParentID}
-	if err := in.look.on(&cat.Icon, &cat.Color); err != nil {
+	if err := in.on(&cat.Icon, &cat.Color); err != nil {
 		return nil, err
 	}
 	cat, err := c.h.wallet.CreateCategory(c.r.Context(), c.userID, cat)
