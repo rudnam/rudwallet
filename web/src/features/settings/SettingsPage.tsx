@@ -34,10 +34,10 @@ const swatches = ['#c8463d', '#d97757', '#b08a3e', '#4f8a4c', '#2a8a8a', '#3b6ea
  * The menu, in groups. An `app` section is listed only in the Android app,
  * though its page still opens on the web.
  */
-const sections: { id: string; label: Key; title: Key; glyph: string; group: Key; app?: boolean; hidden?: boolean }[] = [
+const sections: { id: string; label: Key; title: Key; glyph: keyof typeof icons; group: Key; app?: boolean; hidden?: boolean }[] = [
   { id: 'accounts', label: 'Accounts', title: 'Accounts', glyph: 'bank', group: 'Money' },
-  { id: 'categories', label: 'Categories', title: 'Categories', glyph: 'other', group: 'Money' },
-  { id: 'rules', label: 'Shops and cards', title: 'Shops and cards', glyph: 'shopping', group: 'Money' },
+  { id: 'categories', label: 'Categories', title: 'Categories', glyph: 'categories', group: 'Money' },
+  { id: 'rules', label: 'Shops and cards', title: 'Shops and cards', glyph: 'shops', group: 'Money' },
   { id: 'notifications', label: 'Payment notifications', title: 'Payment notifications', glyph: 'card', group: 'Recording payments' },
   { id: 'import', label: 'Import', title: 'Import records', glyph: 'download', group: 'Recording payments' },
   { id: 'appearance', label: 'Appearance', title: 'Appearance', glyph: 'appearance', group: 'App' },
@@ -120,7 +120,7 @@ export function SettingsPage({
                   <li key={s.id}>
                     <a className="menu-row" href={href('settings', { section: s.id })}>
                       <span className="menu-icon" aria-hidden="true">
-                        <Icon d={s.glyph in icons ? icons[s.glyph as keyof typeof icons] : glyphs[s.glyph].d} className="glyph" />
+                        <Icon d={icons[s.glyph]} className="glyph" />
                       </span>
                       <span className="grow">{t(s.label)}</span>
                       <span className="muted small">{summary[s.id]}</span>

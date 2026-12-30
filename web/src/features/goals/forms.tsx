@@ -1,14 +1,16 @@
 // The sheets behind goals: a goal itself, money added to one, and the plan
 // the years ahead are worked out from.
 import { useState, type CSSProperties, type FormEvent } from 'react';
-import { api, errorMessage, type Goal, type GoalFollows, type GoalInput, type PlanSettings } from '../../api';
+import { api, errorMessage, type Goal, type GoalFollows, type GoalInput, type Plan } from '../../api';
 import { AmountField } from '../../components/Amount';
 import { Dialog } from '../../components/Dialog';
 import { glyphs, Icon } from '../../components/Icon';
+import { roundScale, Slide } from '../../components/MoneySlider';
 import { t, type Key } from '../../i18n';
-import { amountInput, grouped, parseAmount } from '../../money';
+import { amountInput, currencySymbol, grouped, parseAmount } from '../../money';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
+import { aheadWith, whenReady } from './when';
 
 /** A goal as PUT takes it. */
 export function inputOf(g: Goal): GoalInput {
@@ -217,25 +219,36 @@ export function AddMoney({ goal, onClose, onSaved }: { goal: Goal; onClose: () =
   );
 }
 
-/** What's saved each month, how it grows, and when the user was born (for their age beside a year). */
-export function PlanForm({ settings, onClose, onSaved }: { settings: PlanSettings & { usual: number }; onClose: () => void; onSaved: () => Promise<void> }) {
+/** What's saved each month, and what that comes to; how it grows and when the user was born (for their age beside a year) under it. */
+export function PlanForm({ plan, onClose, onSaved }: { plan: Plan; onClose: () => void; onSaved: () => Promise<void> }) {
   const w = useWallet();
   const toast = useToast();
+  const { settings } = plan;
   const exp = w.settings.currency_exponent;
-  const [monthly, setMonthly] = useState(settings.monthly === null ? '' : grouped(amountInput(settings.monthly, exp)));
+  const usual = Math.max(0, settings.usual);
+  const typedAs = (v: number) => grouped(amountInput(v, exp));
+  // Until it's changed, it goes on following what's usual.
+  const [own, setOwn] = useState(settings.monthly !== null);
+  const [typed, setTyped] = useState(() => typedAs(settings.monthly ?? usual));
   const [growth, setGrowth] = useState(String(settings.growth / 100));
   const [born, setBorn] = useState(settings.birth_year ? String(settings.birth_year) : '');
   const [error, setError] = useState('');
+  // Up to twice what's put aside now. It stays put while it's moved.
+  const scale = useState(() => roundScale(Math.max(settings.monthly ?? 0, usual, 50_000) * 2))[0];
+  const each = typed.trim() === '' ? null : parseAmount(typed, exp);
+  const rate = growth.trim() === '' ? NaN : Math.round(Number(growth.trim().replace(',', '.').replace(/[%％]$/, '')) * 100);
+  const then = aheadWith(plan, each ?? 0, rate >= 0 && rate <= 2000 ? rate : settings.growth);
+  const follow = plan.goals.filter((g) => then.ready.has(g.id));
+  const as = { ...settings, birth_year: /^(19|20)\d\d$/.test(born.trim()) ? Number(born) : null };
+
   async function save(e: FormEvent) {
     e.preventDefault();
-    const each = monthly.trim() === '' ? null : parseAmount(monthly, exp);
-    const rate = Number(growth.trim().replace(',', '.').replace(/[%％]$/, ''));
-    if ((monthly.trim() !== '' && each === null) || growth.trim() === '' || Number.isNaN(rate)) {
+    if ((own && each === null) || Number.isNaN(rate)) {
       setError(t('Enter the amount as a number.'));
       return;
     }
     try {
-      await api.setPlan({ monthly: each, growth: Math.round(rate * 100), birth_year: born.trim() === '' ? null : Number(born) });
+      await api.setPlan({ monthly: own ? each : null, growth: rate, birth_year: born.trim() === '' ? null : Number(born) });
       await onSaved();
       toast(t('Saved'));
       onClose();
@@ -243,26 +256,55 @@ export function PlanForm({ settings, onClose, onSaved }: { settings: PlanSetting
       setError(errorMessage(err));
     }
   }
+  function set(next: string, mine = true) {
+    setTyped(next);
+    setOwn(mine);
+  }
   return (
-    <Dialog title={t('Plan')} onClose={onClose}>
-      <form className="stack" onSubmit={save}>
-        <label className="field">
-          {t('Saved each month ({currency})', { currency: w.settings.currency })}
-          <AmountField
-            exp={exp}
-            value={monthly}
-            placeholder={t('{amount}, as usual', { amount: grouped(amountInput(Math.max(0, settings.usual), exp)) })}
-            onType={setMonthly}
-          />
-        </label>
-        <label className="field">
-          {t('Growth a year (%)')}
-          <input inputMode="decimal" required value={growth} onChange={(e) => setGrowth(e.target.value)} />
-        </label>
-        <label className="field">
-          {t('Birth year')}
-          <input type="number" inputMode="numeric" min={1900} max={new Date().getFullYear()} value={born} placeholder={t('Optional')} onChange={(e) => setBorn(e.target.value)} />
-        </label>
+    <Dialog title={t('Saving each month')} onClose={onClose}>
+      <form className="stack plan-form" onSubmit={save}>
+        <div>
+          <label className="big-figure plan-amount">
+            <span className="sr-only">{t('Saved each month ({currency})', { currency: w.settings.currency })}</span>
+            <span aria-hidden="true">{currencySymbol(w.settings)}</span>
+            <AmountField exp={exp} size={Math.max(typed.length, 1)} placeholder="0" value={typed} onType={(v) => v !== typed && set(v)} />
+          </label>
+          <p className="plan-usual">
+            {own && usual > 0 && each !== usual ? (
+              <button type="button" className="link" onClick={() => set(typedAs(usual), false)}>
+                {t('Use your usual, {amount}', { amount: w.money(usual) })}
+              </button>
+            ) : (
+              usual > 0 && <span className="muted">{t('Your usual')}</span>
+            )}
+          </p>
+        </div>
+        <Slide label={t('Each month')} value={each ?? 0} max={scale.max} step={scale.step} text={w.money(each ?? 0)} onMove={(v) => set(typedAs(v))} />
+        <dl className="facts plain">
+          {follow.map((g) => {
+            const ready = then.ready.get(g.id);
+            return (
+              <div key={g.id}>
+                <dt className="ellipsis">{g.name}</dt>
+                <dd>{ready ? whenReady(ready, as) : t('No date yet')}</dd>
+              </div>
+            );
+          })}
+          <div>
+            <dt>{t('In 10 years')}</dt>
+            <dd>{w.money(then.inTenYears)}</dd>
+          </div>
+        </dl>
+        <div className="plan-set">
+          <label>
+            <span>{t('Growth a year (%)')}</span>
+            <input inputMode="decimal" required value={growth} onChange={(e) => setGrowth(e.target.value)} />
+          </label>
+          <label>
+            <span>{t('Birth year')}</span>
+            <input type="number" inputMode="numeric" min={1900} max={new Date().getFullYear()} value={born} placeholder={t('Optional')} onChange={(e) => setBorn(e.target.value)} />
+          </label>
+        </div>
         {error && (
           <p role="alert" className="error">
             {error}

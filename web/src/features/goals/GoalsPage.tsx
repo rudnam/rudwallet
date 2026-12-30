@@ -83,7 +83,7 @@ export function GoalsPage({ route }: { route: Route }) {
         </>
       )}
       {adding && <GoalForm onClose={() => setAdding(false)} onSaved={load} />}
-      {planning && plan && <PlanForm settings={plan.settings} onClose={() => setPlanning(false)} onSaved={load} />}
+      {planning && plan && <PlanForm plan={plan} onClose={() => setPlanning(false)} onSaved={load} />}
     </section>
   );
 }

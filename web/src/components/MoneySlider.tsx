@@ -26,21 +26,30 @@ export function Slider({ label, value, max, step, onMove, onDone, text }: Props 
         <span>{label}</span>
         <strong>{text}</strong>
       </label>
-      <input
-        id={id}
-        type="range"
-        min={0}
-        max={max}
-        step={step}
-        value={value}
-        aria-valuetext={text}
-        style={{ '--q': `${max > 0 ? (Math.min(value, max) / max) * 100 : 0}%` } as CSSProperties}
-        onChange={(e) => onMove(Math.min(max, Number(e.target.value)))}
-        onPointerUp={(e) => onDone?.(Number(e.currentTarget.value))}
-        onKeyUp={(e) => onDone?.(Number(e.currentTarget.value))}
-        onBlur={(e) => onDone?.(Number(e.currentTarget.value))}
-      />
+      <Slide id={id} value={value} max={max} step={step} text={text} onMove={onMove} onDone={onDone} />
     </div>
+  );
+}
+
+/** Only what's slid, under a figure of its own. */
+export function Slide({ id, label, value, max, step, onMove, onDone, text }: Omit<Props, 'label'> & { id?: string; label?: string; text: string }) {
+  return (
+    <input
+      id={id}
+      type="range"
+      min={0}
+      max={max}
+      step={step}
+      value={value}
+      className="slide"
+      aria-label={label}
+      aria-valuetext={text}
+      style={{ '--q': `${max > 0 ? (Math.min(value, max) / max) * 100 : 0}%` } as CSSProperties}
+      onChange={(e) => onMove(Math.min(max, Number(e.target.value)))}
+      onPointerUp={(e) => onDone?.(Number(e.currentTarget.value))}
+      onKeyUp={(e) => onDone?.(Number(e.currentTarget.value))}
+      onBlur={(e) => onDone?.(Number(e.currentTarget.value))}
+    />
   );
 }
 

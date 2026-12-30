@@ -400,7 +400,7 @@ function Road({ icon, share, label }: { icon: string; /** How long it takes agai
         <g transform={`translate(${x1 - 23} ${y1 - 23})`}>
           <g className="road-end">
             <circle cx={23} cy={23} r={23} />
-            <svg x={12} y={12} width={22} height={22} viewBox="0 0 24 24">
+            <svg x={12} y={12} width={22} height={22} viewBox="0 0 256 256">
               <path d={glyphs[icon].d} />
             </svg>
           </g>

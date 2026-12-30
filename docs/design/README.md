@@ -11,15 +11,24 @@ the top of `web/src/styles.css`; the Android app has the same ones in
 - **White groups on a warm, pale ground**; near-black ones on black in the
   dark. Rows in a group are parted by a hairline that starts where their text
   does. No borders round groups, no gradients, no shadows to speak of.
-- **Figtree** for text and figures. Headings and amounts are heavy, everything
+- **Inter** for text and figures. Headings and amounts are heavy, everything
   else regular; the size and weight say what matters, not a colour. Japanese
   uses the device's own font, so no Japanese font ships.
 - **Black is for pressing**: the plus, Save, the chosen tab (white in the dark).
 - **A colour means one thing.** Orange is spending, purple is goals, green is
   what grew or came in. Red is over budget and deleting. The rest of the colour
   is the user's own: categories and accounts, in the colours they chose.
-- **A record leads with its category**: a white icon on a solid circle of the
-  category's colour. An account is a small card of its own colour.
+- **A record leads with its category**: a solid icon in the category's colour on
+  a pale tile of it. An account is a tile the same size, in its own colour, with
+  a white icon.
+- **Two kinds of icon, one set** (Phosphor): lines on the app's own controls,
+  filled in for the tab that's open; solid for what's the user's. They're
+  written for both apps by `scripts/icons.mjs`.
+- **One step of space**: 4, 8, 12, 16, 24, 32 and 40. A page's edge, a heading and
+  a group start on the same line. A group's corners are 20, what's inside it 12.
+- **A budget's bar has a mark where today is**: green behind it, orange past it,
+  red with nothing left.
+- **A switch that's on is green**, light or dark.
 - **Few words.** A figure and its label, not a sentence about it.
 - **Dark and light** follow the device unless changed in Settings.
 - **Wide screens use their width**: the bar becomes a sidebar, and pages with
@@ -42,7 +51,8 @@ the top of `web/src/styles.css`; the Android app has the same ones in
 - **Insights** is one period at a time, beside the ones before it; budgets, and
   what comes back every month (subscriptions, bills, income), are there too.
 - **Goals** is the years ahead on one line: what there is, going by what's
-  saved each month, with each goal where it's reached.
+  saved each month, with each goal where it's reached. What's saved is a slider,
+  and the dates move with it before it's saved.
 - **The app steps in when something happened**, never on a schedule of its own:
   the pay came in (share it out), a month ended (what's left, and where it
   goes). Each is one card on Home that can be put away.

@@ -72,8 +72,17 @@ test('the plan: what is saved each month moves when the goals are ready', async 
   await expect(page.getByRole('img', { name: 'Net worth over the years, with each goal' })).toBeVisible();
 
   await page.getByRole('button', { name: /Saving ¥100,000 a month/ }).click();
-  const plan = page.getByRole('dialog', { name: 'Plan' });
-  await plan.getByLabel('Saved each month (JPY)').fill('200000');
+  const plan = page.getByRole('dialog', { name: 'Saving each month' });
+  const each = plan.getByLabel('Saved each month (JPY)');
+  await expect(each).toHaveValue('100,000');
+  // What it comes to is there before it's saved, whether slid or typed.
+  await expect(plan).toContainText(`First million${monthIn(8)}`);
+  await expect(plan).toContainText('In 10 years¥12,200,000');
+  await plan.getByRole('slider', { name: 'Each month' }).fill('50000');
+  await expect(each).toHaveValue('50,000');
+  await expect(plan).toContainText(`First million${monthIn(16)}`);
+  await each.fill('200000');
+  await expect(plan).toContainText(`First million${monthIn(4)}`);
   await plan.getByLabel('Birth year').fill('2000');
   await plan.getByRole('button', { name: 'Save' }).click();
   await expect(plan).toBeHidden();
@@ -84,12 +93,27 @@ test('the plan: what is saved each month moves when the goals are ready', async 
   const ready = new Date(new Date().getFullYear(), new Date().getMonth() + 4, 1);
   expect(goals[0].ready).toBe(`${ready.getFullYear()}-${String(ready.getMonth() + 1).padStart(2, '0')}`);
 
+  // With growth, and a goal that spends what it saved up on the way, the date
+  // under the slider is still the one the server comes to.
+  const car = { name: 'Car', icon: 'car', amount: 300000, follows: 'set_aside', monthly: 60000, spends: true };
+  expect((await api.post('/api/goals', { data: car })).status()).toBe(201);
+  await page.reload();
+  await page.getByRole('button', { name: /Saving ¥200,000 a month/ }).click();
+  await plan.getByLabel('Growth a year (%)').fill('7.5');
+  await each.fill('90000');
+  const shown = await plan.getByRole('definition').first().textContent();
+  await plan.getByRole('button', { name: 'Save' }).click();
+  await expect(plan).toBeHidden();
+  await expect(goal.filter({ hasText: 'First million' })).toContainText(shown);
+  const after = (await (await api.get('/api/plan')).json()).goals.find((g) => g.name === 'First million');
+  expect(new Date(`${after.ready}-01T00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })).toBe(shown);
+
   // Deleting one asks first.
-  await goal.getByRole('link').click();
+  await goal.filter({ hasText: 'First million' }).getByRole('link').click();
   await page.getByRole('button', { name: 'Edit First million' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit goal' });
   await edit.getByRole('button', { name: 'Delete' }).click();
   await edit.getByRole('button', { name: 'Delete this goal?' }).click();
   await expect(page.getByText('Deleted First million')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Goals' })).toHaveCount(0);
+  await expect(goal).toHaveCount(1);
 });

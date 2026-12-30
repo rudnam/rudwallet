@@ -126,7 +126,7 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
   await expect(page.getByRole('list', { name: 'Budgets' })).toContainText('¥200 over');
 });
 
-test('Stats says where the month is heading, and what budgets leave per day', async ({ page }) => {
+test('Stats says where the month is heading, and how budgets keep up with it', async ({ page }) => {
   // The 10th of this month: ¥54,000 spent so far is ¥5,400 a day.
   const now = new Date();
   const y = now.getFullYear();
@@ -150,15 +150,16 @@ test('Stats says where the month is heading, and what budgets leave per day', as
 
   const yen = (n) => '¥' + n.toLocaleString('en-US');
   const len = new Date(y, m + 1, 0).getDate();
-  const left = len - 9;
   await page.goto('/app/#/stats');
   await expect(page.locator('.heading-for')).toContainText(`is heading for about ${yen(5400 * len)}`);
   const budgets = page.getByRole('list', { name: 'Budgets' });
   const eating = budgets.getByRole('listitem').filter({ hasText: 'Eating out' });
-  // What's left, and the most a day that keeps within it.
+  // What's left; the bar is past today's mark (40% spent, a third of the month gone).
   await expect(eating).toContainText('¥6,000 left');
-  await expect(eating).toContainText(`${yen(Math.floor(6000 / left))} a day`);
+  await expect(eating.locator('.budget-bar')).toHaveClass(/ahead/);
+  await expect(eating.locator('.today')).toBeVisible();
   await expect(budgets.getByRole('listitem').filter({ hasText: 'Everything' })).toContainText('¥4,000 over');
+  await expect(budgets.getByRole('listitem').filter({ hasText: 'Everything' }).locator('.budget-bar')).toHaveClass(/over/);
   // A budget opens its records; Edit turns the taps into changes.
   await eating.getByRole('link').click();
   await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();

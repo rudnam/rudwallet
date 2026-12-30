@@ -64,7 +64,6 @@ export function Budgets({
             const c = w.category(b.category_id);
             const spent = spentOn(b);
             const over = spent > b.amount;
-            const daysLeft = today ? today.of - today.day + 1 : 0; // today included
             const row = (
               <>
                 {c ? (
@@ -85,9 +84,6 @@ export function Budgets({
                     <strong className={over ? 'over-text' : undefined}>
                       {over ? t('{amount} over', { amount: w.money(spent - b.amount) }) : t('{amount} left', { amount: w.money(b.amount - spent) })}
                     </strong>
-                    {today && !over && (
-                      <span className="muted small">{t('{amount} a day', { amount: w.money(Math.floor((b.amount - spent) / daysLeft)) })}</span>
-                    )}
                   </span>
                 )}
                 <BudgetBar

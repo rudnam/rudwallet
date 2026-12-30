@@ -157,7 +157,7 @@ function OneGoal({ goal, plan, load }: { goal: Goal; plan: Plan; load: () => Pro
       )}
       {open === 'edit' && <GoalForm goal={goal} onClose={() => setOpen(null)} onSaved={load} />}
       {open === 'add' && <AddMoney goal={goal} onClose={() => setOpen(null)} onSaved={load} />}
-      {open === 'plan' && <PlanForm settings={plan.settings} onClose={() => setOpen(null)} onSaved={load} />}
+      {open === 'plan' && <PlanForm plan={plan} onClose={() => setOpen(null)} onSaved={load} />}
     </section>
   );
 }

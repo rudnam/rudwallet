@@ -227,10 +227,10 @@ let noticeShown = false;
 // links, widgets (android/…/widget) and bookmarks still open them.
 const pages: { page: string; label: Key; icon: string; on?: string }[] = [
   { page: 'home', label: 'Home', icon: icons.home, on: icons.homeOn },
-  { page: 'records', label: 'Activity', icon: icons.records },
-  { page: 'stats', label: 'Insights', icon: icons.stats },
+  { page: 'records', label: 'Activity', icon: icons.records, on: icons.recordsOn },
+  { page: 'stats', label: 'Insights', icon: icons.stats, on: icons.statsOn },
   { page: 'goals', label: 'Goals', icon: icons.goals, on: icons.goalsOn },
-  { page: 'settings', label: 'Settings', icon: icons.settings },
+  { page: 'settings', label: 'Settings', icon: icons.settings, on: icons.settingsOn },
 ];
 
 /** Asks ahead for what Home, Activity and Insights open on. */
@@ -395,7 +395,7 @@ function Shell({
                 className={['nav-link', navPage === p.page ? 'on' : '', p.page === 'settings' ? 'wide-only' : ''].filter(Boolean).join(' ')}
                 aria-current={navPage === p.page ? 'page' : undefined}
               >
-                <Icon d={(navPage === p.page && p.on) || p.icon} className={navPage === p.page && p.on ? 'nav-icon filled' : 'nav-icon'} />
+                <Icon d={(navPage === p.page && p.on) || p.icon} />
                 <span>{t(p.label)}</span>
                 {p.page === 'records' && w.review_count > 0 && (
                   <span className="count" aria-label={t('{n} to review', { n: w.review_count })}>

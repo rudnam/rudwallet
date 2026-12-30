@@ -331,9 +331,11 @@ export function BudgetBar({
   const share = limit > 0 ? Math.min(spent / limit, 1) * 100 : 0;
   const { at } = useMoving(`bar:${id}`, share);
   const over = spent > limit;
+  // Red once it's all gone, orange while it goes faster than the month, green otherwise.
+  const pace = over ? ' over' : today !== undefined && spent > limit * today ? ' ahead' : '';
   return (
     <div
-      className={over ? 'budget-bar over' : 'budget-bar'}
+      className={`budget-bar${pace}`}
       role="meter"
       aria-label={t('Spent')}
       aria-valuemin={0}
