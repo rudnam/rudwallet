@@ -442,6 +442,7 @@ export const ja = {
   Group: 'まとめる',
   '{old} renamed {name}': '{old} → {name}',
   'Names and icons': '名前とアイコン',
+  Remove: '削除',
   Apply: '適用',
   Subcategory: 'サブカテゴリ',
   'Add a subcategory to {name}': '{name}にサブカテゴリを追加',

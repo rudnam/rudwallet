@@ -96,3 +96,60 @@ func defaultCategory(english string) (Category, bool) {
 	}
 	return Category{}, false
 }
+
+// ExtraCategory is a category that isn't a current default (or a former name
+// of one of the same kind), with how many records use it.
+type ExtraCategory struct {
+	Category
+	RecordCount int `json:"record_count"`
+}
+
+// ExtraCategories lists the user's categories that aren't in defaultCategories
+// (of the same kind), with each category's record count.
+func (s *Store) ExtraCategories(ctx context.Context, userID int64) ([]ExtraCategory, error) {
+	cats, err := s.Categories(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	extra := extras(cats)
+	out := make([]ExtraCategory, 0, len(extra))
+	if len(extra) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT category_id, COUNT(*) FROM transactions WHERE user_id = $1 AND category_id IS NOT NULL GROUP BY category_id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[int64]int{}
+	for rows.Next() {
+		var id int64
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		counts[id] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, c := range extra {
+		out = append(out, ExtraCategory{Category: c, RecordCount: counts[c.ID]})
+	}
+	return out, nil
+}
+
+// extras are the user's categories that aren't a current default (or a former
+// name of one) of the same kind.
+func extras(cats []Category) []Category {
+	out := []Category{}
+	for _, c := range cats {
+		def, ok := defaultCategory(defaultName(c.Name))
+		if ok && def.Kind == c.Kind {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}

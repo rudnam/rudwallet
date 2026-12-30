@@ -10,6 +10,8 @@ import com.rudnam.wallet.core.database.model.asEntity
 import com.rudnam.wallet.core.model.AccountInput
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryInput
+import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.ExtraCategory
 import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
@@ -56,6 +58,9 @@ interface SettingsRepository {
 
     /** Gives the offered categories among [ids] the name and icon new wallets have. */
     suspend fun refresh(ids: List<Long>): ChangeResult
+
+    /** The user's categories that aren't current defaults, with each one's record count; none offline. */
+    suspend fun extraCategories(): List<ExtraCategory>
 
     /** Adds a category ([id] null) or changes one. */
     suspend fun saveCategory(id: Long?, input: CategoryInput): ChangeResult
@@ -171,6 +176,18 @@ internal class ServerSettingsRepository @Inject constructor(
     override suspend fun refresh(ids: List<Long>) = change(io) {
         network.refresh(NetworkRegroupInput(ids))
         reload()
+    }
+
+    override suspend fun extraCategories(): List<ExtraCategory> = withContext(io) {
+        try {
+            network.extraCategories().map {
+                ExtraCategory(Category(it.id, it.name, CategoryKind.fromApi(it.kind), it.icon, it.color, it.parentId), it.recordCount)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     override suspend fun saveCategory(id: Long?, input: CategoryInput) = change(io) {

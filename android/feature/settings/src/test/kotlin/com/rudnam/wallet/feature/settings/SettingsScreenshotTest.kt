@@ -69,7 +69,7 @@ class SettingsScreenshotTest {
         override fun create() {}
         override fun createUnder(parent: Category) {}
         override fun edit(category: Category) {}
-        override fun matchDefaults(moves: List<Long>, adds: List<Category>, updates: List<Long>) {}
+        override fun matchDefaults(moves: List<Long>, adds: List<Category>, updates: List<Long>, removes: List<Long>) {}
         override fun setName(name: String) {}
         override fun setKind(kind: CategoryKind) {}
         override fun setParent(parentId: Long?) {}
@@ -153,6 +153,10 @@ class SettingsScreenshotTest {
             regroup = listOf(SampleWallet.wallet.category(11)!!.copy(parentId = 10)),
             matching = true,
             refresh = SampleWallet.wallet.categories.filter { it.name == "Transport" }.map { it.copy(icon = "route") },
+            extra = listOf(
+                com.rudnam.wallet.core.model.ExtraCategory(Category(99, "Subscriptions", CategoryKind.Expense, "bills", "#6d6fc4"), recordCount = 12),
+                com.rudnam.wallet.core.model.ExtraCategory(Category(100, "Coffee shops", CategoryKind.Expense, "coffee", "#2aa198"), recordCount = 0),
+            ),
         )
     }
 

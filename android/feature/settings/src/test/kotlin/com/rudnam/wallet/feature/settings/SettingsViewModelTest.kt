@@ -161,4 +161,15 @@ class SettingsViewModelTest {
         assertEquals(listOf(listOf(12L)), settings.refreshed)
         assertEquals(ChangeMessage.Saved, vm.messages.value.last())
     }
+
+    @Test
+    fun `non-default categories can be removed from matchDefaults`() = runTest {
+        val subs = com.rudnam.wallet.core.model.Category(99, "Subscriptions", CategoryKind.Expense, "bills", "#6d6fc4")
+        settings.extra = listOf(com.rudnam.wallet.core.model.ExtraCategory(subs, recordCount = 3))
+        val vm = CategoriesViewModel(wallet, settings)
+        assertEquals(listOf(99L), vm.extra.first { it.isNotEmpty() }.map { it.category.id })
+        vm.matchDefaults(emptyList(), emptyList(), emptyList(), listOf(99L))
+        assertEquals(listOf(99L), settings.deletedCategories)
+        assertEquals(ChangeMessage.Saved, vm.messages.value.last())
+    }
 }

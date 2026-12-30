@@ -447,6 +447,17 @@ for (const [name, viewport] of [
     await shot('14-investment-buy');
     await page.keyboard.press('Escape');
 
+    // Settings › Categories: matching default categories, including removing a non-default one.
+    const extraCat = await (await api.post('/api/categories', { data: { name: 'Subscriptions', kind: 'expense', icon: 'bills', color: '#6d6fc4' } })).json();
+    expect((await api.post('/api/transactions', {
+      data: { kind: 'expense', amount: 1200, account_id: bank, category_id: extraCat.id, occurred_at: new Date().toISOString() },
+    })).status()).toBe(201);
+    await page.goto('/app/#/settings?section=categories');
+    await page.getByRole('button', { name: /Match the new default categories/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Match the new default categories' })).toBeVisible();
+    await shot('10-settings-categories-defaults');
+    await page.keyboard.press('Escape');
+
     await page.goto('/app/#/settings');
     await page.getByRole('button', { name: 'Delete account' }).click();
     await expect(page.getByRole('dialog', { name: 'Delete account' })).toBeVisible();

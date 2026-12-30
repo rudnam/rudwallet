@@ -45,3 +45,27 @@ func TestRefreshes(t *testing.T) {
 		t.Errorf("a new wallet is offered %+v", got)
 	}
 }
+
+func TestExtras(t *testing.T) {
+	t.Parallel()
+	cats := []Category{
+		{ID: 1, Name: "Restaurants", Kind: "expense"},   // former name of Eating out
+		{ID: 2, Name: "Eating out", Kind: "expense"},    // current default
+		{ID: 3, Name: "食費", Kind: "expense"},            // Japanese default
+		{ID: 4, Name: "Subscriptions", Kind: "expense"}, // retired/custom
+		{ID: 5, Name: "Gifts", Kind: "income"},          // expense default, wrong kind
+		{ID: 6, Name: "Coffee shops", Kind: "expense"},  // custom
+	}
+	got := extras(cats)
+	if len(got) != 3 || got[0].ID != 4 || got[1].ID != 5 || got[2].ID != 6 {
+		t.Fatalf("extras = %+v, want IDs 4, 5, 6", got)
+	}
+	fresh := make([]Category, 0, len(defaultCategories))
+	for i, d := range defaultCategories {
+		d.ID = int64(i + 1)
+		fresh = append(fresh, d)
+	}
+	if got := extras(fresh); len(got) != 0 {
+		t.Errorf("a new wallet has extras %+v", got)
+	}
+}

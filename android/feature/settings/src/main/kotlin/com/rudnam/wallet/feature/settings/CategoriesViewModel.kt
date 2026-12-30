@@ -9,6 +9,7 @@ import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryInput
 import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.ExtraCategory
 import com.rudnam.wallet.core.model.Wallet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -49,10 +50,10 @@ interface CategoriesActions {
     /**
      * Matches the defaults a new wallet starts with: moves the offered
      * categories in [moves] under their main category, gives those in
-     * [updates] the name and icon new wallets have, then adds [adds],
-     * default categories the user doesn't have.
+     * [updates] the name and icon new wallets have, adds [adds] (default
+     * categories the user doesn't have), and removes those in [removes].
      */
-    fun matchDefaults(moves: List<Long>, adds: List<Category>, updates: List<Long> = emptyList())
+    fun matchDefaults(moves: List<Long>, adds: List<Category>, updates: List<Long> = emptyList(), removes: List<Long> = emptyList())
     fun setName(name: String)
     fun setKind(kind: CategoryKind)
     /** Puts the category under a main category, or with null makes it a main one. */
@@ -84,6 +85,10 @@ class CategoriesViewModel @Inject constructor(
     private val _refresh = MutableStateFlow<List<Category>>(emptyList())
     val refresh: StateFlow<List<Category>> = _refresh.asStateFlow()
 
+    /** The user's categories that aren't current defaults, with each one's record count. */
+    private val _extra = MutableStateFlow<List<ExtraCategory>>(emptyList())
+    val extra: StateFlow<List<ExtraCategory>> = _extra.asStateFlow()
+
     private val _editor = MutableStateFlow<CategoryEditor?>(null)
     val editor: StateFlow<CategoryEditor?> = _editor.asStateFlow()
 
@@ -97,6 +102,7 @@ class CategoriesViewModel @Inject constructor(
                 _missing.value = settings.missingCategories()
                 _regroup.value = settings.regroupOffer()
                 _refresh.value = settings.refreshOffer()
+                _extra.value = settings.extraCategories()
             }
         }
     }
@@ -120,8 +126,8 @@ class CategoriesViewModel @Inject constructor(
         )
     }
 
-    override fun matchDefaults(moves: List<Long>, adds: List<Category>, updates: List<Long>) {
-        if (moves.isEmpty() && adds.isEmpty() && updates.isEmpty()) return
+    override fun matchDefaults(moves: List<Long>, adds: List<Category>, updates: List<Long>, removes: List<Long>) {
+        if (moves.isEmpty() && adds.isEmpty() && updates.isEmpty() && removes.isEmpty()) return
         viewModelScope.launch {
             if (moves.isNotEmpty()) {
                 val moved = settings.regroup(moves)
@@ -134,6 +140,10 @@ class CategoriesViewModel @Inject constructor(
             for (c in adds) {
                 val added = settings.saveCategory(null, CategoryInput(c.name, c.kind, c.icon, c.color, c.parentId))
                 if (added != ChangeResult.Saved) return@launch report(added, ChangeMessage.Saved)
+            }
+            for (id in removes) {
+                val deleted = settings.deleteCategory(id)
+                if (deleted != ChangeResult.Saved) return@launch report(deleted, ChangeMessage.Saved)
             }
             report(ChangeResult.Saved, ChangeMessage.Saved)
         }
