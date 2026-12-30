@@ -152,7 +152,7 @@ class WalletViewModelTest {
         recurring.upcomingAnswer = recurring.upcomingAnswer.copy(
             soon = com.rudnam.wallet.core.model.UpcomingSoon(1, 46_770, java.time.LocalDate.of(2026, 11, 27), short = true, shortAccountId = 2),
         )
-        val vm = WalletViewModel(wallet, updates, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, recurring, goals, insights, moments)
+        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, recurring, goals, insights, moments)
         val ready = vm.uiState.first { (it as? WalletUiState.Ready)?.upcoming != null } as WalletUiState.Ready
         assertEquals(true, ready.upcoming?.soon?.short)
         assertEquals(46_770L, ready.upcoming?.soon?.total)

@@ -125,6 +125,7 @@ export function Select({
         aria-haspopup="listbox"
         aria-controls={listId}
         aria-label={ariaLabel}
+        data-value={value}
         disabled={disabled}
         className={isPlaceholder ? 'select-trigger placeholder' : 'select-trigger'}
         onClick={() => setOpen((o) => !o)}

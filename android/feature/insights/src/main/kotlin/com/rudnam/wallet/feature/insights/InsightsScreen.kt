@@ -222,21 +222,26 @@ internal fun InsightsScreen(
                         toBudgets = false
                     }
                 }
-                // Stepping to the period before or after, only what's in it moves aside.
-                AnimatedContent(
-                    targetState = shown,
-                    contentKey = { it.period to it.accountId },
-                    transitionSpec = {
-                        val side = if (initialState.period.span == targetState.period.span && initialState.accountId == targetState.accountId) {
-                            targetState.period.from.compareTo(initialState.period.from)
-                        } else {
-                            0
-                        }
-                        stepTransform(side)
-                    },
-                    modifier = Modifier.graphicsLayer { alpha = waiting },
-                    label = "insights-period",
-                ) { page -> if (page.stats != null) WhereItWent(page, format, navigation) }
+                // Stepping to the period before or after, only the breakdown under "Where it went" moves aside.
+                if (shown.stats != null) {
+                    Column(Modifier.padding(top = SectionSpace)) {
+                        SectionHeader(stringResource(R.string.feature_insights_where_it_went))
+                        AnimatedContent(
+                            targetState = shown,
+                            contentKey = { it.period to it.accountId },
+                            transitionSpec = {
+                                val side = if (initialState.period.span == targetState.period.span && initialState.accountId == targetState.accountId) {
+                                    targetState.period.from.compareTo(initialState.period.from)
+                                } else {
+                                    0
+                                }
+                                stepTransform(side)
+                            },
+                            modifier = Modifier.graphicsLayer { alpha = waiting },
+                            label = "insights-period",
+                        ) { page -> if (page.stats != null) WhereItWent(page, format, navigation) }
+                    }
+                }
                 state.recurring?.let { EveryMonth(it, format, navigation, Modifier.padding(top = SectionSpace)) }
             }
             if (picking) RangePicker(state.period, onDismiss = { picking = false }, onPick = { a, b -> picking = false; actions.setRange(a, b) })
@@ -422,13 +427,10 @@ internal fun Problem(problem: InsightsProblem, hasFigures: Boolean) {
 @Composable
 private fun WhereItWent(state: InsightsUiState.Ready, format: MoneyFormat, navigation: InsightsNavigation) {
     Column {
-        Column(Modifier.padding(top = SectionSpace)) {
-            SectionHeader(stringResource(R.string.feature_insights_where_it_went))
-            if (state.spending.isEmpty()) {
-                WalletPanel(Modifier.fillMaxWidth()) { EmptyState(stringResource(R.string.feature_insights_no_spending)) }
-            } else {
-                Tally("spending", state.spending, state, format, navigation)
-            }
+        if (state.spending.isEmpty()) {
+            WalletPanel(Modifier.fillMaxWidth()) { EmptyState(stringResource(R.string.feature_insights_no_spending)) }
+        } else {
+            Tally("spending", state.spending, state, format, navigation)
         }
         if (state.income.isNotEmpty()) {
             Column(Modifier.padding(top = SectionSpace)) {
