@@ -119,7 +119,7 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 	notifyStore := notify.NewStore(conn)
 	notifyService := notify.NewService(notifyStore, walletStore, recurringStore)
 	notify.NewHandler(notifyStore, notifyService).Register(mux, accounts.RequireUser)
-	widget.NewHandler(walletStore).Register(mux, accounts.RequireUser)
+	widget.NewHandler(walletStore, goalStore).Register(mux, accounts.RequireUser)
 	recurringHandler := recurring.NewHandler(recurringStore, walletStore)
 	recurringHandler.Register(mux, accounts.RequireUser)
 	goals.NewHandler(goalStore).Register(mux, accounts.RequireUser)

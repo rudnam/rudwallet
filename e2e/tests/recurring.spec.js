@@ -109,8 +109,10 @@ test('upcoming payments: a card bill, the balance after it, and the next ones on
   const add = page.getByRole('dialog', { name: 'New upcoming payment' });
   await add.getByLabel('Amount (JPY)').fill('30000');
   await add.getByLabel('Due').fill(day);
-  await add.getByRole('combobox', { name: /^From/ }).selectOption({ label: 'Bank' });
-  await add.getByRole('combobox', { name: /^To/ }).selectOption({ label: 'Card' });
+  await add.getByRole('combobox', { name: /^From/ }).click();
+  await add.getByRole('option', { name: 'Bank' }).click();
+  await add.getByRole('combobox', { name: /^To/ }).click();
+  await add.getByRole('option', { name: 'Card' }).click();
   await add.getByRole('button', { name: 'Add' }).click();
   await expect(add).toBeHidden();
   const list = page.getByRole('list', { name: 'Coming up' });

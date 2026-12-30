@@ -3,6 +3,7 @@
 // user's accounts, or a new one under a name the user can change.
 import type { ReactNode } from 'react';
 import { skipAccount, type Account, type AccountChoice } from '../../api';
+import { Select } from '../../components/Select';
 import { t } from '../../i18n';
 
 /** Each group's new account name, used when its account is 0 (a new one). */
@@ -33,15 +34,15 @@ export function ImportAccount({
     <div className="field">
       <label className="field">
         <span>{label}</span>
-        <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-          <option value={0}>{name ? t('New account: {name}', { name }) : t('New account')}</option>
-          {canSkip && <option value={skipAccount}>{t("Don't import")}</option>}
-        </select>
+        <Select
+          value={String(value)}
+          onChange={(v) => onChange(Number(v))}
+          options={[
+            ...accounts.map((a) => ({ value: String(a.id), label: a.name })),
+            { value: '0', label: name ? t('New account: {name}', { name }) : t('New account') },
+            ...(canSkip ? [{ value: String(skipAccount), label: t("Don't import") }] : []),
+          ]}
+        />
       </label>
       {value === 0 && (
         <label className="field import-new-account">

@@ -71,10 +71,12 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   const bar = page.getByRole('region', { name: 'Chosen records' });
   await bar.getByRole('button', { name: 'Choose all 2' }).click();
   page.once('dialog', (d) => d.accept('#Expenses'));
-  await bar.getByLabel('Tag records').selectOption({ label: 'New tag…' });
+  await bar.getByLabel('Tag records').click();
+  await bar.getByRole('option', { name: 'New tag…' }).click();
   await expect(page.getByText('Tagged 2 records #Expenses.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Kiosk/ }).locator('..')).toContainText('#Expenses');
-  await bar.getByLabel('Tag records').selectOption({ value: 'remove:Street food' });
+  await bar.getByLabel('Tag records').click();
+  await bar.getByRole('group', { name: 'Remove tag' }).getByRole('option', { name: '#Street food' }).click();
   await expect(page.getByText('Took #Street food off 1 record.')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(row.getByLabel('Tags')).toHaveText('#Osaka trip#Expenses');

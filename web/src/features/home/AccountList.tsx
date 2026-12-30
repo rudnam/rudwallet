@@ -1,9 +1,10 @@
 // The accounts and what's in each. A row opens its account; held, it can be
 // moved to another place.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { api, type Account } from '../../api';
-import { AccountMark } from '../../components/AccountMark';
+import { api, type Account, type AccountKind } from '../../api';
+import { accountKinds, AccountMark } from '../../components/AccountMark';
 import { Figure } from '../../components/Figure';
+import { Icon, icons } from '../../components/Icon';
 import { t } from '../../i18n';
 import { ease, still } from '../../motion';
 import { href } from '../../router';
@@ -125,6 +126,85 @@ export function AccountList({ accounts }: { accounts: Account[] }) {
                 <Figure amount={a.balance} id={`account-${id}`} />
               </span>
             </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Accounts grouped by kind in a hairline list, each row showing the summed
+ * balance. Tapping a multi-account kind expands its accounts underneath;
+ * tapping a single-account kind opens it directly.
+ */
+export function GroupedAccountList({ accounts }: { accounts: Account[] }) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const byKind = new Map<AccountKind, Account[]>();
+  for (const a of accounts) {
+    const list = byKind.get(a.kind);
+    if (list) list.push(a);
+    else byKind.set(a.kind, [a]);
+  }
+  const groups = (Object.keys(accountKinds) as AccountKind[])
+    .filter((k) => byKind.has(k))
+    .map((kind) => {
+      const items = byKind.get(kind)!;
+      const total = items.reduce((s, a) => s + a.balance, 0);
+      return { kind, items, total, meta: accountKinds[kind] };
+    });
+
+  return (
+    <ul className="list card flush grouped-list" aria-label={t('Accounts')}>
+      {groups.map(({ kind, items, total, meta }) => {
+        const multi = items.length > 1;
+        const open = multi && !!expanded[kind];
+        if (!multi) {
+          return (
+            <li key={kind}>
+              <a className="record" href={href('account', { id: items[0].id })}>
+                <AccountMark account={{ id: items[0].id, color: meta.color, kind }} />
+                <span className="grow account-name">{t(meta.label)}</span>
+                <span className="amount">
+                  <Figure amount={total} id={`group-${kind}`} />
+                </span>
+              </a>
+            </li>
+          );
+        }
+        return (
+          <li key={kind}>
+            <button
+              type="button"
+              className="record grouped-row"
+              aria-expanded={open}
+              onClick={() => setExpanded((e) => ({ ...e, [kind]: !e[kind] }))}
+            >
+              <AccountMark account={{ id: 0, color: meta.color, kind }} />
+              <span className="grow account-name">
+                {t(meta.label)}
+                <span className="grouped-count"> · {items.length}</span>
+              </span>
+              <span className="amount">
+                <Figure amount={total} id={`group-${kind}`} />
+              </span>
+              <Icon d={icons.chevron} className={open ? 'grouped-chevron open' : 'grouped-chevron'} />
+            </button>
+            {open && (
+              <ul className="grouped-accounts">
+                {items.map((a) => (
+                  <li key={a.id}>
+                    <a className="grouped-account" href={href('account', { id: a.id })}>
+                      <AccountMark account={a} />
+                      <span className="ellipsis grow">{a.name}</span>
+                      <span className="amount">
+                        <Figure amount={a.balance} id={`account-${a.id}`} />
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         );
       })}

@@ -9,13 +9,17 @@ import (
 	"time"
 
 	"github.com/rudnam/wallet-app/internal/account"
+	"github.com/rudnam/wallet-app/internal/goals"
 	"github.com/rudnam/wallet-app/internal/httpx"
 	"github.com/rudnam/wallet-app/internal/wallet"
 )
 
-type Handler struct{ wallet *wallet.Store }
+type Handler struct {
+	wallet *wallet.Store
+	goals  *goals.Store
+}
 
-func NewHandler(ws *wallet.Store) *Handler { return &Handler{wallet: ws} }
+func NewHandler(ws *wallet.Store, gs *goals.Store) *Handler { return &Handler{wallet: ws, goals: gs} }
 
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
 	mux.Handle("GET /api/widget", requireUser(httpx.HandlerFunc(h.summary)))
@@ -28,8 +32,23 @@ type Budget struct {
 	Spent  int64  `json:"spent"`
 }
 
+// Account is an active account shown in the Net worth widget.
+type Account struct {
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Balance int64  `json:"balance"`
+	Color   string `json:"color"`
+}
+
+// Goal is an active goal shown in the Goals widget.
+type Goal struct {
+	Name   string `json:"name"`
+	Amount int64  `json:"amount"`
+	Saved  int64  `json:"saved"`
+}
+
 // Summary is what the widgets show: "This month" all but Budgets, and
-// "Budgets" those.
+// "Budgets" those, plus active accounts and goals.
 type Summary struct {
 	Currency         string `json:"currency"`
 	CurrencyExponent int    `json:"currency_exponent"`
@@ -40,8 +59,10 @@ type Summary struct {
 	// Budget is the first budget for all expenses, if there is one.
 	Budget *Budget `json:"budget"`
 	// Budgets are all of them, in the order the web app lists them.
-	Budgets     []Budget `json:"budgets"`
-	ReviewCount int      `json:"review_count"`
+	Budgets     []Budget  `json:"budgets"`
+	Accounts    []Account `json:"accounts"`
+	Goals       []Goal    `json:"goals"`
+	ReviewCount int       `json:"review_count"`
 }
 
 // summary answers the widgets, which send the app's session token and the
@@ -67,10 +88,26 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	s := Summary{Currency: o.Settings.Currency, CurrencyExponent: o.Settings.CurrencyExponent, ReviewCount: o.ReviewCount}
+	s := Summary{
+		Currency:         o.Settings.Currency,
+		CurrencyExponent: o.Settings.CurrencyExponent,
+		Accounts:         []Account{},
+		Goals:            []Goal{},
+		ReviewCount:      o.ReviewCount,
+	}
 	for _, a := range o.Accounts {
 		if !a.Archived {
 			s.Balance += a.Balance
+			s.Accounts = append(s.Accounts, Account{Name: a.Name, Kind: a.Kind, Balance: a.Balance, Color: a.Color})
+		}
+	}
+	if h.goals != nil {
+		if plan, err := h.goals.Plan(ctx, userID, time.Now(), from.Location()); err == nil {
+			for _, g := range plan.Goals {
+				if g.DoneAt == nil {
+					s.Goals = append(s.Goals, Goal{Name: g.Name, Amount: g.Amount, Saved: g.Saved})
+				}
+			}
 		}
 	}
 	for _, n := range spending {

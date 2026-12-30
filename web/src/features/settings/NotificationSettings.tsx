@@ -4,6 +4,7 @@
 // go, and what arrived, are here too.
 import { useEffect, useState } from 'react';
 import { api, errorMessage, type PaymentNotification } from '../../api';
+import { Select } from '../../components/Select';
 import { formatDay, formatTime } from '../../money';
 import { useWallet } from '../../wallet';
 import { serverText, t, type Key } from '../../i18n';
@@ -47,19 +48,16 @@ export function NotificationSettings() {
       </label>
       <label className="field">
         {t('Payments go to')}
-        <select
-          value={w.settings.default_account_id ?? ''}
-          onChange={(e) => setSetting({ default_account_id: e.target.value ? Number(e.target.value) : null })}
-        >
-          <option value="">{t('First account')}</option>
-          {w.accounts
-            .filter((a) => !a.archived)
-            .map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-        </select>
+        <Select
+          value={w.settings.default_account_id !== null ? String(w.settings.default_account_id) : ''}
+          onChange={(v) => setSetting({ default_account_id: v ? Number(v) : null })}
+          options={[
+            { value: '', label: t('First account') },
+            ...w.accounts
+              .filter((a) => !a.archived)
+              .map((a) => ({ value: String(a.id), label: a.name })),
+          ]}
+        />
       </label>
 
       {error && (

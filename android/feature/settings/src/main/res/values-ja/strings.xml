@@ -112,6 +112,8 @@
     <string name="feature_settings_pick_category">カテゴリを選択</string>
     <string name="feature_settings_category">カテゴリ</string>
     <string name="feature_settings_this_month">今月</string>
+    <string name="feature_settings_net_worth">純資産</string>
+    <string name="feature_settings_goals">目標</string>
     <string name="feature_settings_new_record">新しい記録</string>
     <string name="feature_settings_widgets_how">ホーム画面の何もないところを長押しして「ウィジェット」をタップし、Saveを探してください。</string>
     <string name="feature_settings_add_to_home">ホーム画面に追加</string>

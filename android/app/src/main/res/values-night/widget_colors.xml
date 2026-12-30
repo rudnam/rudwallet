@@ -8,4 +8,9 @@
     <color name="widget_attention">#FFA04A</color>
     <color name="widget_accent">#F6F4F1</color>
     <color name="widget_on_accent">#171614</color>
+    <color name="widget_spend">#FFA04A</color>
+    <color name="widget_spend_fill">#FF9A3C</color>
+    <color name="widget_goal">#A49CFF</color>
+    <color name="widget_goal_fill">#8D83FF</color>
+    <color name="widget_positive">#4FD083</color>
 </resources>

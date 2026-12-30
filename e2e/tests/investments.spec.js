@@ -74,8 +74,9 @@ test('money put in every month is coming up, as a transfer', async ({ page }) =>
   const form = page.getByRole('dialog', { name: 'New recurring payment' });
   await form.getByRole('radio', { name: 'Transfer' }).check();
   await form.getByRole('textbox', { name: /Amount/ }).fill('30000');
-  await form.getByRole('combobox', { name: 'From' }).selectOption('Cash');
-  await expect(form.getByRole('combobox', { name: 'To' })).toHaveValue(/\d+/);
+  await form.getByRole('combobox', { name: 'From' }).click();
+  await form.getByRole('option', { name: 'Cash' }).click();
+  await expect(form.getByRole('combobox', { name: 'To' })).toHaveAttribute('data-value', /\d+/);
   await form.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(form).toBeHidden();
   // Out of Cash, which is empty.

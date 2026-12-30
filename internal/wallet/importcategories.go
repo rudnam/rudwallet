@@ -184,10 +184,9 @@ func findCategory(cats []Category, kind, name string) *int64 {
 // Taxes & Fees. A subcategory's broader one is its main category
 // (defaultParents).
 var broaderDefaults = map[string]string{
-	"Insurance": "Taxes & Fees", "Family": "Shopping", "Bills & Utilities": "Housing",
+	"Family & Gifts": "Shopping", "Bills & Utilities": "Housing", "Taxes & Insurance": "Other",
+	"Education": "Other", "Travel": "Entertainment",
 	"Side income": "Other income", "Investments": "Other income", "Refunds & rewards": "Other income",
-	"Gifts & benefits": "Other income", "Savings & transfers": "Other", "Loans & paybacks": "Other",
-	"Paybacks & borrowing": "Other income",
 }
 
 // broaderDefault is what holds a default in a wallet without it: its main
@@ -313,29 +312,29 @@ var budgetBakersCategories = map[string]map[string]string{
 		"free time": "Entertainment",
 
 		"housing": "Housing", "rent": "Rent", "mortgage": "Rent", "maintenance repairs": "Repairs",
-		"property insurance": "Home insurance", "energy utilities": "Electricity & gas", "services": "Bills & Utilities",
+		"property insurance": "Insurance", "energy utilities": "Electricity & gas", "services": "Bills & Utilities",
 
 		"transportation": "Transport", "transport": "Transport", "public transport": "Public transport", "taxi": "Taxi",
 		"long distance": "Trip transport", "business trips": "Travel",
 
 		"vehicle": "Car", "fuel": "Car", "parking": "Car", "vehicle maintenance": "Car", "rentals": "Car",
-		"vehicle insurance": "Car insurance", "leasing": "Car",
+		"vehicle insurance": "Insurance", "leasing": "Car",
 
 		"life entertainment": "Entertainment", "entertainment": "Entertainment", "culture sport events": "Outings & events",
 		"hobbies": "Hobbies", "books audio subscriptions": "Streaming & games", "tv streaming": "Streaming & games",
 		"lottery gambling": "Entertainment", "software apps games": "Streaming & games",
 		"health care doctor": "Medical", "health": "Health", "wellness beauty": "Personal care",
 		"active sport fitness": "Sport & Fitness", "education development": "Courses & lessons",
-		"holiday trips hotels": "Hotels", "travel": "Travel", "charity gifts": "Gifts & Donations",
-		"life events": "Ceremonies",
+		"holiday trips hotels": "Hotels", "travel": "Travel", "charity gifts": "Gifts",
+		"life events": "Gifts",
 
 		"communication pc": "Phone & Internet", "phone cell phone": "Phone & Internet", "internet": "Phone & Internet",
 		"postal services": "Bills & Utilities",
 
 		"financial expenses": "Bank & card fees", "taxes": "Taxes", "insurances": "Insurance",
-		"loan interest": "Taxes & Fees", "fines": "Taxes & Fees", "advisory": "Taxes & Fees",
+		"loan interest": "Taxes & Insurance", "fines": "Taxes & Insurance", "advisory": "Taxes & Insurance",
 		"charges fees": "Bank & card fees", "child support": "Family support",
-		"investments": "Savings & transfers", "financial investments": "Investing", "savings": "Savings",
+		"investments": "Other", "financial investments": "Other", "savings": "Other",
 
 		"others": "Other", "other": "Other", "missing": "Other",
 	},
@@ -343,9 +342,9 @@ var budgetBakersCategories = map[string]map[string]string{
 		"income": "Other income", "wage invoices": "Salary", "invoices": "Freelance & gigs", "salary": "Salary",
 		"interests dividends": "Investments", "checks coupons": "Points & cashback",
 		"refunds tax purchase": "Tax refunds", "refunds": "Refunds",
-		"sale": "Sold items", "rental income": "Other income", "dues grants": "Government benefits",
-		"lending renting": "Other income", "lottery gambling": "Other income", "child support": "Gifts & family money",
-		"gifts": "Gifts & family money", "others": "Other income", "other": "Other income", "missing": "Other income",
+		"sale": "Sold items", "rental income": "Other income", "dues grants": "Other income",
+		"lending renting": "Other income", "lottery gambling": "Other income", "child support": "Other income",
+		"gifts": "Other income", "others": "Other income", "other": "Other income", "missing": "Other income",
 	},
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,12 +36,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -132,6 +140,7 @@ internal fun WalletDestination(
         onRefresh = { viewModel.refresh(userAsked = true) },
         onUpdateLater = viewModel::updateLater,
         onReorder = viewModel::reorder,
+        onSetAccountsByType = viewModel::setAccountsByType,
         onResend = viewModel::resendConfirmation,
         onTurnOnNotifications = { openNotificationAccess(context) },
     )
@@ -145,6 +154,7 @@ internal fun WalletScreen(
     onRefresh: () -> Unit,
     onUpdateLater: () -> Unit,
     onReorder: (List<Long>) -> Unit = {},
+    onSetAccountsByType: (Boolean) -> Unit = {},
     onResend: () -> Unit = {},
     onTurnOnNotifications: () -> Unit = {},
     /** What's waiting for a check, under the tiles. */
@@ -170,7 +180,7 @@ internal fun WalletScreen(
                 when (s) {
                     WalletUiState.Loading -> PageLoading(Modifier.fillMaxSize())
                     WalletUiState.Unavailable -> Unavailable(onRefresh)
-                    is WalletUiState.Ready -> Wallet(s, navigation, onUpdateLater, onReorder, onResend, onTurnOnNotifications, toCheck)
+                    is WalletUiState.Ready -> Wallet(s, navigation, onUpdateLater, onReorder, onSetAccountsByType, onResend, onTurnOnNotifications, toCheck)
                 }
             }
         }
@@ -197,6 +207,7 @@ private fun Wallet(
     navigation: WalletNavigation,
     onUpdateLater: () -> Unit,
     onReorder: (List<Long>) -> Unit,
+    onSetAccountsByType: (Boolean) -> Unit,
     onResend: () -> Unit,
     onTurnOnNotifications: () -> Unit,
     toCheck: LazyListScope.(first: Boolean, below: Dp) -> Unit,
@@ -265,8 +276,16 @@ private fun Wallet(
         }
         item(key = "accounts", contentType = "accounts") {
             Column(Modifier.animateItem()) {
-                SectionHeader(stringResource(R.string.feature_wallet_accounts))
-                AccountList(state.accounts, format, onOpen = { navigation.openPage("account?id=${it.id}") }, onReorder = onReorder)
+                SectionHeader(stringResource(R.string.feature_wallet_accounts)) {
+                    if (state.accounts.size >= 2) {
+                        AccountViewToggle(state.accountsByType, onSetAccountsByType)
+                    }
+                }
+                if (state.accountsByType && state.accounts.size >= 2) {
+                    GroupedAccountList(state.accounts, format, onOpen = { navigation.openPage("account?id=${it.id}") })
+                } else {
+                    AccountList(state.accounts, format, onOpen = { navigation.openPage("account?id=${it.id}") }, onReorder = onReorder)
+                }
             }
         }
         item(key = "latest", contentType = "latest") {
@@ -281,6 +300,45 @@ private fun Wallet(
                 } else {
                     RecordGroup(state.latest, state.wallet, format, onClick = navigation::openRecord)
                 }
+            }
+        }
+    }
+}
+
+/** Compact pill toggle between flat account list and grouped by-type cards. */
+@Composable
+private fun AccountViewToggle(byType: Boolean, onSelect: (Boolean) -> Unit) {
+    val colors = WalletTheme.colors
+    val label = stringResource(R.string.feature_wallet_accounts_view)
+    val choices = listOf(
+        false to stringResource(R.string.feature_wallet_all),
+        true to stringResource(R.string.feature_wallet_view_by_type),
+    )
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(colors.sunken)
+            .padding(2.dp)
+            .selectableGroup()
+            .semantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        choices.forEach { (value, text) ->
+            val selected = byType == value
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .then(if (selected) Modifier.background(colors.raised, CircleShape) else Modifier)
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(value) }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) colors.text else colors.muted,
+                    maxLines = 1,
+                )
             }
         }
     }

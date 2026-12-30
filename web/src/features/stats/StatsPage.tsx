@@ -7,6 +7,7 @@ import { api, errorMessage, type Budget, type RecurringOverview, type Stats } fr
 import { PeriodBars, ShareLine } from '../../components/charts';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { Periods } from '../../components/Periods';
+import { Select } from '../../components/Select';
 import { addMonths, dayKey, formatMonth, formatMonthShort, parseDay } from '../../money';
 import { Figure } from '../../components/Figure';
 import { href, navigate, type Route } from '../../router';
@@ -159,19 +160,16 @@ export function StatsPage({ route }: { route: Route }) {
       <header className="page-head">
         <h1>{t('Insights')}</h1>
         {/* Which accounts count: all of them unless one is picked. */}
-        <select
-          aria-label={t('Account')}
+        <Select
+          ariaLabel={t('Account')}
           className={account ? 'quiet-select set' : 'quiet-select'}
-          value={account ?? ''}
-          onChange={(e) => go(period, Number(e.target.value) || undefined)}
-        >
-          <option value="">{t('All accounts')}</option>
-          {w.accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+          value={account ? String(account) : ''}
+          onChange={(v) => go(period, Number(v) || undefined)}
+          options={[
+            { value: '', label: t('All accounts') },
+            ...w.accounts.map((a) => ({ value: String(a.id), label: a.name })),
+          ]}
+        />
       </header>
       <Periods options={spans.map((o) => ({ value: o.span, label: t(o.label) }))} value={period.span} onChange={changeSpan} label={t('Period')} />
       {period.span === 'custom' && (
@@ -507,10 +505,11 @@ function loaded([now, ...past]: Stats[]): Loaded {
   return { now, past };
 }
 
-/** A period's stats and those it's compared with, if all were seen since the last change. */
+/** A period's stats if seen since the last change, plus any comparison periods already cached. */
 function seenStats(p: Period, account?: number): Loaded | null {
   const seen = statsPeriods(p).map((q) => api.seen.stats(q.from, q.to, account));
-  return seen.every((s) => s !== undefined) ? loaded(seen as Stats[]) : null;
+  if (!seen[0]) return null;
+  return { now: seen[0], past: seen.slice(1).filter((s): s is Stats => s !== undefined) };
 }
 
 /**
@@ -538,9 +537,16 @@ function barLabel(p: Period): string {
 
 /** Asks ahead for what a period's stats need; with no period, what Stats opens on (this month). */
 export function prefetchStats(p: Period = periodAt('month', new Date()), account?: number) {
-  for (const q of statsPeriods(p)) api.prefetch.stats(q.from, q.to, account);
+  const asked = new Set<string>();
+  const ask = (from: Date, to: Date) => {
+    const k = `${from.getTime()}-${to.getTime()}`;
+    if (asked.has(k)) return;
+    asked.add(k);
+    api.prefetch.stats(from, to, account);
+  };
+  for (const q of statsPeriods(p)) ask(q.from, q.to);
   const bars = barsAround(p);
-  if (bars) api.prefetch.stats(bars[0].from, bars[5].to, account);
+  if (bars) ask(bars[0].from, bars[5].to);
 }
 
 /** The period cut off after its first n days. */

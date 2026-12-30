@@ -5,6 +5,8 @@
     <string name="feature_wallet_hide_amounts">金額を隠す</string>
     <string name="feature_wallet_show_amounts">金額を表示</string>
     <string name="feature_wallet_accounts">口座</string>
+    <string name="feature_wallet_view_by_type">種類別</string>
+    <string name="feature_wallet_accounts_view">口座の表示</string>
     <string name="feature_wallet_all_records">すべての記録</string>
     <string name="feature_wallet_add_a_record">記録を追加</string>
     <string name="feature_wallet_unavailable">データを読み込めませんでした。</string>

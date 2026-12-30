@@ -63,6 +63,26 @@ class BudgetsWidget : AppWidgetProvider() {
     }
 }
 
+/** Net worth: total balance and active accounts. */
+class NetWorthWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = WidgetUpdater.refresh(context)
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        val saved = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java).summaries().saved()
+        manager.updateAppWidget(id, WidgetViews.netWorth(context, saved?.let { WidgetData.Summary(it) } ?: WidgetData.Offline, options))
+    }
+}
+
+/** Goals: active goals and how far along each one is. */
+class GoalsWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = WidgetUpdater.refresh(context)
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        val saved = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java).summaries().saved()
+        manager.updateAppWidget(id, WidgetViews.goals(context, saved?.let { WidgetData.Summary(it) } ?: WidgetData.Offline, options))
+    }
+}
+
 /** New record: one button that opens the app on the record sheet. Needs no connecting. */
 class NewRecordWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -93,6 +113,12 @@ class WidgetsWorker @AssistedInject constructor(
         }
         for (id in manager.getAppWidgetIds(ComponentName(applicationContext, BudgetsWidget::class.java))) {
             manager.updateAppWidget(id, WidgetViews.budgets(applicationContext, data, manager.getAppWidgetOptions(id)))
+        }
+        for (id in manager.getAppWidgetIds(ComponentName(applicationContext, NetWorthWidget::class.java))) {
+            manager.updateAppWidget(id, WidgetViews.netWorth(applicationContext, data, manager.getAppWidgetOptions(id)))
+        }
+        for (id in manager.getAppWidgetIds(ComponentName(applicationContext, GoalsWidget::class.java))) {
+            manager.updateAppWidget(id, WidgetViews.goals(applicationContext, data, manager.getAppWidgetOptions(id)))
         }
         return Result.success()
     }
@@ -228,6 +254,54 @@ internal object WidgetViews {
                 if (over) c.getString(R.string.widget_over, money(s, b.spent - b.amount)) else c.getString(R.string.widget_left, money(s, b.amount - b.spent)),
             )
             row.setTextColor(R.id.left, c.getColor(if (over) R.color.widget_danger else R.color.widget_text))
+            v.addView(R.id.rows, row)
+        }
+        return v
+    }
+
+    /** Net worth: total balance and as many accounts as fit. */
+    fun netWorth(c: Context, data: WidgetData, options: Bundle? = null): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_net_worth)
+        v.removeAllViews(R.id.rows)
+        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, c, data) }
+        v.setViewVisibility(R.id.content, View.VISIBLE)
+        v.setViewVisibility(R.id.message, View.GONE)
+        v.setOnClickPendingIntent(R.id.root, open(c, "home"))
+        v.setTextViewText(R.id.balance, money(s, s.balance))
+        val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+        val fits = if (height > 0) maxOf(1, (height - 76) / 28) else 3
+        for (a in s.accounts.take(fits)) {
+            val row = RemoteViews(c.packageName, R.layout.widget_account_row)
+            row.setTextViewText(R.id.name, a.name)
+            row.setTextViewText(R.id.amount, money(s, a.balance))
+            v.addView(R.id.rows, row)
+        }
+        return v
+    }
+
+    /** Goals: active goals and how far along each one is. */
+    fun goals(c: Context, data: WidgetData, options: Bundle? = null): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_goals)
+        v.removeAllViews(R.id.rows)
+        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, c, data) }
+        v.setOnClickPendingIntent(R.id.root, open(c, "goals"))
+        if (s.goals.isEmpty()) {
+            v.setViewVisibility(R.id.content, View.GONE)
+            v.setViewVisibility(R.id.message, View.VISIBLE)
+            v.setTextViewText(R.id.message, c.getString(R.string.widget_no_goals))
+            return v
+        }
+        v.setViewVisibility(R.id.content, View.VISIBLE)
+        v.setViewVisibility(R.id.message, View.GONE)
+        val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+        val fits = if (height > 0) maxOf(1, (height - TITLE_DP) / ROW_DP) else 3
+        for (g in s.goals.take(fits)) {
+            val row = RemoteViews(c.packageName, R.layout.widget_goal_row)
+            row.setTextViewText(R.id.name, g.name)
+            val pct = if (g.amount <= 0) 100 else ((g.saved * 100) / g.amount).toInt().coerceIn(0, 100)
+            val progress = if (g.amount <= 0) 1000 else minOf(1000L, g.saved * 1000 / g.amount).toInt().coerceAtLeast(0)
+            row.setProgressBar(R.id.meter, 1000, progress, false)
+            row.setTextViewText(R.id.progress_text, if (g.saved >= g.amount) c.getString(R.string.widget_goal_ready) else "$pct%")
             v.addView(R.id.rows, row)
         }
         return v

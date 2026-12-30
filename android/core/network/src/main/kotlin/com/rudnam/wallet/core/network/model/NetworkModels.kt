@@ -355,11 +355,19 @@ data class NetworkWidgetSummary(
     /** The overall budget, if there is one. */
     val budget: NetworkWidgetBudget? = null,
     val budgets: List<NetworkWidgetBudget> = emptyList(),
+    val accounts: List<NetworkWidgetAccount> = emptyList(),
+    val goals: List<NetworkWidgetGoal> = emptyList(),
     @SerialName("review_count") val reviewCount: Int = 0,
 )
 
 @Serializable
 data class NetworkWidgetBudget(val name: String = "", val amount: Long = 0, val spent: Long = 0)
+
+@Serializable
+data class NetworkWidgetAccount(val name: String = "", val kind: String = "", val balance: Long = 0, val color: String = "")
+
+@Serializable
+data class NetworkWidgetGoal(val name: String = "", val amount: Long = 0, val saved: Long = 0)
 
 @Serializable
 data class NetworkRules(val payees: List<NetworkPayeeRule> = emptyList(), val cards: List<NetworkCardRule> = emptyList())

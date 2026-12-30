@@ -9,7 +9,8 @@ test('a subcategory is made in Settings, picked under its main category, and cou
   await page.getByRole('button', { name: 'Add category' }).click();
   const dialog = page.getByRole('dialog', { name: 'New category' });
   await dialog.getByLabel('Name').fill('Bakeries');
-  await dialog.getByLabel('Under').selectOption({ label: 'Food & Drinks' });
+  await dialog.getByLabel('Under').click();
+  await dialog.getByRole('option', { name: 'Food & Drinks' }).click();
   await dialog.getByRole('radio', { name: 'Groceries' }).check();
   await dialog.getByRole('button', { name: 'Save' }).click();
   // Food & Drinks is one row, naming its subcategories small; it opens to show them.

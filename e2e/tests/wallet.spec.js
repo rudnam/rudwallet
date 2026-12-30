@@ -228,13 +228,15 @@ test('a comma can be the decimal mark', async ({ page }) => {
 test('the currency can change until there are records', async ({ page }) => {
   await signUp(page);
   await page.goto('/app/#/settings?section=general');
-  await page.getByLabel('Main currency').selectOption('USD');
+  await page.getByLabel('Main currency').click();
+  await page.getByRole('option', { name: /\bUSD\b/ }).click();
   await page.goto('/app/#/');
   await expect(page.locator('.net-worth .big-figure')).toHaveText('$0.00');
   await addRecord(page, { amount: '12.50' });
   await expect(page.locator('.net-worth .big-figure')).toHaveText('−$12.50');
   await page.goto('/app/#/settings?section=general');
-  await page.getByLabel('Main currency').selectOption('EUR');
+  await page.getByLabel('Main currency').click();
+  await page.getByRole('option', { name: /\bEUR\b/ }).click();
   await expect(page.getByRole('alert')).toHaveText("the currency can't change once you have records");
 });
 
@@ -263,10 +265,10 @@ test('import records exported from Wallet by BudgetBakers', async ({ page }) => 
   const file = { name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
   await page.getByLabel('CSV file', { exact: true }).setInputFiles(file);
   await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
-  await expect(page.getByLabel(/^Rakuten Bank/).locator('option:checked')).toHaveText('New account: Rakuten Bank');
+  await expect(page.getByLabel(/^Rakuten Bank/)).toHaveText('New account: Rakuten Bank');
   // The new account's name can be changed; one the user has is used as it is.
   await page.getByLabel('New account name').fill('Rakuten Savings');
-  await expect(page.getByLabel(/^Rakuten Bank/).locator('option:checked')).toHaveText('New account: Rakuten Savings');
+  await expect(page.getByLabel(/^Rakuten Bank/)).toHaveText('New account: Rakuten Savings');
   await page.getByLabel('New account name').fill('cash');
   await expect(page.getByText('You already have an account named Cash; its records go there.')).toBeVisible();
   await page.getByLabel('New account name').fill('Rakuten Savings');
@@ -438,9 +440,9 @@ test('import PayPay transaction history', async ({ page }) => {
   await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(payPayCsv(day)) });
   await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
-  await expect(page.getByLabel(/^PayPayカード/)).toHaveValue(String(card.id));
-  await expect(page.getByLabel(/^PayPay残高/).locator('option:checked')).toHaveText('New account: PayPay');
-  await expect(page.getByLabel(/^PayPay銀行/).locator('option:checked')).toHaveText('New account: PayPay銀行');
+  await expect(page.getByLabel(/^PayPayカード/)).toHaveAttribute('data-value', String(card.id));
+  await expect(page.getByLabel(/^PayPay残高/)).toHaveText('New account: PayPay');
+  await expect(page.getByLabel(/^PayPay銀行/)).toHaveText('New account: PayPay銀行');
   await expect(page.getByLabel('Category for ローソン')).toHaveText('Convenience stores');
   // Before anything is recorded: what's new, and what's already there.
   await expect(page.getByText('2 new records to add')).toBeVisible();
@@ -509,7 +511,8 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
   await page.reload(); // with the accounts just made
   await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await upload();
-  await page.getByLabel(/^PayPayポイント/).selectOption({ label: "Don't import" });
+  await page.getByLabel(/^PayPayポイント/).click();
+  await page.getByRole('option', { name: "Don't import" }).click();
   // Counted again for the choice: the points' rows are left out.
   await expect(page.getByText('2 are paid in ways you’re not importing')).toBeVisible();
   await page.getByRole('button', { name: 'Import 1 payment' }).click();
@@ -517,7 +520,7 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
 
   // The next import suggests leaving points out again.
   await upload();
-  await expect(page.getByLabel(/^PayPayポイント/).locator('option:checked')).toHaveText("Don't import");
+  await expect(page.getByLabel(/^PayPayポイント/)).toHaveText("Don't import");
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto('/app/#/records');
@@ -583,7 +586,7 @@ test('import an MUFG statement, then reconcile cash', async ({ page }) => {
   await page.getByRole('button', { name: /^MUFG/ }).click();
   await page.getByLabel('MUFG CSV file').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: mufgStatement });
   await expect(page.getByText(/^12 rows/)).toBeVisible();
-  await expect(page.getByLabel(/^The MUFG account this statement is for/)).toHaveValue(String(mufg));
+  await expect(page.getByLabel(/^The MUFG account this statement is for/)).toHaveAttribute('data-value', String(mufg));
   await expect(page.getByText('Also looks like this account: 三菱ＵＦＪ銀行 *****44')).toBeVisible();
   // Read from Shift_JIS: the rows' text, and the charge already recorded.
   const rows = page.getByRole('table', { name: 'Statement rows' });
@@ -641,7 +644,7 @@ test('import a Vpass statement', async ({ page }) => {
   await page.getByLabel('Vpass CSV file').setInputFiles({ name: '202612.csv', mimeType: 'text/csv', buffer: vpassStatement });
   await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
   // The card, read from Shift_JIS, goes to the card account named like it.
-  await expect(page.getByLabel(/^Amazonマスター/)).toHaveValue(String(amazon));
+  await expect(page.getByLabel(/^Amazonマスター/)).toHaveAttribute('data-value', String(amazon));
   await expect(page.getByText('2 new records to add')).toBeVisible();
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
   await expect(page.getByLabel('Category for ローソン')).toHaveText('Convenience stores');
@@ -742,7 +745,8 @@ test('choose records to recategorise, move and delete them together', async ({ p
 
   // Move every record to the bank.
   await bar.getByRole('button', { name: 'Choose all 4' }).click();
-  await bar.getByLabel('Move to account').selectOption({ label: 'Bank' });
+  await bar.getByLabel('Move to account').click();
+  await bar.getByRole('option', { name: 'Bank' }).click();
   await expect(page.getByText('Moved 4 records.')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: /Bakery/ })).toContainText(/Food & Drinks.*Bank/);
@@ -1051,6 +1055,42 @@ test('an account on Home opens its page, and cash can be counted', async ({ page
   await expect(page.locator('.net-worth .big-figure')).toHaveText('¥5,000');
 });
 
+test('accounts on Home can be viewed by type', async ({ page }) => {
+  await signUp(page);
+  for (const name of ['MUFG', 'Rakuten Bank']) {
+    expect((await page.request.post('/api/accounts', { data: { name, kind: 'bank', initial_balance: 10000 } })).status()).toBe(201);
+  }
+  await page.reload();
+
+  const toggle = page.getByRole('radiogroup', { name: 'Account view' });
+  await expect(toggle.getByRole('radio', { name: 'All' })).toBeChecked();
+
+  // Switch to By type; preference persists across reloads.
+  await toggle.getByText('By type').click();
+  await expect(toggle.getByRole('radio', { name: 'By type' })).toBeChecked();
+  const list = page.getByRole('list', { name: 'Accounts' });
+  await expect(list.getByRole('button', { name: /Bank account.*¥20,000/ })).toBeVisible();
+  await expect(list.getByRole('listitem').filter({ hasText: 'Cash' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('radiogroup', { name: 'Account view' }).getByRole('radio', { name: 'By type' })).toBeChecked();
+
+  // Expanding a multi-account type shows its accounts; tapping one opens it.
+  await list.getByRole('button', { name: /Bank account/ }).click();
+  await list.getByRole('link', { name: /MUFG/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'MUFG' })).toBeVisible();
+
+  // Single-account type opens directly.
+  await page.getByRole('link', { name: 'Home' }).first().click();
+  await page.getByRole('list', { name: 'Accounts' }).getByRole('link', { name: /Cash/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
+
+  // Switching back to All restores the flat account list.
+  await page.getByRole('link', { name: 'Home' }).first().click();
+  await page.getByRole('radiogroup', { name: 'Account view' }).getByText('All').click();
+  await expect(page.getByRole('list', { name: 'Accounts' }).locator('.account-name')).toHaveCount(3);
+});
+
 test('appearance follows the phone, or stays light or dark as chosen', async ({ page }) => {
   await signUp(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
@@ -1136,8 +1176,8 @@ test('a PayPay Bank statement is known by any statement, and its PayPay money is
   await page.getByLabel('Choose a file').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: payPayBankStatement });
   await expect(page.getByRole('heading', { name: 'PayPay Bank' })).toBeVisible();
   await expect(page.getByText(/^7 rows/)).toBeVisible();
-  await expect(page.getByLabel(/^The PayPay Bank account this statement is for/)).toHaveValue(String(bank));
-  await expect(page.getByLabel(/^PayPay balance/)).toHaveValue(String(payPay));
+  await expect(page.getByLabel(/^The PayPay Bank account this statement is for/)).toHaveAttribute('data-value', String(bank));
+  await expect(page.getByLabel(/^PayPay balance/)).toHaveAttribute('data-value', String(payPay));
   const rows = page.getByRole('table', { name: 'Statement rows' });
   await expect(rows.getByRole('row').filter({ hasText: 'PayPay チャージ' })).toContainText('Transfer: PayPay Bank → PayPay Balance');
   await expect(rows.getByRole('row').filter({ hasText: '+¥80,000' })).toContainText('Transfer: PayPay Balance → PayPay Bank');

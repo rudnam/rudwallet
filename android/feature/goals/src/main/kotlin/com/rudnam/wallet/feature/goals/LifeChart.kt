@@ -61,10 +61,11 @@ internal fun Plan.marks(now: YearMonth, format: MoneyFormat): List<LifeMark> = g
  * (web/src/components/charts.tsx).
  */
 @Composable
-internal fun LifeChart(plan: Plan, marks: List<LifeMark>, now: YearMonth, modifier: Modifier = Modifier) {
+internal fun LifeChart(plan: Plan, marks: List<LifeMark>, now: YearMonth, format: MoneyFormat, modifier: Modifier = Modifier) {
     val colors = WalletTheme.colors
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val under = chartLabelStyle()
+    val yStyle = under.copy(fontSize = 11.sp)
     val today = stringResource(R.string.feature_goals_today)
     val todayStyle = under.copy(color = colors.text, fontWeight = FontWeight.SemiBold)
     val nameStyle = MaterialTheme.typography.labelMedium.copy(fontSize = 15.sp, lineHeight = 18.sp, color = colors.text, fontWeight = FontWeight.SemiBold)
@@ -85,6 +86,12 @@ internal fun LifeChart(plan: Plan, marks: List<LifeMark>, now: YearMonth, modifi
         val todayText = measurer.measure(today, todayStyle)
         fun TextLayoutResult.wide() = this.size.width / density
         val placed = scale.place(names.map { it.wide() }, todayText.wide(), unders.map { it.wide() })
+        for ((v, ty) in scale.yTicks) {
+            val yp = ty.dp.toPx()
+            drawLine(colors.border, Offset(scale.axis.dp.toPx(), yp), Offset(scale.right.dp.toPx(), yp), strokeWidth = 1.dp.toPx())
+            val labelText = measurer.measure(format.compact(v), yStyle, maxLines = 1)
+            drawText(labelText, topLeft = Offset((scale.axis - 6f).dp.toPx() - labelText.size.width, yp - labelText.size.height / 2f))
+        }
         clipRect(right = size.width * drawn()) {
             if (past.size > 1) drawPath(line(scale.pastLine), colors.growFill, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawPath(
@@ -115,8 +122,9 @@ internal class LifeScale(
     ahead: List<Pair<Float, Long>>,
     private val marks: List<LifeMark>,
 ) {
-    private val start = if (past.size > 1) minOf(64f, width * 0.18f) else 10f
-    private val right = width - 14
+    val axis: Float = 48f
+    private val start = axis + if (past.size > 1) minOf(56f, (width - axis) * 0.18f) else 10f
+    val right = width - 14
     private val floor = height - 28
     private val end = maxOf(1f, ahead.lastOrNull()?.first ?: 1f)
     private val max = maxOf(1L, past.maxOrNull() ?: 0, ahead.maxOfOrNull { it.second } ?: 0, marks.maxOfOrNull { it.value } ?: 0)
@@ -127,7 +135,30 @@ internal class LifeScale(
 
     fun point(years: Float, value: Long) = x(years) to y(value)
 
-    val pastLine = past.mapIndexed { i, v -> (if (past.size > 1) 4 + i * (start - 4) / (past.size - 1) else start) to y(v) }
+    val yTicks: List<Pair<Long, Float>> = buildList {
+        val candidates = mutableListOf<Long>()
+        var p = 1L
+        while (p <= max) {
+            for (m in listOf(1, 2, 5)) {
+                val v = m * p
+                if (v <= max) candidates += v
+            }
+            if (p > max / 10) break
+            p *= 10
+        }
+        if (candidates.lastOrNull() != max && max > 1) candidates += max
+        var lastY = Float.NEGATIVE_INFINITY
+        for (v in candidates.asReversed()) {
+            val ty = y(v)
+            if (ty - lastY >= 42f && floor - ty >= 36f) {
+                add(v to ty)
+                lastY = ty
+            }
+        }
+        add(0L to floor)
+    }
+
+    val pastLine = past.mapIndexed { i, v -> (if (past.size > 1) axis + 4 + i * (start - (axis + 4)) / (past.size - 1) else start) to y(v) }
     val aheadLine = ahead.map { point(it.first, it.second) }
     val nowPoint = start to y(past.lastOrNull() ?: ahead.firstOrNull()?.second ?: 0)
 
@@ -141,7 +172,7 @@ internal class LifeScale(
     fun place(names: List<Float>, today: Float, unders: List<Float>): Placed {
         val taken = mutableListOf<Rect>()
         fun room(box: Rect): Boolean {
-            if (box.left < 0 || box.right > width || taken.any { box.left < it.right + 8 && box.right > it.left - 8 && box.top < it.bottom && box.bottom > it.top }) return false
+            if (box.left < axis || box.right > width || taken.any { box.left < it.right + 8 && box.right > it.left - 8 && box.top < it.bottom && box.bottom > it.top }) return false
             taken += box
             return true
         }
@@ -155,7 +186,7 @@ internal class LifeScale(
         }
         val byUnder = mutableMapOf<Int, Float>()
         fun under(i: Int, cx: Float, w: Float) {
-            val left = maxOf(0f, cx - w / 2).coerceAtMost(maxOf(0f, width - w))
+            val left = maxOf(axis, cx - w / 2).coerceAtMost(maxOf(axis, width - w))
             if (room(Rect(left, height - 18, left + w, height))) byUnder[i] = left
         }
         under(-1, start, today)

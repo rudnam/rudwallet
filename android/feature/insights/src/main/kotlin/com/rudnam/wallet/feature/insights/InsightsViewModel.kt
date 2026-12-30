@@ -203,8 +203,18 @@ class InsightsViewModel @Inject constructor(
         // What comes back every month, which where the month is heading counts too.
         viewModelScope.launch { recurring.refresh(clock.zone) }
         val seen = queries.map { insights.seen(it) }
-        val shown = if (seen.all { it != null }) seen.filterNotNull() else null
-        emit(loaded(sel, shown, problem = null, refreshing = userAsked))
+        val shownList = if (seen.all { it != null }) seen.filterNotNull() else null
+        val partial = seen.firstOrNull()?.let { now ->
+            Loaded(
+                selection = sel,
+                stats = now,
+                past = seen.subList(1, 4).filterNotNull().takeIf { it.size == 3 },
+                around = seen.getOrNull(4),
+                problem = null,
+                refreshing = userAsked,
+            )
+        }
+        emit(partial ?: Loaded(sel, null, null, null, problem = null, refreshing = userAsked))
         if (userAsked) refreshWallet()
 
         val results = coroutineScope { queries.map { async { insights.stats(it) } }.awaitAll() }
@@ -217,13 +227,14 @@ class InsightsViewModel @Inject constructor(
                 StatsResult.SignedOut -> null // the app shows sign-in
                 else -> InsightsProblem.Offline
             }
-            emit(loaded(sel, shown, problem, refreshing = false))
+            emit(partial?.copy(problem = problem, refreshing = false) ?: loaded(sel, shownList, problem, refreshing = false))
             return@flow
         }
 
         val neighbours = listOf(sel.period.shift(-1), sel.period.shift(1)).filter { it.started(today) }
-        for (q in neighbours.flatMap { queries(sel.copy(period = it)) }) {
-            if (insights.seen(q) == null) insights.stats(q)
+        val missing = neighbours.flatMap { queries(sel.copy(period = it)) }.distinct().filter { insights.seen(it) == null }
+        if (missing.isNotEmpty()) {
+            coroutineScope { missing.map { async { insights.stats(it) } }.awaitAll() }
         }
     }
 

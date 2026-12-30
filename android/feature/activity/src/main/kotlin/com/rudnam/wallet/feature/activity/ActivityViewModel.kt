@@ -23,6 +23,10 @@ import java.time.Clock
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -153,6 +157,8 @@ class ActivityViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActivityUiState.Loading)
 
+    private var monthSyncJob: Job? = null
+
     init {
         refresh(userAsked = false)
     }
@@ -186,7 +192,23 @@ class ActivityViewModel @Inject constructor(
     private fun setMonth(m: YearMonth) {
         month.value = m
         selected.update { it?.let { emptySet() } }
-        refresh(userAsked = false)
+        monthSyncJob?.cancel()
+        monthSyncJob = viewModelScope.launch {
+            val zone = clock.zone
+            wallet.refresh(m.atDay(1).atStartOfDay(zone).toInstant(), m.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant())
+            val adjacent = buildList {
+                add(m.minusMonths(1))
+                val next = m.plusMonths(1)
+                if (!next.isAfter(YearMonth.now(clock))) add(next)
+            }
+            coroutineScope {
+                adjacent.map { adj ->
+                    async {
+                        wallet.refresh(adj.atDay(1).atStartOfDay(zone).toInstant(), adj.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant())
+                    }
+                }.awaitAll()
+            }
+        }
     }
 
     override fun setAccount(id: Long?) = applyFilter(filter.value.copy(accountId = id))

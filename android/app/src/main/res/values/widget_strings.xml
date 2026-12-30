@@ -8,6 +8,10 @@
     <string name="widget_budgets_description">Each monthly budget, and what’s left of it</string>
     <string name="widget_new_record_label">New record</string>
     <string name="widget_new_record_description">One tap to add a record</string>
+    <string name="widget_net_worth_label">Net worth</string>
+    <string name="widget_net_worth_description">Total balance and your accounts</string>
+    <string name="widget_goals_label">Goals</string>
+    <string name="widget_goals_description">Your goals and how far along they are</string>
 
     <string name="widget_add">New record</string>
     <string name="widget_spent_this_month">Spent this month</string>
@@ -20,10 +24,16 @@
     <string name="widget_sign_in">Sign in to Save to see this month</string>
     <string name="widget_offline">Can’t connect right now</string>
     <string name="widget_no_budgets">No budgets yet. Tap to set one.</string>
+    <string name="widget_no_goals">No goals yet. Tap to set one.</string>
+    <string name="widget_goal_ready">Ready</string>
 
     <!-- Sample figures for the widget picker's previews. -->
     <string name="widget_preview_spent">¥84,320</string>
     <string name="widget_preview_detail">¥2,378 a day left</string>
     <string name="widget_preview_review">1 to check</string>
     <string name="widget_preview_budgets">October budgets</string>
+    <string name="widget_preview_net_worth">¥1,206,560</string>
+    <string name="widget_preview_account">Bank account</string>
+    <string name="widget_preview_goal">Emergency</string>
+    <string name="widget_preview_goal_pct">64%</string>
 </resources>

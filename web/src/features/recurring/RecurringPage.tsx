@@ -6,6 +6,7 @@
 // one-off, such as this month's card bill, paid by the record that turns up
 // for it.
 import { useCallback, useEffect, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Select } from '../../components/Select';
 import { categoryPath } from '../../categories';
 import {
   api,
@@ -466,32 +467,28 @@ function RecurringForm({
           )}
           <label className="field">
             {kind === 'transfer' ? t('From') : t('Account')}
-            <select value={accountId ?? ''} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">{t('Any account')}</option>
-              {w.accounts
-                .filter((a) => !a.archived || a.id === accountId)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-            </select>
+            <Select
+              value={accountId !== null ? String(accountId) : ''}
+              onChange={(v) => setAccountId(v ? Number(v) : null)}
+              options={[
+                { value: '', label: t('Any account') },
+                ...w.accounts
+                  .filter((a) => !a.archived || a.id === accountId)
+                  .map((a) => ({ value: String(a.id), label: a.name })),
+              ]}
+            />
           </label>
           {kind === 'transfer' ? (
             <label className="field">
               {t('To')}
-              <select required value={toId ?? ''} onChange={(e) => setToId(e.target.value ? Number(e.target.value) : null)}>
-                <option value="" disabled>
-                  {t('Choose an account')}
-                </option>
-                {w.accounts
+              <Select
+                value={toId !== null ? String(toId) : ''}
+                placeholder={t('Choose an account')}
+                onChange={(v) => setToId(v ? Number(v) : null)}
+                options={w.accounts
                   .filter((a) => !a.archived || a.id === toId)
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-              </select>
+                  .map((a) => ({ value: String(a.id), label: a.name }))}
+              />
             </label>
           ) : (
             <label className="field">
@@ -747,29 +744,23 @@ function OneOffForm({
           </label>
           <label className="field">
             {kind === 'income' ? t('Into') : t('From')}
-            <select required value={from ?? ''} onChange={(e) => setFrom(e.target.value ? Number(e.target.value) : null)}>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={from !== null ? String(from) : ''}
+              onChange={(v) => setFrom(v ? Number(v) : null)}
+              options={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
+            />
           </label>
           {kind === 'transfer' && (
             <label className="field">
               {t('To')}
-              <select required value={to ?? ''} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : null)}>
-                <option value="" disabled>
-                  {t('Choose an account')}
-                </option>
-                {accounts
+              <Select
+                value={to !== null ? String(to) : ''}
+                placeholder={t('Choose an account')}
+                onChange={(v) => setTo(v ? Number(v) : null)}
+                options={accounts
                   .filter((a) => a.id !== from)
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-              </select>
+                  .map((a) => ({ value: String(a.id), label: a.name }))}
+              />
             </label>
           )}
           <label className="field">

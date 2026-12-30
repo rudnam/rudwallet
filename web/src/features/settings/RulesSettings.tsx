@@ -6,6 +6,7 @@ import { categoryPath } from '../../categories';
 import { api, errorMessage, type Category, type Rules } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
+import { Select } from '../../components/Select';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
 import { t, tn } from '../../i18n';
@@ -116,20 +117,17 @@ export function RulesSettings() {
                   <span className="block">{c.source}</span>
                   <span className="muted small">{records(c.records)}</span>
                 </span>
-                <select
-                  aria-label={t('Account for {name}', { name: c.source })}
-                  value={c.account_id}
-                  onChange={(e) => change(() => api.setCardRule(c.source, Number(e.target.value)), t('{name} changed', { name: c.source }))}
-                >
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                  {!accounts.some((a) => a.id === c.account_id) && (
-                    <option value={c.account_id}>{w.account(c.account_id)?.name ?? t('Archived account')}</option>
-                  )}
-                </select>
+                <Select
+                  ariaLabel={t('Account for {name}', { name: c.source })}
+                  value={String(c.account_id)}
+                  onChange={(v) => change(() => api.setCardRule(c.source, Number(v)), t('{name} changed', { name: c.source }))}
+                  options={[
+                    ...accounts.map((a) => ({ value: String(a.id), label: a.name })),
+                    ...(!accounts.some((a) => a.id === c.account_id)
+                      ? [{ value: String(c.account_id), label: w.account(c.account_id)?.name ?? t('Archived account') }]
+                      : []),
+                  ]}
+                />
                 <button type="button" className="link" onClick={() => change(() => api.deleteCardRule(c.source), t('{name} forgotten', { name: c.source }))}>
                   {t('Forget')}
                 </button>

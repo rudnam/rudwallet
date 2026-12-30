@@ -20,7 +20,9 @@ import { MonthEndCard, MonthEndFlow } from '../moments/MonthEndFlow';
 import { PaydayCard, PaydayFlow } from '../moments/PaydayFlow';
 import { RecordView } from '../records/RecordView';
 import { ToCheck } from '../review/ToCheck';
-import { AccountList } from './AccountList';
+import { AccountList, GroupedAccountList } from './AccountList';
+
+const accountsByTypeKey = 'wallet:accounts-by-type';
 
 export function HomePage({ onAdd }: { onAdd: () => void }) {
   const w = useWallet();
@@ -35,6 +37,13 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
   const [monthEnd, setMonthEnd] = useState<MonthEnd | null>(() => api.seen.monthEnd()?.month_end ?? null);
   const [open, setOpen] = useState<Transaction | null>(null);
   const [moment, setMoment] = useState<'payday' | 'month' | null>(null);
+  const [byType, setByType] = useState(() => localStorage.getItem(accountsByTypeKey) === '1');
+
+  function chooseByType(next: boolean) {
+    setByType(next);
+    if (next) localStorage.setItem(accountsByTypeKey, '1');
+    else localStorage.removeItem(accountsByTypeKey);
+  }
 
   const load = useCallback(() => {
     api.budgets().then(setBudgets, () => setBudgets((b) => b ?? []));
@@ -66,8 +75,20 @@ export function HomePage({ onAdd }: { onAdd: () => void }) {
           <section className="home-accounts" aria-label={t('Accounts')}>
             <div className="section-head">
               <h2>{t('Accounts')}</h2>
+              {accounts.length >= 2 && (
+                <div className="view-toggle" role="radiogroup" aria-label={t('Account view')}>
+                  <label className={!byType ? 'on' : ''}>
+                    <input type="radio" name="account-view" checked={!byType} onChange={() => chooseByType(false)} />
+                    {t('All')}
+                  </label>
+                  <label className={byType ? 'on' : ''}>
+                    <input type="radio" name="account-view" checked={byType} onChange={() => chooseByType(true)} />
+                    {t('By type')}
+                  </label>
+                </div>
+              )}
             </div>
-            <AccountList accounts={accounts} />
+            {byType && accounts.length >= 2 ? <GroupedAccountList accounts={accounts} /> : <AccountList accounts={accounts} />}
           </section>
         </div>
         <div>

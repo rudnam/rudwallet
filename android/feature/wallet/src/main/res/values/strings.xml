@@ -6,6 +6,8 @@
     <string name="feature_wallet_hide_amounts">Hide amounts</string>
     <string name="feature_wallet_show_amounts">Show amounts</string>
     <string name="feature_wallet_accounts">Accounts</string>
+    <string name="feature_wallet_view_by_type">By type</string>
+    <string name="feature_wallet_accounts_view">Account view</string>
     <string name="feature_wallet_all_records">All records</string>
     <string name="feature_wallet_add_a_record">Add a record</string>
     <string name="feature_wallet_unavailable">Couldn’t load your wallet.</string>

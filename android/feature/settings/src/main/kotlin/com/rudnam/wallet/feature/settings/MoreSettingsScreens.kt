@@ -552,6 +552,8 @@ private data class WidgetInfo(val name: Int, val receiver: String)
 private val widgets = listOf(
     WidgetInfo(R.string.feature_settings_this_month, "com.rudnam.wallet.widget.MonthWidget"),
     WidgetInfo(R.string.feature_settings_budgets, "com.rudnam.wallet.widget.BudgetsWidget"),
+    WidgetInfo(R.string.feature_settings_net_worth, "com.rudnam.wallet.widget.NetWorthWidget"),
+    WidgetInfo(R.string.feature_settings_goals, "com.rudnam.wallet.widget.GoalsWidget"),
     WidgetInfo(R.string.feature_settings_new_record, "com.rudnam.wallet.widget.NewRecordWidget"),
 )
 
