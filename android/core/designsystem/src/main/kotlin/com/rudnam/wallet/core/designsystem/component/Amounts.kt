@@ -133,13 +133,14 @@ private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layo
         val digit = floor(place).toInt()
         val turn = place - digit
         val width = { d: Int -> measurer.measure(d.toString(), style).size.width.toFloat() }
-        val room = width(was) + (width(c.digitToInt()) - width(was)) * at
-        fun turning(d: Int, y: Float) = drawText(measurer.measure(d.toString(), style), topLeft = Offset(box.left + aside + (room - width(d)) / 2, y))
+        val targetRoom = box.width
+        val room = width(was) + (targetRoom - width(was)) * at
+        fun turning(d: Int, y: Float) = drawText(measurer.measure(d.toString(), style), topLeft = Offset(box.left + aside + (room - width(d)) / 2f, y))
         clipRect(left = -size.width, top = 0f, right = size.width * 2, bottom = size.height) {
             turning(digit, -turn * size.height)
             if (turn > 0f) turning((digit + 1) % 10, (1 - turn) * size.height)
         }
-        aside += room - width(c.digitToInt())
+        aside += room - targetRoom
     }
 }
 

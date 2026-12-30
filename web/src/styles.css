@@ -381,7 +381,7 @@ a.button.secondary:hover { background: var(--accent-soft); }
 /* What a page is about, as a figure: net worth, an account, what a kind of payment comes to. */
 .big-figure { display: block; font-size: 2.5rem; font-weight: 600; letter-spacing: -0.005em; line-height: 1.14; font-variant-numeric: lining-nums proportional-nums; overflow-wrap: anywhere; }
 @media (max-width: 380px) { .big-figure { font-size: 2.25rem; } }
-.figure { display: inline-block; line-height: inherit; }
+.figure { display: inline-block; line-height: inherit; font-kerning: none; }
 .figure-frac { font-size: 0.7em; opacity: 0.7; }
 /* A digit on the move (Figure.tsx): a strip of 0 to 9 turns behind a window the
    size of the digit. The digit itself stays in the text, unseen, so what's read
