@@ -33,6 +33,14 @@ test('a goal with money set aside: added by hand, ready, and done', async ({ pag
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(dialog).toBeHidden();
   };
+  // Typed a digit at a time, the commas stay with the thousands.
+  await page.getByRole('button', { name: 'Add money' }).click();
+  const typing = page.getByRole('dialog', { name: 'Add money' }).getByLabel('Amount (JPY)');
+  await typing.pressSequentially('5000000');
+  await expect(typing).toHaveValue('5,000,000');
+  await typing.press('Backspace');
+  await expect(typing).toHaveValue('500,000');
+  await page.keyboard.press('Escape');
   await add('30000');
   await expect(page.getByText('¥70,000 to go')).toBeVisible();
   // ¥20,000 a month from here: four more months.

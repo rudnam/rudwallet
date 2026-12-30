@@ -2,6 +2,7 @@
 // the years ahead are worked out from.
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { api, errorMessage, type Goal, type GoalFollows, type GoalInput, type PlanSettings } from '../../api';
+import { AmountField } from '../../components/Amount';
 import { Dialog } from '../../components/Dialog';
 import { glyphs, Icon } from '../../components/Icon';
 import { t, type Key } from '../../i18n';
@@ -26,7 +27,7 @@ export function GoalForm({ goal, onClose, onSaved }: { goal?: Goal; onClose: () 
   const w = useWallet();
   const toast = useToast();
   const exp = w.settings.currency_exponent;
-  const typed = (v: number) => amountInput(v, exp);
+  const typed = (v: number) => grouped(amountInput(v, exp));
   const accounts = w.accounts.filter((a) => !a.archived || a.id === goal?.account_id);
   const [name, setName] = useState(goal?.name ?? '');
   const [icon, setIcon] = useState(goal?.icon ?? goalIcons[0]);
@@ -89,7 +90,7 @@ export function GoalForm({ goal, onClose, onSaved }: { goal?: Goal; onClose: () 
         </label>
         <label className="field">
           {t('Amount ({currency})', { currency: w.settings.currency })}
-          <input inputMode="decimal" required value={amount} onChange={(e) => setAmount(grouped(e.target.value))} />
+          <AmountField exp={exp} required value={amount} onType={setAmount} />
         </label>
         <fieldset className="chip-pick">
           <legend>{t('Icon')}</legend>
@@ -133,7 +134,7 @@ export function GoalForm({ goal, onClose, onSaved }: { goal?: Goal; onClose: () 
         {follows !== 'worth' && (
           <label className="field">
             {t('Each month ({currency})', { currency: w.settings.currency })}
-            <input inputMode="decimal" value={monthly} placeholder="0" onChange={(e) => setMonthly(grouped(e.target.value))} />
+            <AmountField exp={exp} value={monthly} placeholder="0" onType={setMonthly} />
           </label>
         )}
         {follows === 'set_aside' && (
@@ -177,11 +178,12 @@ export function GoalForm({ goal, onClose, onSaved }: { goal?: Goal; onClose: () 
 export function AddMoney({ goal, onClose, onSaved }: { goal: Goal; onClose: () => void; onSaved: () => Promise<void> }) {
   const w = useWallet();
   const toast = useToast();
+  const exp = w.settings.currency_exponent;
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   async function save(e: FormEvent) {
     e.preventDefault();
-    const value = parseAmount(amount, w.settings.currency_exponent);
+    const value = parseAmount(amount, exp);
     if (value === null || value <= 0) {
       setError(t('Enter the amount as a number.'));
       return;
@@ -200,7 +202,7 @@ export function AddMoney({ goal, onClose, onSaved }: { goal: Goal; onClose: () =
       <form className="stack" onSubmit={save}>
         <label className="field">
           {t('Amount ({currency})', { currency: w.settings.currency })}
-          <input inputMode="decimal" required data-autofocus="" value={amount} onChange={(e) => setAmount(grouped(e.target.value))} />
+          <AmountField exp={exp} required data-autofocus="" value={amount} onType={setAmount} />
         </label>
         {error && (
           <p role="alert" className="error">
@@ -220,7 +222,7 @@ export function PlanForm({ settings, onClose, onSaved }: { settings: PlanSetting
   const w = useWallet();
   const toast = useToast();
   const exp = w.settings.currency_exponent;
-  const [monthly, setMonthly] = useState(settings.monthly === null ? '' : amountInput(settings.monthly, exp));
+  const [monthly, setMonthly] = useState(settings.monthly === null ? '' : grouped(amountInput(settings.monthly, exp)));
   const [growth, setGrowth] = useState(String(settings.growth / 100));
   const [born, setBorn] = useState(settings.birth_year ? String(settings.birth_year) : '');
   const [error, setError] = useState('');
@@ -246,11 +248,11 @@ export function PlanForm({ settings, onClose, onSaved }: { settings: PlanSetting
       <form className="stack" onSubmit={save}>
         <label className="field">
           {t('Saved each month ({currency})', { currency: w.settings.currency })}
-          <input
-            inputMode="decimal"
+          <AmountField
+            exp={exp}
             value={monthly}
             placeholder={t('{amount}, as usual', { amount: grouped(amountInput(Math.max(0, settings.usual), exp)) })}
-            onChange={(e) => setMonthly(grouped(e.target.value))}
+            onType={setMonthly}
           />
         </label>
         <label className="field">

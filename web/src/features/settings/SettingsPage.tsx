@@ -4,10 +4,11 @@
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../categories';
 import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type StatementBank, type MUFGBalance, skipAccount } from '../../api';
+import { AmountField } from '../../components/Amount';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
 import { SubHead } from '../../components/SubHead';
-import { amountInput, currencyOptions, parseAmount } from '../../money';
+import { amountInput, currencyOptions, grouped, parseAmount } from '../../money';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
@@ -279,7 +280,7 @@ function ReconcileForm({ account, onDone }: { account: Account; onDone: () => vo
     <form className="stack" onSubmit={reconcile}>
       <label className="field">
         {t('What it really holds ({currency})', { currency: w.settings.currency })}
-        <input inputMode="decimal" placeholder={amountInput(Math.max(account.balance, 0), exp)} value={counted} onChange={(e) => setCounted(e.target.value)} />
+        <AmountField exp={exp} inputMode="decimal" placeholder={grouped(amountInput(Math.max(account.balance, 0), exp))} value={counted} onType={setCounted} />
         <span className="muted small">{t('In the app: {amount}', { amount: w.money(account.balance) })}</span>
       </label>
       {error && (
@@ -309,7 +310,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
   const card = kind === 'credit_card';
   // Cards are entered as what's owed: -¥12,000 shows as "12000".
   const shown = account ? (account.kind === 'credit_card' ? -account.initial_balance : account.initial_balance) : 0;
-  const [balance, setBalance] = useState(account ? (shown < 0 ? '-' : '') + amountInput(Math.abs(shown), exp) : '');
+  const [balance, setBalance] = useState(account ? (shown < 0 ? '-' : '') + grouped(amountInput(Math.abs(shown), exp)) : '');
   const [color, setColor] = useState(account?.color ?? '');
   const [archived, setArchived] = useState(account?.archived ?? false);
   const [deleting, setDeleting] = useState(false);
@@ -404,7 +405,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
             )}
             <label className="field">
               {balanceLabel}
-              <input inputMode="decimal" placeholder="0" value={balance} onChange={(e) => setBalance(e.target.value)} />
+              <AmountField exp={exp} inputMode="decimal" placeholder="0" value={balance} onType={setBalance} />
             </label>
             <fieldset className="chip-pick">
               <legend>{t('Colour')}</legend>

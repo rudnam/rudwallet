@@ -20,12 +20,13 @@ import {
   type UpcomingItem,
   type UpcomingKind,
 } from '../../api';
+import { AmountField } from '../../components/Amount';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { Dialog } from '../../components/Dialog';
 import { Figure } from '../../components/Figure';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { SubHead } from '../../components/SubHead';
-import { amountInput, dayKey, parseAmount, parseDay } from '../../money';
+import { amountInput, dayKey, grouped, parseAmount, parseDay } from '../../money';
 import { href, type Route } from '../../router';
 import { shortDate, TransferIcon } from '../home/HomePage';
 import { useWallet } from '../../wallet';
@@ -336,7 +337,7 @@ function RecurringForm({
   const saved = recurring && 'id' in recurring ? recurring : undefined;
   const [name, setName] = useState(recurring?.name ?? '');
   const [kind, setKind] = useState<FormKind>(recurring?.to_account_id ? 'transfer' : (recurring?.kind ?? kindFirst));
-  const [amount, setAmount] = useState(recurring ? amountInput(saved ? saved.amount : recurring.amount, exp) : '');
+  const [amount, setAmount] = useState(recurring ? grouped(amountInput(saved ? saved.amount : recurring.amount, exp)) : '');
   const [months, setMonths] = useState(recurring?.months ?? 1);
   const [start, setStart] = useState(saved?.next_due ?? recurring?.start_date ?? dayKey(new Date()));
   const [categoryId, setCategoryId] = useState<number | null>(recurring?.category_id ?? null);
@@ -427,7 +428,7 @@ function RecurringForm({
           </label>
           <label className="field">
             {kind === 'bill' ? t('About how much ({currency})', { currency: w.settings.currency }) : t('Amount ({currency})', { currency: w.settings.currency })}
-            <input inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <AmountField exp={exp} required value={amount} onType={setAmount} />
           </label>
           <fieldset className="chip-pick">
             <legend>{t('How often')}</legend>
@@ -665,7 +666,7 @@ function OneOffForm({
   const accounts = w.accounts.filter((a) => !a.archived || a.id === item?.account_id || a.id === item?.to_account_id);
   const [kind, setKind] = useState<UpcomingKind>(item?.kind ?? 'transfer');
   const [name, setName] = useState(item?.name ?? '');
-  const [amount, setAmount] = useState(item ? amountInput(item.amount, exp) : '');
+  const [amount, setAmount] = useState(item ? grouped(amountInput(item.amount, exp)) : '');
   const [due, setDue] = useState(item?.due_date ?? dayKey(new Date()));
   const [from, setFrom] = useState<number | null>(item?.account_id ?? accounts.find((a) => a.kind === 'bank')?.id ?? accounts[0]?.id ?? null);
   const [to, setTo] = useState<number | null>(item?.to_account_id ?? accounts.find((a) => a.kind === 'credit_card')?.id ?? null);
@@ -738,7 +739,7 @@ function OneOffForm({
           </div>
           <label className="field">
             {t('Amount ({currency})', { currency: w.settings.currency })}
-            <input inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <AmountField exp={exp} required value={amount} onType={setAmount} />
           </label>
           <label className="field">
             {t('Due')}

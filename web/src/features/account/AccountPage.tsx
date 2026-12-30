@@ -6,6 +6,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, errorMessage, type Transaction } from '../../api';
 import { AccountMark, accountKinds } from '../../components/AccountMark';
+import { AmountField } from '../../components/Amount';
 import { Dialog } from '../../components/Dialog';
 import { Figure } from '../../components/Figure';
 import { Icon, icons } from '../../components/Icon';
@@ -13,7 +14,7 @@ import { SubHead } from '../../components/SubHead';
 import { RecordView } from '../records/RecordView';
 import { TransactionList } from '../../components/TransactionList';
 import { t } from '../../i18n';
-import { addMonths, amountInput, currencySymbol, formatDay, monthStart, parseAmount, parseDay } from '../../money';
+import { addMonths, amountInput, currencySymbol, formatDay, grouped, monthStart, parseAmount, parseDay } from '../../money';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
 import { useRecords } from '../../useRecords';
@@ -124,7 +125,7 @@ function CountCash({ id, onClose, onCounted }: { id: number; onClose: () => void
   const toast = useToast();
   const account = w.account(id)!;
   const exp = w.settings.currency_exponent;
-  const [text, setText] = useState(amountInput(account.balance, exp));
+  const [text, setText] = useState(grouped(amountInput(account.balance, exp)));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -157,13 +158,12 @@ function CountCash({ id, onClose, onCounted }: { id: number; onClose: () => void
           <span className="currency" aria-hidden="true">
             {currencySymbol(w.settings)}
           </span>
-          <input
-            inputMode={exp === 0 ? 'numeric' : 'decimal'}
-            autoComplete="off"
+          <AmountField
+            exp={exp}
             size={Math.max(text.length, 1)}
             data-autofocus
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onType={setText}
           />
         </label>
         {error && (

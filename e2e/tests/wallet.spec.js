@@ -117,7 +117,8 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
   const bPicker = page.getByRole('dialog', { name: 'Category' });
   await bPicker.getByRole('button', { name: /^Food & Drinks/ }).click();
   await bPicker.getByRole('button', { name: 'All of Food & Drinks' }).click();
-  await b.getByLabel('Monthly limit (JPY)').fill('1000');
+  await b.getByLabel('Monthly limit (JPY)').pressSequentially('1000');
+  await expect(b.getByLabel('Monthly limit (JPY)')).toHaveValue('1,000');
   await b.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('list', { name: 'Budgets' })).toContainText('¥1,000 left');
 
@@ -215,7 +216,7 @@ test('a comma can be the decimal mark', async ({ page }) => {
     const acct = page.getByRole('dialog', { name: 'New account' });
     await acct.getByRole('radio', { name: 'Cash' }).check();
     await acct.getByLabel('Name', { exact: true }).fill(name);
-    await acct.getByLabel('Balance today (EUR)').fill(typed);
+    await acct.getByLabel('Balance today (EUR)').pressSequentially(typed);
     await acct.getByRole('button', { name: 'Add account' }).click();
     await expect(acct).toBeHidden();
     const { accounts } = await (await page.request.get('/api/wallet')).json();

@@ -8,7 +8,7 @@ import { formatDay, formatTime, parseAmount, toLocalInput } from '../money';
 import { useToast } from '../toast';
 import { useWallet } from '../wallet';
 import { AccountSheet, FundSheet } from './AccountSheet';
-import { AmountInput, NumberPad } from './Amount';
+import { AmountField, AmountInput, NumberPad } from './Amount';
 import { CategoryGrid } from './CategoryGrid';
 import { Dialog } from './Dialog';
 import { Flow, FlowLayout } from './Flow';
@@ -198,7 +198,7 @@ export function AddRecord({ onClose, onSaved }: { onClose: () => void; onSaved: 
                   <li>
                     <label className="record">
                       <span>{t('Units')}</span>
-                      <input value={units} inputMode="numeric" maxLength={20} autoComplete="off" placeholder={t('Optional')} onChange={(e) => setUnits(e.target.value)} />
+                      <AmountField exp={0} value={units} onType={setUnits} maxLength={20} placeholder={t('Optional')} />
                     </label>
                   </li>
                 )}

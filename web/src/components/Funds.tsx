@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { amountInput, currencySymbol, grouped, parseAmount } from '../money';
 import { useToast } from '../toast';
 import { useWallet } from '../wallet';
+import { AmountField } from './Amount';
 import { Dialog } from './Dialog';
 
 /** Units as the user would type them: 2251 → "2,251". */
@@ -17,19 +18,17 @@ export function parseUnits(text: string): number | null {
   return parseAmount(text.replace(/口\s*$/, ''), 0);
 }
 
-function Row({ label, value, onChange, numeric, required }: { label: string; value: string; onChange: (v: string) => void; numeric?: boolean; required?: boolean }) {
+/** `exp`: it's an amount, with that many decimals. */
+function Row({ label, value, onChange, exp, required }: { label: string; value: string; onChange: (v: string) => void; exp?: number; required?: boolean }) {
+  const rest = { maxLength: 100, required, placeholder: required ? undefined : t('Optional') };
   return (
     <label className="detail">
       <span>{label}</span>
-      <input
-        value={value}
-        inputMode={numeric ? 'decimal' : undefined}
-        maxLength={100}
-        autoComplete="off"
-        required={required}
-        placeholder={required ? undefined : t('Optional')}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {exp === undefined ? (
+        <input {...rest} value={value} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <AmountField {...rest} exp={exp} value={value} onType={onChange} />
+      )}
     </label>
   );
 }
@@ -141,11 +140,11 @@ export function AddFund({ accountId, onClose, onAdded }: { accountId: number; on
               <span className="detail-text">{picked.name}</span>
             </div>
             {picked.code ? (
-              <Row label={t('Units held')} value={units} onChange={setUnits} numeric />
+              <Row label={t('Units held')} value={units} onChange={setUnits} exp={0} />
             ) : (
-              <Row label={t('Worth now')} value={worth} onChange={setWorth} numeric />
+              <Row label={t('Worth now')} value={worth} onChange={setWorth} exp={exp} />
             )}
-            <Row label={t('Put in')} value={paid} onChange={setPaid} numeric />
+            <Row label={t('Put in')} value={paid} onChange={setPaid} exp={exp} />
           </div>
           <Actions error={error} busy={busy} />
         </form>
@@ -222,21 +221,20 @@ export function EditFund({ fund, onClose, onSaved }: { fund: Fund; onClose: () =
             <span className="currency" aria-hidden="true">
               {currencySymbol(w.settings)}
             </span>
-            <input
-              inputMode={exp === 0 ? 'numeric' : 'decimal'}
-              autoComplete="off"
+            <AmountField
+              exp={exp}
               size={Math.max(worth.length, 1)}
               required
               data-autofocus
               value={worth}
-              onChange={(e) => setWorth(e.target.value)}
+              onType={setWorth}
             />
           </label>
         )}
         <div className="details">
           <Row label={t('Name')} value={name} onChange={setName} required />
-          {priced && <Row label={t('Units held')} value={units} onChange={setUnits} numeric />}
-          <Row label={t('Put in')} value={paid} onChange={setPaid} numeric />
+          {priced && <Row label={t('Units held')} value={units} onChange={setUnits} exp={0} />}
+          <Row label={t('Put in')} value={paid} onChange={setPaid} exp={exp} />
         </div>
         <Actions error={error} busy={busy}>
           <button type="button" className="link danger" disabled={busy} onClick={remove}>

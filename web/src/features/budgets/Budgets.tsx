@@ -3,11 +3,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { categoryPath } from '../../categories';
 import { api, errorMessage, type Budget } from '../../api';
+import { AmountField } from '../../components/Amount';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { BudgetBar } from '../../components/charts';
 import { Dialog } from '../../components/Dialog';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
-import { amountInput, parseAmount } from '../../money';
+import { amountInput, grouped, parseAmount } from '../../money';
 import { href } from '../../router';
 import { useWallet } from '../../wallet';
 import { t } from '../../i18n';
@@ -143,7 +144,7 @@ function BudgetForm({ budget, onClose, onSaved }: { budget?: Budget; onClose: ()
   const exp = w.settings.currency_exponent;
   const [name, setName] = useState(budget?.name ?? '');
   const [categoryId, setCategoryId] = useState<number | null>(budget?.category_id ?? null);
-  const [amount, setAmount] = useState(budget ? amountInput(budget.amount, exp) : '');
+  const [amount, setAmount] = useState(budget ? grouped(amountInput(budget.amount, exp)) : '');
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState('');
   const catId = useId();
@@ -198,7 +199,7 @@ function BudgetForm({ budget, onClose, onSaved }: { budget?: Budget; onClose: ()
           </div>
           <label className="field">
             {t('Monthly limit ({currency})', { currency: w.settings.currency })}
-            <input inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <AmountField exp={exp} required value={amount} onType={setAmount} />
           </label>
           <label className="field">
             {t('Name (optional)')}
