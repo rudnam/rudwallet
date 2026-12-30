@@ -71,11 +71,10 @@ test('Japanese can be picked on the sign-in screen, and the introduction page fo
   await expect(page.getByRole('heading', { name: 'ログイン' })).toBeVisible();
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /払うだけ。\s*記録は、ひとりでに。/ })).toBeVisible();
-  // BudgetBakers' app is called Wallet; so is ours, so it's named with its maker.
-  await expect(page.getByText(/BudgetBakersのWalletから/)).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: /お金の管理を、\s*シンプルに。/ })).toBeVisible();
+  await expect(page.getByText(/BudgetBakersのCSVから/)).toHaveCount(1);
   await page.getByRole('button', { name: 'English' }).click();
-  await expect(page.getByRole('heading', { name: /You pay\.\s*It's written down\./ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Finances,\s*made simple\./ })).toBeVisible();
   await page.goto('/app/');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
@@ -121,7 +120,7 @@ for (const [name, viewport] of [
       };
 
       await page.goto('/');
-      await expect(page.getByRole('heading', { name: /払うだけ。\s*記録は、ひとりでに。/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /お金の管理を、\s*シンプルに。/ })).toBeVisible();
       await page.evaluate(() => document.documentElement.classList.remove('motion')); // show every section at once
       await shot('0-landing');
 

@@ -24,7 +24,7 @@ test('interactive showcase, goals slider, and spending bars work at phone and de
     await expect(bankBtn).toHaveAttribute('aria-expanded', 'false');
     await bankBtn.click();
     await expect(bankBtn).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText('MUFG', { exact: true })).toBeVisible();
+    await expect(page.locator('#acc-list').getByText('MUFG', { exact: true })).toBeVisible();
 
     // Goals slider recalculates monthly savings label and projected year.
     const slider = page.locator('#save-slider');
