@@ -24,9 +24,13 @@ import (
 
 // Vpass's statement export (三井住友カード's Vpass → ご利用明細 → CSV
 // download, a file named after the month billed, e.g. 202611.csv): in
-// Shift_JIS (CP932), with no header row. Each card's purchases follow a line
-// naming the card, and the statement ends with lines without a date (what
-// a revolving balance adds, the total billed):
+// Shift_JIS (CP932) or UTF-8, with no header row.
+//
+// Two column layouts exist:
+//
+// 1. Classic 7-column layout: each card's purchases follow a line naming the
+// card, and the statement ends with lines without a date (what a revolving
+// balance adds, the total billed):
 //
 //	山田　太郎　様,5334-91**-****-****,Ａｍａｚｏｎマスター
 //	2026/10/11,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,318,１,１,318,
@@ -36,12 +40,20 @@ import (
 //
 // The columns are 利用日, 利用店名, 利用金額 (the purchase; less than zero
 // for a refund), 支払区分 (１: in one payment, or 分割, リボ…), 今回回数,
-// 支払金額 (what this month's bill takes of it) and 備考. A purchase paid in
-// instalments is listed on each month's statement, with the same 利用日,
-// shop and 利用金額, so it is recorded once, for its whole amount, on the
-// day it was made. Lines without a date are about the bill, not purchases,
-// and are left out; so is paying the bill, which the bank's statement
-// records (MUFGSMBCCard).
+// 支払金額 (what this month's bill takes of it) and 備考.
+//
+// 2. Newer 13-column layout: no card-header line, with columns 利用日,
+// 利用店名, ご利用者 (ご本人, ご家族), 支払区分 (1回払い, 分割払い…),
+// 今回回数, お支払月 ('27/01), 利用金額, 今回お支払金額, and trailing
+// remarks columns:
+//
+//	2026/12/20,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご本人,1回払い,,'27/01,1564,1564,,,,,
+//
+// A purchase paid in instalments is listed on each month's statement, with
+// the same 利用日, shop and 利用金額, so it is recorded once, for its whole
+// amount, on the day it was made. Lines without a date are about the bill,
+// not purchases, and are left out; so is paying the bill, which the bank's
+// statement records (MUFGSMBCCard).
 //
 // Each card goes to an account the user picks, remembered under
 // vpassRulePrefix; the one Vpass's notifications for the card go to
@@ -60,6 +72,41 @@ func vpassNotifySource(card string) string { return "Vpass · " + card }
 
 // vpassCurrency finds a foreign currency in 備考 (e.g. "10.00 USD").
 var vpassCurrency = regexp.MustCompile(`\b[A-Z]{3}\b`)
+
+// vpassBillingMonth matches the billing month column in the 13-column Vpass CSV (e.g. "'27/01").
+var vpassBillingMonth = regexp.MustCompile(`^'\d{2}/\d{2}$`)
+
+// isVpassWideRow reports whether rec matches Vpass's 13-column CSV row format
+// (after rec[0] has already been parsed as a 2006/1/2 date).
+func isVpassWideRow(rec []string) bool {
+	if len(rec) < 8 {
+		return false
+	}
+	holder := tidyVpass(rec[2])
+	class := tidyVpass(rec[3])
+	month := width.Fold.String(rec[5])
+	holderOK := holder == "ご本人" || holder == "ご家族" || holder == "本人" || holder == "家族"
+	if !holderOK && !vpassBillingMonth.MatchString(month) {
+		return false
+	}
+	classOK := class != "" && (strings.Contains(class, "払") ||
+		strings.Contains(class, "リボ") ||
+		strings.Contains(class, "分割") ||
+		strings.Contains(class, "ボーナス") ||
+		strings.Contains(class, "1回"))
+	if !classOK {
+		return false
+	}
+	if _, err := signedYen(width.Fold.String(rec[6])); err != nil {
+		return false
+	}
+	if rec[7] != "" {
+		if _, err := signedYen(width.Fold.String(rec[7])); err != nil {
+			return false
+		}
+	}
+	return true
+}
 
 type vpassRow struct {
 	line   int
@@ -99,6 +146,7 @@ func readVpass(data []byte, res *ImportResult) ([]vpassRow, error) {
 	var rows []vpassRow
 	card := ""
 	seenCard := false
+	seenWide := false
 	seen := map[string]int{} // rows alike so far, for their keys
 	for line := 1; ; line++ {
 		rec, err := r.Read()
@@ -131,17 +179,40 @@ func readVpass(data []byte, res *ImportResult) ([]vpassRow, error) {
 		}
 		day, err := time.ParseInLocation("2006/1/2", first, jst)
 		if err != nil {
-			if !seenCard && len(rows) == 0 && line <= 2 {
+			if !seenCard && !seenWide && len(rows) == 0 && line <= 2 {
 				// A heading, as a converted file may have.
 				continue
 			}
 			addProblem(res, "line %d: date %q not understood", line, get(0))
 			continue
 		}
-		if !seenCard {
-			return nil, invalid("this doesn't look like a Vpass statement (ご利用明細): no line naming the card before the purchases")
+		wide := isVpassWideRow(rec)
+		var rawAmount, class, count, remark string
+		if wide {
+			seenWide = true
+			if !seenCard && card == "" {
+				card = "Vpass"
+			}
+			rawAmount = width.Fold.String(get(6))
+			class = tidyVpass(get(3))
+			count = tidyVpass(get(4))
+			var parts []string
+			for _, f := range rec[8:] {
+				if f = tidyVpass(f); f != "" {
+					parts = append(parts, f)
+				}
+			}
+			remark = strings.Join(parts, " ")
+		} else {
+			if !seenCard {
+				return nil, invalid("this doesn't look like a Vpass statement (ご利用明細): no line naming the card before the purchases")
+			}
+			rawAmount = width.Fold.String(get(2))
+			class = tidyVpass(get(3))
+			count = tidyVpass(get(4))
+			remark = tidyVpass(get(6))
 		}
-		amount, err := signedYen(width.Fold.String(get(2)))
+		amount, err := signedYen(rawAmount)
 		if err != nil {
 			addProblem(res, "line %d: amount not understood", line)
 			continue
@@ -155,14 +226,14 @@ func readVpass(data []byte, res *ImportResult) ([]vpassRow, error) {
 			row.kind, row.amount = "income", -amount
 		}
 		var note []string
-		if class := tidyVpass(get(3)); class != "" && class != "1" && class != "1回" {
+		if class != "" && class != "1" && class != "1回" && class != "1回払い" {
 			n := "支払区分 " + class
-			if count := tidyVpass(get(4)); count != "" {
+			if count != "" {
 				n += " (" + count + ")"
 			}
 			note = append(note, n)
 		}
-		if remark := tidyVpass(get(6)); remark != "" {
+		if remark != "" {
 			note = append(note, remark)
 			row.foreign = slices.ContainsFunc(vpassCurrency.FindAllString(remark, -1), func(c string) bool { return c != "JPY" })
 		}
@@ -174,7 +245,7 @@ func readVpass(data []byte, res *ImportResult) ([]vpassRow, error) {
 		row.key = vpassKeyPrefix + hex.EncodeToString(sum[:16])
 		rows = append(rows, row)
 	}
-	if !seenCard {
+	if !seenCard && !seenWide {
 		return nil, invalid("this doesn't look like a Vpass statement (ご利用明細): no line naming the card before the purchases")
 	}
 	return rows, nil
@@ -296,6 +367,34 @@ func (s *Store) vpassCards(ctx context.Context, userID int64, rows []vpassRow) (
 			if owned(id) {
 				m.AccountID = &id
 				break
+			}
+		}
+		if m.AccountID == nil && card == "Vpass" {
+			qRows, err := s.db.QueryContext(ctx,
+				`SELECT DISTINCT account_id FROM source_rules
+				 WHERE user_id = $1 AND (source LIKE 'vpass-csv:%' OR source LIKE 'Vpass · %')`, userID)
+			if err != nil {
+				return nil, err
+			}
+			var found []int64
+			for qRows.Next() {
+				var id int64
+				if err := qRows.Scan(&id); err != nil {
+					qRows.Close()
+					return nil, err
+				}
+				if owned(id) {
+					found = append(found, id)
+				}
+			}
+			if err := qRows.Close(); err != nil {
+				return nil, err
+			}
+			if err := qRows.Err(); err != nil {
+				return nil, err
+			}
+			if len(found) == 1 {
+				m.AccountID = &found[0]
 			}
 		}
 		if m.AccountID == nil {
@@ -431,14 +530,29 @@ func (s *Store) importVpass(ctx context.Context, userID int64, data []byte, acco
 		if status == "" {
 			// Recorded from the card's notification, in another account (the
 			// default one, before the card had its own).
-			if mid, ok, err := run.find(
-				`SELECT id FROM transactions
-				 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND to_account_id IS NULL
-				   AND source = 'notification' AND source_label = $4
-				   AND occurred_at >= $6 AND occurred_at <= $7
-				 ORDER BY abs(julianday(occurred_at) - julianday($5)), id`,
-				userID, t.Kind, t.Amount, vpassNotifySource(r.card), t.OccurredAt,
-				t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour)); err != nil {
+			var mid int64
+			var ok bool
+			var err error
+			if r.card == "Vpass" {
+				mid, ok, err = run.find(
+					`SELECT id FROM transactions
+					 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND to_account_id IS NULL
+					   AND source = 'notification' AND (source_label = 'Vpass' OR source_label LIKE 'Vpass · %')
+					   AND occurred_at >= $5 AND occurred_at <= $6
+					 ORDER BY abs(julianday(occurred_at) - julianday($4)), id`,
+					userID, t.Kind, t.Amount, t.OccurredAt,
+					t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour))
+			} else {
+				mid, ok, err = run.find(
+					`SELECT id FROM transactions
+					 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND to_account_id IS NULL
+					   AND source = 'notification' AND source_label = $4
+					   AND occurred_at >= $6 AND occurred_at <= $7
+					 ORDER BY abs(julianday(occurred_at) - julianday($5)), id`,
+					userID, t.Kind, t.Amount, vpassNotifySource(r.card), t.OccurredAt,
+					t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour))
+			}
+			if err != nil {
 				return res, err
 			} else if ok {
 				status, id = "matched", mid
