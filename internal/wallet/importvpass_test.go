@@ -74,12 +74,68 @@ func TestReadVpass(t *testing.T) {
 	}
 }
 
+func TestReadVpassWide(t *testing.T) {
+	t.Parallel()
+	wide := []string{
+		`2026/12/20,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご本人,1回払い,,'27/01,1564,1564,,,,,`,
+		`2026/12/20,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご本人,1回払い,,'27/01,13035,13035,,,,,`,
+		`2026/12/16,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご本人,1回払い,,'27/01,887,887,,,,,`,
+		`2026/12/21,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご家族,1回払い,,'27/01,-1564,-1564,,,,,`,
+		`2026/12/22,ビックカメラ,ご本人,分割払い,1/3,'27/01,"60,000","20,000",,,,,`,
+		`2026/12/23,ＯＰＥＮＡＩ,ご本人,1回払い,,'27/01,1580,1580,10.00　USD　158.000,,,,`,
+	}
+	for _, enc := range []struct {
+		name string
+		data []byte
+	}{
+		{"utf8", []byte(strings.Join(wide, "\r\n") + "\r\n")},
+		{"sjis", shiftJIS(t, wide)},
+	} {
+		res := ImportResult{}
+		rows, err := readVpass(enc.data, &res)
+		if err != nil {
+			t.Fatalf("%s: %v", enc.name, err)
+		}
+		if len(res.Problems) != 0 {
+			t.Errorf("%s problems: %v", enc.name, res.Problems)
+		}
+		if len(rows) != 6 {
+			t.Fatalf("%s: %d rows, want 6", enc.name, len(rows))
+		}
+		if r := rows[0]; r.card != "Vpass" || r.payee != "AMAZON.CO.JP" || r.kind != "expense" || r.amount != 1564 ||
+			!r.when.Equal(time.Date(2026, 12, 20, 12, 0, 0, 0, jst)) || r.note != "" || r.foreign {
+			t.Errorf("%s first row: %+v", enc.name, r)
+		}
+		if r := rows[3]; r.kind != "income" || r.amount != 1564 {
+			t.Errorf("%s refund row: %+v", enc.name, r)
+		}
+		if r := rows[4]; r.amount != 60000 || r.note != "支払区分 分割払い (1/3)" {
+			t.Errorf("%s instalment row: %+v", enc.name, r)
+		}
+		if r := rows[5]; !r.foreign || !strings.Contains(r.note, "USD") {
+			t.Errorf("%s foreign row: %+v", enc.name, r)
+		}
+
+		// The next month's statement lists the instalment again: the same key.
+		again, err := readVpass(shiftJIS(t, []string{
+			`2026/12/22,ビックカメラ,ご本人,分割払い,2/3,'27/02,"60,000","20,000",,,,,`,
+		}), &ImportResult{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if again[0].key != rows[4].key {
+			t.Errorf("%s: instalment must keep its key from month to month", enc.name)
+		}
+	}
+}
+
 func TestReadVpassRejectsOtherFiles(t *testing.T) {
 	t.Parallel()
 	for name, lines := range map[string][]string{
-		"MUFG":   mufgStatement,
-		"PayPay": {`取引日,出金金額（円）,入金金額（円）`, `2024/06/03 11:28,1000,-`},
-		"empty":  {``},
+		"MUFG":    mufgStatement,
+		"PayPay":  {`取引日,出金金額（円）,入金金額（円）`, `2024/06/03 11:28,1000,-`},
+		"empty":   {``},
+		"generic": {`2026/12/20,Shop,Other,Card,1,2027/01,1564,1564,,,,,`},
 	} {
 		if _, err := readVpass(shiftJIS(t, lines), &ImportResult{}); err == nil {
 			t.Errorf("%s: read as a Vpass statement", name)

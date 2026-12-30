@@ -125,3 +125,63 @@ func TestImportVpass(t *testing.T) {
 		t.Errorf("MUFG file: %d, want 400", code)
 	}
 }
+
+func TestImportVpassWide(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+
+	// A notification from Dec 20 (¥1,564) arrived in Cash before the card had its own rule.
+	amazon := newAccount(t, c, "My Card", "credit_card")
+	notifAlert := "◇ご利用カード：Ａｍａｚｏｎマスター　◇日時：2026/12/20 10:22　◇利用先：ＡＭＡＺＯＮ．ＣＯ．ＪＰ　◇金額：1,564円"
+	got := post(t, c, notify.Incoming{Package: vpass, When: time.Date(2026, 12, 20, 1, 22, 0, 0, time.UTC).UnixMilli(),
+		Title: "ご利用のお知らせ", Text: notifAlert})
+	if got[0].TransactionID == nil {
+		t.Fatalf("notification %+v", got[0])
+	}
+	// An earlier classic Vpass import linked "Amazonマスター" to amazon.
+	classic := "ヤマダ　タロウ　様,5334-91**-****-****,Ａｍａｚｏｎマスター\n2026/11/03,ローソン,550,１,１,550,\n"
+	if code := c.do("POST", "/api/import/vpass", map[string]any{"csv": classic,
+		"accounts": []map[string]any{{"name": "Amazonマスター", "account_id": amazon}}}, nil); code != 200 {
+		t.Fatalf("classic import: %d", code)
+	}
+
+	wideCSV := strings.Join([]string{
+		`2026/12/20,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご本人,1回払い,,'27/01,1564,1564,,,,,`,
+		`2026/12/20,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご本人,1回払い,,'27/01,13035,13035,,,,,`,
+		`2026/12/16,ＡＭＡＺＯＮ．ＣＯ．ＪＰ,ご本人,1回払い,,'27/01,887,887,,,,,`,
+	}, "\r\n") + "\r\n"
+
+	// Auto-detection via /api/import/bank?preview=1 must identify it as Vpass.
+	var bank wallet.BankPreview
+	if code := c.send("/api/import/bank?preview=1", "text/csv", []byte(wideCSV), nil, &bank); code != 200 {
+		t.Fatalf("bank preview: %d", code)
+	}
+	if bank.Source != wallet.SourceVpass {
+		t.Errorf("bank preview source = %q, want %q", bank.Source, wallet.SourceVpass)
+	}
+
+	// /api/import/vpass?preview=1 suggests the single Vpass-linked card account and matches the notification.
+	var p wallet.VpassPreview
+	if code := c.send("/api/import/vpass?preview=1", "text/csv", []byte(wideCSV), nil, &p); code != 200 {
+		t.Fatalf("vpass preview: %d", code)
+	}
+	if p.Records != 3 || p.New != 2 || p.Matched != 1 {
+		t.Errorf("preview: %d records, %d new, %d matched (want 3, 2, 1)", p.Records, p.New, p.Matched)
+	}
+	if len(p.Methods) != 1 || p.Methods[0].Method != "Vpass" || p.Methods[0].AccountID == nil || *p.Methods[0].AccountID != amazon {
+		t.Errorf("methods = %+v, want suggested account %d", p.Methods, amazon)
+	}
+	if p.Rows[0].Status != "matched" || p.Rows[0].MatchedID == nil || *p.Rows[0].MatchedID != *got[0].TransactionID {
+		t.Errorf("first row should match notification %d: %+v", *got[0].TransactionID, p.Rows[0])
+	}
+
+	var res wallet.ImportResult
+	if code := c.do("POST", "/api/import/vpass", map[string]any{"csv": wideCSV}, &res); code != 200 {
+		t.Fatalf("import: %d", code)
+	}
+	if res.Imported != 2 || res.Matched != 1 || res.BatchID == nil {
+		t.Errorf("import %+v", res)
+	}
+}
