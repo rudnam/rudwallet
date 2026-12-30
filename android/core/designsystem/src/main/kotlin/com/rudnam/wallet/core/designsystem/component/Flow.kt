@@ -63,7 +63,6 @@ import com.rudnam.wallet.core.designsystem.R
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 /**
  * One thing at a time, over the page: a payment, payday, adding a record. What it says is in the
  * middle, and what to press stays at the bottom, in the thumb's reach (the website's Flow.tsx).
@@ -130,7 +129,7 @@ fun FlowHeading(text: String, modifier: Modifier = Modifier) {
     val japanese = LocalLocale.current.platformLocale.language == "ja"
     Text(
         text,
-        modifier.padding(start = 4.dp, end = 4.dp, top = 22.dp, bottom = 8.dp).semantics { heading() },
+        modifier.padding(top = 24.dp, bottom = 8.dp).semantics { heading() },
         style = MaterialTheme.typography.headlineLarge.copy(
             fontSize = if (japanese) 26.sp else 31.sp,
             lineHeight = if (japanese) 34.sp else 36.sp,
@@ -225,7 +224,7 @@ fun FactRow(name: String, value: String, modifier: Modifier = Modifier, color: C
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.titleSmall.figures(), color = color)
+        Text(value, style = MaterialTheme.typography.titleSmall, color = color)
         trailing?.invoke()
     }
 }

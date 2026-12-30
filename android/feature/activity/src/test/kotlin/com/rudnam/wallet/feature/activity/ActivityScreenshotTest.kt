@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.unit.Dp
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.BulkChange
 import com.rudnam.wallet.core.model.RecordFilter
@@ -64,7 +65,7 @@ class ActivityScreenshotTest {
     }
 
     /** Where the app puts what's waiting for a check (feature:check). */
-    private fun waiting(): LazyListScope.(Boolean) -> Unit = {
+    private fun waiting(): LazyListScope.(Boolean, Dp) -> Unit = { _, _ ->
         item(key = "to-check") { Box(Modifier.animateItem().fillMaxWidth().height(200.dp)) { Text("To check") } }
     }
 
@@ -116,7 +117,7 @@ class ActivityScreenshotTest {
     @Test
     fun closingUp() {
         val waiting = mutableStateOf(true)
-        compose.setContent { WalletTheme { ActivityScreen(state(), nothing, navigation, toCheck = if (waiting.value) waiting() else { {} }, now = SampleWallet.now) } }
+        compose.setContent { WalletTheme { ActivityScreen(state(), nothing, navigation, toCheck = if (waiting.value) waiting() else { { _, _ -> } }, now = SampleWallet.now) } }
         fun top() = compose.onNodeWithText("Today").fetchSemanticsNode().positionInRoot.y
         val before = top()
         compose.mainClock.autoAdvance = false

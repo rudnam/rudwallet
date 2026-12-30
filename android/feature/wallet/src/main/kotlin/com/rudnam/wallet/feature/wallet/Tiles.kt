@@ -35,7 +35,6 @@ import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.gives
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
 import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.model.Payday
 import com.rudnam.wallet.core.model.Plan
@@ -72,7 +71,7 @@ internal fun MonthTile(month: MonthSoFar, format: MoneyFormat, onClick: () -> Un
     val type = MaterialTheme.typography
     val left = month.left
     Tile(format.date(month.month.atDay(1), "MMMM"), colors.spend, onClick, modifier) {
-        RollingAmount(if (left != null) abs(left) else month.spent, format::money, type.headlineSmall.bigFigures(), Modifier.padding(top = 5.dp), name = "month")
+        RollingAmount(if (left != null) abs(left) else month.spent, format::money, type.headlineSmall, Modifier.padding(top = 5.dp), name = "month")
         val over = left != null && left < 0
         Text(
             stringResource(if (left == null) R.string.feature_wallet_spent else if (over) R.string.feature_wallet_over_budget else R.string.feature_wallet_left_to_spend),
@@ -90,7 +89,7 @@ internal fun PaydayTile(payday: Payday, lastMonths: List<Long>, format: MoneyFor
     val colors = WalletTheme.colors
     val type = MaterialTheme.typography
     Tile(stringResource(R.string.feature_wallet_until, format.date(payday.until, "MMMd")), colors.spend, onClick, modifier) {
-        RollingAmount(abs(payday.left), format::money, type.headlineSmall.bigFigures(), Modifier.padding(top = 5.dp), name = "left")
+        RollingAmount(abs(payday.left), format::money, type.headlineSmall, Modifier.padding(top = 5.dp), name = "left")
         Text(
             stringResource(if (payday.left < 0) R.string.feature_wallet_short else R.string.feature_wallet_left_to_spend),
             style = type.bodySmall,
@@ -109,7 +108,7 @@ internal fun MomentCard(name: String, amount: Long, words: String?, action: Stri
         Row(Modifier.padding(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 17.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(name, style = type.labelLarge.copy(fontSize = 15.5.sp), color = color, maxLines = 1)
-                Text(format.money(amount), style = type.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp).bigFigures(), maxLines = 1)
+                Text(format.money(amount), style = type.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp), maxLines = 1)
                 words?.let { Text(it, style = type.bodySmall, color = WalletTheme.colors.muted, maxLines = 1) }
             }
             Button(onClick, Modifier.height(46.dp), contentPadding = PaddingValues(horizontal = 22.dp)) { Text(action, style = type.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1) }
@@ -125,7 +124,7 @@ internal fun GoalTile(plan: Plan?, format: MoneyFormat, onOpen: (Goal?) -> Unit,
     val goal = plan?.goals?.firstOrNull { !it.done }
     Tile(goal?.name ?: stringResource(R.string.feature_wallet_goals), colors.goal, { onOpen(goal) }, modifier) {
         if (goal != null) {
-            RollingAmount(goal.saved, format::money, type.headlineSmall.bigFigures(), Modifier.padding(top = 5.dp), name = "goal-${goal.id}")
+            RollingAmount(goal.saved, format::money, type.headlineSmall, Modifier.padding(top = 5.dp), name = "goal-${goal.id}")
             Text(stringResource(R.string.feature_wallet_of, format.money(goal.amount)), style = type.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else if (plan != null) {
             Text(stringResource(R.string.feature_wallet_set_a_goal), Modifier.padding(top = 6.dp), style = type.titleSmall)

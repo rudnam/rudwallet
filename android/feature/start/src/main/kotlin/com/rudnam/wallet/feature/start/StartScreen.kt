@@ -49,8 +49,8 @@ import com.rudnam.wallet.core.designsystem.component.FactRow
 import com.rudnam.wallet.core.designsystem.component.FlowHeading
 import com.rudnam.wallet.core.designsystem.component.FlowLayout
 import com.rudnam.wallet.core.designsystem.component.FormField
-import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.component.IconRowInset
+import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.Pill
 import com.rudnam.wallet.core.designsystem.component.Pills
 import com.rudnam.wallet.core.designsystem.component.QuietCta
@@ -62,10 +62,7 @@ import com.rudnam.wallet.core.designsystem.component.stepTransition
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.ui.AccountMark
-import com.rudnam.wallet.core.ui.AccountRowInset
 import com.rudnam.wallet.core.ui.AmountSheet
 import com.rudnam.wallet.core.ui.BigAmount
 import com.rudnam.wallet.core.ui.CurrencySheet
@@ -149,7 +146,7 @@ private fun What(state: StartUiState, actions: StartActions, onSignIn: () -> Uni
                 WalletListItem(
                     headline = { Text(stringResource(kind.label), style = MaterialTheme.typography.titleSmall) },
                     Modifier.clickable(role = Role.Button) { actions.choose(kind) },
-                    leading = { IconCircle(goalGlyph(kind.icon), colors.goalFill) },
+                    leading = { IconTile(goalGlyph(kind.icon), colors.goalFill) },
                     trailing = { LineIcon(WalletIcons.chevron, contentDescription = null, tint = colors.muted, size = 18.dp) },
                     minHeight = 64.dp,
                 )
@@ -214,12 +211,12 @@ private fun Have(state: StartUiState, format: MoneyFormat, actions: StartActions
     ) {
         FlowHeading(stringResource(R.string.feature_start_have))
         RollingAmount(
-            state.total, { format.money(it) }, MaterialTheme.typography.displayMedium.copy(fontSize = 43.sp, lineHeight = 52.sp).bigFigures(),
-            Modifier.padding(horizontal = 4.dp).padding(bottom = 6.dp), name = "start-total",
+            state.total, { format.money(it) }, MaterialTheme.typography.displayMedium.copy(fontSize = 43.sp, lineHeight = 52.sp),
+            Modifier.padding(bottom = 8.dp), name = "start-total",
         )
         WalletPanel(Modifier.fillMaxWidth()) {
             state.places.forEachIndexed { i, place ->
-                if (i > 0) RowDivider(start = AccountRowInset)
+                if (i > 0) RowDivider(start = IconRowInset)
                 val has = state.has[place]
                 WalletListItem(
                     headline = { Text(stringResource(place.label), style = MaterialTheme.typography.titleSmall) },
@@ -227,7 +224,7 @@ private fun Have(state: StartUiState, format: MoneyFormat, actions: StartActions
                     leading = { AccountMark(kindColor(place.kind), place.kind) },
                     trailing = {
                         if (has == null) Text(stringResource(R.string.feature_start_add), color = colors.muted)
-                        else Text(format.money(has), style = MaterialTheme.typography.titleSmall.figures())
+                        else Text(format.money(has), style = MaterialTheme.typography.titleSmall)
                     },
                     minHeight = 58.dp,
                 )

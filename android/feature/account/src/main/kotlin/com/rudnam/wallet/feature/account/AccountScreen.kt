@@ -48,6 +48,7 @@ import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.component.ShowMessages
+import com.rudnam.wallet.core.designsystem.component.TileShape
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
@@ -55,8 +56,6 @@ import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Fund
@@ -65,7 +64,6 @@ import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.ValuePoint
 import com.rudnam.wallet.core.ui.AccountMark
-import com.rudnam.wallet.core.ui.AccountMarkShape
 import com.rudnam.wallet.core.ui.AddFundSheet
 import com.rudnam.wallet.core.ui.AmountFigure
 import com.rudnam.wallet.core.ui.EditFundSheet
@@ -200,22 +198,23 @@ private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, 
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "balance") { Balance(state.account, point, format) }
+        // The days make one group, so what's above them brings its own space.
+        fun part(key: String, content: @Composable () -> Unit) = item(key) { Box(Modifier.padding(bottom = 24.dp)) { content() } }
+        part("balance") { Balance(state.account, point, format) }
         if (state.account.kind == AccountKind.Cash) {
             // Cash can't fill itself in: what's really there becomes the balance.
-            item(key = "count") { QuietButton(onClick = actions::count) { Text(stringResource(R.string.feature_account_count)) } }
+            part("count") { QuietButton(onClick = actions::count) { Text(stringResource(R.string.feature_account_count)) } }
         }
         if (invests) {
-            item(key = "gain") { PutInAndGain(state, point, format) }
-            if (history.size > 1) item(key = "chart") { ValueOverTime(history, format, onPoint = { at = it }) }
-            item(key = "funds") { Funds(state, format, onOpen = { editing = it.id }, onAdd = { adding = true }) }
+            part("gain") { PutInAndGain(state, point, format) }
+            if (history.size > 1) part("chart") { ValueOverTime(history, format, onPoint = { at = it }) }
+            part("funds") { Funds(state, format, onOpen = { editing = it.id }, onAdd = { adding = true }) }
         } else {
-            item(key = "month") { InAndOut(state, format) }
+            part("month") { InAndOut(state, format) }
         }
         if (state.records.isEmpty()) {
-            if (!invests) item(key = "empty") { WalletPanel(Modifier.fillMaxWidth()) { EmptyState(stringResource(R.string.feature_account_nothing)) } }
+            if (!invests) part("empty") { WalletPanel(Modifier.fillMaxWidth()) { EmptyState(stringResource(R.string.feature_account_nothing)) } }
         } else {
             recordDays(state.records, state.wallet, format, navigation::openRecord, now, detail = if (invests) RecordDetail.Fund else RecordDetail.Time)
         }
@@ -235,12 +234,12 @@ private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, 
 @Composable
 private fun Balance(account: Account, point: ValuePoint?, format: MoneyFormat) {
     val type = MaterialTheme.typography
-    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AccountMark(account, Modifier.sharedBounds(accountCardKey(account.id), AccountMarkShape))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            AccountMark(account, Modifier.sharedBounds(accountCardKey(account.id), TileShape))
             Text(if (point != null) format.date(point.day, "yMMMd") else stringResource(kindName(account.kind)), style = type.bodyMedium, color = WalletTheme.colors.muted)
         }
-        val big = type.displayMedium.bigFigures()
+        val big = type.displayMedium
         if (point != null) {
             Text(format.money(point.value), style = big, maxLines = 1, softWrap = false)
         } else {
@@ -261,7 +260,7 @@ private fun InAndOut(state: AccountUiState.Ready, format: MoneyFormat) {
 @Composable
 internal fun Figures(content: @Composable RowScope.() -> Unit) {
     WalletPanel(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = PageMargin, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), content = content)
+        Row(Modifier.padding(horizontal = PageMargin, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), content = content)
     }
 }
 
@@ -282,7 +281,7 @@ private fun CountCashDialog(state: AccountUiState.Ready, counting: AccountViewMo
                     label = { Text(stringResource(R.string.feature_account_amount, state.wallet.settings.currency)) },
                     prefix = { Text(format.symbol) },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.headlineSmall.figures(),
+                    textStyle = MaterialTheme.typography.headlineSmall,
                     isError = counting.invalid,
                     supportingText = if (counting.invalid) {
                         { Text(stringResource(if (exponent == 0) R.string.feature_account_no_amount_yen else R.string.feature_account_no_amount_cents)) }

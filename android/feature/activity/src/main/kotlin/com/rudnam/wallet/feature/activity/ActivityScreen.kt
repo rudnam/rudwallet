@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -89,7 +90,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.BulkChange
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.RecordFilter
@@ -117,7 +117,7 @@ interface ActivityNavigation {
 }
 
 @Composable
-internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, toCheck: LazyListScope.(first: Boolean) -> Unit, viewModel: ActivityViewModel = hiltViewModel(), openSearch: Boolean = false) {
+internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, toCheck: LazyListScope.(first: Boolean, below: Dp) -> Unit, viewModel: ActivityViewModel = hiltViewModel(), openSearch: Boolean = false) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val res = LocalResources.current
 
@@ -169,7 +169,7 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActions, navigation: ActivityNavigation, toCheck: LazyListScope.(first: Boolean) -> Unit = {}, now: Instant = Instant.now(), openSearch: Boolean = false) {
+internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActions, navigation: ActivityNavigation, toCheck: LazyListScope.(first: Boolean, below: Dp) -> Unit = { _, _ -> }, now: Instant = Instant.now(), openSearch: Boolean = false) {
     val format = rememberMoneyFormat(state.wallet.settings)
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val choosing = state.selected != null
@@ -245,15 +245,15 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
                     val showInbox = pageState.month == currentMonth && !pf.everyMonth
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
                     ) {
-                        if (showInbox && !pChoosing) toCheck(false)
+                        // The days make one group, so what's above them brings its own space.
+                        if (showInbox && !pChoosing) toCheck(false, 24.dp)
                         if (showInbox && pageState.caught > 0 && !pChoosing) {
-                            item(key = "caught", contentType = "caught") { Box(Modifier.animateItem()) { Caught(pageState.caught, navigation) } }
+                            item(key = "caught", contentType = "caught") { Box(Modifier.animateItem().padding(bottom = 24.dp)) { Caught(pageState.caught, navigation) } }
                         }
                         if (pChoosing) {
-                            stickyHeader(key = "bulk", contentType = "bulk") { BulkBar(pageState, actions) }
+                            stickyHeader(key = "bulk", contentType = "bulk") { Box(Modifier.padding(bottom = 16.dp)) { BulkBar(pageState, actions) } }
                         }
                         val records = pageState.records
                         when {
@@ -278,7 +278,7 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
 /** "N possible duplicates", leading to them. */
 @Composable
 private fun Caught(count: Int, navigation: ActivityNavigation) {
-    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             pluralStringResource(R.plurals.feature_activity_caught, count, count),
             Modifier.weight(1f),
@@ -304,7 +304,7 @@ private fun PeriodAndSummary(
 ) {
     val colors = WalletTheme.colors
     val f = state.filter
-    WalletPanel(modifier.fillMaxWidth()) { Column(Modifier.padding(start = PageMargin, end = PageMargin, top = 6.dp, bottom = 14.dp)) {
+    WalletPanel(modifier.fillMaxWidth()) { Column(Modifier.padding(start = PageMargin, end = PageMargin, top = 8.dp, bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             if (f.everyMonth) {
                 Text(
@@ -472,7 +472,7 @@ private fun TagFilter(state: ActivityUiState.Ready, actions: ActivityActions) {
             FilterChip(
                 selected = on,
                 onClick = { actions.setTag(if (on) null else tag.name) },
-                label = { Text("#${tag.name}  ${tag.count}", style = MaterialTheme.typography.labelLarge.figures()) },
+                label = { Text("#${tag.name}  ${tag.count}", style = MaterialTheme.typography.labelLarge) },
             )
         }
     }
@@ -493,13 +493,13 @@ private fun BulkBar(state: ActivityUiState.Ready, actions: ActivityActions) {
                 Text(
                     if (chosen.isEmpty()) stringResource(R.string.feature_activity_choose_records) else pluralStringResource(R.plurals.feature_activity_chosen, chosen.size, chosen.size),
                     Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall.figures(),
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 val everything = chosen.size == all.size && all.isNotEmpty()
                 TextButton(onClick = { actions.chooseAll(!everything) }) {
                     Text(
                         if (everything) stringResource(R.string.feature_activity_choose_none) else stringResource(R.string.feature_activity_choose_all, all.size),
-                        style = MaterialTheme.typography.labelLarge.figures(),
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }

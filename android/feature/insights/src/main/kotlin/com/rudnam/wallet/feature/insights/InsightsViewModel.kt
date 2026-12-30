@@ -176,7 +176,7 @@ class InsightsViewModel @Inject constructor(
             trend = if (stats != null && l.past != null && days > 0) trend(stats, l.past) else null,
             spending = main?.let { tally(it, CategoryKind.Expense) }.orEmpty(),
             income = main?.let { tally(it, CategoryKind.Income) }.orEmpty(),
-            budgets = if (whole) budgetPaces(stats, budgets, period, now, w) else null,
+            budgets = if (whole) budgetPaces(stats, budgets, w) else null,
             heading = if (whole && period.ongoing(now)) heading(stats, period, now, r) else null,
             around = around,
             spentAround = l.around?.let { spentIn(it, around) },

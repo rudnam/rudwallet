@@ -86,8 +86,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.RecordFilter
 import com.rudnam.wallet.core.model.RecurringOverview
 import com.rudnam.wallet.core.model.Wallet
@@ -315,11 +313,11 @@ private fun SpentCard(
                 }
             }
             Column(figures.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-                val style = MaterialTheme.typography.displaySmall.bigFigures()
+                val style = MaterialTheme.typography.displaySmall
                 val s = shown.stats
                 // Its room is kept while there's nothing to say yet, so nothing below moves.
                 if (s != null) RollingAmount(s.spent, format::money, style, name = "insights") else Text("…", style = style, color = colors.muted)
-                Text(verdict(shown, format), style = MaterialTheme.typography.bodySmall.figures(), color = if (shown.trend?.verdict == Verdict.Less) colors.positive else colors.muted)
+                Text(verdict(shown, format), style = MaterialTheme.typography.bodySmall, color = if (shown.trend?.verdict == Verdict.Less) colors.positive else colors.muted)
             }
             if (state.around.isNotEmpty()) {
                 val spent = state.spentAround ?: shown.spentAround.takeIf { shown.around == state.around }
@@ -453,12 +451,12 @@ private fun Tally(name: String, items: List<TallyItem>, state: InsightsUiState.R
             val category = state.wallet.category(item.categoryId)
             WalletListItem(
                 modifier = if (month != null) Modifier.clickable { navigation.openRecords(month, item.categoryId ?: RecordFilter.NO_CATEGORY, state.accountId) } else Modifier,
-                leading = { CategoryIcon(category, waiting = item.categoryId == null) },
+                leading = { CategoryIcon(category) },
                 headline = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(category?.name ?: stringResource(R.string.feature_insights_no_category), Modifier.weight(1f), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(format.money(item.amount), style = style.figures(), maxLines = 1)
+                            Text(format.money(item.amount), style = style, maxLines = 1)
                         }
                         ShareLine("$name-${item.categoryId}", item.amount.toFloat() / items.first().amount, categoryColor(category))
                     }
@@ -492,7 +490,7 @@ private fun EveryMonth(overview: RecurringOverview, format: MoneyFormat, navigat
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (group.active.isNotEmpty()) {
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(format.money(group.monthly), style = MaterialTheme.typography.titleSmall.figures(), color = if (group.of == Repeating.Income) colors.positive else colors.text)
+                                    Text(format.money(group.monthly), style = MaterialTheme.typography.titleSmall, color = if (group.of == Repeating.Income) colors.positive else colors.text)
                                     Text(perName(1), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                                 }
                             }

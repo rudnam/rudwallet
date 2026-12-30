@@ -4,6 +4,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlin.math.pow
+import kotlin.math.roundToLong
 
 /** What fills a goal: everything the user has, one account's balance, or what they put aside for it. */
 enum class GoalFollows(val apiName: String) {
@@ -77,7 +79,7 @@ data class Goal(
         return if (months > MAX_MONTHS) null else now.plusMonths(months)
     }
 
-    private companion object {
+    internal companion object {
         /** Later than this it isn't counted as reached; the server stops there too. */
         const val MAX_MONTHS = 80 * 12
     }
@@ -109,6 +111,30 @@ data class Plan(
     val ahead: List<Ahead>,
 ) {
     data class Ahead(val month: YearMonth, val value: Long)
+
+    /** What saving [monthly] and growing by [growth] a year (as in [PlanSettings]) would come to: when each goal that follows net worth is ready (null: never), and what there is in ten years. */
+    data class Outlook(val ready: Map<Long, YearMonth?>, val inTenYears: Long)
+
+    /** The server's own reckoning (internal/goals/plan.go, ahead), done here so it follows a slider. */
+    fun outlook(monthly: Long, growth: Int, now: YearMonth): Outlook {
+        val rate = (1 + growth / 10_000.0).pow(1.0 / 12)
+        val open = goals.filter { !it.done && !it.reached }
+        val ready = open.filter { it.follows == GoalFollows.Worth }.associateTo(LinkedHashMap<Long, YearMonth?>()) { it.id to null }
+        // What the other goals take when they're reached; their dates don't depend on the plan.
+        val spent = HashMap<YearMonth, Long>()
+        for (g in open) if (g.spends && g.id !in ready && g.ready != null) spent.merge(g.ready, g.amount, Long::plus)
+        var value = (past.lastOrNull()?.value ?: 0).toDouble()
+        var inTenYears = value
+        for (n in 0..Goal.MAX_MONTHS) {
+            // Money owed doesn't shrink by itself.
+            if (n > 0) value = minOf((if (value > 0) value * rate else value) + monthly, 1e15)
+            if (n == 120) inTenYears = value
+            val month = now.plusMonths(n.toLong())
+            for (g in open) if (g.id in ready && ready[g.id] == null && value >= g.amount) ready[g.id] = month
+            value -= spent[month] ?: 0
+        }
+        return Outlook(ready, inTenYears.roundToLong())
+    }
 }
 
 data class WorthPoint(val day: LocalDate, val value: Long)

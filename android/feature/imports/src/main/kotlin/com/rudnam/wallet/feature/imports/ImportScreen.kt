@@ -257,8 +257,7 @@ internal fun ImportScreen(
                     stringResource(R.string.feature_imports_japan_only),
                     style = MaterialTheme.typography.bodySmall,
                     color = WalletTheme.colors.muted,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                                    )
             }
         }
         if (wallet != null && history.batches.isNotEmpty()) {

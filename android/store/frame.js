@@ -42,7 +42,7 @@ const dataUrl = (file, type) => `data:${type};base64,${fs.readFileSync(file).toS
 
 function fontFaces(fontsDir) {
   const faces = [
-    `@font-face { font-family: Figtree; src: url(${dataUrl(path.join(web, 'src/fonts/figtree-latin.woff2'), 'font/woff2')}); font-weight: 300 900; }`,
+    `@font-face { font-family: Inter; src: url(${dataUrl(path.join(web, 'src/fonts/inter-latin.woff2'), 'font/woff2')}); font-weight: 300 900; }`,
   ];
   const jp = fontsDir && path.join(fontsDir, 'node_modules/@fontsource/noto-sans-jp/files');
   if (jp && fs.existsSync(jp)) {
@@ -57,7 +57,7 @@ function fontFaces(fontsDir) {
 const base = (faces) => `
   ${faces}
   * { box-sizing: border-box; margin: 0; }
-  body { font-family: Figtree, 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif; color: #171614; background: #f4f3f1; -webkit-font-smoothing: antialiased; }
+  body { font-family: Inter, 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif; color: #171614; background: #f4f3f1; -webkit-font-smoothing: antialiased; }
 `;
 
 const phone = (shot) => `<div class="phone"><img src="${dataUrl(shot, 'image/png')}"></div>`;

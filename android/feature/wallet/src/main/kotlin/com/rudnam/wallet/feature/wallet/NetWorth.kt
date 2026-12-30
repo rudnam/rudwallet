@@ -39,7 +39,6 @@ import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Worth
 import com.rudnam.wallet.core.model.WorthPoint
@@ -97,7 +96,7 @@ internal fun NetWorth(total: Long, worth: Worth?, format: MoneyFormat, onSearch:
     val point = at?.let(points::getOrNull)
     val home = stringResource(R.string.feature_wallet_title)
     Column(modifier.fillMaxWidth().semantics { paneTitle = home }) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.feature_wallet_net_worth), Modifier.semantics { heading() }, style = type.bodyMedium, color = colors.muted)
             HideAmounts()
             Spacer(Modifier.weight(1f))
@@ -106,15 +105,15 @@ internal fun NetWorth(total: Long, worth: Worth?, format: MoneyFormat, onSearch:
                 TopBarIconButton(WalletIcons.settings, stringResource(R.string.feature_wallet_settings), onSettings)
             }
         }
-        val big = type.displayMedium.bigFigures()
+        val big = type.displayMedium
         if (point != null) {
-            Text(format.money(point.value), Modifier.padding(horizontal = 4.dp), style = big, maxLines = 1, softWrap = false)
+            Text(format.money(point.value), style = big, maxLines = 1, softWrap = false)
         } else {
-            RollingAmount(total, format::money, big, Modifier.padding(horizontal = 4.dp), name = "total")
+            RollingAmount(total, format::money, big, name = "total")
         }
         // Nothing over time yet (a new wallet): only what there is. While it's on its way, its room is kept.
         if (worth != null && points.size < 2) return@Column
-        Text(changeOver(points, point, range, total, format), Modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp), style = type.bodyMedium.figures(), color = colors.muted, maxLines = 1)
+        Text(changeOver(points, point, range, total, format), Modifier.padding(top = 4.dp), style = type.bodyMedium.figures(), color = colors.muted, maxLines = 1)
         val chart = Modifier.padding(top = 14.dp).fillMaxWidth()
         if (worth == null) {
             Spacer(chart.height(170.dp))

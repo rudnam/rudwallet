@@ -1,6 +1,6 @@
-# Converts the website's Figtree (web/src/fonts/figtree-latin.woff2,
+# Converts the website's Inter (web/src/fonts/inter-latin.woff2,
 # a variable font) into the TTFs the native screens use (core/designsystem/src/main/res/font):
-# the three weights the app uses, as static fonts, since Android before 8 can't
+# the three weights the app uses, each drawn for the size it's used at, as static fonts, since Android before 8 can't
 # pick a weight from a variable font. Like the website, only Latin: other
 # scripts (Japanese above all) come from the phone's own fonts.
 #
@@ -13,14 +13,14 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src = os.path.join(root, "web", "src", "fonts", "figtree-latin.woff2")
+src = os.path.join(root, "web", "src", "fonts", "inter-latin.woff2")
 out = os.path.join(root, "android", "core", "designsystem", "src", "main", "res", "font")
 
 # The website's weights: text a little over regular, a row's title and amount near semibold,
-# headings and big figures near bold.
-for weight, name in [(450, "figtree_regular"), (590, "figtree_medium"), (680, "figtree_semibold")]:
+# headings and big figures semibold, drawn for larger sizes (opsz: Inter's shapes for text and for headings differ).
+for weight, size, name in [(430, 16, "inter_regular"), (560, 17, "inter_medium"), (600, 28, "inter_semibold")]:
     font = TTFont(src)
-    static = instancer.instantiateVariableFont(font, {"wght": weight})
+    static = instancer.instantiateVariableFont(font, {"wght": weight, "opsz": size})
     options = Options()
     options.layout_features = ["*"]
     subset = Subsetter(options)

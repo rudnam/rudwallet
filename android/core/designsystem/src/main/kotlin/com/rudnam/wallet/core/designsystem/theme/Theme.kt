@@ -58,16 +58,16 @@ data class WalletColors(
     val attention: Color,
     val attentionSoft: Color,
     val danger: Color,
-    /** The number pad: what its keys lie on, a key, and the key's lower edge. */
-    val tray: Color,
-    val key: Color,
-    val keyEdge: Color,
     /** The chosen part of a switch between two or three. */
     val raised: Color,
     /** How much of an account's colour its mark keeps, mixed with black. */
     val cardMix: Float,
-    /** The same for a category's circle. */
+    /** The same for a category's colour in a bar. */
     val categoryMix: Float,
+    /** A category's tile: how much of its colour the ground takes, and how light and strong the icon on it is. */
+    val tint: Float,
+    val inkLightness: Float,
+    val inkChroma: Float,
 )
 
 val LightWalletColors = WalletColors(
@@ -92,12 +92,12 @@ val LightWalletColors = WalletColors(
     attention = Color(0xFFBF5A00),
     attentionSoft = Color(0xFFFBEEE0),
     danger = Color(0xFFC0362C),
-    tray = Color(0xFFE7E5E1),
-    key = Color(0xFFFFFFFF),
-    keyEdge = Color(0xFFCBC8C2),
     raised = Color(0xFFFFFFFF),
     cardMix = 1f,
     categoryMix = 1f,
+    tint = 0.14f,
+    inkLightness = 0.54f,
+    inkChroma = 1f,
 )
 
 val DarkWalletColors = WalletColors(
@@ -122,12 +122,12 @@ val DarkWalletColors = WalletColors(
     attention = Color(0xFFFFA04A),
     attentionSoft = Color(0xFF3A2A1A),
     danger = Color(0xFFF2867C),
-    tray = Color(0xFF131211),
-    key = Color(0xFF2B2A28),
-    keyEdge = Color(0xFF000000),
     raised = Color(0xFF45423E),
     cardMix = 0.92f,
     categoryMix = 0.92f,
+    tint = 0.24f,
+    inkLightness = 0.78f,
+    inkChroma = 0.85f,
 )
 
 private val LocalWalletColors = staticCompositionLocalOf { LightWalletColors }
@@ -171,13 +171,13 @@ private fun WalletColors.asColorScheme(): ColorScheme {
     )
 }
 
-/** The design's radii: 16 for groups, 11 for fields, 26 for sheets. Buttons are pills (Buttons.kt). */
+/** The design's radii: 20 for groups, 12 for fields and what's inside a group, 28 for sheets. Buttons are pills (Buttons.kt). */
 private val WalletShapes = Shapes(
-    extraSmall = RoundedCornerShape(11.dp),
-    small = RoundedCornerShape(11.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 /**

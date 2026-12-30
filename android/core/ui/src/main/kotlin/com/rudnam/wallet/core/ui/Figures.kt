@@ -12,7 +12,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 
 /** A small amount with what it is over it (Income, Net), read out as one; its digits turn when it changes. Null: not known yet. */
 @Composable
@@ -26,7 +25,7 @@ fun AmountFigure(
 ) {
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1)
-        val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).figures()
+        val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
         if (amount == null) Text("–", style = style, color = color) else RollingAmount(amount, { format.money(it, signed) }, style, color = color)
     }
 }

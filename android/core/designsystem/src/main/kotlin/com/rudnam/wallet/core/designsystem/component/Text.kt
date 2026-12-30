@@ -22,7 +22,7 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 /** The title over a group on a page, a heading for TalkBack; [trailing] sits at its end. */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
-    Row(modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text,
             Modifier.weight(1f).semantics { heading() },

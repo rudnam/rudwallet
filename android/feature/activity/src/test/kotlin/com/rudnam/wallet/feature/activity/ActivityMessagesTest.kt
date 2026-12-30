@@ -35,7 +35,7 @@ class ActivityMessagesTest {
             override fun openDuplicates() {}
             override fun back() {}
         }
-        compose.setContent { WalletTheme { ActivityDestination(navigation, snackbar, {}, viewModel) } }
+        compose.setContent { WalletTheme { ActivityDestination(navigation, snackbar, { _, _ -> }, viewModel) } }
         compose.waitForIdle()
         compose.runOnIdle { viewModel.bulk(BulkChange.Delete(listOf(18))) }
         compose.waitForIdle()

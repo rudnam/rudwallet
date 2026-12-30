@@ -155,29 +155,27 @@ internal fun CardScreen(
                 Text(
                     stringResource(if (problem == IcCardProblem.NotTransit) R.string.feature_imports_not_transit else R.string.feature_imports_lost),
                     color = WalletTheme.colors.attention,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                                    )
             }
         }
         item { Reader(state, nfc, actions, onTurnOnNfc) }
         val read = state.read
         read?.newest?.let { (balance, day) -> item { Balance(balance, day, wallet) } }
         if (read != null && state.preview == null && state.error == null) {
-            item { Text(stringResource(R.string.feature_imports_checking), color = WalletTheme.colors.muted, modifier = Modifier.padding(horizontal = 4.dp)) }
+            item { Text(stringResource(R.string.feature_imports_checking), color = WalletTheme.colors.muted) }
         }
         state.error?.let { e ->
             item {
                 Text(
                     stringResource(R.string.feature_imports_couldnt_check, e.ifEmpty { null }?.let { serverText(it) } ?: stringResource(R.string.feature_imports_offline)),
                     color = WalletTheme.colors.attention,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                                    )
             }
         }
         val preview = state.preview ?: return@ImportPage
         if (preview.new > 0) item { NewEntries(state, actions, onReview) }
         if (preview.new == 0 && state.result == null) {
-            item { Text(stringResource(R.string.feature_imports_all_imported), modifier = Modifier.padding(horizontal = 4.dp)) }
+            item { Text(stringResource(R.string.feature_imports_all_imported)) }
         }
         state.result?.let { result ->
             item { ImportSummary(result, navigation) }
@@ -187,8 +185,7 @@ internal fun CardScreen(
                     Text(
                         stringResource(R.string.feature_imports_card_off, wallet.account(b.accountId)?.name.orEmpty(), format.money(kotlin.math.abs(b.difference))),
                         color = WalletTheme.colors.attention,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
+                                            )
                 }
             }
         }

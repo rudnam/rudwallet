@@ -12,7 +12,6 @@
     <string name="widget_add">新しい記録</string>
     <string name="widget_spent_this_month">今月の支出</string>
     <string name="widget_budgets_in">%1$sの予算</string>
-    <string name="widget_per_day">残り1日あたり%1$s</string>
     <string name="widget_over_budget">予算を%1$s超過</string>
     <string name="widget_balance">総残高 %1$s</string>
     <string name="widget_left">残り%1$s</string>

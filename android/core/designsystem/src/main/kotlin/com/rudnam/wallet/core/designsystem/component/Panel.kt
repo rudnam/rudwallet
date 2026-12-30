@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
@@ -39,10 +40,11 @@ internal val LocalOnGroup = compositionLocalOf { false }
 fun WalletPanel(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    /** Other than all round where it goes on in the next one (a list's days). */
+    shape: Shape = MaterialTheme.shapes.medium,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = WalletTheme.colors
-    val shape = MaterialTheme.shapes.medium
     CompositionLocalProvider(LocalOnGroup provides true) {
         if (onClick != null) {
             Surface(onClick, modifier, shape = shape, color = colors.surface, contentColor = colors.text) { Column(content = content) }
@@ -62,8 +64,8 @@ fun RowDivider(modifier: Modifier = Modifier, start: Dp = PageMargin, end: Dp = 
 @Composable
 fun AddFirst(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     WalletPanel(modifier.fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            LineIcon(WalletIcons.plus, contentDescription = null, size = 20.dp, stroke = 2.2f)
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            LineIcon(WalletIcons.plus, contentDescription = null, size = 20.dp, bold = true)
             Text(text, style = MaterialTheme.typography.titleSmall)
         }
     }

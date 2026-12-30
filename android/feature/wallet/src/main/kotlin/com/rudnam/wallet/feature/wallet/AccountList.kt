@@ -45,18 +45,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.rudnam.wallet.core.designsystem.component.IconRowInset
 import com.rudnam.wallet.core.designsystem.component.ListLeadingGap
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.TileShape
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.ui.AccountMark
-import com.rudnam.wallet.core.ui.AccountMarkShape
-import com.rudnam.wallet.core.ui.AccountRowInset
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.accountBalanceKey
 import com.rudnam.wallet.core.ui.accountCardKey
@@ -164,16 +163,16 @@ internal fun AccountList(accounts: List<Account>, format: MoneyFormat, onOpen: (
                     ) {
                         // Out of the way while a row moves over it.
                         val line by animateFloatAsState(if (i > 0 && lifted == null) 1f else 0f, label = "account-line")
-                        if (line > 0f) RowDivider(Modifier.align(Alignment.TopStart).alpha(line), start = AccountRowInset)
+                        if (line > 0f) RowDivider(Modifier.align(Alignment.TopStart).alpha(line), start = IconRowInset)
                         Row(
                             Modifier.fillMaxSize().background(colors.actionSoft.copy(alpha = colors.actionSoft.alpha * press)).padding(horizontal = PageMargin),
                             horizontalArrangement = Arrangement.spacedBy(ListLeadingGap),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             // Opening the account, its mark and its balance travel to the top of its page, and back.
-                            AccountMark(account, Modifier.sharedBounds(accountCardKey(id), AccountMarkShape))
+                            AccountMark(account, Modifier.sharedBounds(accountCardKey(id), TileShape))
                             Text(account.name, Modifier.weight(1f), style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            RollingAmount(account.balance, format::money, type.titleSmall.figures(), Modifier.sharedText(accountBalanceKey(id)), name = "account-$id")
+                            RollingAmount(account.balance, format::money, type.titleSmall, Modifier.sharedText(accountBalanceKey(id)), name = "account-$id")
                         }
                     }
                 }

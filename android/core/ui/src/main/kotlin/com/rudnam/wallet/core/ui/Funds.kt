@@ -49,7 +49,6 @@ import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Fund
 import com.rudnam.wallet.core.model.FundDraft
 import com.rudnam.wallet.core.model.FundInput
@@ -244,7 +243,7 @@ private fun WorthNow(worth: String, settings: WalletSettings, onChange: (String)
                 value = worth,
                 onValueChange = { onChange(it.take(20)) },
                 singleLine = true,
-                textStyle = MaterialTheme.typography.displayMedium.figures().copy(color = colors.text, textAlign = TextAlign.Start),
+                textStyle = MaterialTheme.typography.displayMedium.copy(color = colors.text, textAlign = TextAlign.Start),
                 cursorBrush = SolidColor(colors.action),
                 keyboardOptions = numberKeyboard(settings.currencyExponent),
                 modifier = Modifier.width(IntrinsicSize.Min).semantics { contentDescription = label },

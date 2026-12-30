@@ -72,8 +72,6 @@ import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
@@ -264,7 +262,7 @@ private fun PaymentCard(
         Text(
             if (r.amount > 0) format.money(r.amount, signed = r.kind == TransactionKind.Income) else stringResource(R.string.feature_check_amount_unknown),
             Modifier.padding(vertical = 5.dp),
-            style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp).bigFigures(),
+            style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp),
             color = if (r.kind == TransactionKind.Income) colors.positive else colors.text,
             maxLines = 1,
         )
@@ -299,7 +297,7 @@ private fun Twin(item: Waiting, wallet: Wallet, format: MoneyFormat, modifier: M
                     Text(format.dateTime(m.occurredAt), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(format.money(m.amount, signed = m.kind == TransactionKind.Income), style = MaterialTheme.typography.titleSmall.figures(), maxLines = 1)
+                    Text(format.money(m.amount, signed = m.kind == TransactionKind.Income), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     wallet.account(m.accountId)?.let { Text(it.name, Modifier.widthIn(max = 132.dp), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
@@ -326,7 +324,7 @@ private fun AllChecked(state: CheckUiState.Ready, onDone: () -> Unit, now: Insta
                         WalletListItem(
                             headline = { Text(category.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leading = { CategoryIcon(category) },
-                            trailing = { RollingAmount(sum, format::money, MaterialTheme.typography.titleSmall.figures(), name = "filed-${category.id}") },
+                            trailing = { RollingAmount(sum, format::money, MaterialTheme.typography.titleSmall, name = "filed-${category.id}") },
                         )
                     }
                 }

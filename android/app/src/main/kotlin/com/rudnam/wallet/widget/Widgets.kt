@@ -32,7 +32,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.math.BigDecimal
 import java.text.NumberFormat
-import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Currency
@@ -41,7 +40,7 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** This month: spent so far, what the overall budget allows a day, and payments to check. */
+/** This month: spent so far, what's left of the overall budget, and payments to check. */
 class MonthWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = WidgetUpdater.refresh(context)
 
@@ -181,7 +180,7 @@ internal object WidgetViews {
                 if (over) {
                     c.getString(R.string.widget_over_budget, money(s, s.spent - budget.amount))
                 } else {
-                    c.getString(R.string.widget_per_day, money(s, Math.floorDiv(budget.amount - s.spent, daysLeft())))
+                    c.getString(R.string.widget_left, money(s, budget.amount - s.spent))
                 },
             )
         } else {
@@ -254,7 +253,6 @@ internal object WidgetViews {
     }
 
     /** Days left in the month, today included, as the app counts them. */
-    private fun daysLeft(): Long = LocalDate.now().let { it.lengthOfMonth() - it.dayOfMonth + 1L }
 
     /** Opens the app at a page, e.g. "add" for the record sheet (MainActivity's <package>://open/<page>). */
     fun open(c: Context, page: String): PendingIntent {

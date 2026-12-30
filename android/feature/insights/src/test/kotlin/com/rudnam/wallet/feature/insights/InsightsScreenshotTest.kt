@@ -126,7 +126,7 @@ class InsightsScreenshotTest {
             trend = trend(stats, listOf(before)),
             spending = tally(stats.byMainCategory(wallet), CategoryKind.Expense),
             income = tally(stats.byMainCategory(wallet), CategoryKind.Income),
-            budgets = budgetPaces(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, period, today, wallet),
+            budgets = budgetPaces(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, wallet),
             heading = heading(stats, period, today),
             around = period.around(today),
             spentAround = listOf(58_200L, 71_900, 64_300, 82_400, 70_000, stats.spent),

@@ -1,12 +1,18 @@
 package com.rudnam.wallet.core.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -14,7 +20,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import com.rudnam.wallet.core.designsystem.component.FormField
-import com.rudnam.wallet.core.designsystem.theme.figures
+import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.WalletSettings
 
 /** A field for an amount in the wallet's currency, its thousands marked as they're typed. [problem]: what's wrong with it, under it. */
@@ -39,11 +45,35 @@ fun AmountField(
     supportingText = problem?.let { { Text(it) } },
     isError = problem != null,
     singleLine = true,
-    textStyle = MaterialTheme.typography.bodyLarge.figures(),
+    textStyle = MaterialTheme.typography.bodyLarge,
     visualTransformation = Thousands,
     keyboardOptions = KeyboardOptions(keyboardType = if (settings.currencyExponent == 0) KeyboardType.Number else KeyboardType.Decimal, imeAction = imeAction),
     keyboardActions = KeyboardActions(onDone = { onDone() }),
 )
+
+/** The same as the figure a sheet is about: large, with no box round it. */
+@Composable
+fun BigAmountField(value: String, onValueChange: (String) -> Unit, label: String, settings: WalletSettings, modifier: Modifier = Modifier, imeAction: ImeAction = ImeAction.Done) {
+    val colors = WalletTheme.colors
+    val style = MaterialTheme.typography.displayMedium.copy(color = colors.text)
+    BasicTextField(
+        value, { onValueChange(it.take(20)) },
+        modifier.fillMaxWidth().semantics { contentDescription = label },
+        textStyle = style,
+        singleLine = true,
+        visualTransformation = Thousands,
+        keyboardOptions = KeyboardOptions(keyboardType = if (settings.currencyExponent == 0) KeyboardType.Number else KeyboardType.Decimal, imeAction = imeAction),
+        cursorBrush = SolidColor(colors.text),
+    ) { field ->
+        Row {
+            Text(rememberMoneyFormat(settings).symbol, style = style)
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) Text("0", style = style, color = colors.muted.copy(alpha = 0.5f))
+                field()
+            }
+        }
+    }
+}
 
 /** "1200000" shown as "1,200,000" while the text itself stays plain; anything but a plain number is left as typed. */
 internal object Thousands : VisualTransformation {

@@ -40,8 +40,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.AddFirst
-import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.component.IconRowInset
+import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
@@ -57,7 +57,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.ui.MoneyFormat
@@ -156,7 +155,7 @@ internal fun GoalsScreen(state: GoalsUiState, actions: GoalsActions, navigation:
     }
     if (ready != null) {
         if (adding) GoalSheet(null, ready.wallet, actions, onDone = { adding = false }, onDeleted = {})
-        ready.plan?.let { if (planning) PlanSheet(it.settings, ready.wallet.settings, ready.now, actions, onDone = { planning = false }) }
+        ready.plan?.let { if (planning) PlanSheet(it, ready.wallet.settings, ready.now, actions, onDone = { planning = false }) }
     }
 }
 
@@ -177,17 +176,17 @@ private fun Goals(state: GoalsUiState.Ready, plan: Plan, navigation: GoalsNaviga
     val colors = WalletTheme.colors
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageMargin).padding(top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         WalletPanel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 12.dp)) {
+            Column(Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)) {
                 Row(
-                    Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onPlan).heightIn(min = 44.dp).padding(horizontal = 4.dp),
+                    Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onPlan).heightIn(min = 44.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.feature_goals_saving, format.money(plan.settings.saving)), style = MaterialTheme.typography.titleSmall.figures(), color = colors.goal)
-                    LineIcon(WalletIcons.edit, contentDescription = null, tint = colors.goal, size = 16.dp, stroke = 2.1f)
+                    Text(stringResource(R.string.feature_goals_saving, format.money(plan.settings.saving)), style = MaterialTheme.typography.titleSmall, color = colors.goal)
+                    LineIcon(WalletIcons.edit, contentDescription = null, tint = colors.goal, size = 18.dp)
                 }
                 LifeChart(plan, plan.marks(state.now, format), state.now)
             }
@@ -208,17 +207,17 @@ private fun GoalRow(goal: Goal, plan: Plan, now: YearMonth, format: MoneyFormat,
     val type = MaterialTheme.typography
     WalletListItem(
         modifier = modifier,
-        leading = { IconCircle(goalGlyph(goal.icon), colors.goalFill, Modifier.sharedPicture(goalKey(goal.id))) },
+        leading = { IconTile(goalGlyph(goal.icon), colors.goalFill, Modifier.sharedPicture(goalKey(goal.id))) },
         headline = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(goal.name, Modifier.weight(1f), style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(format.money(goal.amount), style = type.titleSmall.figures())
+                Text(format.money(goal.amount), style = type.titleSmall)
             }
         },
         supporting = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(whenText(goal, plan, now, format), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(percent(goal), style = type.bodySmall.figures())
+                Text(percent(goal), style = type.bodySmall)
             }
             ShareLine("goal-${goal.id}", goal.share, colors.goalFill, Modifier.padding(top = 5.dp, bottom = 2.dp))
         },

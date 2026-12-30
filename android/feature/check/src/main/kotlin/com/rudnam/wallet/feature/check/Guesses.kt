@@ -64,7 +64,7 @@ internal fun Guesses(item: Waiting, wallet: Wallet, more: Int, large: Boolean, o
             val spoken = under(best)
             Button({ pick(best) }, Modifier.fillMaxWidth().height(54.dp).semantics { contentDescription = spoken }, contentPadding = PaddingValues(horizontal = 14.dp)) {
                 WalletIcons.glyph(best.icon)?.let {
-                    LineIcon(it, contentDescription = null, size = 21.dp, stroke = 2f)
+                    LineIcon(it, contentDescription = null, size = 21.dp, bold = true)
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(best.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

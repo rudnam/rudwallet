@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -76,7 +77,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.ImportSource
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.Wallet
@@ -154,7 +154,7 @@ fun RudWalletApp(
     val seen = remember(signedIn) { SeenValues() }
     RecordMessages(recordEvents, wallet, snackbar, onUndo)
     val tab = appState.currentTab
-    val toCheck: @Composable () -> (LazyListScope.(first: Boolean) -> Unit) = { toCheckItems(onCheck = { appState.openPath("review") }) }
+    val toCheck: @Composable () -> (LazyListScope.(first: Boolean, below: Dp) -> Unit) = { toCheckItems(onCheck = { appState.openPath("review") }) }
 
     FollowSession(gate, links, appState)
     // An account deleted in Settings: the sign-in page says so.
@@ -370,7 +370,7 @@ private fun Tab(tab: TopLevelDestination, selected: Boolean, reviewCount: Int, m
     ) {
         Box {
             val icon = tab.chosenIcon?.takeIf { selected }
-            LineIcon(icon ?: tab.icon, contentDescription = null, Modifier.gives(touch, Give.Icon), tint = tint, size = 24.dp, stroke = 1.9f, filled = icon != null)
+            LineIcon(icon ?: tab.icon, contentDescription = null, Modifier.gives(touch, Give.Icon), tint = tint, size = 24.dp)
             Count(reviewCount, Modifier.align(Alignment.TopCenter))
         }
         Text(
@@ -400,7 +400,7 @@ private fun Count(count: Int, modifier: Modifier) {
             Modifier.border(2.dp, colors.surface, CircleShape).padding(2.dp).background(colors.action, CircleShape).height(18.dp).widthIn(min = 18.dp).padding(horizontal = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(last.count.toString(), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall.figures(), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onAction, maxLines = 1)
+            Text(last.count.toString(), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onAction, maxLines = 1)
         }
     }
 }
@@ -419,7 +419,7 @@ private fun AddButton(onClick: () -> Unit) {
         interactionSource = touch,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            LineIcon(WalletIcons.plus, contentDescription = stringResource(R.string.tab_add), size = 24.dp, stroke = 2.4f)
+            LineIcon(WalletIcons.plus, contentDescription = stringResource(R.string.tab_add), size = 24.dp, bold = true)
         }
     }
 }

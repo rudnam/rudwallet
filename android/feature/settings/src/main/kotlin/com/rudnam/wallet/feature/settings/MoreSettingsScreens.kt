@@ -8,18 +8,23 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -32,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,11 +49,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,11 +78,13 @@ import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.SelectField
+import com.rudnam.wallet.core.designsystem.component.Switch
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
+import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
@@ -118,7 +126,7 @@ internal fun PageMessages(messages: List<PageMessage>, shown: (PageMessage) -> U
 
 @Composable
 private fun Muted(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, modifier = modifier.padding(horizontal = 4.dp))
+    Text(text, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, modifier = modifier)
 }
 
 /** Loading, or why it couldn't load (with Try again), for a [Loadable] that isn't ready. */
@@ -238,7 +246,7 @@ private fun AccountChoice(wallet: Wallet, chosen: Long?, label: String, onChoose
     val options = wallet.activeAccounts + listOfNotNull(current?.takeIf { it.archived })
     Box {
         TextButton(onClick = { open = true }, modifier = Modifier.widthIn(max = 168.dp).semantics { contentDescription = "$label: ${current?.name.orEmpty()}" }) {
-            current?.let { AccountMark(it, height = 22.dp) }
+            current?.let { AccountMark(it, size = 24.dp) }
             Text(
                 current?.name ?: stringResource(R.string.feature_settings_archived_account),
                 Modifier.padding(start = 8.dp),
@@ -251,7 +259,7 @@ private fun AccountChoice(wallet: Wallet, chosen: Long?, label: String, onChoose
             for (a in options) {
                 DropdownMenuItem(
                     text = { Text(a.name) },
-                    leadingIcon = { AccountMark(a, height = 22.dp) },
+                    leadingIcon = { AccountMark(a, size = 24.dp) },
                     onClick = {
                         open = false
                         onChoose(a.id)
@@ -484,14 +492,14 @@ private fun DefaultAccount(wallet: Wallet, onChoose: (Long?) -> Unit) {
         current?.name ?: first,
         stringResource(R.string.feature_settings_payments_go_to),
         Modifier.padding(PageMargin),
-        leadingIcon = current?.let { { AccountMark(it, height = 22.dp) } },
+        leadingIcon = current?.let { { AccountMark(it, size = 24.dp) } },
     ) { close ->
         DropdownMenuItem(text = { Text(first) }, onClick = {
             close()
             onChoose(null)
         })
         for (a in wallet.activeAccounts) {
-            DropdownMenuItem(text = { Text(a.name) }, leadingIcon = { AccountMark(a, height = 22.dp) }, onClick = {
+            DropdownMenuItem(text = { Text(a.name) }, leadingIcon = { AccountMark(a, size = 24.dp) }, onClick = {
                 close()
                 onChoose(a.id)
             })
@@ -566,7 +574,8 @@ internal fun WidgetsDestination(navigation: SettingsNavigation) {
 @Composable
 internal fun WidgetsScreen(canPin: Boolean, onPin: (String) -> Unit, navigation: SettingsNavigation) {
     SettingsPage(stringResource(R.string.feature_settings_widgets), navigation) {
-        item { Intro(stringResource(R.string.feature_settings_widgets_how)) }
+        // Where Android can't put one there itself, how to.
+        if (!canPin) item { Intro(stringResource(R.string.feature_settings_widgets_how)) }
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 widgets.forEachIndexed { i, w ->
@@ -622,34 +631,29 @@ internal fun ClaudeDestination(navigation: SettingsNavigation, snackbar: Snackba
 /** Connections that let an MCP client (Claude, ChatGPT, Cursor, …) reach the wallet, to sort records and answer questions. */
 @Composable
 internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions, onCopy: (String, Boolean) -> Unit, navigation: SettingsNavigation) {
+    val links = LocalUriHandler.current
     SettingsPage(stringResource(R.string.feature_settings_claude), navigation) {
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.feature_settings_claude_app), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.feature_settings_mcp_other), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.feature_settings_claude_address), style = MaterialTheme.typography.labelMedium, color = WalletTheme.colors.muted)
-                    CopyRow(state.address, sensitive = false, onCopy)
+                CopyRow(stringResource(R.string.feature_settings_claude_address), onCopy = { onCopy(state.address, false) }) {
+                    Text(stringResource(R.string.feature_settings_claude_address), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+                    Text(state.address, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                RowDivider()
+                WalletListItem(
+                    headline = { Text(stringResource(R.string.feature_settings_copy_open_claude), style = MaterialTheme.typography.titleSmall) },
+                    trailing = { LineIcon(WalletIcons.chevron, contentDescription = null, tint = WalletTheme.colors.muted, size = 20.dp) },
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        onCopy(state.address, false)
+                        links.openUri(CLAUDE_CONNECTORS)
+                    },
+                )
             }
         }
-        state.fresh?.token?.let { token ->
-            item {
-                Column(
-                    Modifier.fillMaxWidth().background(WalletTheme.colors.attentionSoft, MaterialTheme.shapes.medium).padding(PageMargin),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(stringResource(R.string.feature_settings_copy_token), style = MaterialTheme.typography.titleSmall)
-                    CopyRow(token, sensitive = true, onCopy)
-                }
-            }
-        }
-        item { NewConnection(state.busy, actions::create) }
-        item { HowToConnect(state, onCopy) }
         val tokens = (state.tokens as? Loadable.Ready)?.value
         if (!tokens.isNullOrEmpty()) {
             item {
-                SectionHeader(stringResource(R.string.feature_settings_connections), Modifier.padding(top = 16.dp))
+                SectionHeader(stringResource(R.string.feature_settings_connections), Modifier.padding(top = 20.dp))
                 WalletPanel(Modifier.fillMaxWidth()) {
                     Rows(tokens, { it.id }) { t -> TokenRow(t, onDisconnect = { actions.askDisconnect(t) }) }
                 }
@@ -658,9 +662,14 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
             item { NotReady(state.tokens) }
         }
         item {
-            SectionHeader(stringResource(R.string.feature_settings_from_email), Modifier.padding(top = 16.dp))
-            FromEmail(onCopy)
+            // Payments read from the user's mail by their own assistant: what to paste to it. The steps it follows are the server's (internal/mcp, email.go).
+            val prompt = stringResource(R.string.feature_settings_email_prompt)
+            SectionHeader(stringResource(R.string.feature_settings_from_email), Modifier.padding(top = 20.dp))
+            WalletPanel(Modifier.fillMaxWidth()) {
+                CopyRow(stringResource(R.string.feature_settings_copy_prompt), onCopy = { onCopy(prompt, false) }) { Text(prompt) }
+            }
         }
+        item { WithToken(state, actions::create, onCopy) }
     }
     state.disconnecting?.let { t ->
         AlertDialog(
@@ -672,71 +681,40 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
     }
 }
 
-/** Payments read from the user's mail by their own assistant: what to paste to it. The rules it follows are the server's (internal/mcp, email.go). */
-@Composable
-private fun FromEmail(onCopy: (String, Boolean) -> Unit) {
-    val prompt = stringResource(R.string.feature_settings_email_prompt)
-    WalletPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.feature_settings_from_email_how), style = MaterialTheme.typography.bodyMedium)
-            Text(prompt, Modifier.fillMaxWidth().background(WalletTheme.colors.sunken, MaterialTheme.shapes.small).padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = { onCopy(prompt, false) }) { Text(stringResource(R.string.feature_settings_copy_prompt)) }
-        }
-    }
-}
+private const val CLAUDE_CONNECTORS = "https://claude.ai/customize/connectors"
 
-/** Text to copy, in a monospaced box that scrolls sideways, with a Copy button. */
+/** A row that copies what it says; [label] is what TalkBack says a tap copies. */
 @Composable
-private fun CopyRow(text: String, sensitive: Boolean, onCopy: (String, Boolean) -> Unit) {
+private fun CopyRow(label: String, onCopy: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val copyLabel = stringResource(R.string.feature_settings_copy)
     Row(
-        Modifier.fillMaxWidth().background(WalletTheme.colors.sunken, MaterialTheme.shapes.small).padding(start = 12.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "$copyLabel: $label", onClick = onCopy).padding(horizontal = PageMargin, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text,
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-        )
-        TextButton(onClick = { onCopy(text, sensitive) }) { Text(stringResource(R.string.feature_settings_copy)) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+        LineIcon(WalletIcons.copy, contentDescription = null, tint = WalletTheme.colors.muted, size = 20.dp)
     }
 }
 
+/** Something to paste elsewhere as it is, tapped to copy. */
 @Composable
-private fun NewConnection(busy: Boolean, onCreate: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    WalletPanel(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FormField(
-                value = name,
-                onValueChange = { name = it.take(60) },
-                label = { Text(stringResource(R.string.feature_settings_new_connection)) },
-                placeholder = { Text("Claude Desktop") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = {
-                    onCreate(name)
-                    name = ""
-                }),
-                modifier = Modifier.weight(1f),
-            )
-            Button(
-                onClick = {
-                    onCreate(name)
-                    name = ""
-                },
-                enabled = !busy,
-            ) { Text(stringResource(R.string.feature_settings_make_token)) }
+private fun Code(name: String, text: String, onCopy: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(name, style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.clip(MaterialTheme.shapes.small).background(WalletTheme.colors.sunken)) {
+            CopyRow(name, onCopy) { Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
 
-/** Claude Code's command and Claude Desktop's config, with the new token in them once there is one. */
+/** For a client that can't sign in by itself: a token, and it in Claude Code's command and Claude Desktop's config. Closed till it's wanted. */
 @Composable
-private fun HowToConnect(state: ClaudeUiState, onCopy: (String, Boolean) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val token = state.fresh?.token ?: "<your token>"
+private fun WithToken(state: ClaudeUiState, onCreate: (String) -> Unit, onCopy: (String, Boolean) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(state.fresh != null) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "token-open")
+    val fresh = state.fresh?.token
+    val token = fresh ?: "<your token>"
     val code = "claude mcp add --transport http wallet ${state.address} --header \"Authorization: Bearer $token\""
     val desktop = """
         {
@@ -749,25 +727,48 @@ private fun HowToConnect(state: ClaudeUiState, onCopy: (String, Boolean) -> Unit
           }
         }
     """.trimIndent()
-    WalletPanel(Modifier.fillMaxWidth()) {
+    WalletPanel(Modifier.fillMaxWidth().padding(top = 20.dp)) {
         Row(
-            Modifier.fillMaxWidth().toggleable(value = open, role = Role.Button, onValueChange = { open = it }).padding(16.dp),
+            Modifier.fillMaxWidth().toggleable(value = open, role = Role.Button, onValueChange = { open = it }).padding(PageMargin),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.feature_settings_how_token), Modifier.weight(1f))
-            LineIcon(WalletIcons.expand, contentDescription = null, size = 18.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
+            Text(stringResource(R.string.feature_settings_with_token), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            LineIcon(WalletIcons.expand, contentDescription = null, size = 20.dp, modifier = Modifier.rotate(turn))
         }
-        if (open) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.feature_settings_claude_code_run), style = MaterialTheme.typography.bodySmall)
-                CopyRow(code, sensitive = state.fresh != null, onCopy)
-                Text(stringResource(R.string.feature_settings_claude_desktop_how), style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth().background(WalletTheme.colors.sunken, MaterialTheme.shapes.small).padding(12.dp)) {
-                    Text(desktop, Modifier.weight(1f).horizontalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-                }
-                TextButton(onClick = { onCopy(desktop, state.fresh != null) }) { Text(stringResource(R.string.feature_settings_copy)) }
+        AnimatedVisibility(
+            open,
+            enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
+            exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
+        ) {
+            Column(Modifier.padding(start = PageMargin, end = PageMargin, bottom = PageMargin), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                NewToken(state.busy, onCreate)
+                if (fresh != null) Code(stringResource(R.string.feature_settings_copy_token), fresh) { onCopy(fresh, true) }
+                Code("Claude Code", code) { onCopy(code, fresh != null) }
+                Code("claude_desktop_config.json", desktop) { onCopy(desktop, fresh != null) }
             }
         }
+    }
+}
+
+@Composable
+private fun NewToken(busy: Boolean, onCreate: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    fun create() {
+        onCreate(name)
+        name = ""
+    }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FormField(
+            value = name,
+            onValueChange = { name = it.take(60) },
+            label = { Text(stringResource(R.string.feature_settings_token_name)) },
+            placeholder = { Text("Claude Desktop") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { create() }),
+            modifier = Modifier.weight(1f),
+        )
+        Button(onClick = ::create, enabled = !busy) { Text(stringResource(R.string.feature_settings_make_token)) }
     }
 }
 

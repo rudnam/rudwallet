@@ -89,22 +89,17 @@ class InsightsTest {
     }
 
     @Test
-    fun `the month says where it's heading and what each budget allows a day`() {
+    fun `the month says where it's heading and what's spent of each budget`() {
         val month = Period.at(Span.Month, today)
         val budgets = listOf(Budget(1, "Everything", null, 60_000), Budget(2, "Eating out", 10, 8_000), Budget(3, "Groceries", 11, 5_000))
         val now = stats(28_000, 10L to 9_000, 11L to 5_000)
         assertEquals(60_000, heading(now, month, today)) // 28,000 over 14 days, for 30
-        val (everything, eating, groceries) = budgetPaces(now, budgets, month, today, SampleWallet.wallet)
-        assertEquals(1_882L, everything.perDay) // 32,000 over the 17 days left, today included, rounded down
+        val (everything, eating, groceries) = budgetPaces(now, budgets, SampleWallet.wallet)
+        assertEquals(28_000L, everything.spent)
+        assertFalse(everything.over)
         assertTrue(eating.over)
-        assertNull(eating.perDay)
         // All of it spent isn't over.
         assertFalse(groceries.over)
-        assertEquals(0L, groceries.perDay)
-
-        // A month that's over allows nothing more.
-        val october = Period.at(Span.Month, LocalDate.of(2026, 10, 1))
-        assertNull(budgetPaces(now, budgets, october, today, SampleWallet.wallet).first().perDay)
     }
 
     @Test
@@ -133,7 +128,7 @@ class InsightsTest {
             categories = SampleWallet.wallet.categories + Category(20, "Cafés", CategoryKind.Expense, "coffee", "#8a5a3c", parentId = 10),
         )
         val now = stats(12_000, 10L to 5_000, 20L to 3_000, 12L to 4_000)
-        val budgets = budgetPaces(now, listOf(Budget(2, "Eating out", 10, 9_000), Budget(3, "Cafés", 20, 2_000)), Period.at(Span.Month, today), today, nested)
+        val budgets = budgetPaces(now, listOf(Budget(2, "Eating out", 10, 9_000), Budget(3, "Cafés", 20, 2_000)), nested)
         assertEquals(listOf(8_000L, 3_000L), budgets.map { it.spent })
         val byMain = now.byMainCategory(nested).categories
         assertEquals(listOf(10L to 8_000L, 12L to 4_000L), byMain.map { it.categoryId to it.amount })

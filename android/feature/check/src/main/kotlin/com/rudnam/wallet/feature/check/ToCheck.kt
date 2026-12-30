@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,7 +29,6 @@ import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.Wallet
@@ -40,20 +40,20 @@ import java.time.Instant
 /**
  * What's waiting for a check, on Home and Activity: the newest payment, filed with one tap where
  * it stands, and the way to the rest ([onCheck]). Nothing at all when nothing is waiting. Its
- * argument: whether the wallet has no records yet.
+ * arguments: whether the wallet has no records yet, and the space under it, where the list adds none.
  */
 @Composable
-fun toCheckItems(onCheck: () -> Unit, viewModel: CheckViewModel = hiltViewModel()): LazyListScope.(first: Boolean) -> Unit {
+fun toCheckItems(onCheck: () -> Unit, viewModel: CheckViewModel = hiltViewModel()): LazyListScope.(first: Boolean, below: Dp) -> Unit {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     return toCheckItems(state, viewModel, onCheck)
 }
 
-fun toCheckItems(state: CheckUiState, actions: CheckActions, onCheck: () -> Unit, now: Instant = Instant.now()): LazyListScope.(first: Boolean) -> Unit = { first ->
+fun toCheckItems(state: CheckUiState, actions: CheckActions, onCheck: () -> Unit, now: Instant = Instant.now()): LazyListScope.(first: Boolean, below: Dp) -> Unit = { first, below ->
     val ready = state as? CheckUiState.Ready
     val newest = ready?.waiting?.firstOrNull()
     if (newest != null) {
         item(key = "to-check", contentType = "to-check") {
-            Newest(newest, ready.waiting.size, first, ready.wallet, actions, onCheck, now, Modifier.animateItem())
+            Newest(newest, ready.waiting.size, first, ready.wallet, actions, onCheck, now, Modifier.animateItem().padding(bottom = below))
         }
     }
 }
@@ -86,12 +86,12 @@ private fun Newest(item: Waiting, count: Int, first: Boolean, wallet: Wallet, ac
                         val income = r.kind == TransactionKind.Income
                         Text(
                             if (r.amount > 0) format.money(if (income) r.amount else -r.amount, signed = true) else stringResource(R.string.feature_check_amount_unknown),
-                            style = MaterialTheme.typography.titleSmall.figures(),
+                            style = MaterialTheme.typography.titleSmall,
                             color = if (income) WalletTheme.colors.positive else WalletTheme.colors.text,
                             maxLines = 1,
                         )
                     }
-                    Box(Modifier.padding(start = PageMargin, end = PageMargin, bottom = 15.dp)) {
+                    Box(Modifier.padding(start = PageMargin, end = PageMargin, bottom = 16.dp)) {
                         if (shown.plain) {
                             Guesses(shown, wallet, more = 1, large = false) { category, remember -> actions.file(r, category, remember) }
                         } else {

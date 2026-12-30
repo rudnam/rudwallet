@@ -20,7 +20,6 @@ import com.rudnam.wallet.core.designsystem.component.Tick
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Fund
 import com.rudnam.wallet.core.model.ValuePoint
 import com.rudnam.wallet.core.ui.AmountFigure
@@ -74,7 +73,7 @@ internal fun Funds(state: AccountUiState.Ready, format: MoneyFormat, onOpen: (Fu
             WalletListItem(
                 headline = { Text(fund.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.clickable { onOpen(fund) },
-                trailing = { Text(format.money(fund.value), style = MaterialTheme.typography.titleSmall.figures(), maxLines = 1) },
+                trailing = { Text(format.money(fund.value), style = MaterialTheme.typography.titleSmall, maxLines = 1) },
             )
         }
         if (funds.isNotEmpty()) RowDivider()

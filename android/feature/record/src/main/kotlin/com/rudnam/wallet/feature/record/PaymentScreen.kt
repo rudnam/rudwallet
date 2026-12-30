@@ -54,7 +54,6 @@ import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.Shop
@@ -111,7 +110,7 @@ internal fun PaymentScreen(state: PaymentUiState, actions: PaymentActions, onEdi
             Text(
                 format.money(r.amount, signed = r.kind == TransactionKind.Income),
                 Modifier.padding(vertical = 5.dp),
-                style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp).bigFigures(),
+                style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp),
                 color = if (r.kind == TransactionKind.Income) colors.positive else colors.text,
                 maxLines = 1,
             )
@@ -126,7 +125,7 @@ internal fun PaymentScreen(state: PaymentUiState, actions: PaymentActions, onEdi
                     Pill(
                         category?.name ?: stringResource(R.string.feature_record_choose_category), { sheet = PaymentSheet.Category },
                         description = stringResource(R.string.feature_record_category_named, category?.name ?: stringResource(R.string.feature_record_none)),
-                        trailing = { LineIcon(WalletIcons.expand, contentDescription = null, tint = colors.muted, size = 15.dp, stroke = 2.3f) },
+                        trailing = { LineIcon(WalletIcons.expand, contentDescription = null, tint = colors.muted, size = 15.dp, bold = true) },
                     )
                 }
                 Pill(
@@ -183,7 +182,7 @@ private fun AtShop(shop: Shop, r: Transaction, category: Category?, format: Mone
             Row {
                 Column(Modifier.weight(1f)) {
                     Text(if (r.kind == TransactionKind.Income) month else stringResource(R.string.feature_record_here_in, month), style = MaterialTheme.typography.titleSmall)
-                    Text(format.money(latest.amount), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp, lineHeight = 34.sp).bigFigures(), maxLines = 1)
+                    Text(format.money(latest.amount), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 27.sp, lineHeight = 34.sp), maxLines = 1)
                 }
                 Text(pluralStringResource(R.plurals.feature_record_payments, latest.count, latest.count), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             }

@@ -53,8 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.datastore.Appearance
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.FormField
-import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.PlainIcon
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.ShowMessages
@@ -64,7 +64,6 @@ import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.ui.Currencies
 import com.rudnam.wallet.core.ui.ServerText
 import com.rudnam.wallet.core.ui.currencyPicker
@@ -198,9 +197,9 @@ private fun MenuRow(section: Section, summary: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(section.glyph, tint = WalletTheme.colors.text)
+        PlainIcon(section.glyph, tint = WalletTheme.colors.text)
         Text(stringResource(section.label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall.figures(), color = muted, maxLines = 1)
+        if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1)
         LineIcon(WalletIcons.chevron, contentDescription = null, tint = muted, size = 18.dp)
     }
 }
@@ -385,7 +384,7 @@ internal fun CurrencyScreen(currency: String?, onChoose: (String) -> Unit, navig
     val locale = LocalLocale.current.platformLocale
     var query by rememberSaveable { mutableStateOf("") }
     SettingsPage(stringResource(R.string.feature_settings_currency), navigation) {
-        item { Text(stringResource(R.string.feature_settings_currency_detail), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted, modifier = Modifier.padding(horizontal = 4.dp)) }
+        item { Text(stringResource(R.string.feature_settings_currency_detail), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted) }
         if (currency != null) currencyPicker(query, { query = it }, currency, suggestedCurrencies(phone, currency), locale, onChoose)
     }
 }

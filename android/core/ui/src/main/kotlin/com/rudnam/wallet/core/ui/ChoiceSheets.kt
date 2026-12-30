@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.designsystem.component.Cta
+import com.rudnam.wallet.core.designsystem.component.IconRowInset
 import com.rudnam.wallet.core.designsystem.component.QuietCta
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.TitledSheet
@@ -27,7 +28,6 @@ import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.Fund
 import com.rudnam.wallet.core.model.Wallet
@@ -52,11 +52,11 @@ fun AccountSheet(title: String, wallet: Wallet, accounts: List<Account>, chosen:
     TitledSheet(title, onDismiss) { close ->
         Column(Modifier.bleed().selectableGroup()) {
             accounts.forEachIndexed { i, a ->
-                if (i > 0) RowDivider(start = AccountRowInset + 4.dp)
+                if (i > 0) RowDivider(start = IconRowInset + 4.dp)
                 ChoiceRow(a.id == chosen, { close { onPick(a.id) } }) {
                     AccountMark(a)
                     Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(format.money(a.balance), style = MaterialTheme.typography.bodyMedium.figures(), color = WalletTheme.colors.muted)
+                    Text(format.money(a.balance), style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted)
                 }
             }
         }
@@ -97,6 +97,6 @@ private fun ChoiceRow(selected: Boolean, onClick: () -> Unit, content: @Composab
         verticalAlignment = Alignment.CenterVertically,
     ) {
         content()
-        if (selected) LineIcon(WalletIcons.check, contentDescription = null, size = 20.dp, stroke = 2.2f)
+        if (selected) LineIcon(WalletIcons.check, contentDescription = null, size = 20.dp, bold = true)
     }
 }

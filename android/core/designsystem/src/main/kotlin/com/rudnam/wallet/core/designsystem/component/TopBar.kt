@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,10 +73,10 @@ fun WalletTopBar(
     }
 }
 
-/** What Material's top bar leaves to the page's margin. */
-private val TopBarEnd = 12.dp
+/** What Material's top bar leaves to where a button's icon, not its edge, ends at the page's margin. */
+private val TopBarEnd = 4.dp
 
-/** A round white button at the top of a page; black while [active]. */
+/** A button at the top of a page: its icon alone, on black while [active]. */
 @Composable
 fun TopBarIconButton(
     glyph: String,
@@ -87,7 +88,7 @@ fun TopBarIconButton(
     enabled: Boolean = true,
 ) {
     val colors = WalletTheme.colors
-    val containerColor by animateColorAsState(if (active) colors.action else colors.surface, label = "topbar-bg")
+    val containerColor by animateColorAsState(if (active) colors.action else Color.Transparent, label = "topbar-bg")
     val contentColor by animateColorAsState(if (active) colors.onAction else colors.text, label = "topbar-fg")
     val press = remember { MutableInteractionSource() }
     Box(modifier) {
@@ -102,7 +103,7 @@ fun TopBarIconButton(
             contentColor = contentColor,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                LineIcon(glyph, contentDescription = contentDescription, tint = contentColor, size = 20.dp, stroke = 2f)
+                LineIcon(glyph, contentDescription = contentDescription, tint = contentColor, size = 24.dp)
             }
         }
         AnimatedVisibility(
@@ -111,7 +112,7 @@ fun TopBarIconButton(
             exit = scaleOut() + fadeOut(),
             modifier = Modifier.align(Alignment.TopEnd).offset(x = (-9).dp, y = 9.dp),
         ) {
-            Box(Modifier.size(12.dp).offset(2.dp, (-2).dp).background(colors.surface, CircleShape).padding(2.dp).background(colors.action, CircleShape))
+            Box(Modifier.size(12.dp).offset(2.dp, (-2).dp).background(colors.ground, CircleShape).padding(2.dp).background(colors.action, CircleShape))
         }
     }
 }

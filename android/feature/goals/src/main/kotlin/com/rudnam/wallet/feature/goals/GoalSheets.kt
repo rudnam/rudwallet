@@ -6,7 +6,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,14 +18,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,14 +50,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.SelectField
+import com.rudnam.wallet.core.designsystem.component.Switch
 import com.rudnam.wallet.core.designsystem.component.TitledSheet
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
@@ -61,16 +70,20 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.model.GoalFollows
 import com.rudnam.wallet.core.model.GoalInput
-import com.rudnam.wallet.core.model.PlanSettings
+import com.rudnam.wallet.core.model.Plan
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.model.WalletSettings
 import com.rudnam.wallet.core.model.amountInput
-import com.rudnam.wallet.core.model.grouped
 import com.rudnam.wallet.core.model.parseAmount
 import com.rudnam.wallet.core.ui.AmountField
+import com.rudnam.wallet.core.ui.BigAmountField
 import com.rudnam.wallet.core.ui.GlyphChoice
+import com.rudnam.wallet.core.ui.MoneyScale
+import com.rudnam.wallet.core.ui.MoneySlide
 import com.rudnam.wallet.core.ui.R as CoreUiR
+import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
+import com.rudnam.wallet.core.ui.whenReady
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.YearMonth
@@ -220,49 +233,102 @@ internal fun AddMoneySheet(goal: Goal, settings: WalletSettings, actions: GoalsA
     SheetEnd(saving, stringResource(DesignSystemR.string.designsystem_add), onSave = ::save)
 }
 
-/** What's saved each month, how it grows, and when the user was born (for their age beside a year). */
+/** What's saved each month, and what comes of it as it's slid; how it grows, and when the user was born (for their age beside a year). */
 @Composable
-internal fun PlanSheet(plan: PlanSettings, settings: WalletSettings, now: YearMonth, actions: GoalsActions, onDone: () -> Unit) = TitledSheet(stringResource(R.string.feature_goals_plan), onDone) {
+internal fun PlanSheet(plan: Plan, settings: WalletSettings, now: YearMonth, actions: GoalsActions, onDone: () -> Unit) =
+    TitledSheet(stringResource(R.string.feature_goals_saving_monthly), onDone) { PlanForm(plan, settings, now, actions, onDone) }
+
+/** The sheet's insides, apart from its window (screenshots). */
+@Composable
+internal fun ColumnScope.PlanForm(plan: Plan, settings: WalletSettings, now: YearMonth, actions: GoalsActions, onDone: () -> Unit) {
     val exponent = settings.currencyExponent
-    var monthly by rememberSaveable { mutableStateOf(plan.monthly?.let { amountInput(it, exponent) }.orEmpty()) }
-    var growth by rememberSaveable { mutableStateOf(BigDecimal.valueOf(plan.growth.toLong(), 2).stripTrailingZeros().toPlainString()) }
-    var born by rememberSaveable { mutableStateOf(plan.birthYear?.toString().orEmpty()) }
+    val format = rememberMoneyFormat(settings)
+    val colors = WalletTheme.colors
+    val was = plan.settings
+    val usual = was.usual.coerceAtLeast(0)
+    // Until it's changed, it goes on following what's usual.
+    var own by rememberSaveable { mutableStateOf(was.monthly != null) }
+    var typed by rememberSaveable { mutableStateOf(amountInput(was.monthly ?: usual, exponent)) }
+    var growth by rememberSaveable { mutableStateOf(BigDecimal.valueOf(was.growth.toLong(), 2).stripTrailingZeros().toPlainString()) }
+    var born by rememberSaveable { mutableStateOf(was.birthYear?.toString().orEmpty()) }
     var checked by rememberSaveable { mutableStateOf(false) }
     val saving = rememberSaving(onDone)
-    val each = if (monthly.isBlank()) null else parseAmount(monthly, exponent)
+    val each = parseAmount(typed, exponent)
     val rate = growth.trim().replace(',', '.').trimEnd('%', '％').toBigDecimalOrNull()?.movePointRight(2)?.setScale(0, RoundingMode.HALF_UP)?.toInt()
     val year = born.trim().toIntOrNull()
-    val wrongMonthly = monthly.isNotBlank() && each == null
     val wrongYear = born.isNotBlank() && (year == null || year !in 1900..now.year)
+    // Up to twice what's put aside now. It stays put while it's moved.
+    val scale = remember { MoneyScale.reaching(maxOf(was.monthly ?: 0, usual, 50_000) * 2.0) }
+    val then = remember(plan, each, rate, now) { plan.outlook(each ?: 0, rate?.takeIf { it in 0..2000 } ?: was.growth, now) }
     fun save() {
         checked = true
-        if (!wrongMonthly && rate != null && !wrongYear) saving.run { actions.setPlan(each, rate, year) }
+        if ((each != null || !own) && rate != null && !wrongYear) saving.run { actions.setPlan(if (own) each else null, rate, year) }
     }
-    val number = stringResource(R.string.feature_goals_enter_number)
-    AmountField(
-        monthly, { monthly = it }, stringResource(R.string.feature_goals_saved_monthly, settings.currency), settings,
-        placeholder = stringResource(R.string.feature_goals_as_usual, grouped(amountInput(plan.usual.coerceAtLeast(0), exponent))),
-        problem = if (checked && wrongMonthly) stringResource(R.string.feature_goals_enter_amount) else null,
-    )
-    FormField(
-        growth, { growth = it.take(6) }, Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.feature_goals_growth)) },
-        isError = checked && rate == null,
-        supportingText = if (checked && rate == null) ({ Text(number) }) else null,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-    )
-    FormField(
-        born, { born = it.take(4) }, Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.feature_goals_birth_year)) },
-        placeholder = { Text(stringResource(CoreUiR.string.core_ui_optional)) },
-        isError = checked && wrongYear,
-        supportingText = if (checked && wrongYear) ({ Text(number) }) else null,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { save() }),
-    )
+    fun set(amount: Long, mine: Boolean = true) {
+        typed = amountInput(amount, exponent)
+        own = mine
+    }
+    Column {
+        BigAmountField(typed, { if (it != typed) { typed = it; own = true } }, stringResource(R.string.feature_goals_saved_monthly, settings.currency), settings)
+        val style = MaterialTheme.typography.bodyMedium
+        Box(Modifier.heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
+            if (own && usual > 0 && each != usual) {
+                Text(stringResource(R.string.feature_goals_use_usual, format.money(usual)), Modifier.clickable(role = Role.Button) { set(usual, mine = false) }, style = style, color = colors.goal)
+            } else if (usual > 0) {
+                Text(stringResource(R.string.feature_goals_your_usual), style = style, color = colors.muted)
+            }
+        }
+        if (checked && own && each == null) Text(stringResource(R.string.feature_goals_enter_amount), color = colors.danger, style = MaterialTheme.typography.bodySmall)
+    }
+    MoneySlide(stringResource(R.string.feature_goals_each_month), each ?: 0, scale.max, scale.step, format.money(each ?: 0), { set(it) })
+    Column {
+        for ((id, ready) in then.ready) {
+            Result(
+                plan.goals.first { it.id == id }.name,
+                if (ready != null) whenReady(ready, was.copy(birthYear = year?.takeIf { !wrongYear }), format, now) else stringResource(R.string.feature_goals_no_date),
+            )
+            RowDivider(start = 0.dp)
+        }
+        Result(stringResource(R.string.feature_goals_ten_years), format.money(then.inTenYears))
+    }
+    Column(Modifier.background(colors.sunken, MaterialTheme.shapes.small)) {
+        Setting(stringResource(R.string.feature_goals_growth), growth, { growth = it.take(6) }, KeyboardType.Decimal, ImeAction.Next)
+        RowDivider(end = PageMargin)
+        Setting(stringResource(R.string.feature_goals_birth_year), born, { born = it.take(4) }, KeyboardType.Number, ImeAction.Done, stringResource(CoreUiR.string.core_ui_optional))
+    }
+    if (checked && (rate == null || wrongYear)) Text(stringResource(R.string.feature_goals_enter_number), color = colors.danger, style = MaterialTheme.typography.bodySmall)
     SheetEnd(saving, stringResource(DesignSystemR.string.designsystem_save), onSave = ::save)
+}
+
+/** One thing that comes of it. */
+@Composable
+private fun Result(name: String, value: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+    }
+}
+
+/** A setting that's typed at the end of its own row. */
+@Composable
+private fun Setting(label: String, value: String, onValueChange: (String) -> Unit, keyboard: KeyboardType, imeAction: ImeAction, placeholder: String = "") {
+    val colors = WalletTheme.colors
+    val style = MaterialTheme.typography.titleSmall.copy(color = colors.text, textAlign = TextAlign.End)
+    BasicTextField(
+        value, onValueChange, Modifier.fillMaxWidth(),
+        textStyle = style,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
+        cursorBrush = SolidColor(colors.text),
+    ) { field ->
+        Row(Modifier.heightIn(min = 50.dp).padding(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Box(Modifier.weight(1f), propagateMinConstraints = true) {
+                if (value.isEmpty()) Text(placeholder, Modifier.fillMaxWidth(), style = style, color = colors.muted)
+                field()
+            }
+        }
+    }
 }
 
 /** A field that's only asked for sometimes: it opens and closes in place. */

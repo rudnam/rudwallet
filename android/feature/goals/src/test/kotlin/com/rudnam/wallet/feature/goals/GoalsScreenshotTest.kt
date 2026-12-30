@@ -1,12 +1,13 @@
 package com.rudnam.wallet.feature.goals
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -107,9 +108,33 @@ class GoalsScreenshotTest {
     fun `a goal reached`() = goal("goal-reached", trip.copy(saved = trip.amount, ready = null))
 
     private fun sheet(name: String, title: String, goal: Goal? = null) = shot(name) {
-        Box(Modifier.fillMaxSize().background(WalletTheme.colors.surface).padding(top = 24.dp)) {
-            SheetContent(title) { GoalForm(goal, SampleWallet.wallet, actions, {}, {}, {}) }
+        Surface(Modifier.fillMaxSize(), color = WalletTheme.colors.surface, contentColor = WalletTheme.colors.text) {
+            SheetContent(title, Modifier.padding(top = 24.dp)) { GoalForm(goal, SampleWallet.wallet, actions, {}, {}, {}) }
         }
+    }
+
+    private fun plan(name: String, dark: Boolean = false, wallet: Wallet = SampleWallet.wallet, plan: Plan = SampleWallet.plan, title: String = "Saving each month") = shot(name, dark) {
+        Surface(Modifier.fillMaxSize(), color = WalletTheme.colors.surface, contentColor = WalletTheme.colors.text) {
+            SheetContent(title, Modifier.padding(top = 24.dp)) { PlanForm(plan, wallet.settings, november, actions, {}) }
+        }
+    }
+
+    @Test
+    fun `the plan`() = plan("goals-plan")
+
+    @Test
+    fun `the plan, dark`() = plan("goals-plan-dark", dark = true)
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun `the plan, in Japanese`() = plan("goals-plan-ja", wallet = SampleWallet.InJapanese.wallet, plan = SampleWallet.InJapanese.plan, title = "毎月の貯金額")
+
+    @Test
+    fun `another amount than the usual can go back to it`() {
+        plan("goals-plan")
+        compose.onNodeWithContentDescription("Saved each month (JPY)").performTextReplacement("75000")
+        compose.onNodeWithText("Use your usual, ¥60,000").performClick()
+        compose.onNodeWithText("Your usual").assertExists()
     }
 
     @Test

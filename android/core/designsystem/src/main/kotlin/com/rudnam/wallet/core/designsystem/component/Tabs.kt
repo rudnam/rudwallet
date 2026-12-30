@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
@@ -46,8 +45,8 @@ fun <T> Periods(choices: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
     val at by animateFloatAsState(index.toFloat(), WalletMotion.pageSpring(), label = "period")
     Row(
         modifier
-            .offset(x = (-6).dp)
-            .widthIn(max = 62.dp * choices.size)
+            // Across a phone; on anything wider they stay near each other.
+            .widthIn(max = 110.dp * choices.size)
             .fillMaxWidth()
             .height(34.dp)
             .drawBehind {
@@ -75,7 +74,7 @@ fun <T> Segmented(choices: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
             .padding(3.dp)
             .drawBehind {
                 val w = size.width / choices.size
-                val round = CornerRadius(8.dp.toPx())
+                val round = CornerRadius(9.dp.toPx())
                 drawRoundRect(Color.Black.copy(alpha = 0.09f), Offset(w * at, 1.dp.toPx()), Size(w, size.height), round)
                 drawRoundRect(colors.raised, Offset(w * at, 0f), Size(w, size.height), round)
             }

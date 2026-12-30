@@ -144,16 +144,20 @@ private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layo
 }
 
 /**
- * How much of a budget is used: an orange bar, red once it's over, filling from where it stood
- * last ([name]). [today]: how far through the month it is, a tick on the bar, so being ahead
- * or behind shows without a word.
+ * How much of a budget is used, filling from where it stood last ([name]), with a mark for how far
+ * through the month it is ([today]): green while it's behind the mark, orange once past it, and
+ * red once it's over.
  */
 @Composable
 fun BudgetBar(used: Float, over: Boolean, modifier: Modifier = Modifier, today: Float? = null, name: String? = null, height: Dp = 8.dp) {
     val colors = WalletTheme.colors
     val (move, progress) = moving(used.coerceIn(0f, 1f).toDouble(), name)
-    val fill = if (over) colors.danger else colors.spendFill
-    val overhang = if (today != null) 4.dp else 0.dp
+    val fill = when {
+        over -> colors.danger
+        today != null && used > today -> colors.spendFill
+        else -> colors.growFill
+    }
+    val overhang = if (today != null) 5.dp else 0.dp
     Canvas(modifier.fillMaxWidth().height(height + overhang * 2)) {
         val top = overhang.toPx()
         val bar = Size(size.width, height.toPx())
@@ -162,8 +166,11 @@ fun BudgetBar(used: Float, over: Boolean, modifier: Modifier = Modifier, today: 
         val at = move.at(progress.value)
         if (at > 0f) drawRoundRect(fill, Offset(0f, top), bar.copy(width = maxOf(bar.width * at, bar.height)), round)
         today?.let {
-            val w = 2.dp.toPx()
-            drawRect(colors.text, Offset((size.width * it.coerceIn(0f, 1f) - w).coerceAtLeast(0f), 0f), Size(w, size.height))
+            val w = 3.dp.toPx()
+            val gap = 2.dp.toPx()
+            val x = (size.width * it.coerceIn(0f, 1f) - w).coerceAtLeast(0f)
+            drawRect(colors.surface, Offset(x - gap, top), Size(w + gap * 2, bar.height))
+            drawRoundRect(colors.text, Offset(x, 0f), Size(w, size.height), CornerRadius(w / 2))
         }
     }
 }

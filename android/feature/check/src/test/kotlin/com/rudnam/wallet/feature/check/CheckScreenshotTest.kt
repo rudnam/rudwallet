@@ -120,7 +120,7 @@ class CheckScreenshotTest {
     private fun card(name: String, wallet: Wallet, vararg list: Transaction, first: Boolean = false) {
         compose.setContent {
             WalletTheme {
-                LazyColumn(Modifier.background(WalletTheme.colors.ground).padding(16.dp)) { toCheckItems(ready(*list, wallet = wallet), actions, {}, SampleWallet.now)(first) }
+                LazyColumn(Modifier.background(WalletTheme.colors.ground).padding(16.dp)) { toCheckItems(ready(*list, wallet = wallet), actions, {}, SampleWallet.now)(first, 0.dp) }
             }
         }
         shot(name)

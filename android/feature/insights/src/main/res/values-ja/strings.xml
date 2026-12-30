@@ -23,7 +23,6 @@
     <string name="feature_insights_no_spending">この期間の支出はありません。</string>
     <string name="feature_insights_heading_for">%sの見込み</string>
     <string name="feature_insights_edit">編集</string>
-    <string name="feature_insights_a_day">1日あたり%s</string>
     <string name="feature_insights_over">%s超過</string>
     <string name="feature_insights_less_by_now">今の時点で、いつもより%s少ない</string>
     <string name="feature_insights_more_by_now">今の時点で、いつもより%s多い</string>

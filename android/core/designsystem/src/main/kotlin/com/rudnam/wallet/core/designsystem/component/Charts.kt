@@ -213,7 +213,7 @@ fun LineChart(
         val edge = 20.dp.toPx()
         clipRect(left = -edge, top = -edge, right = -edge + (size.width + edge * 2) * drawn(), bottom = size.height + edge) {
             against?.let { drawPath(line(it), colors.muted.copy(alpha = 0.55f), style = dots(2.dp.toPx(), 5.5.dp.toPx())) }
-            drawPath(line(values), colors.growFill, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(line(values), colors.growFill, style = Stroke(2.25.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         val marked = (at ?: last).coerceIn(0, last)
         if (at != null) drawLine(colors.muted.copy(alpha = 0.5f), Offset(x(marked), top), Offset(x(marked), floor), 1.dp.toPx())
@@ -265,7 +265,7 @@ fun PeriodBars(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Bar("period:${bar.key}", bar.amount.toFloat() / max, if (i == chosen) color else colors.fill, 7.dp, Modifier.fillMaxWidth().height(height))
+                Bar("period:${bar.key}", bar.amount.toFloat() / max, if (i == chosen) color else colors.fill, 6.dp, Modifier.fillMaxWidth().height(height))
                 Text(
                     bar.label,
                     style = chartLabelStyle(),
@@ -297,7 +297,7 @@ fun MiniBars(name: String, amounts: List<Long>, modifier: Modifier = Modifier) {
     val max = maxOf(1L, amounts.maxOrNull() ?: 0)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         amounts.forEachIndexed { i, a ->
-            Bar("$name:${amounts.size - i}", a.toFloat() / max, if (i == amounts.lastIndex) colors.spendFill else colors.fill, 5.dp, Modifier.size(18.dp, 40.dp))
+            Bar("$name:${amounts.size - i}", a.toFloat() / max, if (i == amounts.lastIndex) colors.spendFill else colors.fill, 4.dp, Modifier.size(18.dp, 40.dp))
         }
     }
 }

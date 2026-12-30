@@ -31,7 +31,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -76,6 +75,7 @@ import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.SelectField
 import com.rudnam.wallet.core.designsystem.component.ShowMessages
+import com.rudnam.wallet.core.designsystem.component.Switch
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -86,8 +86,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Recurring
 import com.rudnam.wallet.core.model.RecurringKind
 import com.rudnam.wallet.core.model.UpcomingItem
@@ -222,10 +220,10 @@ private fun Nothing(text: String) = WalletPanel(Modifier.fillMaxWidth()) { Empty
 private fun Total(group: RecurringGroup, format: MoneyFormat, modifier: Modifier = Modifier) {
     val muted = WalletTheme.colors.muted
     val type = MaterialTheme.typography
-    Column(modifier.padding(horizontal = 4.dp)) {
+    Column(modifier) {
         Text(stringResource(R.string.feature_insights_every_month), style = type.bodyMedium, color = muted)
-        RollingAmount(group.monthly, format::money, type.displayMedium.bigFigures(), name = "recurring-${group.of.key}")
-        Text(stringResource(R.string.feature_insights_a_year, format.money(group.yearly)), style = type.bodyMedium.figures(), color = muted)
+        RollingAmount(group.monthly, format::money, type.displayMedium, name = "recurring-${group.of.key}")
+        Text(stringResource(R.string.feature_insights_a_year, format.money(group.yearly)), style = type.bodyMedium, color = muted)
     }
 }
 
@@ -278,11 +276,11 @@ private fun ComingUp(items: List<UpcomingItem>, wallet: Wallet, today: LocalDate
                         val sign = if (it.kind == UpcomingKind.Income) "+" else ""
                         val approx = if (!it.oneOff && it.kind == UpcomingKind.Expense) "≈ " else ""
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(approx + sign + format.money(it.amount), style = MaterialTheme.typography.titleSmall.figures(), color = if (it.kind == UpcomingKind.Income) colors.positive else colors.text, maxLines = 1)
+                            Text(approx + sign + format.money(it.amount), style = MaterialTheme.typography.titleSmall, color = if (it.kind == UpcomingKind.Income) colors.positive else colors.text, maxLines = 1)
                             balance?.let { b ->
                                 Text(
                                     stringResource(R.string.feature_insights_left_after, format.money(b)),
-                                    style = MaterialTheme.typography.bodySmall.figures(),
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = if (it.short) colors.danger else colors.muted,
                                     maxLines = 1,
                                 )
@@ -529,7 +527,7 @@ private fun Found(group: RecurringGroup, wallet: Wallet, format: MoneyFormat, ac
 @Composable
 private fun AmountEvery(amount: String, months: Int) {
     Column(horizontalAlignment = Alignment.End) {
-        Text(amount, style = MaterialTheme.typography.titleSmall.figures(), maxLines = 1)
+        Text(amount, style = MaterialTheme.typography.titleSmall, maxLines = 1)
         Text(perName(months), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted, maxLines = 1)
     }
 }
@@ -710,7 +708,7 @@ private fun RecurringSheet(wallet: Wallet, editor: RecurringEditor, actions: Rec
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(format.date(p.date, "MMMd"), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                             Text(p.label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(format.money(p.amount), style = MaterialTheme.typography.bodySmall.figures())
+                            Text(format.money(p.amount), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

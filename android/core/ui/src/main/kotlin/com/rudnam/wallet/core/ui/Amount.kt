@@ -3,7 +3,6 @@ package com.rudnam.wallet.core.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,8 +57,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.WalletSettings
 import com.rudnam.wallet.core.model.amountInput
 import com.rudnam.wallet.core.model.grouped
@@ -113,7 +110,7 @@ fun BigAmount(typed: String, format: MoneyFormat, label: String, modifier: Modif
     val text = typed.ifEmpty { "0" }
     val ink by animateColorAsState(if (typed.isEmpty()) colors.muted.copy(alpha = 0.5f) else colors.text, tween(120), label = "amount-ink")
     val fits = size * (9f / (text.length + format.symbol.length).coerceAtLeast(9))
-    val style = MaterialTheme.typography.displayLarge.copy(fontSize = fits.sp, lineHeight = (size * 1.1f).sp, letterSpacing = (-0.03).em).bigFigures()
+    val style = MaterialTheme.typography.displayLarge.copy(fontSize = fits.sp, lineHeight = (size * 1.1f).sp, letterSpacing = (-0.03).em)
     val measurer = rememberTextMeasurer()
     val width = remember(text, style) { measurer.measure(format.symbol + text, style, softWrap = false, maxLines = 1).size.width }
     val slide = rememberSlide(text, width)
@@ -161,13 +158,13 @@ fun NumberPad(decimal: Boolean, onKey: (PadKey) -> Unit, modifier: Modifier = Mo
         onKey(key)
     }
     Column(
-        modifier.fillMaxWidth().background(colors.tray).navigationBarsPadding().padding(7.dp).semantics { contentDescription = label },
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        modifier.fillMaxWidth().navigationBarsPadding().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp).semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (row in listOf("123", "456", "789")) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { for (d in row) DigitKey(d.toString(), Modifier.weight(1f)) { press(PadKey.Digits(d.toString())) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (d in row) DigitKey(d.toString(), Modifier.weight(1f)) { press(PadKey.Digits(d.toString())) } }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // Yen amounts are mostly round thousands; other currencies need cents.
             if (decimal) DigitKey(".", Modifier.weight(1f)) { press(PadKey.Point) } else DigitKey("000", Modifier.weight(1f)) { press(PadKey.Digits("000")) }
             DigitKey("0", Modifier.weight(1f)) { press(PadKey.Digits("0")) }
@@ -179,14 +176,14 @@ fun NumberPad(decimal: Boolean, onKey: (PadKey) -> Unit, modifier: Modifier = Mo
     }
 }
 
-private val KeyHeight = 54.dp
-private val KeyShape = RoundedCornerShape(12.dp)
+private val KeyHeight = 58.dp
+private val KeyShape = RoundedCornerShape(16.dp)
 
 @Composable
 private fun DigitKey(key: String, modifier: Modifier, onClick: () -> Unit) {
     val press = remember { MutableInteractionSource() }
-    Surface(onClick, modifier.gives(press, Give.Small).height(KeyHeight), shape = KeyShape, color = WalletTheme.colors.key, contentColor = WalletTheme.colors.text, interactionSource = press) {
-        Box(contentAlignment = Alignment.Center) { Text(key, style = MaterialTheme.typography.titleLarge.figures(), fontSize = 24.sp, fontWeight = FontWeight.Medium) }
+    Surface(onClick, modifier.gives(press, Give.Small).height(KeyHeight), shape = KeyShape, color = Color.Transparent, contentColor = WalletTheme.colors.text, interactionSource = press) {
+        Box(contentAlignment = Alignment.Center) { Text(key, style = MaterialTheme.typography.titleLarge, fontSize = 25.sp, fontWeight = FontWeight.Medium) }
     }
 }
 

@@ -3,6 +3,7 @@ package com.rudnam.wallet.feature.activity.navigation
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -50,7 +51,7 @@ data class ActivityRoute(
 data object DuplicatesRoute
 
 /** [toCheck]: what's waiting for a check, above the records (feature:check's, which the app puts there). */
-fun NavGraphBuilder.activityScreen(navigation: ActivityNavigation, snackbar: SnackbarHostState, toCheck: @Composable () -> (LazyListScope.(first: Boolean) -> Unit)) {
+fun NavGraphBuilder.activityScreen(navigation: ActivityNavigation, snackbar: SnackbarHostState, toCheck: @Composable () -> (LazyListScope.(first: Boolean, below: Dp) -> Unit)) {
     composable<ActivityRoute> { Page { ActivityDestination(navigation, snackbar, toCheck(), openSearch = it.toRoute<ActivityRoute>().search) } }
     composable<DuplicatesRoute> { Page { DuplicatesDestination(navigation::back, snackbar) } }
 }

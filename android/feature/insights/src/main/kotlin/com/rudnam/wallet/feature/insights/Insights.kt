@@ -43,19 +43,13 @@ fun tally(now: Stats, kind: CategoryKind): List<TallyItem> =
 /** What each of [periods] spent, out of the stats that cover them all. */
 fun spentIn(stats: Stats, periods: List<Period>): List<Long> = periods.map { p -> stats.days.filter { it.day >= p.from && it.day < p.to }.sumOf { it.spent } }
 
-/** One budget in a month: what's spent of it and, while the month goes on, the most a day that keeps within it. */
-data class BudgetPace(val budget: Budget, val spent: Long, val perDay: Long?) {
+/** One budget in a month, and what's spent of it. */
+data class BudgetPace(val budget: Budget, val spent: Long) {
     val over: Boolean get() = spent > budget.amount
 }
 
-/** Each budget in the month [period]. A main category's budget counts its subcategories. */
-fun budgetPaces(now: Stats, budgets: List<Budget>, period: Period, today: LocalDate, wallet: Wallet): List<BudgetPace> {
-    val left = period.lengthInDays - period.elapsedDays(today) + 1 // today included
-    return budgets.map { b ->
-        val spent = now.spentOn(b.categoryId, wallet)
-        BudgetPace(b, spent, if (period.ongoing(today) && spent <= b.amount) (b.amount - spent) / left else null)
-    }
-}
+/** Each budget, in the month [now] is of. A main category's budget counts its subcategories. */
+fun budgetPaces(now: Stats, budgets: List<Budget>, wallet: Wallet): List<BudgetPace> = budgets.map { BudgetPace(it, now.spentOn(it.categoryId, wallet)) }
 
 /**
  * Where the month still going is heading. Subscriptions and bills
