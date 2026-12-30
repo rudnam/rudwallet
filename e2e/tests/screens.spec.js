@@ -129,6 +129,7 @@ for (const [name, viewport] of [
     await shot('2-start-3-bank');
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('.big-figure')).toHaveText('¥917,170');
+    await expect(page.locator('.big-figure .digit')).toHaveCount(0); // done rolling
     await shot('2-start-3-have');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('button', { name: 'Save this plan' })).toBeVisible();

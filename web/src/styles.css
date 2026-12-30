@@ -580,6 +580,8 @@ button.quiet-icon:hover:not(:disabled) { background: var(--sunken); color: var(-
 .month-card { padding: 10px var(--inset) 15px; }
 .month-card .card-head h2 { font-size: var(--text-lg); font-weight: 660; }
 .month-card .card-head.results { flex-wrap: wrap; gap: 0 12px; }
+.month-card .results button.link { padding: 5px 0; }
+.month-card .results button.link:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; }
 .month-card .figs { margin-top: 6px; }
 @media (max-width: 400px) { .month-card .figs { column-gap: 20px; } .month-card .figs strong { font-size: 1.05rem; } }
 .search-bar input[type='search'] { border: 0; background: var(--surface); border-radius: var(--radius-full); padding: 12px 18px; box-shadow: var(--shadow); }
