@@ -581,7 +581,10 @@ func mufgTransaction(r mufgRow, rec mufgRecord, bank, other int64) Transaction {
 // day either side of the row's date, and has the same counterpart: for a
 // transfer, the account on the other side (so a PayPay charge recorded from
 // its notification matches whichever bank account it was put in), and for
-// an expense or income, the bank's account.
+// an expense or income, the bank's account. An unclassified deposit or
+// withdrawal (!rec.rule) also matches an existing transfer into or out of
+// the bank account of the same amount within a day (e.g. a self-transfer
+// between two banks).
 func (m *mufgMatcher) status(out *MUFGRow, r mufgRow, rec mufgRecord, bank int64, other *int64) error {
 	if _, ok := m.imported(r.key); ok {
 		out.Status = "imported"
@@ -624,8 +627,34 @@ func (m *mufgMatcher) status(out *MUFGRow, r mufgRow, rec mufgRecord, bank int64
 	}
 	q += ` ORDER BY abs(julianday(occurred_at) - julianday($7)), id`
 	id, ok, err := m.find(q, args...)
-	if err != nil || !ok {
+	if err != nil {
 		return err
+	}
+	if !ok && !rec.rule && rec.kind != "transfer" && bank != 0 {
+		col := "account_id"
+		if r.in > 0 {
+			col = "to_account_id"
+		}
+		tq := `SELECT id FROM transactions
+			WHERE user_id = $1 AND kind = 'transfer' AND amount = $2
+			  AND ` + col + ` = $3
+			  AND occurred_at >= $4 AND occurred_at < $6
+			  AND (import_key IS NULL OR import_key NOT LIKE $5 || '%')
+			ORDER BY abs(julianday(occurred_at) - julianday($7)), id`
+		tid, tok, err := m.find(tq, m.userID, r.out+r.in, bank,
+			r.day.Add(-24*time.Hour), m.prefix, r.day.Add(48*time.Hour), r.at)
+		if err != nil {
+			return err
+		}
+		if tok {
+			acct := bank
+			out.Status, out.MatchedID, out.MatchedAccountID = "matched", &tid, &acct
+			return nil
+		}
+		return nil
+	}
+	if !ok {
+		return nil
 	}
 	out.Status, out.MatchedID = "matched", &id
 	side := "account_id"

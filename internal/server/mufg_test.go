@@ -270,6 +270,104 @@ func TestImportMUFGCardCompany(t *testing.T) {
 	}
 }
 
+// An unclassified bank transfer (e.g. a 振込 from the user's own PayPay Bank
+// account showing their katakana name) matches an existing transfer in the same
+// direction on that bank account, rather than creating a duplicate income or
+// expense. Wrong-direction transfers and rule-matched rows (like 手数料) do not
+// match transfers.
+func TestImportMUFGMatchesExistingTransfer(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	c := newClient(t, ts)
+	c.signup("a@example.com")
+
+	createBank := func(name string) int64 {
+		t.Helper()
+		var a wallet.Account
+		if code := c.do("POST", "/api/accounts", map[string]any{"name": name, "kind": "bank"}, &a); code != 201 {
+			t.Fatalf("create %s: %d", name, code)
+		}
+		return a.ID
+	}
+	mufg := createBank("MUFG")
+	ppb := createBank("PayPay Bank")
+
+	createTransfer := func(from, to, amount int64, at time.Time) int64 {
+		t.Helper()
+		var tx wallet.Transaction
+		if code := c.do("POST", "/api/transactions", map[string]any{
+			"kind": "transfer", "amount": amount, "account_id": from, "to_account_id": to, "occurred_at": at,
+		}, &tx); code != 201 {
+			t.Fatalf("create transfer %d: %d", amount, code)
+		}
+		return tx.ID
+	}
+	inTxID := createTransfer(ppb, mufg, 50000, time.Date(2026, 11, 10, 3, 0, 0, 0, time.UTC))
+	outTxID := createTransfer(mufg, ppb, 12000, time.Date(2026, 11, 11, 3, 0, 0, 0, time.UTC))
+	createTransfer(mufg, ppb, 7000, time.Date(2026, 11, 12, 3, 0, 0, 0, time.UTC)) // wrong direction for incoming 7,000
+	createTransfer(mufg, ppb, 110, time.Date(2026, 11, 13, 3, 0, 0, 0, time.UTC))  // must not match rule-matched 手数料
+
+	csv := strings.Join([]string{
+		`日付,摘要,摘要内容,支払い金額,預かり金額,差引残高,メモ,未資金化区分,入払区分`,
+		`"2026/11/10","振込１","アルバラシンフランシスマム","","50,000","150,000","","",""`,
+		`"2026/11/11","振込２","アルバラシンフランシスマム","12,000","","138,000","","",""`,
+		`"2026/11/12","振込１","アルバラシンフランシスマム","","7,000","145,000","","",""`,
+		`"2026/11/13","手数料","ＡＴＭ","110","","144,890","","",""`,
+	}, "\n")
+
+	var p wallet.MUFGPreview
+	if code := c.send("/api/import/mufg?preview=1", "text/csv", []byte(csv), nil, &p); code != 200 {
+		t.Fatalf("preview: %d", code)
+	}
+	if p.New != 2 || p.Balance.Misplaced != 0 {
+		t.Fatalf("preview: new=%d misplaced=%d, want 2 and 0", p.New, p.Balance.Misplaced)
+	}
+	if r := p.Rows[0]; r.Status != "matched" || r.MatchedID == nil || *r.MatchedID != inTxID || r.MatchedAccountID == nil || *r.MatchedAccountID != mufg {
+		t.Errorf("row 0 (incoming transfer): %+v, want matched id=%d account=%d", r, inTxID, mufg)
+	}
+	if r := p.Rows[1]; r.Status != "matched" || r.MatchedID == nil || *r.MatchedID != outTxID || r.MatchedAccountID == nil || *r.MatchedAccountID != mufg {
+		t.Errorf("row 1 (outgoing transfer): %+v, want matched id=%d account=%d", r, outTxID, mufg)
+	}
+	if r := p.Rows[2]; r.Status != "new" {
+		t.Errorf("row 2 (wrong-direction transfer): %+v, want new", r)
+	}
+	if r := p.Rows[3]; r.Status != "new" {
+		t.Errorf("row 3 (rule-matched fee): %+v, want new", r)
+	}
+	for _, cat := range p.Categories {
+		if cat.Name == "アルバラシンフランシスマム" && (cat.Count != 1 || cat.Total != 7000) {
+			t.Errorf("matched rows should not appear in categories: %+v", cat)
+		}
+	}
+
+	var res wallet.MUFGResult
+	if code := c.do("POST", "/api/import/mufg", map[string]any{"csv": csv}, &res); code != 200 {
+		t.Fatalf("import 1: %d", code)
+	}
+	if res.Imported != 2 || res.Matched != 2 || res.Duplicates != 0 || res.Balance.Misplaced != 0 {
+		t.Errorf("import 1: %+v, balance=%+v", res.ImportResult, res.Balance)
+	}
+
+	var list []wallet.Transaction
+	c.do("GET", fmt.Sprintf("/api/transactions?account_id=%d", mufg), nil, &list)
+	for _, tx := range list {
+		if tx.Kind == "income" && tx.Amount == 50000 {
+			t.Errorf("duplicate income created for matched incoming transfer: %+v", tx)
+		}
+		if tx.Kind == "expense" && tx.Amount == 12000 {
+			t.Errorf("duplicate expense created for matched outgoing transfer: %+v", tx)
+		}
+	}
+
+	var again wallet.MUFGResult
+	if code := c.do("POST", "/api/import/mufg", map[string]any{"csv": csv}, &again); code != 200 {
+		t.Fatalf("import 2: %d", code)
+	}
+	if again.Imported != 0 || again.Matched != 2 || again.Duplicates != 2 {
+		t.Errorf("import 2: %+v", again.ImportResult)
+	}
+}
+
 func accountByID(t *testing.T, c *client, id int64) wallet.Account {
 	t.Helper()
 	for _, a := range overview(t, c).Accounts {
