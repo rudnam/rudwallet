@@ -27,6 +27,7 @@ func TestParsesValues(t *testing.T) {
 	c, err := Load(env(map[string]string{
 		"COOKIE_SECURE":             "false",
 		"PUBLIC_ORIGIN":             "https://app.example.com/",
+		"FORMER_ORIGINS":            "https://old.example.com",
 		"LOG_LEVEL":                 "debug",
 		"AUTH_RATE_LIMIT":           "1000",
 		"ANDROID_PACKAGE":           "com.example.app",
@@ -35,7 +36,8 @@ func TestParsesValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.SecureCookies || c.PublicOrigin != "https://app.example.com" || c.LogLevel != slog.LevelDebug ||
+	if c.SecureCookies || c.PublicOrigin != "https://app.example.com" ||
+		len(c.FormerOrigins) != 1 || c.FormerOrigins[0] != "https://old.example.com" || c.LogLevel != slog.LevelDebug ||
 		c.AuthRateLimit != 1000 || len(c.AndroidCertFingerprints) != 2 || c.AndroidCertFingerprints[1] != "CC:DD" {
 		t.Errorf("parsed = %+v", c)
 	}

@@ -62,8 +62,13 @@ func (h *Handler) registerOAuth(mux *http.ServeMux, requireUser func(http.Handle
 	mux.Handle("POST /api/mcp/authorize", requireUser(httpx.HandlerFunc(h.decide)))
 }
 
-// origin is the site's address, which issues tokens for origin + "/mcp".
+// origin is the site's address, which issues tokens for origin + "/mcp". A
+// client that connected at a former address is answered under that one: it
+// refuses metadata that names another server than the one it knows.
 func (h *Handler) origin(r *http.Request) string {
+	if asked := "https://" + r.Host; slices.Contains(h.cfg.FormerOrigins, asked) {
+		return asked
+	}
 	if h.cfg.PublicOrigin != "" {
 		return h.cfg.PublicOrigin
 	}

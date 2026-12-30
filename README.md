@@ -96,6 +96,7 @@ All settings are environment variables (read in `internal/config`).
 | `COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only. Set `false` only for local http. |
 | `TRUST_PROXY` | `false` | Read the client IP from the last `X-Forwarded-For` entry, which the reverse proxy adds. Enable only when the app is reachable solely through that proxy. `docker-compose.yml` enables it; `deploy/local.yml` turns it off. |
 | `PUBLIC_ORIGIN` | empty | The site's public address, e.g. `https://app.example.com`. Accepted by the CSRF check even if a proxy changes `Host`, and named as the issuer when MCP clients sign in. |
+| `FORMER_ORIGINS` | empty | Addresses the site had before and is still reached at, separated by commas, e.g. `https://old.example.com`. An MCP client that connected at one is answered under that address, so it needn't be connected again. `deploy/aws.yml` sets production's. |
 | `ALLOW_SIGNUP` | `true` | Set `false` to stop new accounts being created. |
 | `DEMO` | as `ALLOW_SIGNUP` | Offer "Try the demo": each visitor gets a throwaway account with six months of sample data in their language, without signing up. It has no password, can't make access tokens, and is deleted when they end it or after a day. |
 | `AUTH_RATE_LIMIT` | `10` | Sign-in and sign-up attempts per minute per client: an IPv4 address, or an IPv6 /64, since one connection usually has all of it. |

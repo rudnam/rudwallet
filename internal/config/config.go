@@ -31,6 +31,9 @@ type Config struct {
 	// PublicOrigin is the site's public address, e.g. https://app.example.com.
 	// Requests from it pass the CSRF origin check even if a proxy rewrites Host.
 	PublicOrigin string
+	// FormerOrigins are addresses the site had before, which still reach it.
+	// MCP clients that connected there are answered under that address.
+	FormerOrigins []string
 	// AllowSignup lets new accounts be created.
 	AllowSignup bool
 	// Demo lets visitors try a throwaway demo account full of sample data,
@@ -78,6 +81,7 @@ func Load(getenv func(string) string) (Config, error) {
 		SecureCookies:           r.bool("COOKIE_SECURE", true),
 		TrustProxy:              r.bool("TRUST_PROXY", false),
 		PublicOrigin:            strings.TrimSuffix(r.str("PUBLIC_ORIGIN", ""), "/"),
+		FormerOrigins:           r.list("FORMER_ORIGINS"),
 		AllowSignup:             r.bool("ALLOW_SIGNUP", true),
 		AuthRateLimit:           r.positiveInt("AUTH_RATE_LIMIT", 10),
 		AndroidPackage:          r.str("ANDROID_PACKAGE", ""),

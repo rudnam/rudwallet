@@ -20,6 +20,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       TRUST_PROXY: ${TRUST_PROXY:-true}
       PUBLIC_ORIGIN: https://${DOMAIN:-localhost}
+      FORMER_ORIGINS: ${FORMER_ORIGINS:-}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       ANDROID_PACKAGE: ${ANDROID_PACKAGE:-}

@@ -37,6 +37,8 @@ type Config struct {
 	// PublicOrigin is the site's address, e.g. https://app.example.com, which
 	// sign-in names as its issuer. Empty means the request's own.
 	PublicOrigin string
+	// FormerOrigins are addresses the site had before and is still reached at.
+	FormerOrigins []string
 	// TrustProxy reads the client IP, and whether the request came over
 	// HTTPS, from the headers the reverse proxy adds.
 	TrustProxy bool
