@@ -6,6 +6,7 @@ import { categoryPath } from '../../categories';
 import { api, errorMessage, type BulkChange, type CategoryKind, type Tag, type Transaction, type TransactionFilter } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { Icon, icons } from '../../components/Icon';
+import { Select } from '../../components/Select';
 import { cleanTag } from '../../components/TagField';
 import { RecordView } from './RecordView';
 import { TransactionList } from '../../components/TransactionList';
@@ -176,14 +177,16 @@ export function RecordsPage({
       {showSearch && (
         <div className="stack search-filters panel-reveal">
           <div className="filters two">
-            <select aria-label={t('Account')} className={account ? 'set' : undefined} value={account ?? ''} onChange={(e) => set({ account: e.target.value })}>
-              <option value="">{t('Account')}</option>
-              {w.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              ariaLabel={t('Account')}
+              className={account ? 'set' : undefined}
+              value={account ? String(account) : ''}
+              onChange={(v) => set({ account: v })}
+              options={[
+                { value: '', label: t('Account') },
+                ...w.accounts.map((a) => ({ value: String(a.id), label: a.name })),
+              ]}
+            />
             <button
               type="button"
               aria-label={t('Category')}
@@ -449,41 +452,28 @@ function BulkBar({
             <span className="ellipsis grow">{t('Category…')}</span>
             <Icon d={icons.expand} className="picker-caret" />
           </button>
-          <select
-            aria-label={t('Move to account')}
+          <Select
+            ariaLabel={t('Move to account')}
             value=""
+            placeholder={t('Account…')}
             disabled={busy}
-            onChange={(e) => e.target.value && apply({ ids, action: 'move', account_id: Number(e.target.value) })}
-          >
-            <option value="">{t('Account…')}</option>
-            {w.accounts
+            onChange={(v) => v && apply({ ids, action: 'move', account_id: Number(v) })}
+            options={w.accounts
               .filter((a) => !a.archived)
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-          </select>
-          <select aria-label={t('Tag records')} value="" disabled={busy} onChange={(e) => changeTag(e.target.value)}>
-            <option value="">{t('Tag…')}</option>
-            <optgroup label={t('Add tag')}>
-              <option value="new">{t('New tag…')}</option>
-              {tags.map((x) => (
-                <option key={x.name} value={`add:${x.name}`}>
-                  #{x.name}
-                </option>
-              ))}
-            </optgroup>
-            {chosenTags.length > 0 && (
-              <optgroup label={t('Remove tag')}>
-                {chosenTags.map((x) => (
-                  <option key={x} value={`remove:${x}`}>
-                    #{x}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
+              .map((a) => ({ value: String(a.id), label: a.name }))}
+          />
+          <Select
+            ariaLabel={t('Tag records')}
+            value=""
+            placeholder={t('Tag…')}
+            disabled={busy}
+            onChange={changeTag}
+            options={[
+              { value: 'new', label: t('New tag…'), group: t('Add tag') },
+              ...tags.map((x) => ({ value: `add:${x.name}`, label: `#${x.name}`, group: t('Add tag') })),
+              ...chosenTags.map((x) => ({ value: `remove:${x}`, label: `#${x}`, group: t('Remove tag') })),
+            ]}
+          />
           <button
             type="button"
             className="link danger"

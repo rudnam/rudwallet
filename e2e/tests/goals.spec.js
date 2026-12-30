@@ -17,7 +17,8 @@ test('a goal with money set aside: added by hand, ready, and done', async ({ pag
   await form.getByLabel('Amount (JPY)').fill('100000');
   await form.getByRole('radio', { name: 'Set aside' }).check();
   await form.getByLabel('Each month (JPY)').fill('20000');
-  await form.getByLabel('Added on').selectOption({ label: 'By hand' });
+  await form.getByLabel('Added on').click();
+  await form.getByRole('option', { name: 'By hand' }).click();
   await form.getByRole('button', { name: 'Add goal' }).click();
   await expect(form).toBeHidden();
   const goals = page.getByRole('list', { name: 'Goals' });

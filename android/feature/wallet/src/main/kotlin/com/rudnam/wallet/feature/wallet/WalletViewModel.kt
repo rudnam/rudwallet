@@ -15,6 +15,7 @@ import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.data.repository.UpdateRepository
 import com.rudnam.wallet.core.data.repository.UserRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
+import com.rudnam.wallet.core.datastore.UserPreferencesRepository
 import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.Plan
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 class WalletViewModel @Inject constructor(
     private val wallet: WalletRepository,
     private val updates: UpdateRepository,
+    private val preferences: UserPreferencesRepository,
     private val accounts: AccountRepository,
     private val users: UserRepository,
     private val auth: AuthRepository,
@@ -74,14 +76,15 @@ class WalletViewModel @Inject constructor(
 
     private val account = combine(users.me, confirmation, notificationAccess, ::Triple)
 
-    private val extras = combine(sync, update, notificationsSent, account) { s, u, n, a ->
-        Extras(s, u, n, a.first, a.second, a.third)
+    private val extras = combine(sync, update, notificationsSent, preferences.preferences, account) { s, u, n, p, a ->
+        Extras(s, u, n, p.accountsByType, a.first, a.second, a.third)
     }
 
     private data class Extras(
         val sync: SyncState,
         val update: AppUpdate?,
         val notificationsSent: Boolean?,
+        val accountsByType: Boolean,
         val me: Me?,
         val confirmation: Confirmation,
         val notificationAccess: Boolean?,
@@ -114,6 +117,7 @@ class WalletViewModel @Inject constructor(
                 plan = s.plan,
                 payday = m.first,
                 monthEnd = m.second,
+                accountsByType = x.accountsByType,
             )
             x.sync.last == null || x.sync.refreshing -> WalletUiState.Loading
             else -> WalletUiState.Unavailable
@@ -182,6 +186,10 @@ class WalletViewModel @Inject constructor(
     /** The accounts' new order. If the server doesn't take it, the old order comes back. */
     fun reorder(ids: List<Long>) {
         viewModelScope.launch { if (!accounts.setOrder(ids)) refresh(userAsked = false) }
+    }
+
+    fun setAccountsByType(byType: Boolean) {
+        viewModelScope.launch { preferences.setAccountsByType(byType) }
     }
 
     fun updateLater() {

@@ -228,13 +228,15 @@ test('a comma can be the decimal mark', async ({ page }) => {
 test('the currency can change until there are records', async ({ page }) => {
   await signUp(page);
   await page.goto('/app/#/settings?section=general');
-  await page.getByLabel('Main currency').selectOption('USD');
+  await page.getByLabel('Main currency').click();
+  await page.getByRole('option', { name: /^USD/ }).click();
   await page.goto('/app/#/');
   await expect(page.locator('.net-worth .big-figure')).toHaveText('$0.00');
   await addRecord(page, { amount: '12.50' });
   await expect(page.locator('.net-worth .big-figure')).toHaveText('−$12.50');
   await page.goto('/app/#/settings?section=general');
-  await page.getByLabel('Main currency').selectOption('EUR');
+  await page.getByLabel('Main currency').click();
+  await page.getByRole('option', { name: /^EUR/ }).click();
   await expect(page.getByRole('alert')).toHaveText("the currency can't change once you have records");
 });
 
@@ -509,7 +511,8 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
   await page.reload(); // with the accounts just made
   await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await upload();
-  await page.getByLabel(/^PayPayポイント/).selectOption({ label: "Don't import" });
+  await page.getByLabel(/^PayPayポイント/).click();
+  await page.getByRole('option', { name: "Don't import" }).click();
   // Counted again for the choice: the points' rows are left out.
   await expect(page.getByText('2 are paid in ways you’re not importing')).toBeVisible();
   await page.getByRole('button', { name: 'Import 1 payment' }).click();
@@ -517,7 +520,7 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
 
   // The next import suggests leaving points out again.
   await upload();
-  await expect(page.getByLabel(/^PayPayポイント/).locator('option:checked')).toHaveText("Don't import");
+  await expect(page.getByLabel(/^PayPayポイント/)).toHaveText("Don't import");
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto('/app/#/records');
@@ -742,7 +745,8 @@ test('choose records to recategorise, move and delete them together', async ({ p
 
   // Move every record to the bank.
   await bar.getByRole('button', { name: 'Choose all 4' }).click();
-  await bar.getByLabel('Move to account').selectOption({ label: 'Bank' });
+  await bar.getByLabel('Move to account').click();
+  await bar.getByRole('option', { name: 'Bank' }).click();
   await expect(page.getByText('Moved 4 records.')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: /Bakery/ })).toContainText(/Food & Drinks.*Bank/);
@@ -1049,6 +1053,42 @@ test('an account on Home opens its page, and cash can be counted', async ({ page
   // Back to Home.
   await page.getByRole('link', { name: 'Home' }).first().click();
   await expect(page.locator('.net-worth .big-figure')).toHaveText('¥5,000');
+});
+
+test('accounts on Home can be viewed by type', async ({ page }) => {
+  await signUp(page);
+  for (const name of ['MUFG', 'Rakuten Bank']) {
+    expect((await page.request.post('/api/accounts', { data: { name, kind: 'bank', initial_balance: 10000 } })).status()).toBe(201);
+  }
+  await page.reload();
+
+  const toggle = page.getByRole('radiogroup', { name: 'Account view' });
+  await expect(toggle.getByRole('radio', { name: 'All' })).toBeChecked();
+
+  // Switch to By type; preference persists across reloads.
+  await toggle.getByText('By type').click();
+  await expect(toggle.getByRole('radio', { name: 'By type' })).toBeChecked();
+  const list = page.getByRole('list', { name: 'Accounts' });
+  await expect(list.getByRole('button', { name: /Bank account.*¥20,000/ })).toBeVisible();
+  await expect(list.getByRole('listitem').filter({ hasText: 'Cash' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('radiogroup', { name: 'Account view' }).getByRole('radio', { name: 'By type' })).toBeChecked();
+
+  // Expanding a multi-account type shows its accounts; tapping one opens it.
+  await list.getByRole('button', { name: /Bank account/ }).click();
+  await list.getByRole('link', { name: /MUFG/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'MUFG' })).toBeVisible();
+
+  // Single-account type opens directly.
+  await page.getByRole('link', { name: 'Home' }).first().click();
+  await page.getByRole('list', { name: 'Accounts' }).getByRole('link', { name: /Cash/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
+
+  // Switching back to All restores the flat account list.
+  await page.getByRole('link', { name: 'Home' }).first().click();
+  await page.getByRole('radiogroup', { name: 'Account view' }).getByText('All').click();
+  await expect(page.getByRole('list', { name: 'Accounts' }).locator('.account-name')).toHaveCount(3);
 });
 
 test('appearance follows the phone, or stays light or dark as chosen', async ({ page }) => {

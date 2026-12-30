@@ -7,6 +7,7 @@ import { api, errorMessage, type Me, type Account, type AccountKind, type Catego
 import { AmountField } from '../../components/Amount';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
+import { Select } from '../../components/Select';
 import { SubHead } from '../../components/SubHead';
 import { amountInput, currencyOptions, grouped, parseAmount } from '../../money';
 import { href, type Route } from '../../router';
@@ -778,29 +779,30 @@ function CategoryForm({ category, under, onClose }: { category?: Category; under
         {!category && (
           <label className="field">
             {t('Type')}
-            <select
+            <Select
               value={kind}
-              onChange={(e) => {
-                setKind(e.target.value as Category['kind']);
+              onChange={(v) => {
+                setKind(v as Category['kind']);
                 setParentId(null);
               }}
-            >
-              <option value="expense">{t('Expense')}</option>
-              <option value="income">{t('Income')}</option>
-            </select>
+              options={[
+                { value: 'expense', label: t('Expense') },
+                { value: 'income', label: t('Income') },
+              ]}
+            />
           </label>
         )}
         {!hasSubs && mains.length > 0 && (
             <label className="field">
               {t('Under')}
-              <select value={parentId ?? ''} onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">{t('None: a main category')}</option>
-                {mains.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <Select
+                value={parentId !== null ? String(parentId) : ''}
+                onChange={(v) => setParentId(v ? Number(v) : null)}
+                options={[
+                  { value: '', label: t('None: a main category') },
+                  ...mains.map((c) => ({ value: String(c.id), label: c.name })),
+                ]}
+              />
             </label>
         )}
         <div className="grid2">
@@ -867,13 +869,11 @@ function General() {
     <div className="card stack">
       <label className="field">
         {t('Main currency')}
-        <select value={w.settings.currency} onChange={(e) => setCurrency(e.target.value)}>
-          {currencyOptions(w.settings.currency).map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={w.settings.currency}
+          onChange={setCurrency}
+          options={currencyOptions(w.settings.currency).map((c) => ({ value: c.code, label: c.label }))}
+        />
       </label>
       <p className="muted small">{t("Pick it before adding records; it can't change afterwards.")}</p>
       {error && (

@@ -960,6 +960,8 @@ export const ja = {
   'From what’s left over': '余りから',
   'Put it in': '入れる',
   'Leave it': 'そのままにする',
+  'By type': '種類別',
+  'Account view': '口座の表示',
 } as const satisfies Record<string, string>;
 
 /**

@@ -46,6 +46,8 @@ sealed interface WalletUiState {
         val payday: Payday? = null,
         /** The month that just ended, until it's been looked at. */
         val monthEnd: MonthEnd? = null,
+        /** Group accounts by type as coloured cards on Home. */
+        val accountsByType: Boolean = false,
     ) : WalletUiState {
         /** What to step in with, one at a time: the pay first, for what's left of the month depends on it. */
         val moment: Moment?

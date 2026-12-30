@@ -6,6 +6,7 @@ import { AmountField } from '../../components/Amount';
 import { Dialog } from '../../components/Dialog';
 import { glyphs, Icon } from '../../components/Icon';
 import { roundScale, Slide } from '../../components/MoneySlider';
+import { Select } from '../../components/Select';
 import { t, type Key } from '../../i18n';
 import { amountInput, currencySymbol, grouped, parseAmount } from '../../money';
 import { useToast } from '../../toast';
@@ -124,13 +125,11 @@ export function GoalForm({ goal, onClose, onSaved }: { goal?: Goal; onClose: () 
         {follows === 'account' && (
           <label className="field">
             {t('Account')}
-            <select required value={account ?? ''} onChange={(e) => setAccount(Number(e.target.value))}>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={account !== null ? String(account) : ''}
+              onChange={(v) => setAccount(Number(v))}
+              options={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
+            />
           </label>
         )}
         {follows !== 'worth' && (
@@ -142,14 +141,14 @@ export function GoalForm({ goal, onClose, onSaved }: { goal?: Goal; onClose: () 
         {follows === 'set_aside' && (
           <label className="field">
             {t('Added on')}
-            <select value={day ?? ''} onChange={(e) => setDay(Number(e.target.value) || null)}>
-              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-                <option key={d} value={d}>
-                  {t('Day {day}', { day: d })}
-                </option>
-              ))}
-              <option value="">{t('By hand')}</option>
-            </select>
+            <Select
+              value={day !== null ? String(day) : ''}
+              onChange={(v) => setDay(Number(v) || null)}
+              options={[
+                ...Array.from({ length: 31 }, (_, i) => i + 1).map((d) => ({ value: String(d), label: t('Day {day}', { day: d }) })),
+                { value: '', label: t('By hand') },
+              ]}
+            />
           </label>
         )}
         {follows !== 'worth' && (

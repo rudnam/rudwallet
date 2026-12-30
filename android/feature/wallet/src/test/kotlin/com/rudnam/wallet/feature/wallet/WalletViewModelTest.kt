@@ -12,6 +12,7 @@ import com.rudnam.wallet.core.testing.TestGoalRepository
 import com.rudnam.wallet.core.testing.TestInsightsRepository
 import com.rudnam.wallet.core.testing.TestMomentsRepository
 import com.rudnam.wallet.core.testing.TestUpdateRepository
+import com.rudnam.wallet.core.testing.TestUserPreferences
 import com.rudnam.wallet.core.testing.TestWalletRepository
 import java.time.Clock
 import kotlinx.coroutines.flow.first
@@ -33,9 +34,10 @@ class WalletViewModelTest {
     private val users = com.rudnam.wallet.core.testing.TestUserRepository()
     private val goals = TestGoalRepository(SampleWallet.plan, SampleWallet.worth)
     private val insights = TestInsightsRepository()
+    private val preferences = TestUserPreferences()
     private val clock = Clock.fixed(SampleWallet.now, SampleWallet.zone)
 
-    private fun viewModel() = WalletViewModel(wallet, updates, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights, moments)
+    private fun viewModel() = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), users, com.rudnam.wallet.core.testing.TestAuthRepository(), clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights, moments)
 
     @Test
     fun `shows what's on the phone, this month's latest six, and refreshes once`() = runTest {

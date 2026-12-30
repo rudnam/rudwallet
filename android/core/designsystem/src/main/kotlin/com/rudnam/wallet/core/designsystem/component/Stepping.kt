@@ -1,7 +1,6 @@
 package com.rudnam.wallet.core.designsystem.component
 
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,7 +49,7 @@ fun stepTransform(side: Int): ContentTransform {
             fadeOut(tween(STEP_OUT, easing = WalletMotion.EmphasizedAccelerate))
     }
     // Unclipped: a title sliding in from the side would lose its first letter to its own edge.
-    return ContentTransform(enter, exit, sizeTransform = SizeTransform(clip = false))
+    return ContentTransform(enter, exit, sizeTransform = null)
 }
 
 /** The arrows at the end of a period's title, to the one before and the one after. Their icons end at the page's margin. */

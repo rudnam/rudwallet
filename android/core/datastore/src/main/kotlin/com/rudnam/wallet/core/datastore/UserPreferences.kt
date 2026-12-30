@@ -33,6 +33,8 @@ data class UserPreferences(
     val lastAccountId: Long? = null,
     /** Mask displayed money values until shown again. */
     val hideAmounts: Boolean = false,
+    /** Group Home's accounts by type as coloured cards. */
+    val accountsByType: Boolean = false,
 )
 
 /** The user's choices about this phone's app, kept on the phone (not part of the wallet). */
@@ -46,6 +48,7 @@ class UserPreferencesRepository @Inject constructor(
             updateLaterVersion = p[UPDATE_LATER] ?: 0,
             lastAccountId = p[LAST_ACCOUNT],
             hideAmounts = p[HIDE_AMOUNTS] ?: false,
+            accountsByType = p[ACCOUNTS_BY_TYPE] ?: false,
         )
     }
 
@@ -63,6 +66,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setHideAmounts(hide: Boolean) {
         dataStore.edit { it[HIDE_AMOUNTS] = hide }
+    }
+
+    suspend fun setAccountsByType(byType: Boolean) {
+        dataStore.edit { it[ACCOUNTS_BY_TYPE] = byType }
     }
 
     /** What was answered on the first screens, as it's sent, and when (epoch millis); null once it's sent. */
@@ -127,5 +134,6 @@ class UserPreferencesRepository @Inject constructor(
         val APPEARANCE = stringPreferencesKey("appearance")
         val UPDATE_LATER = intPreferencesKey("update_later")
         val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
+        val ACCOUNTS_BY_TYPE = booleanPreferencesKey("accounts_by_type")
     }
 }
