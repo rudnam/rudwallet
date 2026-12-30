@@ -382,9 +382,9 @@ a.button.secondary:hover { background: var(--accent-soft); }
    or copied is always the amount. */
 .digit { position: relative; display: inline-block; -webkit-text-fill-color: transparent; clip-path: inset(0 -0.04em); }
 .digit::before {
-  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; white-space: pre; position: absolute; inset: 0 auto auto 0;
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; white-space: pre; position: absolute; top: 0; left: 50%; text-align: center;
   -webkit-text-fill-color: currentColor; pointer-events: none;
-  transform: translateY(calc(var(--d) * -10%)); transition: transform 0.5s var(--ease); transition-delay: calc(var(--i) * 18ms);
+  transform: translate(-50%, calc(var(--d) * -10%)); transition: transform 0.5s var(--ease); transition-delay: calc(var(--i) * 18ms);
 }
 /* Spent, income and kept, side by side. */
 .figs { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 0; font-variant-numeric: tabular-nums; }
@@ -579,6 +579,7 @@ button.quiet-icon:hover:not(:disabled) { background: var(--sunken); color: var(-
 .activity { display: flex; flex-direction: column; gap: 14px; }
 .month-card { padding: 10px var(--inset) 15px; }
 .month-card .card-head h2 { font-size: var(--text-lg); font-weight: 660; }
+.month-card .card-head.results { flex-wrap: wrap; gap: 0 12px; }
 .month-card .figs { margin-top: 6px; }
 @media (max-width: 400px) { .month-card .figs { column-gap: 20px; } .month-card .figs strong { font-size: 1.05rem; } }
 .search-bar input[type='search'] { border: 0; background: var(--surface); border-radius: var(--radius-full); padding: 12px 18px; box-shadow: var(--shadow); }
@@ -734,6 +735,7 @@ button.record:hover:not(:disabled), a.record:hover { background: color-mix(in sr
   @keyframes pop-out { to { transform: translateY(100%); } }
 }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.dialog-head h2 { text-wrap: balance; }
 .dialog-head button.link { color: var(--muted); font-size: var(--text-md); width: 36px; height: 36px; padding: 0; border-radius: 50%; }
 
 .segmented {

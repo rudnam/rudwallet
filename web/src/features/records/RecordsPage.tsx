@@ -231,7 +231,7 @@ export function RecordsPage({
         <div>
           <section className="card month-card" aria-label={everyMonth ? t('Results from every month') : formatMonth(month)}>
             {everyMonth ? (
-              <div className="card-head">
+              <div className="card-head results">
                 <h2>{search ? t('Results from every month') : t('#{tag} in every month', { tag })}</h2>
                 <button
                   type="button"

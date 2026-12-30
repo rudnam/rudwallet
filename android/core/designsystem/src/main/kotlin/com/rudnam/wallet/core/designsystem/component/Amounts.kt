@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -111,14 +112,19 @@ fun RollingAmount(
     )
 }
 
-/** [shown] with its digits [at] of the way from those of [before], matched from the right: ones with ones. */
+/**
+ * [shown] with its digits [at] of the way from those of [before], matched from the right: ones with ones.
+ * A 1 is narrower than a 0, so each digit's room goes from the old one's to its own, and none runs into the next.
+ */
 private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layout: TextLayoutResult, measurer: TextMeasurer, style: TextStyle) {
     val old = before.filter(Char::isDigit)
     var left = shown.count(Char::isDigit)
+    // How far what comes next is from its place, while the digits before it take more or less room than theirs.
+    var aside = 0f
     shown.forEachIndexed { i, c ->
         val box = layout.getBoundingBox(i)
         if (!c.isDigit()) {
-            drawText(measurer.measure(c.toString(), style), topLeft = Offset(box.left, 0f))
+            drawText(measurer.measure(c.toString(), style), topLeft = Offset(box.left + aside, 0f))
             return@forEachIndexed
         }
         left--
@@ -126,10 +132,14 @@ private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layo
         val place = was + (c.digitToInt() - was) * at
         val digit = floor(place).toInt()
         val turn = place - digit
-        clipRect(top = 0f, bottom = size.height) {
-            drawText(measurer.measure(digit.toString(), style), topLeft = Offset(box.left, -turn * size.height))
-            if (turn > 0f) drawText(measurer.measure(((digit + 1) % 10).toString(), style), topLeft = Offset(box.left, (1 - turn) * size.height))
+        val width = { d: Int -> measurer.measure(d.toString(), style).size.width.toFloat() }
+        val room = width(was) + (width(c.digitToInt()) - width(was)) * at
+        fun turning(d: Int, y: Float) = drawText(measurer.measure(d.toString(), style), topLeft = Offset(box.left + aside + (room - width(d)) / 2, y))
+        clipRect(left = -size.width, top = 0f, right = size.width * 2, bottom = size.height) {
+            turning(digit, -turn * size.height)
+            if (turn > 0f) turning((digit + 1) % 10, (1 - turn) * size.height)
         }
+        aside += room - width(c.digitToInt())
     }
 }
 

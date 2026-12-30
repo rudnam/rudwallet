@@ -117,7 +117,7 @@ func (s *Service) Payday(ctx context.Context, userID int64, now time.Time, zone 
 	for _, it := range up.Upcoming {
 		// What's put into a fund every month is a bill here. Paying a card
 		// isn't: what it paid for was spent already.
-		if it.Status == "paid" || !it.DueDate.Before(pay.Until.Time) || it.Kind != "expense" && !(it.Kind == "transfer" && invests(it.ToAccountID)) {
+		if it.Status == "paid" || !it.DueDate.Before(pay.Until.Time) || it.Kind != "expense" && (it.Kind != "transfer" || !invests(it.ToAccountID)) {
 			continue
 		}
 		out.Bills.Count++

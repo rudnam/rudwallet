@@ -32,8 +32,11 @@ async function goalWithMoney(page) {
   const { id } = await res.json();
   for (const amount of [1000, 2000, 3000]) expect((await api.post(`/api/goals/${id}/deposits`, { data: { amount } })).status()).toBe(201);
   await page.goto(`/app/#/goal?id=${id}`);
+  await page.reload(); // what was added behind the page's back
   const added = page.getByRole('list', { name: 'Added' });
   await expect(added.getByRole('listitem')).toHaveCount(3);
+  // Settled: nothing left on its way in.
+  await expect.poll(() => added.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   return added;
 }
 
@@ -68,6 +71,27 @@ test('with less motion asked for, it is all simply there', async ({ page }) => {
   const seen = await frames(page, 900, listHeight, deleteSecond);
   expect(seen.at(-1)).toBeLessThan(before - 40);
   expect(between(seen, before, seen.at(-1)), `${seen}`).toBe(0);
+});
+
+test('a digit that rolls takes the room it needs on the way', async ({ page }) => {
+  await goalWithMoney(page); // 6%
+  await expect(page.locator('.ring-figure .digit')).toHaveCount(0); // its own roll is over
+  await page.getByRole('button', { name: 'Add money' }).click();
+  await page.getByRole('dialog').getByLabel('Amount (JPY)').fill('5000');
+  const seen = await frames(
+    page,
+    1500,
+    () => {
+      const digits = [...document.querySelectorAll('.ring-figure .digit')].map((d) => d.getBoundingClientRect());
+      return digits.length ? { width: digits.reduce((sum, r) => sum + r.width, 0), apart: digits.every((r, i) => i === 0 || r.left >= digits[i - 1].right - 1) } : null;
+    },
+    () => document.querySelector('dialog button[type=submit]').click(),
+  );
+  const rolling = seen.filter(Boolean);
+  expect(rolling.length).toBeGreaterThan(5);
+  expect(rolling.every((r) => r.apart)).toBe(true);
+  // 06 to 11: two narrow digits, where two wide ones were.
+  expect(rolling[0].width).toBeGreaterThan(rolling.at(-1).width + 8);
 });
 
 test("net worth's line bends from one period into the next", async ({ page }) => {
