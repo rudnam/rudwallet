@@ -175,7 +175,7 @@ class WalletViewModelTest {
         wallet.send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records)
         val auth = com.rudnam.wallet.core.testing.TestAuthRepository()
         val unconfirmed = com.rudnam.wallet.core.testing.TestUserRepository(com.rudnam.wallet.core.model.Me("new@example.com", hasPassword = true, confirmEmail = true))
-        val vm = WalletViewModel(wallet, updates, TestAccountRepository(), unconfirmed, auth, clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights, moments)
+        val vm = WalletViewModel(wallet, updates, preferences.repository, TestAccountRepository(), unconfirmed, auth, clock, com.rudnam.wallet.core.testing.TestRecurringRepository(), goals, insights, moments)
         vm.uiState.first { (it as? WalletUiState.Ready)?.me?.confirmEmail == true }
         vm.resendConfirmation()
         assertEquals(Confirmation.Sent, (vm.uiState.first { (it as? WalletUiState.Ready)?.confirmation == Confirmation.Sent } as WalletUiState.Ready).confirmation)
