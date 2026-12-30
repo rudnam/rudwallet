@@ -2,8 +2,8 @@
 // before; where the money went and came from; in a month, its budgets; and
 // what comes back every month.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { byMainCategory, withSubcategories } from '../../categories';
-import { api, errorMessage, type Budget, type RecurringOverview, type Stats } from '../../api';
+import { mainCategoryId, withSubcategories } from '../../categories';
+import { api, errorMessage, type Budget, type Category, type RecurringOverview, type Stats } from '../../api';
 import { PeriodBars, ShareLine } from '../../components/charts';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { Periods } from '../../components/Periods';
@@ -148,8 +148,8 @@ export function StatsPage({ route }: { route: Route }) {
   const s = stats?.now;
   const active = (stats?.past ?? []).filter((p) => p.days.length > 0);
   const usual = active.length > 0 ? Math.round(active.reduce((sum, p) => sum + p.spent, 0) / active.length) : null;
-  const spending = s ? tally(byMainCategory(s, w.categories), 'expense') : [];
-  const income = s ? tally(byMainCategory(s, w.categories), 'income') : [];
+  const spending = s ? tally(s, 'expense', w.categories) : [];
+  const income = s ? tally(s, 'income', w.categories) : [];
   // Records are listed a month at a time.
   const month = period.span === 'month' ? dayKey(period.from).slice(0, 7) : undefined;
   const stale = loading && stats ? 'loading-stale' : undefined;
@@ -328,18 +328,54 @@ function Verdict({ spent, usual, ongoing, loading }: { spent?: number; usual: nu
   return <span className="verdict less">{ongoing ? t('{amount} less than usual by now', { amount }) : t('{amount} less than usual', { amount })}</span>;
 }
 
+interface TallySubItem {
+  key: string;
+  /** The subcategory's id, or the main category's id when general is true. */
+  id: number;
+  amount: number;
+  /** Direct records on the main category itself, shown alongside its subcategories. */
+  general?: boolean;
+}
+
 interface TallyItem {
   key: string;
   /** null: no category. */
   id: number | null;
   amount: number;
+  /** Non-empty when at least one subcategory has activity in this period. */
+  subs: TallySubItem[];
 }
 
 /** Each main category, its subcategories counted in, the largest first. */
-function tally(now: Stats, kind: 'expense' | 'income'): TallyItem[] {
-  const by = new Map<number | null, number>();
-  for (const c of now.categories) if (c.kind === kind) by.set(c.category_id, (by.get(c.category_id) ?? 0) + c.amount);
-  return [...by].map(([id, amount]) => ({ key: String(id), id, amount })).filter((i) => i.amount > 0).sort((a, b) => b.amount - a.amount);
+function tally(now: Stats, kind: 'expense' | 'income', categories: Category[]): TallyItem[] {
+  const byMain = new Map<number | null, { amount: number; direct: number; subs: Map<number, number> }>();
+  for (const c of now.categories) {
+    if (c.kind !== kind || c.amount <= 0) continue;
+    const mainId = mainCategoryId(c.category_id, categories);
+    let entry = byMain.get(mainId);
+    if (!entry) {
+      entry = { amount: 0, direct: 0, subs: new Map() };
+      byMain.set(mainId, entry);
+    }
+    entry.amount += c.amount;
+    if (c.category_id !== null && c.category_id !== mainId) {
+      entry.subs.set(c.category_id, (entry.subs.get(c.category_id) ?? 0) + c.amount);
+    } else if (c.category_id !== null) {
+      entry.direct += c.amount;
+    }
+  }
+  return [...byMain]
+    .map(([id, entry]) => {
+      const subs: TallySubItem[] = [];
+      if (id !== null && entry.subs.size > 0) {
+        for (const [subId, amount] of entry.subs) subs.push({ key: String(subId), id: subId, amount });
+        if (entry.direct > 0) subs.push({ key: `${id}-general`, id, amount: entry.direct, general: true });
+        subs.sort((a, b) => b.amount - a.amount);
+      }
+      return { key: String(id), id, amount: entry.amount, subs };
+    })
+    .filter((i) => i.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
 }
 
 /** Categories and their amounts, each with a bar beside the largest. */
@@ -356,16 +392,28 @@ function Tally({
   label: string;
 }) {
   const w = useWallet();
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
   return (
     <ul className="list card flush tally" aria-label={label}>
       {items.map((i) => {
         const c = w.category(i.id);
+        const name = c?.name ?? t('No category');
+        const hasSubs = i.subs.length > 0;
+        const isOpen = hasSubs && open.has(i.key);
         const row = (
           <>
             <CategoryIcon icon={c?.icon} name={c?.name} color={c?.color} payee={c ? undefined : ''} />
             <span className="grow">
               <span className="tally-line">
-                <strong className="ellipsis">{c?.name ?? t('No category')}</strong>
+                <strong className="ellipsis">{name}</strong>
                 <strong>{w.money(i.amount)}</strong>
               </span>
               <ShareLine id={`${label}-${i.key}`} share={i.amount / items[0].amount} color={c?.color} />
@@ -374,12 +422,63 @@ function Tally({
         );
         return (
           <li key={i.key}>
-            {month ? (
-              <a className="record" href={href('records', { category: i.id ?? 'none', month, ...(account ? { account } : {}) })}>
-                {row}
-              </a>
-            ) : (
-              <span className="record">{row}</span>
+            <div className={hasSubs ? 'tally-row has-subs' : 'tally-row'}>
+              {month ? (
+                <>
+                  <a className="record" href={href('records', { category: i.id ?? 'none', month, ...(account ? { account } : {}) })}>
+                    {row}
+                  </a>
+                  {hasSubs && (
+                    <button
+                      type="button"
+                      className="tally-expand"
+                      aria-expanded={isOpen}
+                      aria-label={isOpen ? t('Hide subcategories of {name}', { name }) : t('Show subcategories of {name}', { name })}
+                      onClick={() => toggle(i.key)}
+                    >
+                      <Icon d={icons.expand} className={isOpen ? 'picker-caret open' : 'picker-caret'} />
+                    </button>
+                  )}
+                </>
+              ) : hasSubs ? (
+                <button type="button" className="record" aria-expanded={isOpen} onClick={() => toggle(i.key)}>
+                  {row}
+                  <Icon d={icons.expand} className={isOpen ? 'picker-caret open' : 'picker-caret'} />
+                </button>
+              ) : (
+                <span className="record">{row}</span>
+              )}
+            </div>
+            {isOpen && (
+              <ul className="tally-subs panel-reveal" aria-label={t('{name} subcategories', { name })}>
+                {i.subs.map((sub) => {
+                  const sc = w.category(sub.id);
+                  const subName = sub.general ? t('{name} (general)', { name: sc?.name ?? name }) : (sc?.name ?? '');
+                  const subRow = (
+                    <>
+                      <CategoryIcon icon={sc?.icon} name={sc?.name} color={sc?.color} size="small" />
+                      <span className="grow">
+                        <span className="tally-line">
+                          <strong className={sub.general ? 'ellipsis muted' : 'ellipsis'}>{subName}</strong>
+                          <strong>{w.money(sub.amount)}</strong>
+                        </span>
+                        <ShareLine id={`${label}-${sub.key}`} share={sub.amount / i.amount} color={sc?.color} />
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={sub.key}>
+                      {month && !sub.general ? (
+                        <a className="record" href={href('records', { category: sub.id, month, ...(account ? { account } : {}) })}>
+                          {subRow}
+                        </a>
+                      ) : (
+                        <span className="record">{subRow}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </li>
         );

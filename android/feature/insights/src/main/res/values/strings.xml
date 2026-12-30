@@ -127,4 +127,6 @@
     <string name="feature_insights_per_month">a month</string>
     <string name="feature_insights_per_months">every %d months</string>
     <string name="feature_insights_per_year">a year</string>
+    <string name="feature_insights_show_subcategories">Show subcategories of %s</string>
+    <string name="feature_insights_hide_subcategories">Hide subcategories of %s</string>
 </resources>

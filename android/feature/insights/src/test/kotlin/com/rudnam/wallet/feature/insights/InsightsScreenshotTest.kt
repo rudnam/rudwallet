@@ -1,9 +1,12 @@
 package com.rudnam.wallet.feature.insights
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.CategoryTotal
 import com.rudnam.wallet.core.model.DayTotal
@@ -124,8 +127,8 @@ class InsightsScreenshotTest {
             today = today,
             stats = stats,
             trend = trend(stats, listOf(before)),
-            spending = tally(stats.byMainCategory(wallet), CategoryKind.Expense),
-            income = tally(stats.byMainCategory(wallet), CategoryKind.Income),
+            spending = tally(stats, CategoryKind.Expense, wallet),
+            income = tally(stats, CategoryKind.Income, wallet),
             budgets = budgetPaces(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, wallet),
             heading = heading(stats, period, today),
             around = period.around(today),
@@ -143,6 +146,36 @@ class InsightsScreenshotTest {
 
     @Test
     fun month() = shot("month")
+
+    @Test
+    fun subcategoriesExpanded() {
+        val main = SampleWallet.wallet.category(10)!!
+        val nested = SampleWallet.wallet.copy(
+            categories = SampleWallet.wallet.categories + listOf(
+                Category(20, "Cafés", CategoryKind.Expense, "coffee", main.color, parentId = main.id),
+                Category(21, "Delivery", CategoryKind.Expense, "delivery", main.color, parentId = main.id),
+            ),
+        )
+        val stats = filed.copy(
+            categories = listOf(
+                CategoryTotal(20, CategoryKind.Expense, 12_400, 4),
+                CategoryTotal(21, CategoryKind.Expense, 6_480, 2),
+                CategoryTotal(main.id, CategoryKind.Expense, 4_000, 1),
+                CategoryTotal(11, CategoryKind.Expense, 31_630, 6),
+                CategoryTotal(12, CategoryKind.Expense, 12_100, 4),
+                CategoryTotal(14, CategoryKind.Income, 280_000, 1),
+            ),
+        )
+        val state = thisMonth(store = true, wallet = nested).copy(
+            stats = stats,
+            spending = tally(stats, CategoryKind.Expense, nested),
+            income = tally(stats, CategoryKind.Income, nested),
+        )
+        compose.setContent { WalletTheme(darkTheme = true) { InsightsScreen(state, insightsActions, null, budgetActions, navigation) } }
+        compose.onNodeWithContentDescription("Show subcategories of ${main.name}").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/insights-subcategories.png")
+    }
 
     // The store listing's screenshots (android/store): 9:16, the English one in
     // dollars (SampleWallet.World), the Japanese one in yen.
