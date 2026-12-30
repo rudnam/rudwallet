@@ -108,6 +108,7 @@ export function LineChart({
         role="img"
         aria-label={label}
         tabIndex={0}
+        onMouseDown={(e) => e.preventDefault()}
         onPointerDown={pointAt}
         onPointerMove={(e) => (e.pointerType === 'mouse' || e.buttons > 0) && pointAt(e)}
         onPointerUp={(e) => e.pointerType !== 'mouse' && point(null)}

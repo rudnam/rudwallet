@@ -498,7 +498,7 @@ button.add-first:hover:not(:disabled) { background: var(--accent-soft); }
 
 /* ---------- Charts ---------- */
 .line-chart svg, .life-chart svg { display: block; overflow: visible; }
-.line-chart svg { touch-action: pan-y; cursor: crosshair; }
+.line-chart svg { touch-action: pan-y; cursor: crosshair; outline: none; }
 .line-chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 .line-chart text, .life-chart text { fill: var(--muted); font-size: 13px; font-weight: 500; }
 .line-chart .grid { stroke: var(--fill); stroke-width: 1; }
