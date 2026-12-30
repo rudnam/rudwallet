@@ -457,17 +457,18 @@ private fun Tally(name: String, items: List<TallyItem>, state: InsightsUiState.R
     WalletPanel {
         items.forEachIndexed { i, item ->
             if (i > 0) RowDivider(start = IconRowInset)
-            val category = state.wallet.category(item.categoryId)
+            val itemId = item.categoryId
+            val category = state.wallet.category(itemId)
             val categoryName = category?.name ?: stringResource(R.string.feature_insights_no_category)
-            val hasSubs = item.categoryId != null && item.subs.isNotEmpty()
-            val isOpen = hasSubs && item.categoryId in expanded
+            val hasSubs = itemId != null && item.subs.isNotEmpty()
+            val isOpen = hasSubs && itemId in expanded
             val rotation by animateFloatAsState(if (isOpen) 180f else 0f, label = "tally-caret")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 WalletListItem(
                     modifier = Modifier.weight(1f).then(
                         when {
-                            month != null -> Modifier.clickable { navigation.openRecords(month, item.categoryId ?: RecordFilter.NO_CATEGORY, state.accountId) }
-                            hasSubs -> Modifier.clickable { toggle(item.categoryId) }
+                            month != null -> Modifier.clickable { navigation.openRecords(month, itemId ?: RecordFilter.NO_CATEGORY, state.accountId) }
+                            hasSubs -> Modifier.clickable { toggle(itemId) }
                             else -> Modifier
                         },
                     ),
@@ -497,7 +498,7 @@ private fun Tally(name: String, items: List<TallyItem>, state: InsightsUiState.R
                 )
                 if (month != null && hasSubs) {
                     IconButton(
-                        onClick = { toggle(item.categoryId) },
+                        onClick = { toggle(itemId) },
                         modifier = Modifier.padding(end = 6.dp).size(40.dp),
                     ) {
                         LineIcon(

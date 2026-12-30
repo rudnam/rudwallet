@@ -49,12 +49,13 @@ fun tally(now: Stats, kind: CategoryKind, wallet: Wallet): List<TallyItem> {
     val byMain = LinkedHashMap<Long?, Bucket>()
     for (c in now.categories) {
         if (c.kind != kind || c.amount <= 0) continue
-        val mainId = wallet.mainCategoryId(c.categoryId)
+        val catId = c.categoryId
+        val mainId = wallet.mainCategoryId(catId)
         val bucket = byMain.getOrPut(mainId) { Bucket() }
         bucket.amount += c.amount
-        if (c.categoryId != null && c.categoryId != mainId) {
-            bucket.subs[c.categoryId] = (bucket.subs[c.categoryId] ?: 0L) + c.amount
-        } else if (c.categoryId != null) {
+        if (catId != null && catId != mainId) {
+            bucket.subs[catId] = (bucket.subs[catId] ?: 0L) + c.amount
+        } else if (catId != null) {
             bucket.direct += c.amount
         }
     }
