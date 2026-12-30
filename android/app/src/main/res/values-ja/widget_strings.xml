@@ -8,6 +8,10 @@
     <string name="widget_budgets_description">月の予算ごとの残り</string>
     <string name="widget_new_record_label">新しい記録</string>
     <string name="widget_new_record_description">ワンタップで記録を追加</string>
+    <string name="widget_net_worth_label">純資産</string>
+    <string name="widget_net_worth_description">総残高と口座の一覧</string>
+    <string name="widget_goals_label">目標</string>
+    <string name="widget_goals_description">目標ごとの達成状況</string>
 
     <string name="widget_add">新しい記録</string>
     <string name="widget_spent_this_month">今月の支出</string>
@@ -20,9 +24,15 @@
     <string name="widget_sign_in">Saveにログインすると今月の様子が表示されます</string>
     <string name="widget_offline">今は接続できません</string>
     <string name="widget_no_budgets">予算はまだありません。タップして設定。</string>
+    <string name="widget_no_goals">目標はまだありません。タップして設定。</string>
+    <string name="widget_goal_ready">達成</string>
 
     <string name="widget_preview_spent">¥84,320</string>
     <string name="widget_preview_detail">残り1日あたり¥2,378</string>
     <string name="widget_preview_review">確認待ち1件</string>
     <string name="widget_preview_budgets">10月の予算</string>
+    <string name="widget_preview_net_worth">¥1,206,560</string>
+    <string name="widget_preview_account">銀行口座</string>
+    <string name="widget_preview_goal">緊急資金</string>
+    <string name="widget_preview_goal_pct">64%</string>
 </resources>

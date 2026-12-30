@@ -9,7 +9,9 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.R
 import com.rudnam.wallet.core.data.widget.WidgetData
+import com.rudnam.wallet.core.model.WidgetAccount
 import com.rudnam.wallet.core.model.WidgetBudget
+import com.rudnam.wallet.core.model.WidgetGoal
 import com.rudnam.wallet.core.model.WidgetSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -29,6 +31,8 @@ class WidgetViewsTest {
         budget = WidgetBudget("Everything", 60_000, 19_570),
         budgets = listOf(WidgetBudget("Everything", 60_000, 19_570), WidgetBudget("Eating out", 8_000, 9_100)),
         reviewCount = 2,
+        accounts = listOf(WidgetAccount("MUFG", "bank", 1_000_000, "#3b6ea8"), WidgetAccount("Cash", "cash", 11_600, "#4f8a4c")),
+        goals = listOf(WidgetGoal("Emergency", 500_000, 320_000), WidgetGoal("Travel", 100_000, 100_000)),
     )
 
     private fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
@@ -83,5 +87,25 @@ class WidgetViewsTest {
         val rows = view.findViewById<LinearLayout>(R.id.rows)
         assertEquals(2, rows.childCount)
         assertEquals(context.getString(R.string.widget_over, "¥1,100"), rows.getChildAt(1).text(R.id.left))
+    }
+
+    @Test
+    fun `net worth shows total balance and accounts`() {
+        val options = Bundle().apply { putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200) }
+        val view = WidgetViews.netWorth(context, WidgetData.Summary(summary), options).apply(context, FrameLayout(context))
+        assertEquals("¥1,011,600", view.text(R.id.balance))
+        val rows = view.findViewById<LinearLayout>(R.id.rows)
+        assertEquals(2, rows.childCount)
+        assertEquals("MUFG", rows.getChildAt(0).text(R.id.name))
+    }
+
+    @Test
+    fun `goals show progress percentage and ready state`() {
+        val options = Bundle().apply { putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200) }
+        val view = WidgetViews.goals(context, WidgetData.Summary(summary), options).apply(context, FrameLayout(context))
+        val rows = view.findViewById<LinearLayout>(R.id.rows)
+        assertEquals(2, rows.childCount)
+        assertEquals("64%", rows.getChildAt(0).text(R.id.progress_text))
+        assertEquals(context.getString(R.string.widget_goal_ready), rows.getChildAt(1).text(R.id.progress_text))
     }
 }

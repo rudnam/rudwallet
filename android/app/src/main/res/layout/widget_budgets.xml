@@ -18,7 +18,7 @@
         android:ellipsize="end"
         android:singleLine="true"
         android:text="@string/widget_preview_budgets"
-        android:textColor="@color/widget_muted"
+        android:textColor="@color/widget_spend"
         android:textSize="13sp" />
 
     <LinearLayout

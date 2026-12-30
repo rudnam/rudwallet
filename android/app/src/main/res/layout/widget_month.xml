@@ -28,7 +28,7 @@
             android:ellipsize="end"
             android:singleLine="true"
             android:text="@string/widget_spent_this_month"
-            android:textColor="@color/widget_muted"
+            android:textColor="@color/widget_spend"
             android:textSize="13sp" />
 
         <ImageView

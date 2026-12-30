@@ -7,9 +7,13 @@ import com.rudnam.wallet.core.common.WalletDispatchers
 import com.rudnam.wallet.core.datastore.SessionStore
 import com.rudnam.wallet.core.network.SignedOutException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
+import com.rudnam.wallet.core.model.WidgetAccount
 import com.rudnam.wallet.core.model.WidgetBudget
+import com.rudnam.wallet.core.model.WidgetGoal
 import com.rudnam.wallet.core.model.WidgetSummary
+import com.rudnam.wallet.core.network.model.NetworkWidgetAccount
 import com.rudnam.wallet.core.network.model.NetworkWidgetBudget
+import com.rudnam.wallet.core.network.model.NetworkWidgetGoal
 import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -82,4 +86,9 @@ class WidgetSummaries @Inject constructor(
 
 private fun NetworkWidgetBudget.asModel() = WidgetBudget(name, amount, spent)
 
-private fun NetworkWidgetSummary.asModel() = WidgetSummary(currency, currencyExponent, spent, balance, budget?.asModel(), budgets.map { it.asModel() }, reviewCount)
+private fun NetworkWidgetAccount.asModel() = WidgetAccount(name, kind, balance, color)
+
+private fun NetworkWidgetGoal.asModel() = WidgetGoal(name, amount, saved)
+
+private fun NetworkWidgetSummary.asModel() =
+    WidgetSummary(currency, currencyExponent, spent, balance, budget?.asModel(), budgets.map { it.asModel() }, reviewCount, accounts.map { it.asModel() }, goals.map { it.asModel() })

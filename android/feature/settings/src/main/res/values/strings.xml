@@ -113,6 +113,8 @@
     <string name="feature_settings_pick_category">Pick a category</string>
     <string name="feature_settings_category">Category</string>
     <string name="feature_settings_this_month">This month</string>
+    <string name="feature_settings_net_worth">Net worth</string>
+    <string name="feature_settings_goals">Goals</string>
     <string name="feature_settings_new_record">New record</string>
     <string name="feature_settings_widgets_how">Touch and hold an empty part of the home screen, tap Widgets, and find Save.</string>
     <string name="feature_settings_add_to_home">Add to home screen</string>

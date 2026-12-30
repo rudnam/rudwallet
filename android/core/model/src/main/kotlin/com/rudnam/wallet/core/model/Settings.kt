@@ -100,6 +100,12 @@ data class WidgetSummary(
     val budget: WidgetBudget?,
     val budgets: List<WidgetBudget>,
     val reviewCount: Int,
+    val accounts: List<WidgetAccount> = emptyList(),
+    val goals: List<WidgetGoal> = emptyList(),
 )
 
 data class WidgetBudget(val name: String, val amount: Long, val spent: Long)
+
+data class WidgetAccount(val name: String, val kind: String, val balance: Long, val color: String)
+
+data class WidgetGoal(val name: String, val amount: Long, val saved: Long)

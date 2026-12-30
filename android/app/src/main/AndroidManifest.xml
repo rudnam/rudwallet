@@ -104,6 +104,30 @@
                 android:resource="@xml/widget_new_record_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.NetWorthWidget"
+            android:exported="false"
+            android:label="@string/widget_net_worth_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_net_worth_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.GoalsWidget"
+            android:exported="false"
+            android:label="@string/widget_goals_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_goals_info" />
+        </receiver>
+
         <!-- Reads payment apps' notifications once the user gives notification
              access (kotlin/com/rudnam/wallet/notify; the queue is core/data's notify). -->
         <service
