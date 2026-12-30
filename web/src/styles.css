@@ -577,6 +577,8 @@ button.life-head:hover:not(:disabled) { background: none; text-decoration: under
 .life-chart .goal-mark { fill: var(--surface); stroke: var(--goal-fill); stroke-width: 2.6; }
 .life-chart .goal-name { fill: var(--text); font-size: 15px; font-weight: 600; }
 .life-chart .today { fill: var(--text); font-weight: 560; }
+.life-chart .life-grid { stroke: var(--border); stroke-width: 1; }
+.life-chart .life-y { fill: var(--muted); font-size: 11px; text-anchor: end; font-variant-numeric: tabular-nums; }
 .goal-icon { --cc: var(--goal-fill); }
 .goal-page { display: flex; flex-direction: column; gap: 16px; }
 .goal-page > .sub-head { margin-bottom: 8px; }

@@ -244,10 +244,25 @@ export interface LifeMark {
  * and small sums more than large, so next year's goal and one 40 years away
  * are both plain to see.
  */
-export function LifeChart({ past, ahead, marks, today, label }: { past: number[]; ahead: { years: number; value: number }[]; marks: LifeMark[]; today: string; label: string }) {
+export function LifeChart({
+  past,
+  ahead,
+  marks,
+  today,
+  label,
+  compact,
+}: {
+  past: number[];
+  ahead: { years: number; value: number }[];
+  marks: LifeMark[];
+  today: string;
+  label: string;
+  compact?: (n: number) => string;
+}) {
   const { box, width: W } = useWidth(352);
   const H = W >= 520 ? 320 : 276;
-  const start = past.length > 1 ? Math.min(64, W * 0.18) : 10;
+  const axis = compact ? 48 : 0;
+  const start = axis + (past.length > 1 ? Math.min(56, (W - axis) * 0.18) : 10);
   const right = W - 14;
   const floor = H - 28;
   const end = Math.max(1, ahead[ahead.length - 1]?.years ?? 1);
@@ -257,10 +272,30 @@ export function LifeChart({ past, ahead, marks, today, label }: { past: number[]
   const straight = (points: Point[]) => 'M' + points.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L');
   const now = past[past.length - 1] ?? ahead[0]?.value ?? 0;
 
+  const yTicks: number[] = [];
+  if (compact) {
+    const candidates: number[] = [];
+    for (let p = 1; p <= max; p *= 10) {
+      for (const m of [1, 2, 5]) {
+        if (m * p <= max) candidates.push(m * p);
+      }
+    }
+    if (candidates[candidates.length - 1] !== max && max > 1) candidates.push(max);
+    let lastY = -Infinity;
+    for (const v of candidates.reverse()) {
+      const ty = y(v);
+      if (ty - lastY >= 42 && floor - ty >= 36) {
+        yTicks.push(v);
+        lastY = ty;
+      }
+    }
+    yTicks.push(0);
+  }
+
   // Names over their marks, the furthest first; one that would run into another isn't written (the list under the chart has them all).
   const taken: { l: number; r: number; t: number; b: number }[] = [];
   const room = (box: { l: number; r: number; t: number; b: number }) => {
-    if (box.l < 0 || box.r > W || taken.some((o) => box.l < o.r + 8 && box.r > o.l - 8 && box.t < o.b && box.b > o.t)) return false;
+    if (box.l < axis || box.r > W || taken.some((o) => box.l < o.r + 8 && box.r > o.l - 8 && box.t < o.b && box.b > o.t)) return false;
     taken.push(box);
     return true;
   };
@@ -280,15 +315,27 @@ export function LifeChart({ past, ahead, marks, today, label }: { past: number[]
   });
   const unders = [{ key: -1, cx: start, text: today, now: true }, ...[...marks].reverse().map((m) => ({ key: m.key, cx: x(m.years), text: m.when, now: false }))].flatMap((u) => {
     const w = wide(u.text, 13);
-    const l = Math.min(Math.max(0, u.cx - w / 2), W - w);
+    const l = Math.min(Math.max(axis, u.cx - w / 2), W - w);
     return room({ l, r: l + w, t: H - 18, b: H }) ? [{ ...u, l }] : [];
   });
 
   return (
     <div className="life-chart" ref={box}>
       <svg width={W} height={H} role="img" aria-label={label}>
+        {compact &&
+          yTicks.map((v) => {
+            const ty = y(v);
+            return (
+              <g key={v}>
+                <line className="life-grid" x1={axis} x2={right} y1={ty} y2={ty} />
+                <text className="life-y" x={axis - 6} y={ty + 4}>
+                  {compact(v)}
+                </text>
+              </g>
+            );
+          })}
         <g className="draws-in">
-          {past.length > 1 && <path className="past" d={straight(past.map((v, i) => [4 + (i * (start - 4)) / (past.length - 1), y(v)]))} />}
+          {past.length > 1 && <path className="past" d={straight(past.map((v, i) => [axis + 4 + (i * (start - (axis + 4))) / (past.length - 1), y(v)]))} />}
           <path className="ahead" d={straight(ahead.map((a) => [x(a.years), y(a.value)]))} />
           {marks.map((m) => (
             <circle key={m.key} className="goal-mark" cx={x(m.years)} cy={y(m.value)} r={5.5} />

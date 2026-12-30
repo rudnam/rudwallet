@@ -188,7 +188,7 @@ private fun Goals(state: GoalsUiState.Ready, plan: Plan, navigation: GoalsNaviga
                     Text(stringResource(R.string.feature_goals_saving, format.money(plan.settings.saving)), style = MaterialTheme.typography.titleSmall, color = colors.goal)
                     LineIcon(WalletIcons.edit, contentDescription = null, tint = colors.goal, size = 18.dp)
                 }
-                LifeChart(plan, plan.marks(state.now, format), state.now)
+                LifeChart(plan, plan.marks(state.now, format), state.now, format)
             }
         }
         if (plan.goals.isEmpty()) {

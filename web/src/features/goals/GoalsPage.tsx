@@ -6,7 +6,7 @@ import { LifeChart, type LifeMark, ShareLine } from '../../components/charts';
 import { glyphs, Icon, icons } from '../../components/Icon';
 import { t } from '../../i18n';
 import { locale } from '../../language';
-import { parseDay } from '../../money';
+import { formatCompact, parseDay } from '../../money';
 import { rows } from '../../motion';
 import { href, type Route } from '../../router';
 import { useWallet } from '../../wallet';
@@ -66,6 +66,7 @@ export function GoalsPage({ route }: { route: Route }) {
               marks={marksOf(plan)}
               today={t('Today')}
               label={t('Net worth over the years, with each goal')}
+              compact={(n) => formatCompact(n, w.settings)}
             />
           </div>
           {plan.goals.length === 0 ? (
