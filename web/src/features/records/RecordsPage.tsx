@@ -7,7 +7,7 @@ import { api, errorMessage, type BulkChange, type CategoryKind, type Tag, type T
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { Icon, icons } from '../../components/Icon';
 import { cleanTag } from '../../components/TagField';
-import { TransactionForm } from '../../components/TransactionForm';
+import { RecordView } from './RecordView';
 import { TransactionList } from '../../components/TransactionList';
 import { addMonths, formatMonth, monthStart } from '../../money';
 import { navigate, type Route } from '../../router';
@@ -50,8 +50,8 @@ export function RecordsPage({
   const [q, setQ] = useState(search);
   const [open, setOpen] = useState<Transaction | null>(null);
   const [pickingFilter, setPickingFilter] = useState(false);
-  const [showSearch, setShowSearch] = useState(() => !!(search || p.has('search')));
-  const [showFilters, setShowFilters] = useState(() => !!(account || category !== undefined || tag));
+  // The search field, with the filters under it.
+  const [showSearch, setShowSearch] = useState(() => !!(search || account || category !== undefined || tag || p.has('search')));
   const filterValId = useId();
   // While choosing records: the chosen IDs.
   const [selected, setSelected] = useState<Set<number> | null>(null);
@@ -136,63 +136,32 @@ export function RecordsPage({
   const out = confirmed.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
   const inc = confirmed.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
 
-  const figures = (
-    <p className="figs">
-      <span>
-        <span className="muted small">{t('Spent')}</span>
-        <strong>{w.money(out)}</strong>
-      </span>
-      {inc > 0 && (
-        <>
-          <span>
-            <span className="muted small">{t('Income')}</span>
-            <strong className="income">{w.money(inc)}</strong>
-          </span>
-          <span>
-            <span className="muted small">{t('Net')}</span>
-            <strong>{w.money(inc - out, true)}</strong>
-          </span>
-        </>
-      )}
-    </p>
-  );
-
   return (
-    <section className="stack wide">
+    <section className="wide activity">
       <header className="page-head">
         <h1>{title}</h1>
-        <div className="tools">
+        {records && records.length > 0 && (
           <button
             type="button"
-            className={showSearch ? 'icon-button on' : 'icon-button'}
-            aria-label={t('Search')}
-            aria-expanded={showSearch}
-            onClick={() => setShowSearch((s) => !s)}
+            className={selected ? 'round on' : 'round'}
+            aria-label={selected ? t('Done') : t('Select')}
+            onClick={() => setSelected(selected ? null : new Set())}
           >
-            <Icon d={icons.search} />
+            <Icon d={selected ? icons.check : icons.select} />
           </button>
-          <button
-            type="button"
-            className={showFilters ? 'icon-button on' : 'icon-button'}
-            aria-label={t('Filters')}
-            aria-expanded={showFilters}
-            onClick={() => setShowFilters((s) => !s)}
-          >
-            <Icon d={icons.filter} />
-            {hasActiveFilter && !showFilters && <span className="icon-button-dot" aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className={records && records.length > 0 ? 'text-button select-toggle' : 'text-button select-toggle invisible'}
-            tabIndex={records && records.length > 0 ? undefined : -1}
-            aria-hidden={records && records.length > 0 ? undefined : true}
-            onClick={() => records && records.length > 0 && setSelected(selected ? null : new Set())}
-          >
-            {selected ? t('Done') : t('Select')}
-          </button>
-        </div>
+        )}
+        <button
+          type="button"
+          className={showSearch ? 'round on' : 'round'}
+          aria-label={t('Search')}
+          aria-expanded={showSearch}
+          onClick={() => setShowSearch((s) => !s)}
+        >
+          <Icon d={showSearch ? icons.close : icons.search} />
+          {(hasActiveFilter || search) && !showSearch && <span className="round-dot" aria-hidden="true" />}
+        </button>
       </header>
-      {(showSearch || search) && (
+      {showSearch && (
         <form
           className="search-bar panel-reveal"
           role="search"
@@ -201,11 +170,11 @@ export function RecordsPage({
             set({ q });
           }}
         >
-          <input type="search" aria-label={t('Search records')} placeholder={t('Search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" aria-label={t('Search records')} placeholder={t('Search')} value={q} autoFocus={!search && !hasActiveFilter} onChange={(e) => setQ(e.target.value)} />
         </form>
       )}
-      {(showFilters || hasActiveFilter) && (
-        <div className="stack panel-reveal">
+      {showSearch && (
+        <div className="stack search-filters panel-reveal">
           <div className="filters two">
             <select aria-label={t('Account')} className={account ? 'set' : undefined} value={account ?? ''} onChange={(e) => set({ account: e.target.value })}>
               <option value="">{t('Account')}</option>
@@ -260,9 +229,9 @@ export function RecordsPage({
       )}
       <div className="columns">
         <div>
-          <div className="stack tight">
+          <section className="card month-card" aria-label={everyMonth ? t('Results from every month') : formatMonth(month)}>
             {everyMonth ? (
-              <div className="month-picker">
+              <div className="card-head results">
                 <h2>{search ? t('Results from every month') : t('#{tag} in every month', { tag })}</h2>
                 <button
                   type="button"
@@ -276,7 +245,7 @@ export function RecordsPage({
                 </button>
               </div>
             ) : (
-              <div className="month-picker">
+              <div className="card-head">
                 <h2 key={currentYm} className={titleStepClass || undefined}>
                   {formatMonth(month)}
                 </h2>
@@ -288,8 +257,25 @@ export function RecordsPage({
                 />
               </div>
             )}
-            {figures}
-          </div>
+            <div className="figs">
+              <span>
+                <span className="muted small">{t('Spent')}</span>
+                <strong>{w.money(out)}</strong>
+              </span>
+              {inc > 0 && (
+                <>
+                  <span>
+                    <span className="muted small">{t('Income')}</span>
+                    <strong className="income">{w.money(inc)}</strong>
+                  </span>
+                  <span>
+                    <span className="muted small">{t('Kept')}</span>
+                    <strong>{w.money(inc - out)}</strong>
+                  </span>
+                </>
+              )}
+            </div>
+          </section>
           {isCurrentMonth && above?.(reload)}
         </div>
         <div key={shownMeta.key} className={['stack records-column', stepClass, loading && shown !== null ? 'loading-stale' : ''].filter(Boolean).join(' ')}>
@@ -299,11 +285,9 @@ export function RecordsPage({
             </p>
           )}
           {shown === null ? (
-            <p className="muted">{t('Loading…')}</p>
+            <div className="card waiting" />
           ) : shown.length === 0 ? (
-            <div className="stack empty">
-              <p className="muted">{t('No records match.')}</p>
-            </div>
+            <p className="card nothing">{t('No records match.')}</p>
           ) : (
             <>
               {(records?.length ?? 0) >= maxRecords && (
@@ -333,7 +317,7 @@ export function RecordsPage({
           )}
         </div>
       </div>
-      {open && <TransactionForm record={open} onClose={() => setOpen(null)} onSaved={reload} />}
+      {open && <RecordView record={open} onClose={() => setOpen(null)} onSaved={reload} />}
     </section>
   );
 }
@@ -355,10 +339,10 @@ export function StepButtons({
 }) {
   return (
     <span className="steps-buttons">
-      <button type="button" className="icon-button step" aria-label={previous} onClick={onPrevious}>
+      <button type="button" className="step-button" aria-label={previous} onClick={onPrevious}>
         <Icon d={icons.back} />
       </button>
-      <button type="button" className="icon-button step" aria-label={next} disabled={last} onClick={onNext}>
+      <button type="button" className="step-button" aria-label={next} disabled={last} onClick={onNext}>
         <Icon d={icons.chevron} />
       </button>
     </span>

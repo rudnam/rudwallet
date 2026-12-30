@@ -116,6 +116,9 @@
             </intent-filter>
         </service>
 
+        <!-- A category tapped on the notification that asks about a payment (notify/CategoryAsk.kt). -->
+        <receiver android:name=".notify.CategoryReceiver" android:exported="false" />
+
         <!-- WorkManager starts from RudWalletApplication (Configuration.Provider), with Hilt's workers. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
@@ -152,7 +155,7 @@
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Only to say that notification access went off (notify/AccessWatch.kt). -->
+    <!-- To ask which category a payment goes in (notify/CategoryAsk.kt), and to say that notification access went off (notify/AccessWatch.kt). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Reading transit IC cards (IcCardReader, in core/data). Not required: phones
          without NFC can still install the app. -->

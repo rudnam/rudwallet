@@ -19,39 +19,52 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The app's colours (docs/design; the website's are the tokens at the top of
- * web/src/styles.css, the same ones): pages in one flat ground, one accent for
- * what's pressed and how far along things are, and orange only for what needs
- * a look. Material 3's roles are filled from these, so its components look
- * like the app.
+ * web/src/styles.css, the same ones). White groups on a soft ground. What's
+ * pressed is black; colour says what a figure is about, in the same three
+ * colours everywhere: orange is spending, purple is a goal, green is what grows
+ * or comes in. The rest belongs to accounts and categories. Material 3's roles
+ * are filled from these, so its components look like the app.
  */
 @Immutable
 data class WalletColors(
     val isDark: Boolean,
     /** The page. */
     val ground: Color,
-    /** What floats over the page: sheets, dialogs, menus. */
+    /** A group on it, and what floats over it: rows, tiles, the tab bar, sheets, dialogs, menus. */
     val surface: Color,
-    /** The one filled panel (to check), tracks, chips, chosen rows. */
+    /** A field or a quiet button on a group, and a chosen row. */
     val sunken: Color,
+    /** What a bar isn't filled with, and the pill behind the chosen period. */
+    val fill: Color,
     val text: Color,
     val muted: Color,
-    /** Hairlines between rows, and a bar's empty part. */
+    /** Hairlines between rows. */
     val border: Color,
-    /** The outline of a button or a field. */
+    /** The outline of a field. */
     val edge: Color,
-    /** The accent: the main action (the plus, Save), and what's chosen. */
+    /** The main action (the plus, Save), and what's chosen. */
     val action: Color,
     val onAction: Color,
-    /** The accent's tint, behind a message. */
     val actionSoft: Color,
-    /** Something that needs a look: to check, an account that will run short. Never a category's colour. */
+    // Each colour twice: for words, and for what's drawn.
+    val spend: Color,
+    val spendFill: Color,
+    val goal: Color,
+    val goalFill: Color,
+    /** What grows or comes in. */
+    val positive: Color,
+    val growFill: Color,
+    /** Something that needs a look: to check, an account that will run short. */
     val attention: Color,
     val attentionSoft: Color,
     val danger: Color,
-    val positive: Color,
-    /** Charts and budget bars: one series each, so one colour, the accent. */
-    val chart: Color,
-    /** How much of an account's colour its card keeps, mixed with black. */
+    /** The number pad: what its keys lie on, a key, and the key's lower edge. */
+    val tray: Color,
+    val key: Color,
+    val keyEdge: Color,
+    /** The chosen part of a switch between two or three. */
+    val raised: Color,
+    /** How much of an account's colour its mark keeps, mixed with black. */
     val cardMix: Float,
     /** The same for a category's circle. */
     val categoryMix: Float,
@@ -59,44 +72,62 @@ data class WalletColors(
 
 val LightWalletColors = WalletColors(
     isDark = false,
-    ground = Color(0xFFFFFFFF),
+    ground = Color(0xFFF4F3F1),
     surface = Color(0xFFFFFFFF),
-    sunken = Color(0xFFF3F4F6),
-    text = Color(0xFF15171A),
-    muted = Color(0xFF697079),
-    border = Color(0xFFE8EAED),
-    edge = Color(0xFFD3D7DC),
-    action = Color(0xFF24458F),
+    sunken = Color(0xFFF1EFEC),
+    fill = Color(0xFFE5E3DF),
+    text = Color(0xFF171614),
+    muted = Color(0xFF6D6A66),
+    border = Color(0xFFE9E7E3),
+    edge = Color(0xFFD9D6D1),
+    action = Color(0xFF171614),
     onAction = Color(0xFFFFFFFF),
-    actionSoft = Color(0xFFE9EEF9),
-    attention = Color(0xFFA8500F),
-    attentionSoft = Color(0xFFFAEFE4),
+    actionSoft = Color(0xFFECEAE6),
+    spend = Color(0xFFBF5A00),
+    spendFill = Color(0xFFF0861F),
+    goal = Color(0xFF5A4FD0),
+    goalFill = Color(0xFF6A5FE0),
+    positive = Color(0xFF1A7F43),
+    growFill = Color(0xFF23A862),
+    attention = Color(0xFFBF5A00),
+    attentionSoft = Color(0xFFFBEEE0),
     danger = Color(0xFFC0362C),
-    positive = Color(0xFF1C7F4C),
-    chart = Color(0xFF24458F),
+    tray = Color(0xFFE7E5E1),
+    key = Color(0xFFFFFFFF),
+    keyEdge = Color(0xFFCBC8C2),
+    raised = Color(0xFFFFFFFF),
     cardMix = 1f,
     categoryMix = 1f,
 )
 
 val DarkWalletColors = WalletColors(
     isDark = true,
-    ground = Color(0xFF0E0F12),
-    surface = Color(0xFF17191D),
-    sunken = Color(0xFF1A1C21),
-    text = Color(0xFFEEF0F3),
-    muted = Color(0xFF939AA5),
-    border = Color(0xFF24272C),
-    edge = Color(0xFF383D45),
-    action = Color(0xFF8EABF0),
-    onAction = Color(0xFF0F1630),
-    actionSoft = Color(0xFF1D2740),
-    attention = Color(0xFFEDA263),
-    attentionSoft = Color(0xFF2D2218),
+    ground = Color(0xFF0F0F0E),
+    surface = Color(0xFF1C1B1A),
+    sunken = Color(0xFF282725),
+    fill = Color(0xFF3A3835),
+    text = Color(0xFFF6F4F1),
+    muted = Color(0xFFA5A19B),
+    border = Color(0xFF2E2C2A),
+    edge = Color(0xFF45423E),
+    action = Color(0xFFF6F4F1),
+    onAction = Color(0xFF171614),
+    actionSoft = Color(0xFF33312E),
+    spend = Color(0xFFFFA04A),
+    spendFill = Color(0xFFFF9A3C),
+    goal = Color(0xFFA49CFF),
+    goalFill = Color(0xFF8D83FF),
+    positive = Color(0xFF4FD083),
+    growFill = Color(0xFF43C878),
+    attention = Color(0xFFFFA04A),
+    attentionSoft = Color(0xFF3A2A1A),
     danger = Color(0xFFF2867C),
-    positive = Color(0xFF62C48E),
-    chart = Color(0xFF8EABF0),
-    cardMix = 0.88f,
-    categoryMix = 0.82f,
+    tray = Color(0xFF131211),
+    key = Color(0xFF2B2A28),
+    keyEdge = Color(0xFF000000),
+    raised = Color(0xFF45423E),
+    cardMix = 0.92f,
+    categoryMix = 0.92f,
 )
 
 private val LocalWalletColors = staticCompositionLocalOf { LightWalletColors }
@@ -140,18 +171,18 @@ private fun WalletColors.asColorScheme(): ColorScheme {
     )
 }
 
-/** The design's radii: 13 for panels and cards, 9 for buttons and fields. */
+/** The design's radii: 16 for groups, 11 for fields, 26 for sheets. Buttons are pills (Buttons.kt). */
 private val WalletShapes = Shapes(
-    extraSmall = RoundedCornerShape(7.dp),
-    small = RoundedCornerShape(9.dp),
-    medium = RoundedCornerShape(13.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(11.dp),
+    small = RoundedCornerShape(11.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 /**
  * The app's theme. [darkTheme] follows Settings › Appearance; by default,
- * the phone. Dynamic colour is left out on purpose: Wallet has its own.
+ * the phone. Dynamic colour is left out on purpose: the app has its own.
  */
 @Composable
 fun WalletTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
@@ -168,7 +199,7 @@ fun WalletTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable
     }
 }
 
-/** The app's own colours, for what Material's roles don't name (attention, positive, hairlines). */
+/** The app's own colours, for what Material's roles don't name (spending, goals, growth, hairlines). */
 object WalletTheme {
     val colors: WalletColors
         @Composable @ReadOnlyComposable

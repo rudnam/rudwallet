@@ -1,9 +1,14 @@
 package com.rudnam.wallet.core.data.repository
 
+import com.rudnam.wallet.core.model.Again
 import com.rudnam.wallet.core.model.RecordInput
+import com.rudnam.wallet.core.model.Shop
 import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.TransactionKind
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 
 /** How adding or changing a record went. */
 sealed interface SaveResult {
@@ -63,6 +68,20 @@ interface RecordRepository {
 
     /** Brings back a record deleted in the last day. */
     suspend fun restore(id: Long): SaveResult
+
+    /** Confirms a record to review under a category (the notification that asked). */
+    suspend fun file(id: Long, categoryId: Long): SaveResult
+
+    /** What the user keeps adding by hand, to add again: the server's last answer. */
+    val again: Flow<List<Again>>
+
+    suspend fun refreshAgain()
+
+    /** What the user does at a shop, its months in [zone]; null if the server can't be asked. */
+    suspend fun shop(payee: String, kind: TransactionKind, zone: ZoneId): Shop?
+
+    /** Puts every record at a shop, and the ones to come, under a category; how many changed. */
+    suspend fun fileShop(payee: String, categoryId: Long): Fetched<Int>
 
     /** The record with this id: from the phone's copy, or what's waiting to be sent. */
     suspend fun get(id: Long): Transaction?

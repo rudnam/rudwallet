@@ -17,20 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,12 +48,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
+import com.rudnam.wallet.core.designsystem.component.ActionChip
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
-import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.FilterChip
+import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.Rows
+import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
+import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
@@ -69,36 +68,30 @@ import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.designsystem.theme.parseHexColor
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
-import com.rudnam.wallet.core.model.Category
-import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.Wallet
-import com.rudnam.wallet.core.ui.CategoryIcon
+import com.rudnam.wallet.core.ui.AccountMark
+import com.rudnam.wallet.core.ui.AccountRowInset
 import com.rudnam.wallet.core.ui.MoneyFormat
+import com.rudnam.wallet.core.ui.kindColor
 import com.rudnam.wallet.core.ui.kindName
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** Each kind of account: its icon and colour, and names people often use. */
 internal data class KindMeta(val glyph: String, val color: String, val names: List<Int>)
 
 internal fun kindMeta(kind: AccountKind) = when (kind) {
-    AccountKind.Bank -> KindMeta("bank", "#3b6ea8", listOf(R.string.feature_settings_name_mufg, R.string.feature_settings_name_smbc, R.string.feature_settings_name_mizuho, R.string.feature_settings_name_rakuten_bank, R.string.feature_settings_name_japan_post))
-    AccountKind.CreditCard -> KindMeta("card", "#c8463d", listOf(R.string.feature_settings_name_paypay_card, R.string.feature_settings_name_rakuten_card, R.string.feature_settings_name_amex, R.string.feature_settings_name_smbc_card))
-    AccountKind.EMoney -> KindMeta("phone", "#d4553f", listOf(R.string.feature_settings_name_paypay, R.string.feature_settings_name_suica, R.string.feature_settings_name_pasmo, R.string.feature_settings_name_icoca, R.string.feature_settings_name_nanaco))
-    AccountKind.Cash -> KindMeta("money", "#4f8a4c", listOf(R.string.feature_settings_name_cash))
-    AccountKind.Savings -> KindMeta("savings", "#b08a3e", listOf(R.string.feature_settings_name_savings, R.string.feature_settings_name_emergency))
-    AccountKind.Investment -> KindMeta("growth", "#5b4a8a", listOf(R.string.feature_settings_name_paypay_securities, R.string.feature_settings_name_sbi_securities, R.string.feature_settings_name_rakuten_securities, R.string.feature_settings_name_nisa))
-    AccountKind.Other -> KindMeta("other", "#6f6c63", emptyList())
+    AccountKind.Bank -> KindMeta("bank", kindColor(AccountKind.Bank), listOf(R.string.feature_settings_name_mufg, R.string.feature_settings_name_smbc, R.string.feature_settings_name_mizuho, R.string.feature_settings_name_rakuten_bank, R.string.feature_settings_name_japan_post))
+    AccountKind.CreditCard -> KindMeta("card", kindColor(AccountKind.CreditCard), listOf(R.string.feature_settings_name_paypay_card, R.string.feature_settings_name_rakuten_card, R.string.feature_settings_name_amex, R.string.feature_settings_name_smbc_card))
+    AccountKind.EMoney -> KindMeta("phone", kindColor(AccountKind.EMoney), listOf(R.string.feature_settings_name_paypay, R.string.feature_settings_name_suica, R.string.feature_settings_name_pasmo, R.string.feature_settings_name_icoca, R.string.feature_settings_name_nanaco))
+    AccountKind.Cash -> KindMeta("money", kindColor(AccountKind.Cash), listOf(R.string.feature_settings_name_cash))
+    AccountKind.Savings -> KindMeta("savings", kindColor(AccountKind.Savings), listOf(R.string.feature_settings_name_savings, R.string.feature_settings_name_emergency))
+    AccountKind.Investment -> KindMeta("growth", kindColor(AccountKind.Investment), listOf(R.string.feature_settings_name_paypay_securities, R.string.feature_settings_name_sbi_securities, R.string.feature_settings_name_rakuten_securities, R.string.feature_settings_name_nisa))
+    AccountKind.Other -> KindMeta("other", kindColor(AccountKind.Other), emptyList())
 }
 
 /** The colours offered for accounts and categories, as on the website. */
 internal val swatches = listOf("#c8463d", "#d97757", "#b08a3e", "#4f8a4c", "#2a8a8a", "#3b6ea8", "#5b4a8a", "#a8508a", "#6f6c63")
-
-/** An account's mark: its kind's glyph in its own colour. */
-@Composable
-internal fun AccountMark(account: Account, modifier: Modifier = Modifier) =
-    CategoryIcon(Category(account.id, account.name, CategoryKind.Expense, kindMeta(account.kind).glyph, account.color), modifier)
 
 @Composable
 internal fun ChangeMessages(messages: List<ChangeMessage>, shown: (ChangeMessage) -> Unit, snackbar: SnackbarHostState) {
@@ -133,25 +126,14 @@ internal fun AccountsScreen(wallet: Wallet?, editor: AccountEditor?, actions: Ac
     SettingsPage(
         stringResource(R.string.feature_settings_accounts),
         navigation,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = actions::create,
-                icon = { LineIcon(WalletIcons.plus, contentDescription = null, stroke = 2.2f) },
-                text = { Text(stringResource(R.string.feature_settings_add_account)) },
-                containerColor = WalletTheme.colors.action,
-                contentColor = WalletTheme.colors.onAction,
-                shape = RoundedCornerShape(18.dp),
-                elevation = FloatingActionButtonDefaults.loweredElevation(),
-            )
-        },
+        action = { TopBarIconButton(WalletIcons.plus, stringResource(R.string.feature_settings_add_account), actions::create) },
     ) {
         if (wallet != null) {
             item {
                 val format = rememberMoneyFormat(wallet.settings)
                 WalletPanel(Modifier.fillMaxWidth()) {
-                    wallet.accounts.forEachIndexed { i, a ->
+                    Rows(wallet.accounts, { it.id }, AccountRowInset) { a ->
                         AccountRow(a, format, onClick = { actions.edit(a) })
-                        if (i < wallet.accounts.lastIndex) RowDivider()
                     }
                 }
             }
@@ -171,20 +153,11 @@ private fun AccountRow(account: Account, format: MoneyFormat, onClick: () -> Uni
     WalletListItem(
         modifier = Modifier.clickable(onClick = onClick).semantics { onClick(label = edit) { onClick(); true } },
         leading = { AccountMark(account) },
+        minHeight = 58.dp,
         headline = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(account.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (account.archived) {
-                    Text(
-                        stringResource(R.string.feature_settings_archived),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = WalletTheme.colors.muted,
-                        modifier = Modifier.background(WalletTheme.colors.sunken, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
+            Text(account.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        supporting = { Text(stringResource(kindName(account.kind))) },
+        supporting = { Text(stringResource(if (account.archived) R.string.feature_settings_archived else kindName(account.kind))) },
         trailing = { Text(format.money(account.balance)) },
     )
 }
@@ -202,7 +175,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
     val currency = wallet.settings.currency
     val card = kind == AccountKind.CreditCard
     val defaultName = kind?.let { stringResource(meta!!.names.firstOrNull() ?: kindName(it)) }.orEmpty()
-    ModalBottomSheet(onDismissRequest = actions::close, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = actions::close, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -214,9 +187,9 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
             )
             FieldLabel(
                 stringResource(if (editor.id == null) R.string.feature_settings_what_kind else R.string.feature_settings_type),
-                color = if (editor.problem == AccountProblem.NoKind) WalletTheme.colors.danger else WalletTheme.colors.muted,
+                color = if (editor.problem == AccountProblem.NoKind) WalletTheme.colors.danger else WalletTheme.colors.text,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (k in AccountKind.entries) {
                     FilterChip(
                         selected = kind == k,
@@ -227,7 +200,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                 }
             }
             if (kind != null && meta != null) {
-                OutlinedTextField(
+                FormField(
                     value = editor.name,
                     onValueChange = actions::setName,
                     label = { Text(stringResource(R.string.feature_settings_name)) },
@@ -241,7 +214,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                     FlowRow(Modifier.semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (n in meta.names) {
                             val name = stringResource(n)
-                            SuggestionChip(onClick = { actions.setName(name) }, label = { Text(name) })
+                            ActionChip(onClick = { actions.setName(name) }, label = { Text(name) })
                         }
                     }
                 }
@@ -253,7 +226,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                     card -> R.string.feature_settings_owed_today
                     else -> R.string.feature_settings_balance_today
                 }
-                OutlinedTextField(
+                FormField(
                     value = editor.balance,
                     onValueChange = actions::setBalance,
                     label = { Text(stringResource(balanceLabel, currency)) },
@@ -306,7 +279,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
 internal fun SheetButtons(deletable: Boolean, busy: Boolean, saveLabel: String, onDelete: () -> Unit, onSave: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (deletable) {
-            OutlinedButton(onClick = onDelete, enabled = !busy) { Text(stringResource(DesignSystemR.string.designsystem_delete), color = WalletTheme.colors.danger) }
+            QuietButton(onClick = onDelete, enabled = !busy) { Text(stringResource(DesignSystemR.string.designsystem_delete), color = WalletTheme.colors.danger) }
         }
         Box(Modifier.weight(1f))
         Button(

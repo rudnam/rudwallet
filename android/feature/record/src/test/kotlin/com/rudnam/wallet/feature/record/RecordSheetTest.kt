@@ -10,6 +10,7 @@ import androidx.compose.ui.test.swipeDown
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.testing.SampleWallet
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,8 +20,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Instant
-import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -31,35 +30,14 @@ class RecordSheetTest {
     @Before
     fun tokyo() = TimeZone.setDefault(TimeZone.getTimeZone(SampleWallet.zone))
 
-    private fun actions(onKind: (TransactionKind) -> Unit = {}) = object : RecordActions {
+    private fun actions(onKind: (TransactionKind) -> Unit = {}) = object : NoRecordActions() {
         override fun kind(kind: TransactionKind) = onKind(kind)
-        override fun press(key: PadKey) {}
-        override fun pickCategory(id: Long?) {}
-        override fun allCategories(show: Boolean) {}
-        override fun payee(payee: String) {}
-        override fun account(id: Long) {}
-        override fun toAccount(id: Long) {}
-        override fun fund(id: Long?) {}
-        override fun units(units: String) {}
-        override suspend fun searchFunds(query: String) = emptyList<com.rudnam.wallet.core.model.MarketFund>()
-        override suspend fun addFund(input: com.rudnam.wallet.core.model.FundInput) = com.rudnam.wallet.core.ui.FundSaved.Done
-        override fun time(at: Instant) {}
-        override fun note(note: String) {}
-        override fun addTag(text: String) {}
-        override fun removeTag(tag: String) {}
-        override fun save() {}
-        override fun confirmChanges() {}
-        override fun cancelChanges() {}
-        override fun askDelete() {}
-        override fun cancelDelete() {}
-        override fun delete() {}
     }
 
     private fun readyState(kind: TransactionKind = TransactionKind.Expense) = RecordUiState.Ready(
         wallet = SampleWallet.wallet,
         form = RecordForm(kind = kind, occurredAt = SampleWallet.now, amount = "550", categoryId = 10, accountId = 1, toAccountId = 3),
-        record = null,
-        recentPayees = emptyList(),
+        record = SampleWallet.records.first { it.id == 18L },
         payeeSuggestions = emptyList(),
         tagSuggestions = emptyList(),
         busy = false,
@@ -95,7 +73,7 @@ class RecordSheetTest {
     }
 
     @Test
-    fun `small downward swipe and swipe on number pad do not dismiss sheet`() {
+    fun `a small downward swipe does not dismiss the sheet`() {
         var dismissed = false
         compose.setContent {
             WalletTheme {
@@ -104,15 +82,8 @@ class RecordSheetTest {
         }
         compose.waitForIdle()
         // Small downward swipe (60px) on the sheet title should not dismiss.
-        compose.onNodeWithText("New record").performTouchInput {
+        compose.onNodeWithText("Edit record").performTouchInput {
             swipeDown(startY = centerY, endY = centerY + 60f)
-        }
-        compose.waitForIdle()
-        assertFalse(dismissed)
-
-        // Downward swipe on the number pad should not dismiss either.
-        compose.onNodeWithContentDescription("Number pad").performTouchInput {
-            swipeDown(startY = top, endY = bottom)
         }
         compose.waitForIdle()
         assertFalse(dismissed)
@@ -127,7 +98,7 @@ class RecordSheetTest {
             }
         }
         compose.waitForIdle()
-        val initialTop = compose.onNodeWithText("New record").fetchSemanticsNode().boundsInWindow.top
+        val initialTop = compose.onNodeWithText("Edit record").fetchSemanticsNode().boundsInWindow.top
 
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Payee").performTouchInput {
@@ -139,7 +110,7 @@ class RecordSheetTest {
         compose.waitForIdle()
 
         assertFalse(dismissed)
-        val settledTop = compose.onNodeWithText("New record").fetchSemanticsNode().boundsInWindow.top
+        val settledTop = compose.onNodeWithText("Edit record").fetchSemanticsNode().boundsInWindow.top
         assertEquals(initialTop, settledTop, 2f)
     }
 
@@ -152,7 +123,7 @@ class RecordSheetTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("New record").performTouchInput {
+        compose.onNodeWithText("Edit record").performTouchInput {
             swipeDown(startY = centerY, endY = centerY + 240f, durationMillis = 200L)
         }
         compose.waitForIdle()

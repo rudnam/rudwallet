@@ -20,8 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,11 +41,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Fund
@@ -61,7 +61,6 @@ import com.rudnam.wallet.core.model.fields
 import com.rudnam.wallet.core.model.newFund
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** How saving a fund went, for its sheet. */
 sealed interface FundSaved {
@@ -100,7 +99,7 @@ fun EditFundSheet(
 @Composable
 private fun FundSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Box(Modifier.navigationBarsPadding().imePadding()) { content() }
     }
 }
@@ -261,7 +260,10 @@ private fun Title(text: String) = Text(text, Modifier.semantics { heading() }, s
 
 @Composable
 private fun Panel(content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = WalletTheme.colors.sunken.copy(alpha = 0.55f)) { Column { content() } }
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = WalletTheme.colors.border)
+        content()
+    }
 }
 
 @Composable

@@ -24,6 +24,7 @@ import (
 
 	"github.com/rudnam/wallet-app/internal/account"
 	"github.com/rudnam/wallet-app/internal/db"
+	"github.com/rudnam/wallet-app/internal/goals"
 	"github.com/rudnam/wallet-app/internal/httpx"
 	"github.com/rudnam/wallet-app/internal/notify"
 	"github.com/rudnam/wallet-app/internal/recurring"
@@ -45,6 +46,7 @@ type Handler struct {
 	cfg    Config
 	store  *Store
 	wallet *wallet.Store
+	goals  *goals.Store
 	// upcoming keeps recurring and one-off payments.
 	upcoming *recurring.Handler
 	notify   *notify.Service
@@ -53,8 +55,8 @@ type Handler struct {
 }
 
 // NewHandler serves /mcp, the sign-in for MCP clients, and the token settings.
-func NewHandler(st *Store, w *wallet.Store, up *recurring.Handler, ns *notify.Service, cfg Config) *Handler {
-	return &Handler{cfg: cfg, store: st, wallet: w, upcoming: up, notify: ns, limit: httpx.NewRateLimiter(10, time.Minute)}
+func NewHandler(st *Store, w *wallet.Store, g *goals.Store, up *recurring.Handler, ns *notify.Service, cfg Config) *Handler {
+	return &Handler{cfg: cfg, store: st, wallet: w, goals: g, upcoming: up, notify: ns, limit: httpx.NewRateLimiter(10, time.Minute)}
 }
 
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
@@ -246,7 +248,7 @@ func (h *Handler) dispatch(r *http.Request, userID int64, readOnly bool, req rpc
 		return map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "wallet", "title": "Wallet", "version": h.cfg.Version, "icons": serverIcons(h.origin(r))},
+			"serverInfo":      map[string]any{"name": "wallet", "title": "Save", "version": h.cfg.Version, "icons": serverIcons(h.origin(r))},
 			"instructions":    instructions,
 		}, nil
 	case "ping":

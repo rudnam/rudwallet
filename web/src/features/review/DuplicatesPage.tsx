@@ -3,13 +3,14 @@
 // set them aside instead of adding them to review. Each shows what it
 // matched; "Not a duplicate" puts it back in review.
 import { useCallback, useEffect, useState } from 'react';
-import { api, errorMessage, type SetAsideRecord } from '../../api';
-import { Icon, icons } from '../../components/Icon';
+import { api, errorMessage, type SetAsideRecord, type Transaction } from '../../api';
+import { SubHead } from '../../components/SubHead';
 import { formatDay, formatTime } from '../../money';
 import { href } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
 import { t, tn } from '../../i18n';
+import { rows } from '../../motion';
 
 export function DuplicatesPage() {
   const w = useWallet();
@@ -48,28 +49,19 @@ export function DuplicatesPage() {
   };
 
   return (
-    <section className="stack">
-      <a className="back" href={href('records')}>
-        <Icon d={icons.back} />
-        {t('Activity')}
-      </a>
-      <h1>{t('Caught duplicates')}</h1>
+    <section className="duplicates">
+      <SubHead back={href('records')} from={t('Activity')} title={t('Caught duplicates')} />
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {records === null && !error && <p className="muted">{t('Loading…')}</p>}
+      {records === null && !error && <div className="card waiting" />}
       {records?.length === 0 && (
-        <div className="card stack empty">
-          <span className="empty-mark" aria-hidden="true">
-            <Icon d={icons.check} className="glyph" />
-          </span>
-          <h2>{t('No duplicates caught lately.')}</h2>
-        </div>
+        <p className="card nothing">{t('No duplicates caught lately.')}</p>
       )}
       {records && records.length > 0 && (
-        <ul className="list card flush " aria-label={t('Caught duplicates')}>
+        <ul ref={rows} className="list card flush" aria-label={t('Caught duplicates')}>
           {records.map((r) => {
             const m = r.duplicate_of;
             const title = r.payee || t('Payment');
@@ -78,26 +70,16 @@ export function DuplicatesPage() {
                 <div className="review-what">
                   <div className="grow review-main">
                     <strong className="review-title">{title}</strong>
-                    <span className="muted small">
-                      {when(r.occurred_at)}
-                      {r.source_label && r.source_label !== w.account(r.account_id)?.name && !r.source_label.includes('@') && ` · ${r.source_label}`}
-                    </span>
+                    <span className="muted small">{when(r.occurred_at)}</span>
                   </div>
                   <span className="record-side">
                     <strong className={`amount ${r.kind}`}>{money(r)}</strong>
-                    <span className="muted small">{w.account(r.account_id)?.name}</span>
+                    <span className="muted small">{paidWith(r, w.account(r.account_id)?.name)}</span>
                   </span>
                 </div>
-                <div className="notice small duplicate" role="status">
-                  <span className="grow">
-                    {m ? (
-                      <>
-                        <strong>{m.payee || t('Payment')}</strong> · {money(m)} · {when(m.occurred_at)} · {w.account(m.account_id)?.name}
-                      </>
-                    ) : (
-                      t('The record it looked like has since been deleted.')
-                    )}
-                  </span>
+                <div className="twin" role="status">
+                  <p className="small">{m ? t('Already recorded as') : t('The record it looked like has since been deleted.')}</p>
+                  {m && <Twin payee={m.payee || t('Payment')} when={when(m.occurred_at)} amount={money(m)} account={w.account(m.account_id)?.name} />}
                   <button type="button" className="secondary" disabled={busy !== null} onClick={() => bringBack(r)}>
                     {t('Not a duplicate')}
                   </button>
@@ -108,6 +90,27 @@ export function DuplicatesPage() {
         </ul>
       )}
     </section>
+  );
+}
+
+/** The card that paid, where it says more than the account's name (an email's sender doesn't). */
+export function paidWith(r: Transaction, account?: string) {
+  return r.source_label && r.source_label !== account && !r.source_label.includes('@') ? r.source_label : account;
+}
+
+/** The record a payment looks like, laid out as the payment above it is, so the two compare line by line. */
+export function Twin({ payee, when, amount, account }: { payee: string; when: string; amount: string; account?: string }) {
+  return (
+    <span className="twin-record">
+      <span className="grow">
+        <span className="block">{payee}</span>
+        <span className="muted small">{when}</span>
+      </span>
+      <span className="record-side">
+        <span className="amount">{amount}</span>
+        <span className="muted small">{account}</span>
+      </span>
+    </span>
   );
 }
 

@@ -104,6 +104,8 @@ export interface Transaction {
   duplicate_of_id: number | null;
   /** For a record to review without a category: one to offer, from similar shops or a well-known one. */
   suggested_category_id?: number;
+  /** For a record to review: up to three categories to offer, the likeliest first. */
+  guessed_category_ids?: number[];
   /** What a transfer into or out of an investment account bought or sold. */
   fund_id?: number | null;
   /** How many units of it, once the broker says. */
@@ -153,6 +155,124 @@ export interface Budget {
   category_id: number | null;
   /** Monthly limit. */
   amount: number;
+}
+
+/** Net worth on a day (YYYY-MM-DD, in the time zone asked for). */
+export interface WorthPoint {
+  day: string;
+  value: number;
+}
+
+/** Net worth: each of the last 30 days, and each month's end since the first record. The last of both is now. */
+export interface Worth {
+  days: WorthPoint[];
+  months: WorthPoint[];
+}
+
+/** What fills a goal: everything the user has, one account's balance, or what they set aside for it. */
+export type GoalFollows = 'worth' | 'account' | 'set_aside';
+
+/** What POST and PUT on goals take. */
+export interface GoalInput {
+  name: string;
+  icon: string;
+  amount: number;
+  follows: GoalFollows;
+  account_id: number | null;
+  /** Put towards it each month (not with 'worth', which grows by the plan's saving). */
+  monthly: number;
+  /** The day of the month it's set aside by itself; null: by hand. */
+  add_day: number | null;
+  /** The money is gone once it's reached (a car), rather than kept. */
+  spends: boolean;
+  done?: boolean;
+}
+
+export interface Goal extends Omit<GoalInput, 'done'> {
+  id: number;
+  next_add: string | null;
+  done_at: string | null;
+  saved: number;
+  /** YYYY-MM: when it gets there at this rate; null if it doesn't. */
+  ready: string | null;
+  /** Net worth that month. */
+  worth_then: number | null;
+  /** Newest first; only 'set_aside' has any. */
+  deposits: { id: number; amount: number; at: string }[];
+}
+
+/** What the years ahead are worked out from. */
+export interface PlanSettings {
+  /** Saved each month; null: the usual. */
+  monthly: number | null;
+  /** Yearly growth in hundredths of a percent (300 = 3%). */
+  growth: number;
+  birth_year: number | null;
+}
+
+export interface Plan {
+  settings: PlanSettings & { usual: number };
+  /** Soonest first, then the ones never ready, then the ones done. */
+  goals: Goal[];
+  past: WorthPoint[];
+  /** From this month on; further apart as the years go by. */
+  ahead: { month: string; value: number }[];
+}
+
+/** The last pay, and what's left of it until the next. */
+export interface Payday {
+  transaction_id: number;
+  payee: string;
+  amount: number;
+  /** YYYY-MM-DD: when it came, and the next payday. */
+  date: string;
+  until: string;
+  /** This pay has been shared out. */
+  shared: boolean;
+  /** Time to share it out. */
+  ask: boolean;
+  /** The user shares their pay out, so Home follows what's left of it. */
+  follow: boolean;
+  /** Still to come before the next payday. */
+  bills: { count: number; total: number };
+  /** Each goal's part: put is there already, needs the most it can take. */
+  goals: { id: number; amount: number; put: number; needs: number }[];
+  left: number;
+  /** Went to savings accounts since payday: that much of what's set aside is off left already. */
+  moved: number;
+}
+
+/** The month that just ended, to look back on. */
+export interface MonthEnd {
+  /** YYYY-MM. */
+  month: string;
+  income: number;
+  spent: number;
+  set_aside: number;
+  left_over: number;
+  /** The main categories furthest from what's usual. */
+  changed: { category_id: number; spent: number; usual: number }[];
+  goal_id: number | null;
+}
+
+/** What the records say about one shop. */
+export interface Shop {
+  payee: string;
+  records: number;
+  /** The last six, this one last. */
+  months: { month: string; amount: number; count: number }[];
+  latest: Transaction[];
+  categories: { category_id: number | null; count: number }[];
+}
+
+/** Something the user keeps adding by hand. */
+export type Again = Pick<Transaction, 'kind' | 'payee' | 'amount' | 'account_id'> & { category_id: number };
+
+/** What a new user says before they have a wallet. */
+export interface StartInput {
+  currency: string;
+  accounts: { name: string; kind: AccountKind; color: string; balance: number }[];
+  goal: { name: string; icon: string; amount: number; monthly: number; saved: number; spends: boolean } | null;
 }
 
 export type RecurringKind = 'subscription' | 'bill' | 'income';
@@ -676,7 +796,7 @@ const lastSeen = new Map<string, unknown>(Object.entries(keptAnswers()));
  * shows them when the server can't be reached.
  */
 function kept(path: string): boolean {
-  return path === '/api/wallet' || path === '/api/budgets' || path.startsWith('/api/transactions?from=');
+  return ['/api/wallet', '/api/budgets', worthPath(), planPath(), paydayPath(), monthEndPath(), sixMonthsPath()].includes(path) || path.startsWith('/api/transactions?from=');
 }
 
 /** Months of records kept at most, the latest seen. */
@@ -701,6 +821,8 @@ function keep(path: string, data: unknown) {
     answers[path] = data;
     const months = Object.keys(answers).filter((p) => p.startsWith('/api/transactions'));
     for (const old of months.slice(0, -keptMonths)) delete answers[old];
+    // Last month's six months, once this month's are here.
+    for (const old of Object.keys(answers)) if (old.startsWith('/api/stats') && old !== sixMonthsPath()) delete answers[old];
     localStorage.setItem(seenKey, JSON.stringify(answers));
   } catch {
     // storage full or blocked: the app just waits for the network
@@ -776,8 +898,9 @@ async function send<T>(method: string, path: string, body?: unknown, contentType
       method,
       headers: {
         ...(body === undefined ? {} : { 'Content-Type': contentType ?? 'application/json' }),
-        // The language the app shows, which a new account's categories are named in.
-        'Accept-Language': language(),
+        // The language the app shows, which a new account's categories are named in;
+        // the browser's own where the server guesses the currency from it.
+        ...(path === '/api/auth/options' ? {} : { 'Accept-Language': language() }),
       },
       body: body === undefined ? undefined : raw ? (body as BodyInit) : JSON.stringify(body),
       signal,
@@ -808,6 +931,29 @@ function statsPath(from: Date, to: Date, accountId?: number): string {
   const p = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   if (accountId) p.set('account_id', String(accountId));
   return `/api/stats?${p}`;
+}
+
+const inZone = () => new URLSearchParams({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+
+function worthPath(): string {
+  return `/api/worth?${inZone()}`;
+}
+
+function planPath(): string {
+  return `/api/plan?${inZone()}`;
+}
+
+const paydayPath = () => `/api/payday?${inZone()}`;
+const monthEndPath = () => `/api/month-end?${inZone()}`;
+
+/** This month's spending and the five before it, for Home. */
+function sixMonths(): [Date, Date] {
+  const now = new Date();
+  return [new Date(now.getFullYear(), now.getMonth() - 5, 1), new Date(now.getFullYear(), now.getMonth() + 1, 1)];
+}
+
+function sixMonthsPath(): string {
+  return statsPath(...sixMonths());
 }
 
 function upcomingPath(): string {
@@ -957,6 +1103,37 @@ export const api = {
 
   stats: (from: Date, to: Date, accountId?: number) => request<Stats>('GET', statsPath(from, to, accountId)),
 
+  sixMonths: () => request<Stats>('GET', sixMonthsPath()),
+
+  /** Net worth over time. */
+  worth: () => request<Worth>('GET', worthPath()),
+
+  /** The goals and the years ahead. */
+  plan: () => request<Plan>('GET', planPath()),
+  setPlan: (p: PlanSettings) => request<void>('PUT', '/api/plan', p),
+  createGoal: (g: GoalInput) => request<Goal>('POST', '/api/goals', g),
+  /** Replaces the goal; done marks it reached, or takes that back. */
+  updateGoal: (id: number, g: GoalInput) => request<Goal>('PUT', `/api/goals/${id}`, g),
+  deleteGoal: (id: number) => request<void>('DELETE', `/api/goals/${id}`),
+  /** Sets money aside for a goal; a negative amount takes it back out. */
+  addToGoal: (id: number, amount: number) => request<Goal>('POST', `/api/goals/${id}/deposits`, { amount }),
+  deleteDeposit: (id: number, deposit: number) => request<void>('DELETE', `/api/goals/${id}/deposits/${deposit}`),
+
+  /** The last pay and what's left of it; null without one. */
+  payday: () => request<{ payday: Payday | null }>('GET', paydayPath()),
+  /** Shares the pay out: what each goal gets from it, and from the next. */
+  sharePay: (transaction_id: number, goals: { id: number; amount: number }[]) => request<{ payday: Payday }>('POST', paydayPath(), { transaction_id, goals }),
+  /** The month that just ended; null once answered, or later in the month. */
+  monthEnd: () => request<{ month_end: MonthEnd | null }>('GET', monthEndPath()),
+  closeMonth: (month: string, goal: { id: number; amount: number } | null) => request<void>('POST', monthEndPath(), { month, goal }),
+  /** Sets a new wallet up; one already in use stays as it is. */
+  start: (s: StartInput) => request<void>('POST', '/api/start', s),
+
+  shop: (payee: string, kind: CategoryKind) => request<Shop>('GET', `/api/shops?${new URLSearchParams([...inZone(), ['payee', payee], ['kind', kind]])}`),
+  /** Puts every record from a shop, and those to come, under a category. */
+  fileShop: (payee: string, category_id: number) => request<{ changed: number }>('PUT', '/api/shops/category', { payee, category_id }),
+  again: () => request<{ again: Again[] }>('GET', '/api/transactions/again'),
+
   budgets: () => request<Budget[]>('GET', '/api/budgets'),
   createBudget: (b: Omit<Budget, 'id'>) => request<Budget>('POST', '/api/budgets', b),
   updateBudget: (id: number, b: Omit<Budget, 'id'>) => request<Budget>('PUT', `/api/budgets/${id}`, b),
@@ -1001,6 +1178,12 @@ export const api = {
     tags: () => lastSeen.get('/api/tags') as Tag[] | undefined,
     stats: (from: Date, to: Date, accountId?: number) => lastSeen.get(statsPath(from, to, accountId)) as Stats | undefined,
     investments: (accountId: number) => lastSeen.get(investmentsPath(accountId)) as Investments | undefined,
+    sixMonths: () => lastSeen.get(sixMonthsPath()) as Stats | undefined,
+    worth: () => lastSeen.get(worthPath()) as Worth | undefined,
+    plan: () => lastSeen.get(planPath()) as Plan | undefined,
+    payday: () => lastSeen.get(paydayPath()) as { payday: Payday | null } | undefined,
+    monthEnd: () => lastSeen.get(monthEndPath()) as { month_end: MonthEnd | null } | undefined,
+    again: () => lastSeen.get('/api/transactions/again') as { again: Again[] } | undefined,
     rules: () => lastSeen.get('/api/rules') as Rules | undefined,
     notifications: () => lastSeen.get('/api/notifications') as { notifications: PaymentNotification[] } | undefined,
     mcpTokens: () => lastSeen.get('/api/mcp/tokens') as MCPToken[] | undefined,
@@ -1014,6 +1197,11 @@ export const api = {
     recurring: () => prefetch(recurringPath()),
     upcoming: () => prefetch(upcomingPath()),
     tags: () => prefetch('/api/tags'),
+    worth: () => prefetch(worthPath()),
+    plan: () => prefetch(planPath()),
+    payday: () => prefetch(paydayPath()),
+    monthEnd: () => prefetch(monthEndPath()),
+    again: () => prefetch('/api/transactions/again'),
   },
 
   mcpTokens: () => request<MCPToken[]>('GET', '/api/mcp/tokens'),

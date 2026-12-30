@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Save's mark, a leaf on its stem, for the launcher and the splash screen. In web/public/icon.svg's coordinates,
+     its 512 units in the middle 72dp of the 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="768" android:viewportHeight="768">
+    <group android:translateX="128" android:translateY="128">
+        <path android:fillColor="#FF23A862"
+            android:pathData="M202.9 301.5C157.5 255.8 154.3 180 214.2 122.1C263.9 74.6 329 68.7 381.1 73.6C393.1 74.7 400.1 82.4 399.1 94.3C397.6 159.1 390.6 235.1 329.8 287.2C283.3 326.9 233.7 328.9 202.9 301.5Z" />
+        <path android:fillColor="#FF171614"
+            android:pathData="M92.1 376.1C103.2 394.1 120 406.3 139.1 414.6C158.3 423 179.2 427 199.6 427.1C216.2 427.2 232.7 424.5 246.6 418.7C259 413.5 269.1 405.8 275.6 396C281.3 387.4 283.6 378.8 281.2 371.3C278.7 363.9 270.6 355 260.7 345.8C248.1 334.1 232.6 321.7 220.7 303.6C204.9 279.6 204.8 245.9 214.3 220.8C224.6 193.5 242.3 171.9 260.5 152.1C278.7 132.4 298.3 114.4 317.6 96.4A6.5 6.5 0 0 1 326.5 106C307.3 123.9 289 142.6 273.3 162.9C257.5 183.3 244.1 205.6 238.4 228.4C233.2 249.5 235.4 269 247.7 284.5C256.9 296.2 270.6 306.5 284.9 319.2C296 329 309.3 340.8 315.6 360.3C321.9 379.7 315.8 401.2 305.6 416.2C294 433.2 276.2 444.7 258.2 450.5C237.9 457.1 217.3 457.7 197.6 455.2C173.6 452.1 150.7 444.4 130 432.9C109.3 421.5 89.8 405 77.6 385.1A8.5 8.5 0 0 1 92.1 376.1Z" />
+    </group>
+</vector>

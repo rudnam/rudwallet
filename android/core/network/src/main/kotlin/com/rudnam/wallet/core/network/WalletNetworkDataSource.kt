@@ -1,40 +1,53 @@
 package com.rudnam.wallet.core.network
 
 import com.rudnam.wallet.core.network.model.NetworkAccountInput
-import com.rudnam.wallet.core.network.model.NetworkFund
-import com.rudnam.wallet.core.network.model.NetworkFundInput
-import com.rudnam.wallet.core.network.model.NetworkInvestments
-import com.rudnam.wallet.core.network.model.NetworkMarketFund
-import com.rudnam.wallet.core.network.model.NetworkBudget
-import com.rudnam.wallet.core.network.model.NetworkCategory
-import com.rudnam.wallet.core.network.model.NetworkCategoryInput
-import com.rudnam.wallet.core.network.model.NetworkDeleteMe
-import com.rudnam.wallet.core.network.model.NetworkFileImport
-import com.rudnam.wallet.core.network.model.NetworkICCardImport
-import com.rudnam.wallet.core.network.model.NetworkImportBatches
-import com.rudnam.wallet.core.network.model.NetworkImportPreview
-import com.rudnam.wallet.core.network.model.NetworkUndoneImport
-import com.rudnam.wallet.core.network.model.NetworkImportResult
-import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
-import com.rudnam.wallet.core.network.model.NetworkMcpToken
-import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
+import com.rudnam.wallet.core.network.model.NetworkAgainList
 import com.rudnam.wallet.core.network.model.NetworkAuthOptions
-import com.rudnam.wallet.core.network.model.NetworkMe
-import com.rudnam.wallet.core.network.model.NetworkRules
-import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkBudgetInput
 import com.rudnam.wallet.core.network.model.NetworkBulkChange
 import com.rudnam.wallet.core.network.model.NetworkBulkResult
+import com.rudnam.wallet.core.network.model.NetworkCategory
+import com.rudnam.wallet.core.network.model.NetworkCategoryInput
+import com.rudnam.wallet.core.network.model.NetworkChanged
+import com.rudnam.wallet.core.network.model.NetworkDeleteMe
 import com.rudnam.wallet.core.network.model.NetworkDownloads
+import com.rudnam.wallet.core.network.model.NetworkFileImport
+import com.rudnam.wallet.core.network.model.NetworkFund
+import com.rudnam.wallet.core.network.model.NetworkFundInput
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
+import com.rudnam.wallet.core.network.model.NetworkICCardImport
+import com.rudnam.wallet.core.network.model.NetworkImportBatches
+import com.rudnam.wallet.core.network.model.NetworkImportPreview
+import com.rudnam.wallet.core.network.model.NetworkImportResult
+import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
+import com.rudnam.wallet.core.network.model.NetworkInvestments
+import com.rudnam.wallet.core.network.model.NetworkMarketFund
+import com.rudnam.wallet.core.network.model.NetworkMcpToken
+import com.rudnam.wallet.core.network.model.NetworkMe
+import com.rudnam.wallet.core.network.model.NetworkMonthClose
+import com.rudnam.wallet.core.network.model.NetworkMonthEndAnswer
 import com.rudnam.wallet.core.network.model.NetworkNotifications
+import com.rudnam.wallet.core.network.model.NetworkPaydayAnswer
+import com.rudnam.wallet.core.network.model.NetworkPaydayShare
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
 import com.rudnam.wallet.core.network.model.NetworkReconcileResult
 import com.rudnam.wallet.core.network.model.NetworkRecordInput
-import com.rudnam.wallet.core.network.model.NetworkStats
+import com.rudnam.wallet.core.network.model.NetworkRegroupInput
+import com.rudnam.wallet.core.network.model.NetworkRules
 import com.rudnam.wallet.core.network.model.NetworkSetAsideList
+import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkShop
+import com.rudnam.wallet.core.network.model.NetworkShopCategory
+import com.rudnam.wallet.core.network.model.NetworkStart
+import com.rudnam.wallet.core.network.model.NetworkStats
 import com.rudnam.wallet.core.network.model.NetworkTag
 import com.rudnam.wallet.core.network.model.NetworkTransaction
+import com.rudnam.wallet.core.network.model.NetworkUndoneImport
 import com.rudnam.wallet.core.network.model.NetworkWallet
-import com.rudnam.wallet.core.network.model.NetworkRegroupInput
+import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
+import com.rudnam.wallet.core.network.model.NetworkWorth
 import java.time.Instant
 
 /**
@@ -84,6 +97,40 @@ interface WalletNetworkDataSource {
 
     suspend fun deleteOneOff(id: Long)
 
+    /** Net worth over time, its days in [zone]. */
+    suspend fun worth(zone: String): NetworkWorth
+
+    /** The goals and the years ahead, dated in [zone]. */
+    suspend fun plan(zone: String): NetworkPlan
+
+    suspend fun setPlan(input: NetworkPlanInput)
+
+    suspend fun createGoal(input: NetworkGoalInput)
+
+    suspend fun updateGoal(id: Long, input: NetworkGoalInput)
+
+    suspend fun deleteGoal(id: Long)
+
+    /** Puts [amount] aside for a goal, now. */
+    suspend fun addToGoal(id: Long, amount: Long)
+
+    suspend fun deleteDeposit(goalId: Long, id: Long)
+
+    /** The last pay and how it's shared out, dated in [zone]. */
+    suspend fun payday(zone: String): NetworkPaydayAnswer
+
+    /** Shares a pay out between goals; the answer is how it stands after. */
+    suspend fun sharePay(zone: String, share: NetworkPaydayShare): NetworkPaydayAnswer
+
+    /** The month that just ended, unless it's been looked at. */
+    suspend fun monthEnd(zone: String): NetworkMonthEndAnswer
+
+    /** It's been looked at, with an amount put towards a goal or not. */
+    suspend fun closeMonth(zone: String, close: NetworkMonthClose)
+
+    /** Sets a new wallet up from the first screens; one that's in use already stays as it is. */
+    suspend fun start(input: NetworkStart)
+
     /** Payment notifications the phone has sent (for the first-run checklist). */
     suspend fun notifications(): NetworkNotifications
 
@@ -99,7 +146,7 @@ interface WalletNetworkDataSource {
     suspend fun widgetSummary(from: Instant, to: Instant): NetworkWidgetSummary
 
     /** Sends payment apps' notifications; the server records each payment once, however often it's sent. */
-    suspend fun sendNotifications(notifications: List<NetworkIncomingNotification>)
+    suspend fun sendNotifications(notifications: List<NetworkIncomingNotification>): NetworkNotifications
 
     /** The APK the server offers, if any (its changelog left out past [since]). Needs no session. */
     suspend fun downloads(since: Int? = null): NetworkDownloads
@@ -111,6 +158,18 @@ interface WalletNetworkDataSource {
     suspend fun createRecord(input: NetworkRecordInput): NetworkTransaction
 
     suspend fun updateRecord(id: Long, input: NetworkRecordInput): NetworkTransaction
+
+    /** Confirms a record to review under a category. */
+    suspend fun fileRecord(id: Long, categoryId: Long): NetworkTransaction
+
+    /** What the user keeps adding by hand. */
+    suspend fun again(): NetworkAgainList
+
+    /** The user's records of a [kind] at a shop, its months in [zone]. */
+    suspend fun shop(payee: String, kind: String, zone: String): NetworkShop
+
+    /** Puts every record at a shop, and the ones to come, under a category. */
+    suspend fun fileShop(input: NetworkShopCategory): NetworkChanged
 
     /** Deletes a record; it can be restored for a day. */
     suspend fun deleteRecord(id: Long)
@@ -169,9 +228,6 @@ interface WalletNetworkDataSource {
     suspend fun login(email: String, password: String): NetworkMe
 
     suspend fun signup(email: String, password: String): NetworkMe
-
-    /** A new demo account full of sample data, dated in the IANA time zone [zone]. */
-    suspend fun startDemo(zone: String): NetworkMe
 
     /** Emails a link to choose a new password, if an account uses [email]; answers the same either way. */
     suspend fun forgotPassword(email: String)

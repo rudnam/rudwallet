@@ -2,8 +2,13 @@ package wallet
 
 import (
 	"context"
+	"net/http"
+	"slices"
 	"strings"
+	"time"
 	"unicode"
+
+	"github.com/rudnam/wallet-app/internal/httpx"
 )
 
 // A payment waiting for a check whose shop has nothing learned (ruleCategory)
@@ -11,13 +16,20 @@ import (
 // a shop with a similar name, else what a well-known shop usually is. It is
 // only ever offered, never filled in: a wrong guess costs nothing.
 
+// guesses is how many categories a record waiting for a check is offered.
+const guesses = 3
+
+// usualDays is how far back the categories used the most are looked for.
+const usualDays = 90
+
 // suggestCategories sets SuggestedCategoryID on the records waiting for a
-// check without a category. The rest are left alone, and a list without any
-// costs nothing.
+// check without a category, and GuessedCategoryIDs on every one waiting: the
+// category it has or that suggestion, then those the user files the most
+// under. The rest are left alone, and a list without any costs nothing.
 func (s *Store) suggestCategories(ctx context.Context, userID int64, list []Transaction) error {
 	waiting := false
 	for _, t := range list {
-		waiting = waiting || needsSuggestion(t)
+		waiting = waiting || guessed(t)
 	}
 	if !waiting {
 		return nil
@@ -30,23 +42,141 @@ func (s *Store) suggestCategories(ctx context.Context, userID int64, list []Tran
 	if err != nil {
 		return err
 	}
+	usual, err := s.usualCategories(ctx, userID, cats)
+	if err != nil {
+		return err
+	}
 	for i, t := range list {
-		if !needsSuggestion(t) {
+		if !guessed(t) {
 			continue
 		}
-		if id := similarShop(shops, t.Kind, t.Payee); id != nil {
-			list[i].SuggestedCategoryID = id
-		} else if name := guessCategory(t.Kind, t.Payee, t.Note); name != "" {
-			g := ImportCategory{Kind: t.Kind}
-			suggestNamed(cats, &g, name)
-			list[i].SuggestedCategoryID = g.CategoryID
+		if t.CategoryID == nil {
+			if id := similarShop(shops, t.Kind, t.Payee); id != nil {
+				list[i].SuggestedCategoryID = id
+			} else if name := guessCategory(t.Kind, t.Payee, t.Note); name != "" {
+				g := ImportCategory{Kind: t.Kind}
+				suggestNamed(cats, &g, name)
+				list[i].SuggestedCategoryID = g.CategoryID
+			}
 		}
+		list[i].GuessedCategoryIDs = guessesFor(list[i], usual)
 	}
 	return nil
 }
 
-func needsSuggestion(t Transaction) bool {
-	return t.Status == "review" && t.CategoryID == nil && t.Kind != "transfer"
+func guessed(t Transaction) bool { return t.Status == "review" && t.Kind != "transfer" }
+
+func guessesFor(t Transaction, usual map[string][]int64) []int64 {
+	out := []int64{}
+	add := func(id int64) {
+		if len(out) < guesses && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	for _, id := range []*int64{t.CategoryID, t.SuggestedCategoryID} {
+		if id != nil {
+			add(*id)
+		}
+	}
+	for _, id := range usual[t.Kind] {
+		add(id)
+	}
+	return out
+}
+
+// usualCategories are the categories to offer when nothing says more, for
+// each kind: those the user filed the most under lately, then the main
+// ones in their order.
+func (s *Store) usualCategories(ctx context.Context, userID int64, cats []Category) (map[string][]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.kind, c.id FROM transactions t JOIN categories c ON c.id = t.category_id AND c.kind = t.kind
+		WHERE t.user_id = $1 AND t.status = 'confirmed' AND t.occurred_at >= $2
+		GROUP BY c.id ORDER BY count(*) DESC, c.id LIMIT 20`, userID, time.Now().AddDate(0, 0, -usualDays))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]int64{}
+	for rows.Next() {
+		var kind string
+		var id int64
+		if err := rows.Scan(&kind, &id); err != nil {
+			return nil, err
+		}
+		out[kind] = append(out[kind], id)
+	}
+	for _, c := range cats {
+		if c.ParentID == nil {
+			out[c.Kind] = append(out[c.Kind], c.ID)
+		}
+	}
+	return out, rows.Err()
+}
+
+// Ask is a payment just read from a notification that waits for the user:
+// what the phone needs to ask where it goes.
+type Ask struct {
+	TransactionID int64  `json:"transaction_id"`
+	Payee         string `json:"payee"`
+	Kind          string `json:"kind"`
+	Amount        int64  `json:"amount"`
+	AccountID     int64  `json:"account_id"`
+	// CategoryIDs are up to three to offer, the likeliest first.
+	CategoryIDs []int64 `json:"category_ids"`
+}
+
+// Ask is the question about a record, or nil if one tap can't answer it: it
+// is filed already, moves money between the user's accounts, may be a
+// duplicate, or has no amount in their currency.
+func (s *Store) Ask(ctx context.Context, userID, id int64) (*Ask, error) {
+	t, err := s.Get(ctx, userID, id)
+	if err != nil {
+		return nil, err
+	}
+	if !guessed(t) || t.Amount <= 0 || t.DuplicateOfID != nil {
+		return nil, nil
+	}
+	list := []Transaction{t}
+	if err := s.suggestCategories(ctx, userID, list); err != nil {
+		return nil, err
+	}
+	return &Ask{TransactionID: t.ID, Payee: t.Payee, Kind: t.Kind, Amount: t.Amount, AccountID: t.AccountID,
+		CategoryIDs: list[0].GuessedCategoryIDs}, nil
+}
+
+// File puts a record waiting for a check under a category and confirms it,
+// as the user's answer to Ask. The category is remembered for a shop that
+// had none. One answered already stays as it is.
+func (s *Store) File(ctx context.Context, userID, id, categoryID int64) (Transaction, error) {
+	t, err := s.Get(ctx, userID, id)
+	if err != nil || t.Status != "review" {
+		return t, err
+	}
+	if t.Amount <= 0 {
+		return t, invalid("enter an amount above zero")
+	}
+	learn := t.CategoryID == nil || *t.CategoryID == categoryID
+	t.CategoryID, t.Status, t.KeepFund = &categoryID, "confirmed", true
+	return s.Update(ctx, userID, t, learn)
+}
+
+func (h *Handler) fileTransaction(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "record")
+	if err != nil {
+		return err
+	}
+	var in struct {
+		CategoryID int64 `json:"category_id"`
+	}
+	if err := httpx.ReadJSON(w, r, httpx.MaxBody, &in); err != nil {
+		return err
+	}
+	t, err := h.store.File(r.Context(), userID(r), id, in.CategoryID)
+	if err := storeErr(err, "record"); err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, t)
+	return nil
 }
 
 // shopFiled is how often the user filed a shop under a category.

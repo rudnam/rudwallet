@@ -10,13 +10,13 @@ what the app doesn't do.
 
 ## en-US
 
-**App name** (6/30)
+**App name** (4/30)
 
 ```
-Wallet
+Save
 ```
 
-People search the store by what an app does, so a name that says it ("Wallet: Budget & Expenses", 25/30) is found more often. Play allows that much; it refuses names stuffed with keywords or claims like "best" or "#1".
+People search the store by what an app does, so a name that says it ("Save: Budget & Expenses", 23/30) is found more often. Play allows that much; it refuses names stuffed with keywords or claims like "best" or "#1".
 
 **Short description** (74/80)
 
@@ -27,19 +27,22 @@ Track spending, budgets and every account. Payments can record themselves.
 **Full description**
 
 ```
-Wallet keeps all your money in one place: your bank, cards, e-wallets and cash, drawn as a stack of cards with what's in each, and what you spent this month under them.
+Save keeps all your money in one place: your bank, cards, e-wallets, investments and cash, what they come to, and what you're saving for.
+
+KNOW WHEN YOU'LL HAVE IT
+Say what you're saving for and what it costs. Move what goes in each month and see the date move with it. Payday asks what to put aside, and the month's end says what's left over.
 
 PAYMENTS THAT RECORD THEMSELVES
-Pay with Google Wallet and the payment becomes a record by itself, in any currency, from the notification Google Wallet shows. Payments wait in "to check" until you've given them a category, and once you have, that shop is remembered. In Japan, PayPay and Vpass (SMBC cards) notifications work too.
+Pay with Google Wallet and the payment becomes a record by itself, in any currency, from the notification Google Wallet shows. A new shop asks for its category once, with a tap in the notification or on Home; after that it's remembered. In Japan, PayPay and Vpass (SMBC cards) notifications work too.
 
 ADD A RECORD IN SECONDS
-A number pad made for amounts, your usual shops and categories first, and the account you paid with picked for you. Expenses, income and transfers between your accounts, with notes and tags. No connection? It's kept on your phone and sent when you're back online.
+Type the amount and tap a category: that's all. Your usual categories come first, and the account you paid with is picked for you. Expenses, income and transfers between your accounts, with notes and tags. No connection? It's kept on your phone and sent when you're back online.
 
 KNOW WHERE IT GOES
 Insights shows a week, a month, a year or any dates: what you spent, by category, against your usual, and where the month is heading. Budgets tell you how much a day you can still spend. Recurring payments finds your subscriptions and bills in your records, so you know what's still to come.
 
 IN YOUR CURRENCY
-Any of the world's currencies, chosen on your first day.
+Any of the world's currencies.
 
 ALSO
 • Bring your history from Wallet by BudgetBakers (and in Japan, PayPay, MUFG, SMBC Vpass statements and Suica, PASMO and other IC cards)
@@ -57,7 +60,7 @@ No ads, and your data is never sold. Notifications from any app other than the o
 **アプリ名**
 
 ```
-Wallet
+Save
 ```
 
 **簡単な説明** (43/80)
@@ -69,13 +72,16 @@ Wallet
 **詳しい説明**
 
 ```
-Walletは、銀行口座・クレジットカード・電子マネー・現金を、残高つきのカードの束としてひとつにまとめる家計簿アプリです。今月の支出もひと目でわかります。
+Saveは、銀行口座・クレジットカード・電子マネー・投資・現金をひとつにまとめ、何のために貯めているかまで見える家計簿アプリです。
+
+いつ貯まるかがわかる
+貯めたいものと金額を決めて、毎月の額を動かすと、貯まる時期がその場で変わります。給料日には取り分ける額を、月末には残った分をどうするかを選べます。
 
 支払いが自動で記録される
-PayPay、三井住友カード（Vpassのご利用通知）、Googleウォレットの通知から、支払いがそのまま記録になります。カテゴリが決まるまでは「確認待ち」に入り、一度選んだお店は覚えておきます。
+PayPay、三井住友カード（Vpassのご利用通知）、Googleウォレットの通知から、支払いがそのまま記録になります。初めてのお店は、通知かホームから一度タップしてカテゴリを選ぶだけ。次からは覚えています。
 
 数秒で記録
-金額のためのテンキー、いつものお店とカテゴリが先頭に。支出・収入・口座間の振替、メモやタグも。電波がなくてもスマホに保存し、つながったときに送ります。
+金額を入れてカテゴリをタップするだけ。いつものカテゴリが先頭に並びます。支出・収入・口座間の振替、メモやタグも。電波がなくてもスマホに保存し、つながったときに送ります。
 
 お金の行き先がわかる
 週・月・年・好きな期間で、何にいくら使ったか、いつもと比べてどうか、月末にはいくらになりそうかを表示。予算は「1日あといくら使えるか」を教えてくれます。定期支払いは記録からサブスクや請求を見つけ、今月これから出ていく分もわかります。

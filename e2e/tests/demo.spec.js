@@ -7,7 +7,7 @@ test('the introduction page opens a demo full of sample data', async ({ page }) 
   await page.goto('/');
   await page.getByRole('link', { name: 'Try the demo' }).first().click();
   await expect(page.getByRole('note')).toContainText('This is a demo with sample data.');
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' }).getByLabel('2 to review')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Accounts' })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/#\/home$/); // ?demo is gone, so a reload doesn't start another
@@ -15,11 +15,12 @@ test('the introduction page opens a demo full of sample data', async ({ page }) 
 
   // It's a real wallet: records can be confirmed and added.
   await page.goto('/app/#/review');
-  const ikea = page.getByRole('listitem', { name: 'IKEAオンライン' });
+  const check = page.getByRole('dialog', { name: 'Payments to check' });
   // One tap: the category it's likely to be is already there.
-  await ikea.getByRole('button', { name: 'File IKEAオンライン under Furniture & home' }).click();
+  await check.getByRole('button', { name: 'File IKEAオンライン under Furniture & home' }).click();
   await expect(page.getByText('IKEAオンライン is under Furniture & home')).toBeVisible();
-  await expect(ikea).toHaveCount(0);
+  await expect(check).toContainText('1 left');
+  await check.getByRole('button', { name: 'Close' }).click();
   // Last month is complete whatever today's date, rent (the 27th) included.
   await page.goto('/app/#/records');
   await page.getByRole('button', { name: 'Previous month' }).click();
@@ -34,13 +35,13 @@ test('the introduction page opens a demo full of sample data', async ({ page }) 
   await page.goto('/app/#/settings');
   await expect(page.getByRole('button', { name: 'Delete account' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Create your account' }).click();
-  await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What are you saving for?' })).toBeVisible();
 });
 
 test('the sign-in screen offers the demo, and ending it signs out', async ({ page }) => {
   await page.goto('/app/');
   await page.getByRole('button', { name: 'Try the demo' }).click();
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await page.goto('/app/#/settings');
   await page.getByRole('button', { name: 'End demo' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
@@ -85,7 +86,7 @@ for (const [lang, locale, tryIt] of [
         await shot('1-sign-in');
         await page.getByRole('button', { name: tryIt }).click();
         await expect(page.getByRole('note')).toBeVisible();
-        await expect(page.locator('.card-stack')).toBeVisible();
+        await expect(page.getByRole('list', { name: lang === 'ja' ? '口座' : 'Accounts' })).toBeVisible();
         await shot('2-home');
         await page.goto('/app/#/stats');
         await expect(page.locator('.tally').first()).toBeVisible();

@@ -145,9 +145,9 @@ func parseTime(s, name string, zone *time.Location) (time.Time, error) {
 	return time.Time{}, toolErrorf("%s must be a date like 2026-10-01 or an RFC 3339 time", name)
 }
 
-// toolList is every tool, the investments' (investments.go) and upcoming
-// payments' (upcoming.go) last.
-var toolList = slices.Concat(baseTools, investmentTools, upcomingTools, emailTools)
+// toolList is every tool: these, then the investments' (investments.go),
+// goals' (goals.go), upcoming payments' (upcoming.go) and mail's (email.go).
+var toolList = slices.Concat(baseTools, investmentTools, goalTools, upcomingTools, emailTools)
 
 var baseTools = []*tool{
 	{

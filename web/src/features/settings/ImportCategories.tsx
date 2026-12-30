@@ -7,9 +7,8 @@ import { api, errorMessage, type Category, type CategoryChoice, type ImportBatch
 import { CategoryPicker } from "../../components/CategoryPicker";
 import { CategoryIcon, Icon, icons } from "../../components/Icon";
 import { useWallet } from "../../wallet";
-import { serverText, t, tn, tx } from "../../i18n";
+import { serverText, t, tn } from "../../i18n";
 import { locale } from "../../language";
-import { href } from "../../router";
 
 /** Each group's choice as a select value: "c:<id>", "n:<new name>", or "" for none. */
 export type Choices = Record<string, string>;
@@ -201,16 +200,12 @@ export function ImportCategories({
                 </span>
               )}
               <span className="grow">
-                <span className="record-title">
-                  {g.name}
-                  {g.kind === "income" && (
-                    <span className="badge quiet">{t("income")}</span>
-                  )}
-                </span>
+                <span className="record-title">{g.name}</span>
                 <span className="muted small">
-                  {tn(g.count, "{n} record", "{n} records")} · {w.money(g.total)}
-                  {g.learned && v === `c:${g.category_id}` && ` · ${t("as before")}`}
-                  {v.startsWith("n:") && ` · ${t("new category")}`}
+                  {t("{amount} in {records}", {
+                    amount: w.money(g.kind === "income" ? g.total : -g.total, true),
+                    records: tn(g.count, "{n} record", "{n} records"),
+                  })}
                 </span>
               </span>
               <button
@@ -220,7 +215,7 @@ export function ImportCategories({
                 aria-haspopup="dialog"
                 onClick={() => setPicking(g)}
               >
-                <span className="ellipsis grow">{cat?.name ?? t("No category")}</span>
+                <span className="ellipsis grow">{cat?.name ? (v.startsWith("n:") ? t("New: {name}", { name: cat.name }) : cat.name) : t("No category")}</span>
                 <Icon d={icons.expand} className="picker-caret" />
               </button>
             </li>
@@ -315,7 +310,7 @@ export function ImportSummary({ result }: { result: ImportResult }) {
     }
   }
   return (
-    <div className="notice stack" role="status">
+    <div className="card stack" role="status">
       {undone ? (
         <p>{tn(undone.length, 'Undone: {n} record moved to the trash.', 'Undone: {n} records moved to the trash.')}</p>
       ) : (
@@ -331,12 +326,6 @@ export function ImportSummary({ result }: { result: ImportResult }) {
             .filter(Boolean)
             .join(t(', '))}
           {t('.')}
-          {result.imported > 0 && (
-            <>
-              {' '}
-              {tx('Records without a category can be {sorted}.', { sorted: <a href={href('settings', { section: 'claude' })}>{t('sorted by Claude')}</a> })}
-            </>
-          )}
         </p>
       )}
       {!undone && result.problems.length > 0 && (
@@ -378,7 +367,7 @@ export function ImportOutlookCard({ outlook, from, to, checking }: { outlook: Im
     <div className="import-outlook" aria-busy={checking || undefined}>
       <p className="import-outlook-title">
         {outlook.new > 0 ? tn(outlook.new, '{n} new record to add', '{n} new records to add') : t('Nothing new to add')}
-        {checking && <span className="muted small"> · {t('Counting again for your choices…')}</span>}
+        {checking && <span className="sr-only">{t('Counting again for your choices…')}</span>}
       </p>
       {from && to && <p className="small muted">{shortDate(from) === shortDate(to) ? shortDate(from) : `${shortDate(from)} – ${shortDate(to)}`}</p>}
       <ul className="import-outlook-lines">
@@ -391,10 +380,10 @@ export function ImportOutlookCard({ outlook, from, to, checking }: { outlook: Im
 }
 
 const rowGroups: { status: ImportFileRow['status']; label: (n: number) => string; open: boolean }[] = [
-  { status: 'new', label: (n) => t('To add · {n}', { n }), open: true },
-  { status: 'imported', label: (n) => t('Already imported · {n}', { n }), open: false },
-  { status: 'matched', label: (n) => t('Already recorded another way · {n}', { n }), open: false },
-  { status: 'skipped', label: (n) => t('Not imported · {n}', { n }), open: false },
+  { status: 'new', label: (n) => t('{n} to add', { n }), open: true },
+  { status: 'imported', label: (n) => t('{n} already imported', { n }), open: false },
+  { status: 'matched', label: (n) => t('{n} already recorded another way', { n }), open: false },
+  { status: 'skipped', label: (n) => t('{n} not imported', { n }), open: false },
 ];
 
 /** A file's rows by what becomes of them: those to add open, those already there folded away. */
@@ -415,12 +404,14 @@ export function FileRows({ rows, localDays = false }: { rows: ImportFileRow[]; l
                 <li key={i} className={g.status === 'new' ? undefined : 'muted'}>
                   <span className="import-row-text">
                     {r.payee || r.note || t(r.kind === 'transfer' ? 'Transfer' : r.kind === 'expense' ? 'Expense' : 'Income')}
-                    <span className="small muted">
-                      {' '}
-                      · {new Date(r.occurred_at).toLocaleString(locale(), r.all_day ? { month: 'short', day: 'numeric', timeZone: localDays ? undefined : 'Asia/Tokyo' } : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {r.to_account ? `${r.account} → ${r.to_account}` : r.account}
+                    <span className="block small muted">
+                      {new Date(r.occurred_at).toLocaleString(locale(), r.all_day ? { month: 'short', day: 'numeric', timeZone: localDays ? undefined : 'Asia/Tokyo' } : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </span>
-                  <span className="amount">{w.money(r.kind === 'expense' ? -r.amount : r.amount, r.kind !== 'transfer')}</span>
+                  <span className="record-side">
+                    <span className="amount">{w.money(r.kind === 'expense' ? -r.amount : r.amount, r.kind !== 'transfer')}</span>
+                    <span className="small muted">{r.to_account ? t('{from} to {to}', { from: r.account, to: r.to_account }) : r.account}</span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -491,9 +482,7 @@ export function RecentImports() {
       <h2>{t('Recent imports')}</h2>
       <ul className="import-history">
         {visible.map((b) => {
-          const already = b.duplicates + b.matched;
-          const range = b.from && b.to ? (shortDate(b.from) === shortDate(b.to) ? shortDate(b.from) : `${shortDate(b.from)} – ${shortDate(b.to)}`) : '';
-          const counts = [tn(b.imported, '{n} added', '{n} added'), already > 0 && tn(already, '{n} already there', '{n} already there')].filter(Boolean).join(' · ');
+          const day = new Date(b.created_at).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
           return (
             <li key={b.id} className={b.undone_at ? 'muted' : undefined}>
               <span className="stack tight">
@@ -501,15 +490,7 @@ export function RecentImports() {
                   {sourceNames[b.source]()}
                   {b.label && ` ••${b.label}`}
                 </strong>
-                <span className="small muted">
-                  {[
-                    new Date(b.created_at).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-                    range,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-                <span className="small muted">{counts}</span>
+                <span className="small muted">{t('{n} added on {day}', { n: b.imported, day })}</span>
               </span>
               {b.undone_at ? (
                 <span className="small muted">{t('Undone')}</span>
@@ -530,7 +511,7 @@ export function RecentImports() {
         </button>
       )}
       {message && (
-        <p role="status" className="notice row">
+        <p role="status" className="row">
           <span>{message.text}</span>
           {message.ids && (
             <button type="button" className="link" onClick={() => restore(message.ids!)}>

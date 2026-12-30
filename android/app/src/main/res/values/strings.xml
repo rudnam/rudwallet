@@ -1,9 +1,14 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name" translatable="false">Wallet</string>
-    <string name="title_activity_main" translatable="false">Wallet</string>
-    <string name="notify_listener_label">Wallet: payment notifications</string>
+    <string name="app_name" translatable="false">Save</string>
+    <string name="title_activity_main" translatable="false">Save</string>
+    <string name="notify_listener_label">Save: payment notifications</string>
     <string name="notify_access_channel">Payment notification access</string>
     <string name="notify_access_lost">Payments aren’t being recorded</string>
     <string name="notify_access_lost_detail">Notification access is off. Tap to turn it on.</string>
+    <!-- Asking which category a payment goes in. -->
+    <string name="notify_ask_channel">A payment’s category</string>
+    <string name="notify_ask_at">%1$s at %2$s</string>
+    <string name="notify_ask_from">%1$s from %2$s</string>
+    <string name="notify_ask_filed">%1$s under %2$s</string>
 </resources>

@@ -3,16 +3,16 @@ package com.rudnam.wallet.core.database.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Upsert
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.rudnam.wallet.core.database.model.AccountEntity
 import com.rudnam.wallet.core.database.model.BudgetEntity
 import com.rudnam.wallet.core.database.model.CategoryEntity
 import com.rudnam.wallet.core.database.model.FundEntity
 import com.rudnam.wallet.core.database.model.TransactionEntity
 import com.rudnam.wallet.core.database.model.WalletEntity
-import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WalletDao {
@@ -136,6 +136,13 @@ interface TransactionDao {
              AND (:categoryId IS NULL OR kind = (SELECT kind FROM categories WHERE id = :categoryId))""",
     )
     suspend fun categorizeAll(ids: List<Long>, categoryId: Long?)
+
+    /** The user put a shop's records under a category (PUT /api/shops/category). */
+    @Query(
+        """UPDATE transactions SET categoryId = :categoryId
+           WHERE payee = :payee AND status = 'confirmed' AND kind = (SELECT kind FROM categories WHERE id = :categoryId)""",
+    )
+    suspend fun categorizeShop(payee: String, categoryId: Long)
 
     /** Every record of [accountId]'s the phone has, newest first. */
     @Query("SELECT * FROM transactions WHERE accountId = :accountId OR toAccountId = :accountId ORDER BY occurredAt DESC, id DESC")

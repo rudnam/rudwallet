@@ -80,6 +80,9 @@ type Transaction struct {
 	// check without one (see suggestCategories); only GET /api/transactions
 	// sends it.
 	SuggestedCategoryID *int64 `json:"suggested_category_id,omitempty"`
+	// GuessedCategoryIDs are up to three categories to offer for a record
+	// waiting for a check, the likeliest first; sent as SuggestedCategoryID is.
+	GuessedCategoryIDs []int64 `json:"guessed_category_ids,omitempty"`
 	// ClientID is the app's own name for a new record (see Create); never sent back.
 	ClientID string `json:"-"`
 	// KeepFund: whoever changes the record didn't mention its fund (older
@@ -431,6 +434,12 @@ func (s *Store) Settings(ctx context.Context, userID int64) (Settings, error) {
 	}
 	st.CurrencyExponent = CurrencyExponent(st.Currency)
 	return st, err
+}
+
+// InUse says whether the wallet has any records.
+func (s *Store) InUse(ctx context.Context, userID int64) (used bool, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transactions WHERE user_id = $1)`, userID).Scan(&used)
+	return used, err
 }
 
 // ErrCurrencyLocked: the currency can't change once there are records,

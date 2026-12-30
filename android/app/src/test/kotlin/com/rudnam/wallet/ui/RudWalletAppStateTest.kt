@@ -1,26 +1,34 @@
 package com.rudnam.wallet.ui
 
+import android.provider.Settings
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
-import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
-import com.rudnam.wallet.navigation.TopLevelDestination
+import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
+import com.rudnam.wallet.feature.check.navigation.CheckRoute
+import com.rudnam.wallet.feature.goals.navigation.GoalRoute
+import com.rudnam.wallet.feature.goals.navigation.GoalsRoute
 import com.rudnam.wallet.feature.imports.navigation.CardRoute
 import com.rudnam.wallet.feature.imports.navigation.ImportRoute
-import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
-import com.rudnam.wallet.feature.signin.navigation.SignInRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
+import com.rudnam.wallet.feature.insights.navigation.RecurringRoute
+import com.rudnam.wallet.feature.insights.navigation.UpcomingRoute
+import com.rudnam.wallet.feature.record.navigation.AddRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsRoute
 import com.rudnam.wallet.feature.settings.navigation.SettingsSectionRoute
-import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
+import com.rudnam.wallet.feature.signin.navigation.SignInRoute
+import com.rudnam.wallet.feature.start.navigation.PayAppsRoute
+import com.rudnam.wallet.feature.start.navigation.StartRoute
+import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
+import com.rudnam.wallet.navigation.TopLevelDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -54,12 +62,18 @@ class RudWalletAppStateTest {
                 composable<AccountRoute> {}
                 composable<InsightsRoute> {}
                 composable<RecurringRoute> {}
+                composable<UpcomingRoute> {}
+                composable<GoalsRoute> {}
+                composable<GoalRoute> {}
                 composable<ImportRoute> {}
                 composable<CardRoute> {}
                 composable<SignInRoute> {}
                 composable<SettingsRoute> {}
                 composable<SettingsSectionRoute> {}
-                composable<WelcomeRoute> {}
+                composable<StartRoute> {}
+                composable<PayAppsRoute> {}
+                composable<AddRoute> {}
+                composable<CheckRoute> {}
             }
             tab = state.currentTab
         }
@@ -68,23 +82,58 @@ class RudWalletAppStateTest {
     private inline fun <reified T : Any> showing() = state.navController.currentBackStackEntry!!.destination.hasRoute<T>()
 
     @Test
-    fun `the welcome step is the only page, without the tabs, until Wallet replaces it`() {
-        compose.runOnIdle { state.showWelcome() }
+    fun `the first screens are the only page, without the tabs, until Wallet replaces them`() {
+        compose.runOnIdle { state.show(Gate.StartInside) }
         compose.runOnIdle {
-            assertTrue(state.onWelcome)
+            assertTrue(state.navController.currentBackStackEntry!!.toRoute<StartRoute>().inside)
             assertNull(tab)
-            // Back leaves the app rather than skipping the step.
+            // Back leaves the app rather than skipping them.
             assertNull(state.navController.previousBackStackEntry)
-            state.showWelcome() // asked again (the wallet refreshed): still one page
+            state.show(Gate.StartInside) // asked again (the wallet refreshed): still one page
         }
         compose.runOnIdle {
             assertNull(state.navController.previousBackStackEntry)
-            state.showWallet()
+            state.show(Gate.PayApps)
         }
         compose.runOnIdle {
-            assertFalse(state.onWelcome)
-            assertEquals(TopLevelDestination.Wallet, tab)
+            assertTrue(showing<PayAppsRoute>())
+            assertNull(state.navController.previousBackStackEntry)
+            state.show(Gate.Open)
         }
+        compose.runOnIdle { assertEquals(TopLevelDestination.Wallet, tab) }
+    }
+
+    @Test
+    fun `signing up goes over the first screens, and back leads to them`() {
+        compose.runOnIdle { state.show(Gate.Start) }
+        compose.runOnIdle { state.navController.navigate(SignInRoute(signUp = true)) }
+        compose.runOnIdle {
+            state.show(Gate.Start) // still signed out: nothing moves
+            assertTrue(state.onSignIn)
+            assertTrue(state.navController.popBackStack())
+            assertTrue(showing<StartRoute>())
+        }
+    }
+
+    @Test
+    fun `adding a record and the check cards open over the page shown, once`() {
+        compose.runOnIdle { state.navigateToTab(TopLevelDestination.Goals) }
+        for (path in listOf("add", "review")) {
+            compose.runOnIdle { repeat(2) { state.openPath(path) } }
+            compose.runOnIdle {
+                assertTrue(if (path == "add") showing<AddRoute>() else showing<CheckRoute>())
+                assertNull(tab)
+                assertTrue(state.navController.popBackStack())
+                assertTrue(showing<GoalsRoute>())
+            }
+        }
+    }
+
+    @Test
+    fun `once past the first screens, a page that's open stays`() {
+        compose.runOnIdle { state.navigateToTab(TopLevelDestination.Insights) }
+        compose.runOnIdle { state.show(Gate.Open) }
+        compose.runOnIdle { assertEquals(TopLevelDestination.Insights, tab) }
     }
 
     @Test
@@ -107,10 +156,10 @@ class RudWalletAppStateTest {
         compose.runOnIdle { state.navigateToTab(TopLevelDestination.Insights) }
         compose.runOnIdle {
             assertEquals(TopLevelDestination.Insights, tab)
-            state.navigateToTab(TopLevelDestination.Settings)
+            state.navigateToTab(TopLevelDestination.Goals)
         }
         compose.runOnIdle {
-            assertEquals(TopLevelDestination.Settings, tab)
+            assertEquals(TopLevelDestination.Goals, tab)
             // A link from an older build, say.
             state.openPath("connect?client=claude")
         }
@@ -121,9 +170,37 @@ class RudWalletAppStateTest {
     fun `recurring payments open from their website path`() {
         compose.runOnIdle { state.openPath("recurring") }
         compose.runOnIdle {
-            assertTrue(showing<RecurringRoute>())
+            assertEquals(RecurringRoute(), state.navController.currentBackStackEntry!!.toRoute<RecurringRoute>())
             assertEquals(null, tab)
+            state.openPath("recurring?kind=bill")
         }
+        compose.runOnIdle {
+            assertEquals("bill", state.navController.currentBackStackEntry!!.toRoute<RecurringRoute>().kind)
+            state.openPath("upcoming")
+        }
+        compose.runOnIdle { assertTrue(showing<UpcomingRoute>()) }
+    }
+
+    @Test
+    fun `what Home opens has a page of its own`() {
+        compose.runOnIdle { state.openPath("goals?new=1") }
+        compose.runOnIdle {
+            assertEquals(TopLevelDestination.Goals, tab)
+            assertTrue(state.navController.currentBackStackEntry!!.toRoute<GoalsRoute>().new)
+            state.openPath("goal?id=7")
+        }
+        compose.runOnIdle {
+            assertNull(tab)
+            assertEquals(7L, state.navController.currentBackStackEntry!!.toRoute<GoalRoute>().id)
+            state.openPath("settings")
+        }
+        compose.runOnIdle {
+            // Settings opens over Home, with its own way back.
+            assertNull(tab)
+            assertTrue(showing<SettingsRoute>())
+            state.openPath("records?search=1")
+        }
+        compose.runOnIdle { assertTrue(state.navController.currentBackStackEntry!!.toRoute<ActivityRoute>().search) }
     }
 
     @Test
@@ -155,30 +232,22 @@ class RudWalletAppStateTest {
     }
 
     @Test
-    fun `records and review are native, with their filters`() {
+    fun `records are native, with their filters`() {
         compose.runOnIdle { state.openPath("records?account=3&category=none") }
         compose.runOnIdle {
             assertEquals(TopLevelDestination.Activity, tab)
             val route = state.navController.currentBackStackEntry!!.toRoute<ActivityRoute>()
             assertEquals(3L, route.account)
             assertEquals(com.rudnam.wallet.core.model.RecordFilter.NO_CATEGORY, route.category)
-            state.openPath("review")
         }
-        compose.runOnIdle { assertEquals(TopLevelDestination.Activity, tab) }
     }
 
     @Test
     fun `signing out leaves only the sign-in page`() {
         compose.runOnIdle { state.openPath("records") }
-        compose.runOnIdle {
-            state.signUpNext = true
-            state.showSignIn()
-        }
+        compose.runOnIdle { state.showSignIn() }
         compose.runOnIdle {
             assertTrue(state.onSignIn)
-            // Leaving a demo: the page opens on creating an account, once.
-            assertEquals("sign-up", state.navController.currentBackStackEntry!!.toRoute<SignInRoute>().mode)
-            assertFalse(state.signUpNext)
             assertNull(tab)
             assertFalse(state.navController.popBackStack())
         }
@@ -191,7 +260,7 @@ class RudWalletAppStateTest {
             assertEquals(SettingsSectionRoute("accounts"), state.navController.currentBackStackEntry!!.toRoute<SettingsSectionRoute>())
             state.openPath("settings?section=nonsense")
         }
-        compose.runOnIdle { assertEquals(TopLevelDestination.Settings, tab) }
+        compose.runOnIdle { assertTrue(showing<SettingsRoute>()) }
     }
 
     @Test

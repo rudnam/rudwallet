@@ -192,17 +192,25 @@ func (s *Store) dismissed(ctx context.Context, userID int64) (map[string]bool, e
 	return out, rows.Err()
 }
 
+// householdIcons are the main categories (by their icon, the same in every
+// language) whose steady payments are bills, not subscriptions: housing,
+// utilities, transport and insurance.
+var householdIcons = []string{"home", "bills", "transit", "route", "shield"}
+
 // payments returns the user's income and expenses since the given time, and
 // transfers into an account a recurring one goes into, newest first, dated
 // in zone. Records to review count: they are payments
 // made, only not confirmed yet.
 func (s *Store) payments(ctx context.Context, userID int64, since time.Time, zone *time.Location) ([]Payment, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, kind, amount, payee, note, category_id, account_id, to_account_id, occurred_at, status = 'confirmed'
-		FROM transactions
-		WHERE user_id = $1 AND occurred_at >= $2 AND (kind IN ('expense', 'income')
-			OR to_account_id IN (SELECT r.to_account_id FROM recurring_payments r WHERE r.user_id = $1))
-		ORDER BY occurred_at DESC, id DESC`, userID, since)
+		SELECT t.id, t.kind, t.amount, t.payee, t.note, t.category_id, t.account_id, t.to_account_id, t.occurred_at, t.status = 'confirmed',
+			COALESCE(m.icon, c.icon, '')
+		FROM transactions t
+		LEFT JOIN categories c ON c.id = t.category_id
+		LEFT JOIN categories m ON m.id = c.parent_id
+		WHERE t.user_id = $1 AND t.occurred_at >= $2 AND (t.kind IN ('expense', 'income')
+			OR t.to_account_id IN (SELECT r.to_account_id FROM recurring_payments r WHERE r.user_id = $1))
+		ORDER BY t.occurred_at DESC, t.id DESC`, userID, since)
 	if err != nil {
 		return nil, err
 	}
@@ -210,13 +218,14 @@ func (s *Store) payments(ctx context.Context, userID int64, since time.Time, zon
 	out := []Payment{}
 	for rows.Next() {
 		var p Payment
-		var payee, note string
+		var payee, note, icon string
 		var cat, to sql.NullInt64
 		var at time.Time
-		if err := rows.Scan(&p.TransactionID, &p.kind, &p.Amount, &payee, &note, &cat, &p.accountID, &to, &at, &p.Confirmed); err != nil {
+		if err := rows.Scan(&p.TransactionID, &p.kind, &p.Amount, &payee, &note, &cat, &p.accountID, &to, &at, &p.Confirmed, &icon); err != nil {
 			return nil, err
 		}
 		p.Label = label(payee, note)
+		p.household, p.salary = slices.Contains(householdIcons, icon), slices.Contains(salaryIcons, icon)
 		p.key = wallet.PayeeKey(p.Label)
 		p.categoryID, p.toAccountID = ptr(cat), ptr(to)
 		p.Date = dateOf(at.In(zone))

@@ -3,7 +3,7 @@
 // open it (widgets and old links use either).
 import type { Route } from '../../router';
 import { t } from '../../i18n';
-import { ReviewPage } from '../review/ReviewPage';
+import { ToCheck } from '../review/ToCheck';
 import { CaughtNote } from '../review/DuplicatesPage';
 import { RecordsPage } from './RecordsPage';
 
@@ -14,7 +14,7 @@ export function ActivityPage({ route }: { route: Route }) {
       title={t('Activity')}
       above={(reload) => (
         <>
-          <ReviewPage onChanged={reload} />
+          <ToCheck onChanged={reload} open={route.page === 'review'} />
           <CaughtNote />
         </>
       )}

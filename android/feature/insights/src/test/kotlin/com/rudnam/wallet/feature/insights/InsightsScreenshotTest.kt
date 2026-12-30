@@ -43,6 +43,8 @@ class InsightsScreenshotTest {
 
     private val navigation = object : InsightsNavigation {
         override fun openRecords(month: YearMonth, categoryId: Long?, accountId: Long?) {}
+        override fun openRecurring(of: Repeating) {}
+        override fun openUpcoming() {}
         override fun back() {}
     }
     private val insightsActions = object : InsightsActions {
@@ -107,13 +109,6 @@ class InsightsScreenshotTest {
         ),
     )
 
-    /** The three months before November, whole: rent on the 1st and a little most days. */
-    private val earlier = (1..3).map { n ->
-        val from = LocalDate.of(2026, 11, 1).minusMonths(n.toLong())
-        val days = (0 until from.lengthOfMonth()).filter { it % 3 != 2 }.map { DayTotal(from.plusDays(it.toLong()), if (it == 0) 60_000 else 1_100L + 200 * n, 0) }
-        Stats(days.sumOf { it.spent }, 280_000, listOf(CategoryTotal(null, CategoryKind.Expense, days.sumOf { it.spent }, days.size)), days)
-    }
-
     /** Budgets the month stays within, so the listing doesn't open on a warning. */
     private fun storeBudgets(wallet: com.rudnam.wallet.core.model.Wallet) =
         (if (wallet == SampleWallet.InJapanese.wallet) SampleWallet.InJapanese.budgets else SampleWallet.budgets)
@@ -128,12 +123,14 @@ class InsightsScreenshotTest {
             accountId = null,
             today = today,
             stats = stats,
-            trend = trend(stats, listOf(before, before, before)),
-            spending = tally(stats.byMainCategory(wallet), CategoryKind.Expense, listOf(before.byMainCategory(wallet))),
-            income = tally(stats.byMainCategory(wallet), CategoryKind.Income, emptyList()),
+            trend = trend(stats, listOf(before)),
+            spending = tally(stats.byMainCategory(wallet), CategoryKind.Expense),
+            income = tally(stats.byMainCategory(wallet), CategoryKind.Income),
             budgets = budgetPaces(stats, if (store) storeBudgets(wallet) else SampleWallet.budgets, period, today, wallet),
             heading = heading(stats, period, today),
-            pace = pace(period, today, stats, earlier),
+            around = period.around(today),
+            spentAround = listOf(58_200L, 71_900, 64_300, 82_400, 70_000, stats.spent),
+            recurring = recurring,
             refreshing = false,
             problem = null,
         )
@@ -180,13 +177,18 @@ class InsightsScreenshotTest {
     @Test
     fun range() {
         val period = Period.range(LocalDate.of(2026, 11, 1), today)
-        shot("range", thisMonth().copy(period = period, budgets = null, heading = null, pace = pace(period, today, november, earlier)))
+        shot("range", thisMonth().copy(period = period, budgets = null, heading = null, around = emptyList(), spentAround = null))
     }
 
-    /** Nothing before to compare with: categories as shares. */
+    /** Nothing before to compare with, and nothing spent. */
     @Test
-    @Config(qualifiers = "w411dp-h1600dp-xxhdpi")
-    fun firstMonth() = shot("first-month", thisMonth().let { it.copy(trend = Trend.NotEnough, spending = it.spending.map { i -> i.copy(usual = 0) }, pace = it.pace!!.copy(usual = null, periods = 0)) })
+    fun firstMonth() = shot(
+        "first-month",
+        thisMonth().copy(
+            trend = null, stats = Stats(0, 0, emptyList(), emptyList()), spending = emptyList(), income = emptyList(), budgets = emptyList(), heading = null,
+            spentAround = List(6) { 0 }, recurring = RecurringOverview(emptyList(), emptyList(), RecurringMonth(LocalDate.of(2026, 11, 1), 0, 0, emptyList())),
+        ),
+    )
 
     @Test
     fun dark() = shot("month-dark", dark = true)
@@ -198,18 +200,16 @@ class InsightsScreenshotTest {
     @Test
     fun year() {
         val period = Period.at(Span.Year, today)
-        // 2026 so far is only November's records; 2025 had rent and a little more every month.
-        val days = (1..12).flatMap { m -> listOf(DayTotal(LocalDate.of(2025, m, 1), 60_000, 0), DayTotal(LocalDate.of(2025, m, 15), 9_000, 0)) }
-        val lastYear = Stats(days.sumOf { it.spent }, 0, listOf(CategoryTotal(null, CategoryKind.Expense, days.sumOf { it.spent }, days.size)), days)
-        shot("year", thisMonth().copy(period = period, budgets = null, heading = null, pace = pace(period, today, november, listOf(lastYear)), trend = trend(november, listOf(before))))
+        shot("year", thisMonth().copy(period = period, budgets = null, heading = null, around = period.around(today), spentAround = listOf(0, 0, 0, 410_000, 828_000, november.spent)))
     }
 
     private val recurringActions = object : RecurringActions {
         override fun refresh() {}
         override fun add(suggestion: RecurringSuggestion) {}
-        override fun addAll() {}
+        override fun addAll(suggestions: List<RecurringSuggestion>) {}
         override fun dismiss(suggestion: RecurringSuggestion) {}
         override fun create() {}
+        override fun createRepeating(of: Repeating) {}
         override fun review(suggestion: RecurringSuggestion) {}
         override fun edit(recurring: Recurring) {}
         override fun setKind(kind: RecurringKind) {}
@@ -281,30 +281,34 @@ class InsightsScreenshotTest {
         ),
     )
 
-    private fun recurringShot(name: String, editor: RecurringEditor? = null, dark: Boolean = false) {
+    private fun recurringShot(name: String, of: Repeating? = Repeating.Subscriptions, editor: RecurringEditor? = null, dark: Boolean = false) {
         val state = RecurringUiState.Ready(SampleWallet.Investing.wallet, recurring, upcoming, today, refreshing = false, problem = null)
-        compose.setContent { WalletTheme(darkTheme = dark) { RecurringScreen(state, editor, recurringActions, navigation) } }
+        compose.setContent { WalletTheme(darkTheme = dark) { RecurringScreen(of, state, editor, recurringActions, navigation) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/recurring-$name.png")
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun recurringList() = recurringShot("list")
+    fun comingUp() = recurringShot("upcoming", of = null)
 
     @Test
-    @Config(qualifiers = "w411dp-h1400dp-xxhdpi")
-    fun recurringDark() = recurringShot("list-dark", dark = true)
+    fun subscriptions() = recurringShot("subscriptions")
 
     @Test
-    @Config(qualifiers = "ja-w411dp-h1400dp-xxhdpi")
-    fun recurringJapanese() = recurringShot("list-ja")
+    fun bills() = recurringShot("bills", Repeating.Bills)
+
+    @Test
+    fun billsDark() = recurringShot("bills-dark", Repeating.Bills, dark = true)
+
+    @Test
+    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
+    fun billsJapanese() = recurringShot("bills-ja", Repeating.Bills)
 
     @Test
     fun recurringEdit() {
         val r = recurring.recurring.first()
         recurringShot(
             "edit",
-            RecurringEditor(r.id, null, r.kind, r.name, "1590", 1, LocalDate.of(2026, 12, 6), 13, null, "netflix", true, r.payments),
+            editor = RecurringEditor(r.id, null, r.kind, r.name, "1590", 1, LocalDate.of(2026, 12, 6), 13, null, "netflix", true, r.payments),
         )
     }
 
@@ -314,6 +318,7 @@ class InsightsScreenshotTest {
         compose.setContent {
             WalletTheme {
                 RecurringScreen(
+                    Repeating.Transfers,
                     RecurringUiState.Ready(SampleWallet.Investing.wallet, recurring, upcoming, today, refreshing = false, problem = null),
                     RecurringEditor(null, null, RecurringKind.Subscription, "", "30000", 1, LocalDate.of(2026, 12, 13), null, 2, "", true, emptyList(), transfer = true, toAccountId = SampleWallet.Investing.ACCOUNT),
                     recurringActions, navigation,

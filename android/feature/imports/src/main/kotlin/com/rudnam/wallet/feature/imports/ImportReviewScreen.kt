@@ -20,13 +20,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,12 +47,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
+import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
+import com.rudnam.wallet.core.designsystem.component.SelectField
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
@@ -81,7 +79,6 @@ import com.rudnam.wallet.core.ui.CategoryPickerExtra
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 @Composable
 internal fun ImportReviewDestination(navigation: ImportsNavigation, @Suppress("UNUSED_PARAMETER") snackbar: SnackbarHostState, viewModel: ImportReviewViewModel = hiltViewModel()) {
@@ -163,7 +160,7 @@ private fun LazyListScope.review(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(if (p.source == ImportSource.PayPay || p.source == ImportSource.Vpass) R.string.feature_imports_no_payments else R.string.feature_imports_no_records))
-                OutlinedButton(onClick = navigation::back) { Text(stringResource(R.string.feature_imports_choose_another)) }
+                QuietButton(onClick = navigation::back) { Text(stringResource(R.string.feature_imports_choose_another)) }
             }
         }
         return
@@ -174,7 +171,6 @@ private fun LazyListScope.review(
     item(key = "accounts") {
         WalletPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Intro(p, wallet)
                 for (g in p.accounts) AccountChoice(p.source, g, wallet, c, actions)
             }
         }
@@ -186,7 +182,7 @@ private fun LazyListScope.review(
         item(key = "categories") { CategoryGroups(p, wallet, stage, actions) }
     }
     if (p.problems.isNotEmpty()) {
-        item { Notice(stringResource(R.string.feature_imports_problems) + "\n" + p.problems.joinToString("\n") { "• $it" }, tone = NoticeTone.Attention) }
+        item { Notice(stringResource(R.string.feature_imports_problems) + "\n" + p.problems.joinToString("\n"), tone = NoticeTone.Attention) }
     }
     if (p.rows.isNotEmpty()) {
         item {
@@ -204,8 +200,8 @@ private fun LazyListScope.review(
         // A card's entries come oldest first; the newest shows first, as on the card page. A statement stays in its order.
         val all = if (p.source == ImportSource.IcCard) p.rows.asReversed() else p.rows
         for ((status, rows) in rowGroups(all)) {
-            item(key = "group-${status.name}") { GroupHeader(status, rows.size, status in open) { toggle(status) } }
-            if (status in open) items(rows.size, key = { "row-${status.name}-$it" }) { i -> RowLine(rows[i], p, wallet, c) }
+            item(key = "group-${status.name}") { Box(Modifier.animateItem()) { GroupHeader(status, rows.size, status in open) { toggle(status) } } }
+            if (status in open) items(rows.size, key = { "row-${status.name}-$it" }) { i -> Box(Modifier.animateItem()) { RowLine(rows[i], p, wallet, c) } }
         }
     }
     p.balance?.takeIf { it.accountId != null || p.source == ImportSource.IcCard }?.let { b ->
@@ -287,7 +283,7 @@ private fun Summary(p: ImportPreview, wallet: Wallet, checking: Boolean) {
                 }
             }
             if (p.from != null && p.to != null) {
-                Text(format.dateRange(p.from!!, p.to!!) + (p.card?.let { " · ••$it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+                Text(format.dateRange(p.from!!, p.to!!) + (p.card?.let { " (••$it)" } ?: ""), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
             }
             val lines = buildList {
                 if (p.duplicates > 0) add(ImportRowStatus.Imported to pluralStringResource(R.plurals.feature_imports_summary_imported, p.duplicates, p.duplicates))
@@ -302,20 +298,6 @@ private fun Summary(p: ImportPreview, wallet: Wallet, checking: Boolean) {
             }
         }
     }
-}
-
-@Composable
-private fun Intro(p: ImportPreview, wallet: Wallet) {
-    val format = rememberMoneyFormat(wallet.settings)
-    val from = p.from?.let { format.date(it) }.orEmpty()
-    val to = p.to?.let { format.date(it) }.orEmpty()
-    val text = when (p.source) {
-        ImportSource.PayPay, ImportSource.Vpass -> pluralStringResource(R.plurals.feature_imports_payments_range, p.records, p.records, from, to)
-        ImportSource.Mufg, ImportSource.PayPayBank -> pluralStringResource(R.plurals.feature_imports_rows_range, p.records, p.records, from, to)
-        ImportSource.BudgetBakers, ImportSource.Bank -> pluralStringResource(R.plurals.feature_imports_records_range, p.records, p.records, from, to)
-        ImportSource.IcCard -> pluralStringResource(R.plurals.feature_imports_entries_range, p.records, p.records, from, to, p.card.orEmpty())
-    }
-    Text(text, modifier = Modifier.padding(horizontal = 4.dp))
 }
 
 /** What a group is: a role's description, or its name in the file. */
@@ -349,42 +331,31 @@ private fun AccountChoice(source: ImportSource, group: ImportAccountGroup, walle
         AccountPick.SKIP -> skipLabel
         else -> wallet.account(chosen)?.name.orEmpty()
     }
-    var open by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            groupLabel(source, group.key) + " · " + pluralStringResource(R.plurals.feature_imports_record_count, group.count, group.count),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
-            OutlinedTextField(
-                value = label,
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
-                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            )
-            ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                for (a in accounts) {
-                    DropdownMenuItem(text = { Text(a.name) }, onClick = {
-                        open = false
-                        actions.setAccount(group.key, a.id)
-                    })
-                }
-                DropdownMenuItem(text = { Text(newLabel) }, onClick = {
-                    open = false
-                    actions.setAccount(group.key, AccountPick.NEW)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(groupLabel(source, group.key), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Text(pluralStringResource(R.plurals.feature_imports_record_count, group.count, group.count), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+        }
+        SelectField(label, label = null) { close ->
+            for (a in accounts) {
+                DropdownMenuItem(text = { Text(a.name) }, onClick = {
+                    close()
+                    actions.setAccount(group.key, a.id)
                 })
-                if (source == ImportSource.PayPay) {
-                    DropdownMenuItem(text = { Text(skipLabel) }, onClick = {
-                        open = false
-                        actions.setAccount(group.key, AccountPick.SKIP)
-                    })
-                }
+            }
+            DropdownMenuItem(text = { Text(newLabel) }, onClick = {
+                close()
+                actions.setAccount(group.key, AccountPick.NEW)
+            })
+            if (source == ImportSource.PayPay) {
+                DropdownMenuItem(text = { Text(skipLabel) }, onClick = {
+                    close()
+                    actions.setAccount(group.key, AccountPick.SKIP)
+                })
             }
         }
         if (chosen == AccountPick.NEW) {
-            OutlinedTextField(
+            FormField(
                 value = newName,
                 onValueChange = { actions.setNewName(group.key, it) },
                 label = { Text(stringResource(R.string.feature_imports_new_account_name)) },
@@ -490,22 +461,12 @@ private fun GroupRow(g: ImportCategoryGroup, wallet: Wallet, newCategories: List
         }
         CategoryIcon(shown, Modifier.size(32.dp), waiting = shown == null)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(g.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (g.kind == CategoryKind.Income) {
-                    Text(
-                        stringResource(R.string.feature_imports_income_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = WalletTheme.colors.muted,
-                        modifier = Modifier.background(WalletTheme.colors.sunken, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
-            }
-            val detail = buildList {
-                add(pluralStringResource(R.plurals.feature_imports_record_count, g.count, g.count) + " · " + format.money(g.total))
-                if (g.learned && value == CategoryValue.Existing(g.categoryId ?: -1)) add(stringResource(R.string.feature_imports_as_before))
-                if (value is CategoryValue.New) add(stringResource(R.string.feature_imports_new_category))
-            }.joinToString(" · ")
+            Text(g.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val detail = stringResource(
+                R.string.feature_imports_amount_in_records,
+                format.money(if (g.kind == CategoryKind.Income) g.total else -g.total, signed = true),
+                pluralStringResource(R.plurals.feature_imports_record_count, g.count, g.count),
+            )
             Text(detail, style = MaterialTheme.typography.bodySmall.figures(), color = WalletTheme.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         CategoryMenu(
@@ -516,7 +477,7 @@ private fun GroupRow(g: ImportCategoryGroup, wallet: Wallet, newCategories: List
             onChoose = { _, v -> actions.setCategory(g.key, v) },
         ) { open ->
             TextButton(onClick = open, modifier = Modifier.widthIn(max = 140.dp).semantics { contentDescription = "${g.name}: ${shown?.name.orEmpty()}" }) {
-                Text(shown?.name ?: stringResource(R.string.feature_imports_no_category), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (shown == null) WalletTheme.colors.muted else WalletTheme.colors.text)
+                Text(if (value is CategoryValue.New) stringResource(R.string.feature_imports_new_named, value.name) else shown?.name ?: stringResource(R.string.feature_imports_no_category), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (shown == null) WalletTheme.colors.muted else WalletTheme.colors.text)
             }
         }
     }
@@ -585,25 +546,26 @@ private fun RowLine(r: ImportRow, p: ImportPreview, wallet: Wallet, choices: Cho
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                listOfNotNull(what.ifEmpty { null }, r.lines).joinToString(" · ").ifEmpty { status },
+                what.ifEmpty { status },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = if (muted) WalletTheme.colors.muted else WalletTheme.colors.text,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text(
-                format.date(r.date) + (r.time?.let { " $it" } ?: "") + " · " + status,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (!muted && !r.rule) WalletTheme.colors.attention else WalletTheme.colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(format.date(r.date) + (r.time?.let { " $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
         }
         Column(horizontalAlignment = Alignment.End) {
             if (r.status != ImportRowStatus.Start) {
                 Text(format.money(r.amount, signed = true), style = MaterialTheme.typography.bodyMedium.figures(), color = if (muted) WalletTheme.colors.muted else WalletTheme.colors.text)
             }
-            r.balance?.takeIf { card }?.let { Text(format.money(it), style = MaterialTheme.typography.bodySmall.figures(), color = WalletTheme.colors.muted) }
+            if (what.isNotEmpty()) Text(
+                status,
+                Modifier.widthIn(max = 160.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (!muted && !r.rule) WalletTheme.colors.attention else WalletTheme.colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -616,7 +578,7 @@ private fun rowStatus(r: ImportRow, p: ImportPreview, wallet: Wallet, choices: C
         ?: stringResource(R.string.feature_imports_already_recorded)
     ImportRowStatus.Start -> stringResource(R.string.feature_imports_start_unknown)
     ImportRowStatus.None -> stringResource(R.string.feature_imports_nothing_paid)
-    ImportRowStatus.Skipped -> stringResource(R.string.feature_imports_not_imported) + (r.account?.let { " · $it" } ?: "")
+    ImportRowStatus.Skipped -> stringResource(R.string.feature_imports_not_imported) + (r.account?.let { " ($it)" } ?: "")
     ImportRowStatus.New -> when {
         r.account != null && r.toAccount != null -> stringResource(R.string.feature_imports_transfer, r.account!!, r.toAccount!!)
         r.account != null -> r.account!!
@@ -713,7 +675,7 @@ private fun LazyListScope.done(stage: ReviewStage.Done, wallet: Wallet, actions:
     item {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             if (stage.result.batchId != null) {
-                OutlinedButton(onClick = actions::undo, enabled = stage.undo != UndoState.Busy) {
+                QuietButton(onClick = actions::undo, enabled = stage.undo != UndoState.Busy) {
                     Text(
                         stringResource(
                             when {
@@ -744,13 +706,13 @@ internal fun ImportSummary(result: ImportResult, navigation: ImportsNavigation) 
         if (result.categoriesCreated > 0) add(pluralStringResource(R.plurals.feature_imports_created_categories, result.categoriesCreated, result.categoriesCreated))
     }
     Column(
-        Modifier.fillMaxWidth().background(WalletTheme.colors.sunken, MaterialTheme.shapes.small).padding(12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LineIcon(WalletIcons.check, contentDescription = null, tint = WalletTheme.colors.positive, size = 20.dp)
             Text(parts.joinToString(", ") + ".")
         }
-        for (problem in result.problems) Text("• " + serverText(problem), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+        for (problem in result.problems) Text(serverText(problem), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
     }
 }

@@ -7,13 +7,15 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.CategoryKind
-import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.model.MarketFund
+import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.testing.SampleWallet
 import com.rudnam.wallet.core.ui.AddFundContent
 import com.rudnam.wallet.core.ui.CategoryPickerContent
 import com.rudnam.wallet.core.ui.EditFundContent
 import com.rudnam.wallet.core.ui.FundSaved
+import java.util.TimeZone
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -21,8 +23,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Instant
-import java.util.TimeZone
 
 /** The record sheet's insides at phone size, into build/outputs/roborazzi (CI's native-screenshots). */
 @RunWith(RobolectricTestRunner::class)
@@ -35,35 +35,12 @@ class RecordSheetScreenshotTest {
     @Before
     fun tokyo() = TimeZone.setDefault(TimeZone.getTimeZone(SampleWallet.zone))
 
-    private val nothing = object : RecordActions {
-        override fun kind(kind: TransactionKind) {}
-        override fun press(key: PadKey) {}
-        override fun pickCategory(id: Long?) {}
-        override fun allCategories(show: Boolean) {}
-        override fun payee(payee: String) {}
-        override fun account(id: Long) {}
-        override fun toAccount(id: Long) {}
-        override fun fund(id: Long?) {}
-        override fun units(units: String) {}
-        override suspend fun searchFunds(query: String) = emptyList<com.rudnam.wallet.core.model.MarketFund>()
-        override suspend fun addFund(input: com.rudnam.wallet.core.model.FundInput) = com.rudnam.wallet.core.ui.FundSaved.Done
-        override fun time(at: Instant) {}
-        override fun note(note: String) {}
-        override fun addTag(text: String) {}
-        override fun removeTag(tag: String) {}
-        override fun save() {}
-        override fun confirmChanges() {}
-        override fun cancelChanges() {}
-        override fun askDelete() {}
-        override fun cancelDelete() {}
-        override fun delete() {}
-    }
+    private val nothing = NoRecordActions()
 
-    private fun state(form: RecordForm, record: com.rudnam.wallet.core.model.Transaction? = null, world: Boolean = false, japanese: Boolean = false) = RecordUiState.Ready(
-        wallet = if (world) SampleWallet.World.wallet else if (japanese) SampleWallet.InJapanese.wallet else SampleWallet.wallet,
+    private fun state(form: RecordForm, record: Transaction = SampleWallet.records.first { it.id == 18L }) = RecordUiState.Ready(
+        wallet = SampleWallet.wallet,
         form = form,
         record = record,
-        recentPayees = if (record == null && form.payee.isEmpty()) listOf("Doutor", "Life Supermarket", "Ramen Taro").map { if (world) SampleWallet.World.payee(it) else it } else emptyList(),
         payeeSuggestions = emptyList(),
         tagSuggestions = listOf("dinner", "trip"),
         busy = false,
@@ -82,29 +59,13 @@ class RecordSheetScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/record-$name.png")
     }
 
-    private val newRecord = RecordForm(occurredAt = SampleWallet.now, amount = "1,280", categoryId = 10, accountId = 1, toAccountId = 3)
-
-    @Test
-    fun new() = shot("new", state(newRecord))
-
-    // The store listing's screenshots (android/store): 9:16, the English one in
-    // dollars (SampleWallet.World), the Japanese one in yen.
-    @Test
-    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
-    fun store() = shot("store", state(newRecord.copy(amount = "12.80"), world = true))
-
-    @Test
-    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
-    fun storeJapanese() = shot("store-ja", state(newRecord, japanese = true))
-
-    @Test
-    fun dark() = shot("new-dark", state(newRecord), dark = true)
+    private val typed = RecordForm(occurredAt = SampleWallet.now, amount = "1,280", categoryId = 10, accountId = 1, toAccountId = 3)
 
     @Test
     fun sheetDark() {
         compose.setContent {
             WalletTheme(darkTheme = true) {
-                RecordSheet(state(newRecord), nothing, onDismiss = {})
+                RecordSheet(state(typed), nothing, onDismiss = {})
             }
         }
         compose.waitForIdle()
@@ -113,19 +74,22 @@ class RecordSheetScreenshotTest {
 
     @Test
     fun edit() {
-        val record = SampleWallet.records.first { it.kind == TransactionKind.Expense }
+        val record = SampleWallet.records.first { it.id == 18L }
         shot("edit", state(RecordForm.from(record, 0), record))
     }
 
     @Test
     fun editDark() {
-        val record = SampleWallet.records.first { it.kind == TransactionKind.Expense }
+        val record = SampleWallet.records.first { it.id == 18L }
         shot("edit-dark", state(RecordForm.from(record, 0), record), dark = true)
     }
 
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
-    fun japanese() = shot("new-ja", state(newRecord))
+    fun japanese() {
+        val record = SampleWallet.InJapanese.records.first { it.id == 18L }
+        shot("edit-ja", state(RecordForm.from(record, 0), record).copy(wallet = SampleWallet.InJapanese.wallet))
+    }
 
     @Test
     @Config(qualifiers = "w411dp-h1300dp-xxhdpi")
@@ -142,7 +106,7 @@ class RecordSheetScreenshotTest {
         val cafes = tree.categories.first { it.name == "Cafés" }
         shot(
             "suggestions",
-            state(newRecord.copy(categoryId = cafes.id)).copy(wallet = tree),
+            state(typed.copy(categoryId = cafes.id)).copy(wallet = tree),
         )
     }
 
@@ -176,13 +140,13 @@ class RecordSheetScreenshotTest {
     }
 
     @Test
-    fun transfer() = shot("transfer", state(newRecord.copy(kind = TransactionKind.Transfer, amount = "10,000", accountId = 2, toAccountId = 3)))
+    fun transfer() = shot("transfer", state(typed.copy(kind = TransactionKind.Transfer, amount = "10,000", accountId = 2, toAccountId = 3)))
 
     /** A buy: a transfer into an investment account, and the fund it goes into. */
     private fun buying(): RecordUiState.Ready {
         val wallet = SampleWallet.Investing.wallet
-        val form = newRecord.copy(kind = TransactionKind.Transfer, amount = "30,000", accountId = 2, toAccountId = SampleWallet.Investing.ACCOUNT, units = "7,020")
-        return state(form).copy(wallet = wallet, invested = form.invested(wallet), fund = wallet.fund(61))
+        val form = typed.copy(kind = TransactionKind.Transfer, amount = "30,000", accountId = 2, toAccountId = SampleWallet.Investing.ACCOUNT, units = "7,020")
+        return state(typed).copy(wallet = wallet, invested = form.invested(wallet), fund = wallet.fund(61))
     }
 
     @Test

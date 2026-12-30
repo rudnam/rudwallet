@@ -2,11 +2,11 @@
 <!-- The home screen widgets' colours, the app's own (core/designsystem, Theme.kt). Dark ones are in values-night. -->
 <resources>
     <color name="widget_bg">#FFFFFF</color>
-    <color name="widget_text">#15171A</color>
-    <color name="widget_muted">#697079</color>
-    <color name="widget_track">#E8EAED</color>
+    <color name="widget_text">#171614</color>
+    <color name="widget_muted">#6D6A66</color>
+    <color name="widget_track">#E5E3DF</color>
     <color name="widget_danger">#C0362C</color>
-    <color name="widget_attention">#A8500F</color>
-    <color name="widget_accent">#24458F</color>
+    <color name="widget_attention">#BF5A00</color>
+    <color name="widget_accent">#171614</color>
     <color name="widget_on_accent">#FFFFFF</color>
 </resources>

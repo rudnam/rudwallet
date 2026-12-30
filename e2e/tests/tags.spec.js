@@ -1,4 +1,4 @@
-const { test, expect, signUp } = require('./fixtures');
+const { test, expect, signUp, openForm } = require('./fixtures');
 
 test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await signUp(page);
@@ -16,16 +16,19 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await page.getByRole('button', { name: 'Add record' }).click();
   const dialog = page.getByRole('dialog', { name: 'New record' });
   await dialog.getByLabel('Amount (JPY)').fill('1200');
-  await dialog.getByLabel('Payee').fill('Takoyaki');
-  const tags = dialog.getByRole('combobox', { name: 'Tags' });
+  await dialog.getByRole('button', { name: 'Shop, note and tags' }).click();
+  const more = page.getByRole('dialog', { name: 'Shop' });
+  await more.getByRole('combobox', { name: 'Payee' }).fill('Takoyaki');
+  const tags = more.getByRole('combobox', { name: 'Tags' });
   await tags.fill('osaka TRIP');
   await tags.press('Enter');
   await tags.fill('#Food,');
-  await expect(dialog.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['#osaka TRIP', '#Food']);
-  // Taking one off, and typing one without pressing Enter, which saving adds.
-  await dialog.getByRole('button', { name: 'Remove tag Food' }).click();
+  await expect(more.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['#osaka TRIP', '#Food']);
+  // Taking one off, and typing one without pressing Enter, which closing adds.
+  await more.getByRole('button', { name: 'Remove tag Food' }).click();
   await tags.fill('Street food');
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await more.getByRole('button', { name: 'Done' }).click();
+  await dialog.getByRole('button', { name: 'Shopping', exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Activity' }).click();
@@ -34,7 +37,7 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await expect(row.getByLabel('Tags')).toHaveText('#Osaka trip#Street food');
 
   // Filtering by a tag looks through every month.
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   const filter = page.getByRole('list', { name: 'Filter by tag' });
   await expect(filter).toContainText('#Osaka trip 2');
   await filter.getByRole('button', { name: /Osaka trip/ }).click();
@@ -46,8 +49,7 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Hotel/ })).toHaveCount(0);
 
   // Editing lists the tag change, and undo puts it back.
-  await row.click();
-  const edit = page.getByRole('dialog', { name: 'Edit record' });
+  const edit = await openForm(page, /Takoyaki/);
   await edit.getByRole('button', { name: 'Remove tag Street food' }).click();
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('list', { name: 'Changes' })).toContainText('Tags#Osaka trip #Street food#Osaka trip');
@@ -56,8 +58,7 @@ test('tag records, filter by a tag, and tag many at once', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(row.getByLabel('Tags')).toHaveText('#Osaka trip#Street food');
 
-  // Search finds tags.
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  // Search, still open from the filter, finds tags.
   await page.getByLabel('Search records').fill('street');
   await page.getByLabel('Search records').press('Enter');
   await expect(page.getByRole('button', { name: /Takoyaki/ })).toBeVisible();

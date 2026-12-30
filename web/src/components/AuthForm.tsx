@@ -8,12 +8,15 @@ type Mode = 'sign-in' | 'sign-up' | 'forgot';
 export function AuthForm({
   onSignedIn,
   onDemo,
+  onNew,
   notice,
   mode: initialMode = 'sign-in',
 }: {
   onSignedIn: (me: Me) => void;
   /** Starts a demo; offered when the server has demos. */
   onDemo?: () => void;
+  /** Where someone new starts; without it, the form itself makes the account. */
+  onNew?: () => void;
   notice?: Notice | null;
   mode?: Mode;
 }) {
@@ -72,13 +75,7 @@ export function AuthForm({
     return (
       <form className="card stack panel-reveal" onSubmit={submit}>
         <h1>{t('Reset your password')}</h1>
-        {status ? (
-          <p role="status" className="notice">
-            {status}
-          </p>
-        ) : (
-          <p className="muted">{t("Enter your account's email, and we'll send you a link to choose a new password.")}</p>
-        )}
+        {status && <p role="status">{status}</p>}
         <label className="field">
           {t('Email')}
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -101,7 +98,7 @@ export function AuthForm({
     <form className="card stack panel-reveal" onSubmit={submit}>
       <h1>{signingIn ? t('Sign in') : t('Create an account')}</h1>
       {status && (
-        <p role="status" className="notice">
+        <p role="status">
           {status}
         </p>
       )}
@@ -148,12 +145,11 @@ export function AuthForm({
           {t('Forgot your password?')}
         </button>
       )}
-      <button type="button" className="link" onClick={() => switchTo(signingIn ? 'sign-up' : 'sign-in')}>
+      <button type="button" className="link" onClick={() => (signingIn && onNew ? onNew() : switchTo(signingIn ? 'sign-up' : 'sign-in'))}>
         {signingIn ? t('New here? Create an account') : t('Have an account? Sign in')}
       </button>
       {demo && onDemo && (
         <div className="demo-offer">
-          <span className="muted small">{t('Just looking?')}</span>
           <button type="button" className="secondary" onClick={onDemo}>
             {t('Try the demo')}
           </button>

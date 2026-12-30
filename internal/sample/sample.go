@@ -1,5 +1,5 @@
 // Package sample makes months of believable money for someone living in
-// Japan: accounts, records, budgets and a few payments from the phone's
+// Japan: accounts, records, budgets, goals and a few payments from the phone's
 // notifications waiting for review. The demo (internal/demo) fills each visitor's wallet with it, and
 // e2e/seed fills the preview account. Names are in English or Japanese.
 //
@@ -19,6 +19,12 @@ type Wallet struct {
 	Records  []Record
 	Budgets  []Budget
 	Funds    []Fund
+	Goals    []Goal
+	// Bills are the records that come every month.
+	Bills []Bill
+	// BirthYear and Growth (hundredths of a percent a year) are what the
+	// years ahead are worked out from.
+	BirthYear, Growth int
 	// Review are payments read from the phone's notifications, still waiting for the person.
 	Review []Payment
 }
@@ -65,6 +71,24 @@ type Value struct {
 	Value int64
 }
 
+// Goal is something the person saves up for, following what Follows says
+// (internal/goals), with what they've put aside, oldest first.
+type Goal struct {
+	Name, Icon, Follows string
+	Amount, Monthly     int64
+	AddDay              *int
+	Spends              bool
+	Deposits            []Value
+}
+
+// Bill is paid every month, to a payee among the records.
+type Bill struct {
+	Name, Account, Category string
+	Amount                  int64
+	// Start is the day it's due in the first month.
+	Start time.Time
+}
+
 // Budget is a monthly budget; an empty Category is everything.
 type Budget struct {
 	Name     string
@@ -88,6 +112,7 @@ var names = map[string]map[string]string{
 		"commute": "JR Central commuter pass", "card payment": "Card payment", "charge": "PayPay top-up",
 		"atm": "ATM", "mercari": "Mercari sale",
 		"everything": "Everything", "eating out": "Eating out", "groceries": "Groceries",
+		"car": "Car", "first": "First ¥10 million", "retire": "Retire",
 	},
 	"ja": {
 		"bank": "三菱UFJ銀行", "card": "PayPayカード", "paypay": "PayPay", "stocks": "SBI証券", "fund": "全世界株式",
@@ -95,6 +120,7 @@ var names = map[string]map[string]string{
 		"commute": "JR東海 定期券", "card payment": "カードの引き落とし", "charge": "PayPayチャージ",
 		"atm": "ATM", "mercari": "メルカリ 売上",
 		"everything": "全体", "eating out": "外食", "groceries": "食料品",
+		"car": "車", "first": "まず1,000万円", "retire": "リタイア",
 	},
 }
 
@@ -128,6 +154,13 @@ func New(now time.Time, months int, lang string) Wallet {
 	}
 	between := func(lo, hi int64) int64 { return (lo + r.Int64N(hi-lo+1)) / 10 * 10 }
 	pick := func(list ...string) string { return list[r.IntN(len(list))] }
+
+	w.Bills = []Bill{
+		{Name: n["rent"], Account: AccountBank, Category: "Housing", Amount: 72000, Start: start.AddDate(0, 0, 26)},
+		{Name: n["electric"], Account: AccountCard, Category: "Bills & Utilities", Amount: 7000, Start: start.AddDate(0, 0, 13)},
+		{Name: n["gas"], Account: AccountCard, Category: "Bills & Utilities", Amount: 3200, Start: start.AddDate(0, 0, 17)},
+		{Name: "ahamo", Account: AccountCard, Category: "Bills & Utilities", Amount: 2970, Start: start.AddDate(0, 0, 19)},
+	}
 
 	for m := start; !m.After(now); m = m.AddDate(0, 1, 0) {
 		day := func(d, h, min int) time.Time { return time.Date(m.Year(), m.Month(), d, h, min, 0, 0, loc) }
@@ -196,6 +229,24 @@ func New(now time.Time, months int, lang string) Wallet {
 		{Name: n["eating out"], Category: "Food & Drinks", Amount: 20000},
 		{Name: n["groceries"], Category: "Groceries", Amount: 32000},
 	}
+
+	// A car, put aside for every payday, and two for much later.
+	const aside = 40000
+	payday := 25
+	car := Goal{Name: n["car"], Icon: "car", Follows: "set_aside", Amount: 1_200_000, Monthly: aside, AddDay: &payday, Spends: true}
+	for m := start; ; m = m.AddDate(0, 1, 0) {
+		at := time.Date(m.Year(), m.Month(), payday, 12, 0, 0, 0, loc)
+		if at.After(now) {
+			break
+		}
+		car.Deposits = append(car.Deposits, Value{At: at, Value: aside})
+	}
+	w.Goals = []Goal{
+		car,
+		{Name: n["first"], Icon: "growth", Follows: "worth", Amount: 10_000_000},
+		{Name: n["retire"], Icon: "umbrella", Follows: "worth", Amount: 60_000_000},
+	}
+	w.BirthYear, w.Growth = now.Year()-28, 400
 
 	// Two PayPay Card payments from the last few hours, as PayPay's
 	// notifications name the card.

@@ -6,7 +6,9 @@ test('the introduction page leads to the app', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /You pay\.\s*It's written down\./ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Where records come from' })).toContainText('Transit IC cards');
   await page.getByRole('link', { name: 'Get started' }).first().click();
-  await expect(page).toHaveURL(/\/app\/$/);
+  await expect(page).toHaveURL(/\/app\/#\/start$/);
+  await expect(page.getByRole('heading', { name: 'What are you saving for?' })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
@@ -49,10 +51,8 @@ test('payments arrive as notifications and become records, and the story follows
       await expect(page.locator('.stage-panel.on')).toHaveCount(1);
     }
 
-    // Each section rises in as it arrives.
     const close = page.getByRole('heading', { name: /Start with\s*one card\./ });
     await close.scrollIntoViewIfNeeded();
-    await expect(close).toHaveClass(/\bin\b/);
     await expect(close).toBeVisible();
   }
 });

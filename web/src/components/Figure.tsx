@@ -1,17 +1,47 @@
 // An amount set large: the digits after the point smaller than the rest, so
 // the eye lands on the number. With an id it rolls: each digit turns, like a
 // counter's, from the amount last shown under that id. Unchanged, it stays still.
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import type { Settings } from '../api';
 import { moneyParts } from '../money';
-import { useMoving } from '../motion';
+import { ease, useMoving } from '../motion';
 import { useWallet } from '../wallet';
 
-export function Figure({ amount, signed, id }: { amount: number; signed?: boolean; id?: string }) {
-  const w = useWallet();
-  const { at, moving } = useMoving(id, amount, amount);
-  if (w.hideAmounts) return <span className="figure">••••</span>;
+interface Props {
+  amount: number;
+  signed?: boolean;
+  id?: string;
+}
 
-  const parts = moneyParts(amount, w.settings, signed);
+export function Figure(props: Props) {
+  const w = useWallet();
+  if (w.hideAmounts) return <span className="figure">••••</span>;
+  return <Rolling {...props} settings={w.settings} />;
+}
+
+/** The same, for where there's no wallet yet. */
+export function Rolling({ amount, signed, id, settings }: Props & { settings: Pick<Settings, 'currency' | 'currency_exponent'> }) {
+  return <Turning value={amount} id={id} partsOf={(n) => moneyParts(n, settings, signed)} />;
+}
+
+/** Any number that rolls, given how it's written. */
+export function Turning({ value: amount, id, partsOf }: { value: number; id?: string; partsOf: (n: number) => Intl.NumberFormatPart[] }) {
+  const { at, moving } = useMoving(id, amount, amount);
+  // A 1 is narrower than a 0: each digit's room goes from the old one's to its own, so none runs into the next.
+  const figure = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!moving || !figure.current) return;
+    for (const el of figure.current.querySelectorAll<HTMLElement>('.digit')) {
+      const old = document.createElement('span');
+      old.textContent = el.style.getPropertyValue('--d');
+      el.after(old);
+      const [from, to] = [old, el].map((e) => e.getBoundingClientRect().width);
+      old.remove();
+      const delay = Number(el.style.getPropertyValue('--i')) * 18;
+      if (Math.abs(from - to) > 0.3) el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: 500, delay, easing: ease, fill: 'backwards' });
+    }
+  }, [moving, amount]);
+  const parts = partsOf(amount);
   if (!moving) {
     return (
       <span className="figure">
@@ -21,7 +51,7 @@ export function Figure({ amount, signed, id }: { amount: number; signed?: boolea
   }
   // Digits are matched from the right, the ones place with the ones place.
   const digits = (n: number) =>
-    moneyParts(n, w.settings, signed)
+    partsOf(n)
       .filter((p) => p.type === 'integer' || p.type === 'fraction')
       .map((p) => p.value)
       .join('');
@@ -39,7 +69,7 @@ export function Figure({ amount, signed, id }: { amount: number; signed?: boolea
       );
     });
   return (
-    <span className="figure">
+    <span ref={figure} className="figure">
       {parts.map((p, i) =>
         p.type === 'integer' ? (
           roll(p.value)

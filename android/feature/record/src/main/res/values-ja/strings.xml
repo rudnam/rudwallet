@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="feature_record_new">新しい記録</string>
     <string name="feature_record_edit">記録を編集</string>
     <string name="feature_record_review">支払いを確認</string>
     <string name="feature_record_expense">支出</string>
@@ -41,9 +40,31 @@
     <string name="feature_record_offline">サーバーに接続できません。保存済みの記録の変更には接続が必要です。</string>
     <string name="feature_record_sent_meanwhile">この記録はたった今送信されました。変更するには開き直してください。</string>
     <string name="feature_record_signed_out">ログアウトされました。保存するにはもう一度ログインしてください。</string>
-    <string name="feature_record_delete_digit">1桁消す</string>
-    <string name="feature_record_number_pad">テンキー</string>
     <string name="feature_record_duplicate">重複の可能性：同じ時間帯に同じ金額の記録がすでにあります。</string>
     <string name="feature_record_waiting">未送信</string>
     <string name="feature_record_refused">サーバーがこの記録を受け付けませんでした: %s。修正して保存するか、削除してください。</string>
+    <string name="feature_record_spent">支出</string>
+    <string name="feature_record_got">収入</string>
+    <string name="feature_record_moved">移動</string>
+    <string name="feature_record_move">移動する</string>
+    <string name="feature_record_again">もう一度</string>
+    <string name="feature_record_shop">お店</string>
+    <string name="feature_record_shop_note_tags">お店・メモ・タグ</string>
+    <string name="feature_record_account_named">口座：%s</string>
+    <string name="feature_record_date_named">日付：%s</string>
+    <string name="feature_record_category_named">カテゴリ：%s</string>
+    <string name="feature_record_note_named">メモ：%s</string>
+    <string name="feature_record_choose_category">カテゴリを選んでください</string>
+    <string name="feature_record_add_note">メモを追加</string>
+    <string name="feature_record_here_in">%sのこのお店</string>
+    <string name="feature_record_other_times">ほかの日</string>
+    <string name="feature_record_change_to">変更先</string>
+    <string name="feature_record_to_account">%sへ</string>
+    <plurals name="feature_record_payments">
+        <item quantity="other">%d件</item>
+    </plurals>
+    <plurals name="feature_record_others_too">
+        <item quantity="other">ほかの%1$d件も「%2$s」にしますか？</item>
+    </plurals>
+    <string name="feature_record_title_new">新しい記録</string>
 </resources>

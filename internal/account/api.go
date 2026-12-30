@@ -24,4 +24,7 @@ type AuthOptions struct {
 	Demo bool `json:"demo"`
 	// A forgotten password can be reset by email.
 	Reset bool `json:"reset"`
+	// The currency used where the request seems to come from, for someone
+	// setting their wallet up before they have an account.
+	Currency string `json:"currency"`
 }

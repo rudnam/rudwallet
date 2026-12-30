@@ -25,13 +25,12 @@ class SignInScreenshotTest {
         override fun setEmail(email: String) {}
         override fun setPassword(password: String) {}
         override fun submit() {}
-        override fun startDemo() {}
         override fun googleUrl() = ""
     }
-    private val all = AuthOptions(google = true, demo = true, reset = true)
+    private val all = AuthOptions(google = true, reset = true)
 
-    private fun shot(name: String, state: SignInUiState, dark: Boolean = false) {
-        compose.setContent { WalletTheme(darkTheme = dark) { SignInScreen(state, actions, onGoogle = {}, language = "en", onLanguage = {}) } }
+    private fun shot(name: String, state: SignInUiState, dark: Boolean = false, onBack: (() -> Unit)? = null) {
+        compose.setContent { WalletTheme(darkTheme = dark) { SignInScreen(state, actions, onGoogle = {}, language = "en", onLanguage = {}, onBack = onBack) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/signin-$name.png")
     }
 
@@ -50,6 +49,10 @@ class SignInScreenshotTest {
         "sign-up",
         SignInUiState(SignInMode.SignUp, email = "francis@example.com", options = all, notice = SignInNotice.Server("an account with this email already exists")),
     )
+
+    /** Over the first screens: there's a way back to them. */
+    @Test
+    fun signUp() = shot("sign-up-after-start", SignInUiState(SignInMode.SignUp, options = all), onBack = {})
 
     @Test
     fun forgot() = shot("forgot", SignInUiState(SignInMode.Forgot, email = "francis@example.com", options = all, notice = SignInNotice.ResetSent))

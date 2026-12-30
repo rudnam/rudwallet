@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rudnam.wallet.core.data.notify.PaymentApps
-import com.rudnam.wallet.core.data.notify.PhoneApp
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.Fetched
 import com.rudnam.wallet.core.data.repository.SettingsRepository
@@ -14,6 +13,7 @@ import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
+import com.rudnam.wallet.core.model.PhoneApp
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.Wallet
 import dagger.hilt.android.lifecycle.HiltViewModel

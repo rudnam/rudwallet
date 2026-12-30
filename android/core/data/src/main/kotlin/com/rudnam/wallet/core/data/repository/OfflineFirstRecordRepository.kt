@@ -3,34 +3,46 @@ package com.rudnam.wallet.core.data.repository
 import com.rudnam.wallet.core.common.Dispatcher
 import com.rudnam.wallet.core.common.WalletDispatchers
 import com.rudnam.wallet.core.data.sync.OutboxScheduler
+import com.rudnam.wallet.core.database.dao.AnswerDao
 import com.rudnam.wallet.core.database.dao.OutboxDao
 import com.rudnam.wallet.core.database.dao.TransactionDao
 import com.rudnam.wallet.core.database.dao.WalletDao
+import com.rudnam.wallet.core.database.model.AnswerEntity
 import com.rudnam.wallet.core.database.model.asEntity
 import com.rudnam.wallet.core.database.model.asModel
 import com.rudnam.wallet.core.database.model.asOutbox
 import com.rudnam.wallet.core.database.model.asTransaction
 import com.rudnam.wallet.core.database.model.input
 import com.rudnam.wallet.core.datastore.UserPreferencesRepository
+import com.rudnam.wallet.core.model.Again
 import com.rudnam.wallet.core.model.RecordInput
+import com.rudnam.wallet.core.model.Shop
 import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.SignedOutException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
+import com.rudnam.wallet.core.network.model.NetworkAgainList
+import com.rudnam.wallet.core.network.model.NetworkShopCategory
 import com.rudnam.wallet.core.network.model.asModel
 import com.rudnam.wallet.core.network.model.asNetwork
+import java.io.IOException
+import java.time.Clock
+import java.time.Duration
+import java.time.ZoneId
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
-import java.io.IOException
-import java.time.Clock
-import java.time.Duration
-import java.util.UUID
-import javax.inject.Inject
+import kotlinx.serialization.json.Json
 
 internal class OfflineFirstRecordRepository @Inject constructor(
     private val network: WalletNetworkDataSource,
@@ -42,6 +54,8 @@ internal class OfflineFirstRecordRepository @Inject constructor(
     private val knownHabits: HabitsCache,
     private val changes: PendingChanges,
     private val walletDao: WalletDao,
+    private val answers: AnswerDao,
+    private val json: Json,
     @Dispatcher(WalletDispatchers.IO) private val io: CoroutineDispatcher,
 ) : RecordRepository {
     override suspend fun add(input: RecordInput): SaveResult = withContext(io) {
@@ -127,6 +141,36 @@ internal class OfflineFirstRecordRepository @Inject constructor(
             Attempt.Offline -> SaveResult.Offline
             is Attempt.Refused -> SaveResult.Refused(result.message)
             Attempt.SignedOut -> SaveResult.SignedOut
+        }
+    }
+
+    override suspend fun file(id: Long, categoryId: Long): SaveResult = withContext(io) {
+        when (val result = attempt { network.fileRecord(id, categoryId).asModel() }) {
+            is Attempt.Done -> {
+                transactionDao.upsert(listOf(result.value.asEntity()))
+                SaveResult.Saved(result.value)
+            }
+            Attempt.Offline -> SaveResult.Offline
+            is Attempt.Refused -> SaveResult.Refused(result.message)
+            Attempt.SignedOut -> SaveResult.SignedOut
+        }
+    }
+
+    override val again: Flow<List<Again>> = answers.observe(AGAIN).distinctUntilChanged().map { body ->
+        body?.let { runCatching { json.decodeFromString<NetworkAgainList>(it).again.map { a -> a.asModel() } }.getOrNull() }.orEmpty()
+    }
+
+    override suspend fun refreshAgain() {
+        fetch(io) { answers.save(AnswerEntity(AGAIN, json.encodeToString(network.again()), clock.millis())) }
+    }
+
+    override suspend fun shop(payee: String, kind: TransactionKind, zone: ZoneId): Shop? =
+        (fetch(io) { network.shop(payee, kind.apiName, zone.id).asModel().also { shop -> transactionDao.upsert(shop.latest.map { it.asEntity() }) } } as? Fetched.Done)?.value
+
+    override suspend fun fileShop(payee: String, categoryId: Long): Fetched<Int> = fetch(io) {
+        network.fileShop(NetworkShopCategory(payee, categoryId)).changed.also {
+            // Spelled the same, they move at once; the rest come with the next refresh.
+            transactionDao.categorizeShop(payee, categoryId)
         }
     }
 
@@ -241,6 +285,10 @@ internal class OfflineFirstRecordRepository @Inject constructor(
         if (changed.isNotEmpty()) transactionDao.upsert(changed.map { it.after!!.asModel().asEntity() })
     }
 
+
+    private companion object {
+        const val AGAIN = "again"
+    }
 
     private sealed interface Attempt<out T> {
         data class Done<T>(val value: T) : Attempt<T>

@@ -2,16 +2,16 @@ package com.rudnam.wallet.core.data
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.rudnam.wallet.core.data.repository.BulkOutcome
+import com.rudnam.wallet.core.data.repository.HabitsCache
+import com.rudnam.wallet.core.data.repository.OfflineFirstActivityRepository
 import com.rudnam.wallet.core.data.repository.OfflineFirstRecordRepository
 import com.rudnam.wallet.core.data.repository.OfflineFirstWalletRepository
-import com.rudnam.wallet.core.data.repository.OfflineFirstActivityRepository
 import com.rudnam.wallet.core.data.repository.PendingChanges
-import com.rudnam.wallet.core.data.repository.BulkOutcome
 import com.rudnam.wallet.core.data.repository.SaveResult
+import com.rudnam.wallet.core.data.repository.StatsCache
 import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.data.sync.OutboxScheduler
-import com.rudnam.wallet.core.data.repository.HabitsCache
-import com.rudnam.wallet.core.data.repository.StatsCache
 import com.rudnam.wallet.core.database.WalletCache
 import com.rudnam.wallet.core.database.WalletDatabase
 import com.rudnam.wallet.core.model.BulkChange
@@ -24,16 +24,25 @@ import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkAccount
 import com.rudnam.wallet.core.network.model.NetworkDownloads
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
 import com.rudnam.wallet.core.network.model.NetworkNotifications
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
 import com.rudnam.wallet.core.network.model.NetworkRecordInput
 import com.rudnam.wallet.core.network.model.NetworkSettings
 import com.rudnam.wallet.core.network.model.NetworkTag
 import com.rudnam.wallet.core.network.model.NetworkTransaction
 import com.rudnam.wallet.core.network.model.NetworkWallet
+import com.rudnam.wallet.core.network.model.NetworkWorth
 import com.rudnam.wallet.core.testing.TestUserPreferences
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,10 +50,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.IOException
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
 
 /** Records added with and without a connection, sent later, refused, changed and deleted on the phone. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,7 +61,7 @@ class OfflineFirstRecordRepositoryTest {
     @After
     fun close() = db.close()
 
-    private class FakeNetwork : WalletNetworkDataSource {
+    private class FakeNetwork : WalletNetworkDataSource by unusedNetwork() {
         var offline = false
         var refuse: String? = null
         val created = mutableListOf<NetworkRecordInput>()
@@ -70,6 +75,15 @@ class OfflineFirstRecordRepositoryTest {
             if (offline) throw IOException("offline")
             refuse?.let { throw ApiException(400, it) }
         }
+
+        override suspend fun worth(zone: String): NetworkWorth = error("unused")
+        override suspend fun plan(zone: String): NetworkPlan = error("unused")
+        override suspend fun setPlan(input: NetworkPlanInput) = error("unused")
+        override suspend fun createGoal(input: NetworkGoalInput) = error("unused")
+        override suspend fun updateGoal(id: Long, input: NetworkGoalInput) = error("unused")
+        override suspend fun deleteGoal(id: Long) = error("unused")
+        override suspend fun addToGoal(id: Long, amount: Long) = error("unused")
+        override suspend fun deleteDeposit(goalId: Long, id: Long) = error("unused")
 
         override suspend fun wallet() = NetworkWallet(NetworkSettings("JPY"), listOf(NetworkAccount(1, "Cash", "cash", balance = 10_000), NetworkAccount(2, "Bank", "bank", balance = 50_000)), emptyList())
         override suspend fun transactions(from: Instant, to: Instant) = check().let { records }
@@ -108,14 +122,14 @@ class OfflineFirstRecordRepositoryTest {
         override suspend fun setAccountOrder(ids: List<Long>) = Unit
         override suspend fun tags() = listOf(NetworkTag("trip", 3))
         override suspend fun widgetSummary(from: Instant, to: Instant) = com.rudnam.wallet.core.network.model.NetworkWidgetSummary()
-        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>) {
+        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>): com.rudnam.wallet.core.network.model.NetworkNotifications {
             sentNotifications += notifications
+            return com.rudnam.wallet.core.network.model.NetworkNotifications()
         }
         val sentNotifications = mutableListOf<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>()
         override suspend fun authOptions() = com.rudnam.wallet.core.network.model.NetworkAuthOptions()
         override suspend fun login(email: String, password: String) = com.rudnam.wallet.core.network.model.NetworkMe(email, token = "t")
         override suspend fun signup(email: String, password: String) = com.rudnam.wallet.core.network.model.NetworkMe(email, token = "t")
-        override suspend fun startDemo(zone: String) = com.rudnam.wallet.core.network.model.NetworkMe("demo@example.com", demo = true, token = "t")
         override suspend fun forgotPassword(email: String) = Unit
         override suspend fun appToken(code: String, verifier: String) = com.rudnam.wallet.core.network.model.NetworkMe("g@example.com", token = "t")
         override suspend fun resendConfirmation() = Unit
@@ -197,7 +211,7 @@ class OfflineFirstRecordRepositoryTest {
         var scheduled = 0
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() { scheduled++ } }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() { scheduled++ } }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
         val month = Instant.parse("2026-11-01T00:00:00Z") to Instant.parse("2026-12-01T00:00:00Z")
@@ -235,7 +249,7 @@ class OfflineFirstRecordRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         val buy = RecordInput(TransactionKind.Transfer, 10_000, 1, 2, null, at, "", "", TransactionStatus.Confirmed, emptyList(), fundId = 61, units = 2_251)
         records.add(buy)
@@ -256,7 +270,7 @@ class OfflineFirstRecordRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         records.add(expense(800, "Shop"))
         network.offline = false
@@ -281,7 +295,7 @@ class OfflineFirstRecordRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         val records = OfflineFirstRecordRepository(
             network, db.transactionDao(), db.outboxDao(), TestUserPreferences().repository,
-            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), io,
+            object : OutboxScheduler { override fun schedule() {} }, Clock.fixed(at, ZoneOffset.UTC), HabitsCache(), changes(io), db.walletDao(), db.answerDao(), Json, io,
         )
         val wallet = OfflineFirstWalletRepository(network, db.walletDao(), db.transactionDao(), db.budgetDao(), db.outboxDao(), WalletCache(db), StatsCache(), HabitsCache(), changes(io), io)
         val activity = OfflineFirstActivityRepository(network, db.transactionDao(), db.walletDao(), changes(io), io)

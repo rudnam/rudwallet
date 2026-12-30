@@ -1,31 +1,29 @@
 package com.rudnam.wallet.feature.settings
 
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.datastore.Appearance
+import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
+import com.rudnam.wallet.core.model.CardRule
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
-import com.rudnam.wallet.core.model.CardRule
 import com.rudnam.wallet.core.model.McpToken
 import com.rudnam.wallet.core.model.Me
+import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.PayeeRule
-import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.PaymentNotification
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.testing.SampleWallet
 import com.rudnam.wallet.core.testing.TestPaymentApps
 import org.junit.Assert.assertTrue
 import org.junit.Rule
-import androidx.compose.ui.test.performTextInput
-import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -83,7 +81,7 @@ class SettingsScreenshotTest {
         override fun close() {}
     }
 
-    private val state = SettingsUiState(SampleWallet.wallet, Me("francis@example.com", hasPassword = true, demo = false), Appearance.System)
+    private val state = SettingsUiState(SampleWallet.wallet, Me("francis@example.com", hasPassword = true), Appearance.System)
 
     private fun shot(name: String, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setContent { WalletTheme(darkTheme = dark) { content() } }
@@ -112,43 +110,6 @@ class SettingsScreenshotTest {
     @Test
     @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
     fun menuJapanese() = shot("menu-ja") { SettingsScreen(state, null, settings, navigation) }
-
-    /** A new wallet's first page, for a phone in the Philippines: the peso chosen, so Continue is one tap. */
-    @Test
-    fun welcome() = shot("welcome") { WelcomeScreen(guessed = "PHP", phone = listOf("PHP"), confirming = false, onContinue = {}) }
-
-    @Test
-    @Config(qualifiers = "ja-w411dp-h891dp-xxhdpi")
-    fun welcomeJapanese() = shot("welcome-ja") { WelcomeScreen(guessed = "JPY", phone = listOf("JPY"), confirming = false, onContinue = {}) }
-
-    // The store listing's (android/store), 9:16: any currency, here the euro.
-    @Test
-    @Config(qualifiers = "w411dp-h731dp-xxhdpi")
-    fun storeWelcome() = shot("store-welcome") { WelcomeScreen(guessed = "EUR", phone = listOf("EUR"), confirming = false, onContinue = {}) }
-
-    @Test
-    @Config(qualifiers = "ja-w411dp-h731dp-xxhdpi")
-    fun storeWelcomeJapanese() = shot("store-welcome-ja") { WelcomeScreen(guessed = "JPY", phone = listOf("JPY"), confirming = false, onContinue = {}) }
-
-    @Test
-    fun welcomeChoosing() = shot("welcome-choosing") {
-        WelcomeScreen(guessed = "PHP", phone = listOf("PHP"), confirming = false, onContinue = {}, choosing = true)
-    }
-
-    @Test
-    fun welcomeContinuesWithTheChosenCurrency() {
-        var continued: String? = null
-        compose.setContent { WalletTheme { WelcomeScreen(guessed = "USD", phone = listOf("CAD"), confirming = false, onContinue = { continued = it }) } }
-        // The phone's region comes first, over the server's guess.
-        compose.onNodeWithText("Canadian Dollar").assertExists()
-        compose.onNodeWithText("Change").performClick()
-        compose.onNodeWithText("Search currencies").performTextInput("peso")
-        compose.onNodeWithText("Philippine Peso").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Philippine Peso").assertExists()
-        compose.onNodeWithText("Continue").performClick()
-        assertEquals("PHP", continued)
-    }
 
     @Test
     fun currencySearchFindsByCodeAndName() = shot("currency-search") {
@@ -236,7 +197,7 @@ class SettingsScreenshotTest {
         override fun setDefaultAccount(accountId: Long?) {}
         override fun findApps() {}
         override fun setAppOn(packageName: String, on: Boolean) {}
-        override fun pickApp(app: com.rudnam.wallet.core.data.notify.PhoneApp) {}
+        override fun pickApp(app: com.rudnam.wallet.core.model.PhoneApp) {}
         override fun unpickApp(packageName: String) {}
         override fun forgetLearned(packageName: String) {}
         override fun startTeaching(notification: PaymentNotification?) {}

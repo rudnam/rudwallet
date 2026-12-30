@@ -56,4 +56,15 @@ class RecurringViewModelTest {
         vm.save()
         assertNull(recurring.created.last().toAccountId)
     }
+
+    @Test
+    fun `adding from a kind's page starts as that kind`() = runTest {
+        val vm = RecurringViewModel(wallet, recurring, RecordEvents(), Clock.fixed(SampleWallet.now, SampleWallet.zone))
+        vm.uiState.first { it is RecurringUiState.Ready }
+        vm.createRepeating(Repeating.Bills)
+        assertEquals(RecurringKind.Bill, vm.editor.value!!.kind)
+        vm.createRepeating(Repeating.Transfers)
+        assertTrue(vm.editor.value!!.transfer)
+        assertEquals(nisa, vm.editor.value!!.toAccountId)
+    }
 }

@@ -1,8 +1,11 @@
 package com.rudnam.wallet.feature.activity.navigation
 
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.rudnam.wallet.core.model.RecordFilter
 import com.rudnam.wallet.core.ui.Page
 import com.rudnam.wallet.feature.activity.ActivityDestination
@@ -11,8 +14,7 @@ import com.rudnam.wallet.feature.activity.DuplicatesDestination
 import kotlinx.serialization.Serializable
 
 /**
- * Activity, the second tab: the website's #/records (and #/review, which
- * opens the same page). [month] is "2026-11"; [category] -1 is "no category".
+ * Activity, the second tab: the website's #/records. [month] is "2026-11"; [category] -1 is "no category".
  */
 @Serializable
 data class ActivityRoute(
@@ -21,6 +23,8 @@ data class ActivityRoute(
     val category: Long? = null,
     val query: String? = null,
     val tag: String? = null,
+    /** Opened to search: the field is there, ready to type in. */
+    val search: Boolean = false,
 ) {
     val filter: RecordFilter get() = RecordFilter(account, category, query.orEmpty(), tag.orEmpty())
 
@@ -35,6 +39,7 @@ data class ActivityRoute(
                 category = params["category"]?.let { if (it == "none") RecordFilter.NO_CATEGORY else it.toLongOrNull() },
                 query = params["q"],
                 tag = params["tag"],
+                search = params["search"] == "1",
             )
         }
     }
@@ -44,7 +49,8 @@ data class ActivityRoute(
 @Serializable
 data object DuplicatesRoute
 
-fun NavGraphBuilder.activityScreen(navigation: ActivityNavigation, snackbar: SnackbarHostState) {
-    composable<ActivityRoute> { Page { ActivityDestination(navigation, snackbar) } }
+/** [toCheck]: what's waiting for a check, above the records (feature:check's, which the app puts there). */
+fun NavGraphBuilder.activityScreen(navigation: ActivityNavigation, snackbar: SnackbarHostState, toCheck: @Composable () -> (LazyListScope.(first: Boolean) -> Unit)) {
+    composable<ActivityRoute> { Page { ActivityDestination(navigation, snackbar, toCheck(), openSearch = it.toRoute<ActivityRoute>().search) } }
     composable<DuplicatesRoute> { Page { DuplicatesDestination(navigation::back, snackbar) } }
 }

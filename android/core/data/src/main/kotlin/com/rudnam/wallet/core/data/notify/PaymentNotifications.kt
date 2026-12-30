@@ -12,20 +12,24 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.rudnam.wallet.core.datastore.SessionStore
+import com.rudnam.wallet.core.model.PaymentAsk
 import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.SignedOutException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
+import com.rudnam.wallet.core.network.model.NetworkNotification
+import com.rudnam.wallet.core.network.model.asModel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.time.Clock
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /**
  * The payment apps whose notifications are sent, with any the user picked
@@ -50,6 +54,7 @@ class PaymentNotificationOutbox @Inject constructor(
     private val network: WalletNetworkDataSource,
     private val session: SessionStore,
     private val clock: Clock,
+    private val asker: PaymentAsker,
 ) {
     private val prefs = context.getSharedPreferences("payment-notifications", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
@@ -80,7 +85,7 @@ class PaymentNotificationOutbox @Inject constructor(
             val batch = synchronized(this) { load().take(BATCH) }
             if (batch.isEmpty()) return Sent.Done
             try {
-                network.sendNotifications(batch)
+                ask(batch, network.sendNotifications(batch).notifications)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SignedOutException) {
@@ -89,13 +94,24 @@ class PaymentNotificationOutbox @Inject constructor(
                 return Sent.Offline
             } catch (e: ApiException) {
                 return Sent.Offline // a server problem: try again later
+            } catch (e: SerializationException) {
+                // It has them; only what they became can't be read.
             }
             synchronized(this) { save(load().filterNot { it in batch }) }
         }
     }
 
+    /** What the server couldn't file, asked about on the phone while it's still fresh in mind. */
+    private suspend fun ask(sent: List<NetworkIncomingNotification>, answers: List<NetworkNotification>) {
+        val since = clock.millis() - ASK_WITHIN_MS
+        sent.zip(answers).filter { (n, _) -> n.whenMillis >= since }.mapNotNull { (_, a) -> a.ask?.asModel() }.forEach { asker.ask(it) }
+    }
+
     private companion object {
         const val QUEUE = "queue"
+
+        /** A payment sent later than this waits in the app instead. */
+        const val ASK_WITHIN_MS = 3L * 60 * 60 * 1000
 
         /** Kept at most a week, and this many. */
         const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
@@ -104,6 +120,11 @@ class PaymentNotificationOutbox @Inject constructor(
         /** The most the server takes in one request (internal/notify). */
         const val BATCH = 50
     }
+}
+
+/** Asks the user, with a notification, where a payment goes (the app's CategoryAsk). */
+interface PaymentAsker {
+    suspend fun ask(payment: PaymentAsk)
 }
 
 /** Sends the waiting payment notifications once there's a connection; WorkManager runs it even with the app closed. */

@@ -3,10 +3,12 @@ package com.rudnam.wallet.feature.insights.navigation
 import androidx.compose.material3.SnackbarHostState
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.rudnam.wallet.core.ui.Page
 import com.rudnam.wallet.feature.insights.InsightsDestination
 import com.rudnam.wallet.feature.insights.InsightsNavigation
 import com.rudnam.wallet.feature.insights.RecurringDestination
+import com.rudnam.wallet.feature.insights.Repeating
 import kotlinx.serialization.Serializable
 
 /**
@@ -33,11 +35,16 @@ data class InsightsRoute(
     }
 }
 
-/** Recurring payments (subscriptions, bills, income), the website's #/recurring, opened from Home. */
+/** Everything due, by date: the website's #/upcoming, opened from Home and Insights. */
 @Serializable
-data object RecurringRoute
+data object UpcomingRoute
+
+/** Recurring payments of one [kind] (a [Repeating]'s key), the website's #/recurring?kind=bill, opened from Insights. */
+@Serializable
+data class RecurringRoute(val kind: String = Repeating.Subscriptions.key)
 
 fun NavGraphBuilder.insightsScreen(navigation: InsightsNavigation, snackbar: SnackbarHostState) {
     composable<InsightsRoute> { Page { InsightsDestination(navigation, snackbar) } }
-    composable<RecurringRoute> { Page { RecurringDestination(navigation, snackbar) } }
+    composable<UpcomingRoute> { Page { RecurringDestination(null, navigation, snackbar) } }
+    composable<RecurringRoute> { Page { RecurringDestination(Repeating.fromKey(it.toRoute<RecurringRoute>().kind), navigation, snackbar) } }
 }

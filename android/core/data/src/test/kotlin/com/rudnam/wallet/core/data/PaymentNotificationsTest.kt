@@ -3,10 +3,20 @@ package com.rudnam.wallet.core.data
 import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
+import com.rudnam.wallet.core.data.notify.PaymentAsker
 import com.rudnam.wallet.core.data.notify.PaymentNotificationOutbox
 import com.rudnam.wallet.core.datastore.SessionStore
+import com.rudnam.wallet.core.model.PaymentAsk
+import com.rudnam.wallet.core.model.TransactionKind
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
+import com.rudnam.wallet.core.network.model.NetworkAsk
 import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
+import com.rudnam.wallet.core.network.model.NetworkNotification
+import com.rudnam.wallet.core.network.model.NetworkNotifications
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -14,11 +24,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.IOException
-import java.lang.reflect.Proxy
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -26,6 +31,11 @@ class PaymentNotificationsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val now = Instant.parse("2026-11-14T00:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
+
+    private val asked = mutableListOf<PaymentAsk>()
+    private val asker = object : PaymentAsker {
+        override suspend fun ask(payment: PaymentAsk) { asked += payment }
+    }
 
     private class Session(token: String?) : SessionStore {
         override val token = MutableStateFlow(token)
@@ -37,24 +47,21 @@ class PaymentNotificationsTest {
     }
 
     /** A server that takes notifications (or is out of reach), and nothing else. */
-    private class Server : WalletNetworkDataSource by unused() {
+    private class Server : WalletNetworkDataSource by unusedNetwork() {
         val got = mutableListOf<List<NetworkIncomingNotification>>()
         var offline = false
-        override suspend fun sendNotifications(notifications: List<NetworkIncomingNotification>) {
+        var ask: NetworkAsk? = null
+        override suspend fun sendNotifications(notifications: List<NetworkIncomingNotification>): NetworkNotifications {
             if (offline) throw IOException("offline")
             got += notifications
-        }
-
-        companion object {
-            fun unused(): WalletNetworkDataSource =
-                Proxy.newProxyInstance(WalletNetworkDataSource::class.java.classLoader, arrayOf(WalletNetworkDataSource::class.java)) { _, m, _ -> error("not used: ${m.name}") } as WalletNetworkDataSource
+            return NetworkNotifications(notifications.mapIndexed { i, n -> NetworkNotification(i + 1L, ask = ask.takeIf { "?" in n.text }) })
         }
     }
 
     @Test
     fun `kept until sent, an update replaces one waiting, and old ones go`() = runTest {
         val server = Server()
-        val outbox = PaymentNotificationOutbox(context, server, Session("t"), clock)
+        val outbox = PaymentNotificationOutbox(context, server, Session("t"), clock, asker)
         val day = 24 * 60 * 60 * 1000L
         outbox.add("jp.ne.paypay.android.app", now.toEpochMilli() - 8 * day, "PayPay", "old")
         assertEquals(listOf("old"), outbox.waiting.map { it.text })
@@ -74,8 +81,22 @@ class PaymentNotificationsTest {
     }
 
     @Test
+    fun `asks where a payment goes while it's fresh`() = runTest {
+        val server = Server().apply { ask = NetworkAsk(7, "Amazon", "expense", 1280, 5, listOf(10, 11, 13)) }
+        val outbox = PaymentNotificationOutbox(context, server, Session("t"), clock, asker)
+        val hour = 60 * 60 * 1000L
+        outbox.add("jp.ne.paypay.android.app", now.toEpochMilli() - 5 * hour, "PayPay", "offline all morning?")
+        outbox.add("jp.ne.paypay.android.app", now.toEpochMilli() - hour, "PayPay", "filed by itself")
+        outbox.send()
+        assertEquals(emptyList<PaymentAsk>(), asked)
+        outbox.add("jp.ne.paypay.android.app", now.toEpochMilli(), "PayPay", "Amazon ¥1,280?")
+        outbox.send()
+        assertEquals(PaymentAsk(7, "Amazon", TransactionKind.Expense, 1280, 5, listOf(10, 11, 13)), asked.single())
+    }
+
+    @Test
     fun `signed out, they wait`() = runTest {
-        val outbox = PaymentNotificationOutbox(context, Server(), Session(null), clock)
+        val outbox = PaymentNotificationOutbox(context, Server(), Session(null), clock, asker)
         outbox.add("jp.ne.paypay.android.app", now.toEpochMilli(), "PayPay", "¥480")
         assertEquals(PaymentNotificationOutbox.Sent.SignedOut, outbox.send())
         assertEquals(1, outbox.waiting.size)
@@ -86,7 +107,7 @@ class PaymentNotificationsTest {
         context.getSharedPreferences("payment-notifications", Context.MODE_PRIVATE).edit {
             putString("queue", """[{"package":"jp.ne.paypay.android.app","when":1763078400000,"title":"PayPay","text":"¥480"}]""")
         }
-        val outbox = PaymentNotificationOutbox(context, Server(), Session("t"), clock)
+        val outbox = PaymentNotificationOutbox(context, Server(), Session("t"), clock, asker)
         assertEquals(NetworkIncomingNotification("jp.ne.paypay.android.app", 1763078400000, "PayPay", "¥480"), outbox.waiting.single())
     }
 }

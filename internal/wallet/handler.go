@@ -95,6 +95,10 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("GET /api/transactions/duplicates", h.listSetAside)
 	route("PUT /api/transactions/{id}", h.updateTransaction)
 	route("DELETE /api/transactions/{id}", h.deleteTransaction)
+	route("POST /api/transactions/{id}/file", h.fileTransaction)
+	route("GET /api/transactions/again", h.again)
+	route("GET /api/shops", h.shop)
+	route("PUT /api/shops/category", h.fileShop)
 	route("GET /api/tags", h.listTags)
 
 	route("GET /api/rules", h.rules)
@@ -103,6 +107,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("PUT /api/rules/cards", h.setCardRule)
 	route("DELETE /api/rules/cards", h.deleteCardRule)
 	route("GET /api/stats", h.stats)
+	route("GET /api/worth", h.worth)
 
 	route("GET /api/budgets", h.listBudgets)
 	route("POST /api/budgets", h.createBudget)
@@ -196,7 +201,7 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	st := Settings{Currency: strings.ToUpper(strings.TrimSpace(in.Currency)), AutoConfirm: in.AutoConfirm, DefaultAccountID: in.DefaultAccountID}
-	if !currencyRE.MatchString(st.Currency) {
+	if !IsCurrency(st.Currency) {
 		return httpx.Errorf(http.StatusBadRequest, "currency must be a 3-letter code such as JPY")
 	}
 	if err := storeErr(h.store.UpdateSettings(r.Context(), userID(r), st), "account"); err != nil {
@@ -237,6 +242,15 @@ func (in accountInput) account() (Account, error) {
 	}
 	return Account{Name: n, Kind: in.Kind, InitialBalance: in.InitialBalance, Color: c, Archived: in.Archived}, nil
 }
+
+// CheckAccount tidies and checks an account from outside this package's API
+// the way the API checks its own.
+func CheckAccount(a Account) (Account, error) {
+	return accountInput{Name: a.Name, Kind: a.Kind, InitialBalance: a.InitialBalance, Color: a.Color}.account()
+}
+
+// IsCurrency tells a currency's code, as the settings keep it.
+func IsCurrency(code string) bool { return currencyRE.MatchString(code) }
 
 func (h *Handler) createAccount(w http.ResponseWriter, r *http.Request) error {
 	var in accountInput

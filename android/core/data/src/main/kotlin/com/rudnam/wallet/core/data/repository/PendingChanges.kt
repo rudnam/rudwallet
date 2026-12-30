@@ -18,6 +18,10 @@ import com.rudnam.wallet.core.model.addBalanceEffect
 import com.rudnam.wallet.core.network.model.NetworkBulkChange
 import com.rudnam.wallet.core.network.model.NetworkRecordInput
 import com.rudnam.wallet.core.network.model.asNetwork
+import java.time.Clock
+import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -25,10 +29,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.time.Clock
-import java.time.Instant
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** A record as it stood before or after a change made on the phone, kept with the change. */
 @Serializable
@@ -51,11 +51,12 @@ internal data class Snapshot(
     val suggestedCategoryId: Long? = null,
     val fundId: Long? = null,
     val units: Long? = null,
+    val guessedCategoryIds: List<Long> = emptyList(),
 )
 
 internal fun Transaction.snapshot() = Snapshot(
     id, kind.apiName, amount, accountId, toAccountId, categoryId, occurredAt.toString(), payee, note,
-    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt.toString(), tags, suggestedCategoryId, fundId, units,
+    status.apiName, source.apiName, sourceLabel, duplicateOfId, createdAt.toString(), tags, suggestedCategoryId, fundId, units, guessedCategoryIds,
 )
 
 internal fun Snapshot.asModel(pending: Pending? = null) = Transaction(
@@ -63,7 +64,7 @@ internal fun Snapshot.asModel(pending: Pending? = null) = Transaction(
     categoryId = categoryId, occurredAt = Instant.parse(occurredAt), payee = payee, note = note,
     status = TransactionStatus.fromApi(status), source = TransactionSource.fromApi(source), sourceLabel = sourceLabel,
     duplicateOfId = duplicateOfId, createdAt = Instant.parse(createdAt), tags = tags, pending = pending,
-    suggestedCategoryId = suggestedCategoryId, fundId = fundId, units = units,
+    suggestedCategoryId = suggestedCategoryId, fundId = fundId, units = units, guessedCategoryIds = guessedCategoryIds,
 )
 
 /** One record a change touches: as it was, and as it is after ([after] null: deleted). */

@@ -6,43 +6,27 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -55,9 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,12 +52,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
+import com.rudnam.wallet.core.designsystem.component.ActionChip
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
-import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.FilterChip
+import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.IconRowInset
+import com.rudnam.wallet.core.designsystem.component.ListLeadingGap
+import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
+import com.rudnam.wallet.core.designsystem.component.Segmented
+import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
+import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
@@ -84,68 +77,10 @@ import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.CategoryIcon
+import com.rudnam.wallet.core.ui.GlyphChoice
+import com.rudnam.wallet.core.ui.IconChoice
 import com.rudnam.wallet.core.ui.serverText
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
-/** Each glyph a category can wear, and its name for TalkBack. */
-private val glyphNames = mapOf(
-    "food" to R.string.feature_settings_glyph_food, "grocery" to R.string.feature_settings_glyph_grocery,
-    "store" to R.string.feature_settings_glyph_store,
-    "shopping" to R.string.feature_settings_glyph_shopping, "transit" to R.string.feature_settings_glyph_transit,
-    "home" to R.string.feature_settings_glyph_home, "bills" to R.string.feature_settings_glyph_bills,
-    "health" to R.string.feature_settings_glyph_health, "fun" to R.string.feature_settings_glyph_fun,
-    "travel" to R.string.feature_settings_glyph_travel, "other" to R.string.feature_settings_glyph_other,
-    "salary" to R.string.feature_settings_glyph_salary, "money" to R.string.feature_settings_glyph_money,
-    "coffee" to R.string.feature_settings_glyph_coffee, "gift" to R.string.feature_settings_glyph_gift,
-    "school" to R.string.feature_settings_glyph_school, "phone" to R.string.feature_settings_glyph_phone,
-    "car" to R.string.feature_settings_glyph_car, "sport" to R.string.feature_settings_glyph_sport,
-    "beauty" to R.string.feature_settings_glyph_beauty, "card" to R.string.feature_settings_glyph_card,
-    "bank" to R.string.feature_settings_glyph_bank, "savings" to R.string.feature_settings_glyph_savings,
-    "kids" to R.string.feature_settings_glyph_kids, "pet" to R.string.feature_settings_glyph_pet,
-    "clothes" to R.string.feature_settings_glyph_clothes,
-    "clean" to R.string.feature_settings_glyph_clean,
-    "repeat" to R.string.feature_settings_glyph_repeat,
-    "shield" to R.string.feature_settings_glyph_shield,
-    "tag" to R.string.feature_settings_glyph_tag,
-    "laptop" to R.string.feature_settings_glyph_laptop,
-    "delivery" to R.string.feature_settings_glyph_delivery,
-    "dining" to R.string.feature_settings_glyph_dining,
-    "sofa" to R.string.feature_settings_glyph_sofa,
-    "key" to R.string.feature_settings_glyph_key,
-    "building" to R.string.feature_settings_glyph_building,
-    "wrench" to R.string.feature_settings_glyph_wrench,
-    "bolt" to R.string.feature_settings_glyph_bolt,
-    "water" to R.string.feature_settings_glyph_water,
-    "route" to R.string.feature_settings_glyph_route,
-    "taxi" to R.string.feature_settings_glyph_taxi,
-    "medical" to R.string.feature_settings_glyph_medical,
-    "pill" to R.string.feature_settings_glyph_pill,
-    "palette" to R.string.feature_settings_glyph_palette,
-    "ticket" to R.string.feature_settings_glyph_ticket,
-    "play" to R.string.feature_settings_glyph_play,
-    "luggage" to R.string.feature_settings_glyph_luggage,
-    "bed" to R.string.feature_settings_glyph_bed,
-    "camera" to R.string.feature_settings_glyph_camera,
-    "family" to R.string.feature_settings_glyph_family,
-    "care" to R.string.feature_settings_glyph_care,
-    "cap" to R.string.feature_settings_glyph_cap,
-    "pencil" to R.string.feature_settings_glyph_pencil,
-    "exam" to R.string.feature_settings_glyph_exam,
-    "envelope" to R.string.feature_settings_glyph_envelope,
-    "donate" to R.string.feature_settings_glyph_donate,
-    "percent" to R.string.feature_settings_glyph_percent,
-    "umbrella" to R.string.feature_settings_glyph_umbrella,
-    "growth" to R.string.feature_settings_glyph_growth,
-    "globe" to R.string.feature_settings_glyph_globe,
-    "swap" to R.string.feature_settings_glyph_swap,
-    "lend" to R.string.feature_settings_glyph_lend,
-    "borrow" to R.string.feature_settings_glyph_borrow,
-    "return" to R.string.feature_settings_glyph_return,
-    "split" to R.string.feature_settings_glyph_split,
-    "medal" to R.string.feature_settings_glyph_medal,
-    "receipt" to R.string.feature_settings_glyph_receipt,
-    "pie" to R.string.feature_settings_glyph_pie,
-)
 
 @Composable
 internal fun CategoriesDestination(navigation: SettingsNavigation, snackbar: SnackbarHostState, viewModel: CategoriesViewModel = hiltViewModel()) {
@@ -180,17 +115,7 @@ internal fun CategoriesScreen(
     SettingsPage(
         stringResource(R.string.feature_settings_categories),
         navigation,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = actions::create,
-                icon = { LineIcon(WalletIcons.plus, contentDescription = null, stroke = 2.2f) },
-                text = { Text(stringResource(R.string.feature_settings_add_category)) },
-                containerColor = WalletTheme.colors.action,
-                contentColor = WalletTheme.colors.onAction,
-                shape = RoundedCornerShape(18.dp),
-                elevation = FloatingActionButtonDefaults.loweredElevation(),
-            )
-        },
+        action = { TopBarIconButton(WalletIcons.plus, stringResource(R.string.feature_settings_add_category), actions::create) },
     ) {
         if (wallet != null) {
             for (kind in CategoryKind.entries) {
@@ -218,8 +143,6 @@ internal fun CategoriesScreen(
                     }
                 }
             }
-            // Room to scroll the last row clear of Add category.
-            item(key = "end") { Spacer(Modifier.height(72.dp)) }
         }
     }
     if (editor != null) CategorySheet(editor, wallet, actions)
@@ -243,14 +166,11 @@ private fun CategoryList(wallet: Wallet, kind: CategoryKind, actions: Categories
     val colors = WalletTheme.colors
     val mains = wallet.categoriesInOrder().filter { it.kind == kind && !wallet.isSubcategory(it) }
     var open by rememberSaveable { mutableStateOf<Long?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(bottom = 16.dp)) {
         SectionHeader(stringResource(if (kind == CategoryKind.Expense) R.string.feature_settings_expenses else R.string.feature_settings_income))
         WalletPanel(Modifier.fillMaxWidth()) {
-            Column {
-                mains.forEachIndexed { i, main ->
-                    if (i > 0) RowDivider()
-                    MainCategoryRow(wallet, main, open == main.id, onToggle = { open = if (open == main.id) null else main.id }, actions)
-                }
+            Rows(mains, { it.id }, IconRowInset) { main ->
+                MainCategoryRow(wallet, main, open == main.id, onToggle = { open = if (open == main.id) null else main.id }, actions)
             }
         }
     }
@@ -265,7 +185,7 @@ private fun MainCategoryRow(wallet: Wallet, main: Category, open: Boolean, onTog
     val state = stringResource(if (open) R.string.feature_settings_open else R.string.feature_settings_closed)
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            Modifier.fillMaxWidth().heightIn(min = 62.dp)
                 .then(
                     if (subs.isEmpty()) {
                         Modifier.clickable(onClickLabel = edit) { actions.edit(main) }
@@ -273,15 +193,15 @@ private fun MainCategoryRow(wallet: Wallet, main: Category, open: Boolean, onTog
                         Modifier.clickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = state }
                     },
                 )
-                .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = PageMargin, end = 4.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(ListLeadingGap),
         ) {
-            CategoryIcon(main, Modifier.size(32.dp))
+            CategoryIcon(main, Modifier.size(ListLeadingSize))
             Column(Modifier.weight(1f)) {
                 Text(main.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subs.isNotEmpty()) {
-                    Text(subs.joinToString(" · ") { it.name }, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subs.joinToString(stringResource(com.rudnam.wallet.core.ui.R.string.core_ui_list_comma)) { it.name }, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (subs.isNotEmpty()) {
@@ -298,13 +218,12 @@ private fun MainCategoryRow(wallet: Wallet, main: Category, open: Boolean, onTog
             exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
         ) {
             FlowRow(
-                Modifier.fillMaxWidth().padding(start = 60.dp, end = 16.dp, bottom = 12.dp),
+                Modifier.fillMaxWidth().padding(start = IconRowInset, end = PageMargin, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (c in subs) {
                     val editSub = stringResource(R.string.feature_settings_edit_category_named, wallet.categoryPath(c.id) ?: c.name)
-                    AssistChip(
+                    ActionChip(
                         onClick = { actions.edit(c) },
                         label = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { CategoryIcon(c, Modifier.size(20.dp)) },
@@ -312,11 +231,10 @@ private fun MainCategoryRow(wallet: Wallet, main: Category, open: Boolean, onTog
                     )
                 }
                 val add = stringResource(R.string.feature_settings_add_subcategory_to, main.name)
-                AssistChip(
+                ActionChip(
                     onClick = { actions.createUnder(main) },
                     label = { Text(stringResource(R.string.feature_settings_subcategory)) },
                     leadingIcon = { LineIcon(WalletIcons.plus, contentDescription = null, size = 16.dp) },
-                    colors = AssistChipDefaults.assistChipColors(labelColor = colors.muted, leadingIconContentColor = colors.muted),
                     modifier = Modifier.semantics { contentDescription = add },
                 )
             }
@@ -345,7 +263,7 @@ private fun DefaultsSheet(
     val updates = remember(refresh) { mutableStateListOf(*refresh.map { it.id }.toTypedArray()) }
     val adds = remember(missing) { mutableStateListOf(*missing.map { "${it.kind}:${it.name}" }.toTypedArray()) }
     val colors = WalletTheme.colors
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.surface) {
+    WalletSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -417,7 +335,7 @@ private fun CategorySheet(editor: CategoryEditor, wallet: Wallet?, actions: Cate
     // A subcategory wears its main category's colour.
     val parent = wallet?.category(editor.parentId)
     val preview = Category(0, editor.name.ifEmpty { "A" }, editor.kind, editor.icon, parent?.color ?: editor.color)
-    ModalBottomSheet(onDismissRequest = actions::close, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = actions::close, sheetState = sheet) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -430,7 +348,7 @@ private fun CategorySheet(editor: CategoryEditor, wallet: Wallet?, actions: Cate
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            OutlinedTextField(
+            FormField(
                 value = editor.name,
                 onValueChange = actions::setName,
                 label = { Text(stringResource(R.string.feature_settings_name)) },
@@ -442,21 +360,7 @@ private fun CategorySheet(editor: CategoryEditor, wallet: Wallet?, actions: Cate
             )
             if (editor.id == null) {
                 val kinds = listOf(CategoryKind.Expense to R.string.feature_settings_expense, CategoryKind.Income to R.string.feature_settings_income)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    kinds.forEachIndexed { i, (k, name) ->
-                        SegmentedButton(
-                            selected = editor.kind == k,
-                            onClick = { actions.setKind(k) },
-                            shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
-                            icon = {},
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = WalletTheme.colors.text,
-                                activeContentColor = WalletTheme.colors.surface,
-                                inactiveContainerColor = WalletTheme.colors.surface,
-                            ),
-                        ) { Text(stringResource(name)) }
-                    }
-                }
+                Segmented(kinds.map { (k, name) -> k to stringResource(name) }, editor.kind, actions::setKind, stringResource(R.string.feature_settings_kind))
             }
             if (wallet != null) ParentPicker(editor, wallet, actions)
             if (parent == null) ColourPicker(editor.color, actions::setColor)
@@ -465,16 +369,14 @@ private fun CategorySheet(editor: CategoryEditor, wallet: Wallet?, actions: Cate
                 IconChoice(editor.icon.isEmpty(), stringResource(R.string.feature_settings_initial_only), onClick = { actions.setIcon("") }) {
                     Text(editor.name.ifEmpty { "A" }.take(1).uppercase(), style = MaterialTheme.typography.titleSmall)
                 }
-                for ((key, path) in WalletIcons.glyphs) {
-                    IconChoice(editor.icon == key, glyphNames[key]?.let { stringResource(it) } ?: key, onClick = { actions.setIcon(key) }) {
-                        LineIcon(path, contentDescription = null, size = 22.dp)
-                    }
+                for (key in WalletIcons.glyphs.keys) {
+                    GlyphChoice(key, editor.icon == key, onClick = { actions.setIcon(key) })
                 }
             }
             editor.refused?.let { Text(serverText(it), color = WalletTheme.colors.danger, style = MaterialTheme.typography.bodySmall) }
             val saved = editor.id?.let { wallet?.category(it) }
             if (saved != null && saved.parentId == null && editor.parentId == null) {
-                OutlinedButton(onClick = { actions.createUnder(saved) }, enabled = !editor.busy) {
+                QuietButton(onClick = { actions.createUnder(saved) }, enabled = !editor.busy) {
                     LineIcon(WalletIcons.plus, contentDescription = null, size = 16.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.feature_settings_add_subcategory))
@@ -528,19 +430,4 @@ private fun ParentPicker(editor: CategoryEditor, wallet: Wallet, actions: Catego
             }
         }
     }
-}
-
-@Composable
-private fun IconChoice(selected: Boolean, label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val colors = WalletTheme.colors
-    val shape = MaterialTheme.shapes.small
-    Box(
-        Modifier.size(44.dp)
-            .clip(shape)
-            .background(if (selected) colors.sunken else Color.Transparent)
-            .border(if (selected) 2.dp else 1.dp, if (selected) colors.text else colors.border, shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }

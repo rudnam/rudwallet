@@ -10,30 +10,18 @@
     <string name="feature_activity_next_month">Next month</string>
     <string name="feature_activity_spent">Spent</string>
     <string name="feature_activity_income">Income</string>
-    <string name="feature_activity_net">Net</string>
+    <string name="feature_activity_kept">Kept</string>
     <string name="feature_activity_account">Account</string>
     <string name="feature_activity_all_accounts">Every account</string>
     <string name="feature_activity_category">Category</string>
     <string name="feature_activity_all_categories">Every category</string>
     <string name="feature_activity_no_category">No category</string>
     <string name="feature_activity_search">Search records</string>
-    <string name="feature_activity_filters">Filters</string>
     <string name="feature_activity_filter_by_tag">Filter by tag</string>
     <string name="feature_activity_nothing">No records match.</string>
     <string name="feature_activity_capped">Showing the newest %s matches. Add words or a filter to narrow the search.</string>
     <string name="feature_activity_search_offline">Searching every month needs a connection.</string>
-    <string name="feature_activity_to_check">%d to check</string>
     <string name="feature_activity_payment">Payment</string>
-    <string name="feature_activity_category_for">Category for %s</string>
-    <string name="feature_activity_choose_category">Choose a category</string>
-    <string name="feature_activity_confirm">Confirm</string>
-    <string name="feature_activity_dont_record">Don’t record</string>
-    <string name="feature_activity_amount_unknown">Amount?</string>
-    <string name="feature_activity_duplicate_of">Possible duplicate of a record you already have:</string>
-    <string name="feature_activity_duplicate">Possible duplicate: you already have a record of this amount around this time.</string>
-    <string name="feature_activity_delete_duplicate">Delete duplicate</string>
-    <string name="feature_activity_remember">Use %1$s for %2$s from now on, instead of %3$s</string>
-    <string name="feature_activity_remember_short">Remember for this shop</string>
     <string name="feature_activity_choose_records">Choose records</string>
     <string name="feature_activity_choose_none">Choose none</string>
     <string name="feature_activity_choose_all">Choose all %d</string>
@@ -45,9 +33,6 @@
     <string name="feature_activity_remove_tag">Remove tag</string>
     <string name="feature_activity_tag_with">Tag the chosen records with:</string>
     <string name="feature_activity_undo">Undo</string>
-    <string name="feature_activity_confirmed_payee">Confirmed %s</string>
-    <string name="feature_activity_deleted_payee">Deleted %s</string>
-    <string name="feature_activity_discarded_payee">Didn’t record %s</string>
     <string name="feature_activity_restored_one">Record restored</string>
     <string name="feature_activity_failed">Couldn’t do that: %s</string>
     <string name="feature_activity_offline">Can’t reach the server. That needs a connection.</string>
@@ -83,10 +68,6 @@
         <item quantity="one">Delete %d record?</item>
         <item quantity="other">Delete %d records?</item>
     </plurals>
-    <plurals name="feature_activity_confirm_ready">
-        <item quantity="one">Confirm %d with a category</item>
-        <item quantity="other">Confirm %d with a category</item>
-    </plurals>
     <plurals name="feature_activity_chosen">
         <item quantity="one">%d chosen</item>
         <item quantity="other">%d chosen</item>
@@ -104,9 +85,6 @@
     <string name="feature_activity_brought_back">%1$s is back in “to check”.</string>
     <plurals name="feature_activity_caught"><item quantity="one">%d possible duplicate</item><item quantity="other">%d possible duplicates</item></plurals>
     <string name="feature_activity_review_caught">Review</string>
-    <string name="feature_activity_confirm_all">Confirm all %d</string>
-    <string name="feature_activity_other">Other</string>
     <!-- Filing a payment to check: %1$s is the shop, %2$s the category -->
-    <string name="feature_activity_file">File %1$s under %2$s</string>
-    <string name="feature_activity_filed_payee">%1$s is under %2$s</string>
+    <string name="feature_activity_recorded_as">Already recorded as</string>
 </resources>

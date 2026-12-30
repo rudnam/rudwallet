@@ -6,6 +6,7 @@ import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../cat
 import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type StatementBank, type MUFGBalance, skipAccount } from '../../api';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
+import { SubHead } from '../../components/SubHead';
 import { amountInput, currencyOptions, parseAmount } from '../../money';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
@@ -23,17 +24,8 @@ import { ImportAccount, accountChoices, type NewNames } from './ImportAccount';
 import { ICCardImport } from './ICCardImport';
 import { BankImport, readText } from './BankImport';
 import { useRecheck } from './useRecheck';
-
-/** Each kind of account: what to call it, its icon and colour, and names people often use (pass both through t). */
-export const accountKinds: Record<AccountKind, { label: Key; glyph: string; color: string; names: Key[] }> = {
-  bank: { label: 'Bank account', glyph: 'bank', color: '#3b6ea8', names: ['MUFG', 'SMBC', 'Mizuho', 'Rakuten Bank', 'Japan Post Bank'] },
-  credit_card: { label: 'Credit card', glyph: 'card', color: '#c8463d', names: ['PayPay Card', 'Rakuten Card', 'Amex', 'SMBC Card'] },
-  e_money: { label: 'E-money', glyph: 'phone', color: '#d4553f', names: ['PayPay', 'Suica', 'PASMO', 'ICOCA', 'nanaco'] },
-  cash: { label: 'Cash', glyph: 'money', color: '#4f8a4c', names: ['Cash'] },
-  savings: { label: 'Savings', glyph: 'savings', color: '#b08a3e', names: ['Savings', 'Emergency fund'] },
-  investment: { label: 'Investment', glyph: 'growth', color: '#5b4a8a', names: ['PayPay Securities', 'SBI Securities', 'Rakuten Securities', 'NISA'] },
-  other: { label: 'Other', glyph: 'other', color: '#6f6c63', names: [] },
-};
+import { AccountMark, accountKinds } from '../../components/AccountMark';
+import { rows } from '../../motion';
 
 const swatches = ['#c8463d', '#d97757', '#b08a3e', '#4f8a4c', '#2a8a8a', '#3b6ea8', '#5b4a8a', '#a8508a', '#6f6c63'];
 
@@ -49,11 +41,11 @@ const sections: { id: string; label: Key; title: Key; glyph: string; group: Key;
   { id: 'import', label: 'Import', title: 'Import records', glyph: 'download', group: 'Recording payments' },
   { id: 'appearance', label: 'Appearance', title: 'Appearance', glyph: 'appearance', group: 'App' },
   { id: 'language', label: 'Language', title: 'Language', glyph: 'globe', group: 'App' },
-  // Currency: only until the first record (Wallet's checklist links here); not in the list.
+  // Currency: only until the first record (Home's checklist links here); not in the list.
   { id: 'general', label: 'Currency', title: 'Currency', glyph: 'money', group: 'App', hidden: true },
   { id: 'widgets', label: 'Home screen widgets', title: 'Home screen widgets', glyph: 'phone', group: 'App', app: true },
   // 'claude' stays the id: links and older Android builds open it by that name.
-  { id: 'claude', label: 'AI assistants', title: 'AI assistants', glyph: 'spark', group: 'App' },
+  { id: 'claude', label: 'AI assistants', title: 'AI assistants', glyph: 'link', group: 'App' },
 ];
 const groups: Key[] = ['Money', 'Recording payments', 'App'];
 const appearanceNames: Record<Appearance, Key> = { auto: 'Automatic', light: 'Light', dark: 'Dark' };
@@ -76,15 +68,9 @@ export function SettingsPage({
 
   if (open) {
     const head = (action?: ReactNode) => (
-      <header className="stack tight">
-        <a className="back" href={href('settings')}>
-          <Icon d={icons.back} /> {t('Settings')}
-        </a>
-        <div className="page-head">
-          <h1>{t(open.title)}</h1>
-          {action}
-        </div>
-      </header>
+      <SubHead back={href('settings')} from={t('Settings')} title={t(open.title)}>
+        {action}
+      </SubHead>
     );
     return (
       <section className="stack loose">
@@ -235,20 +221,20 @@ function Accounts({ head }: { head: Head }) {
   return (
     <>
       {head(
-        <button type="button" className="secondary" onClick={() => setEditing('new')}>
-          {t('Add account')}
+        <button type="button" className="round" aria-label={t('Add account')} onClick={() => setEditing('new')}>
+          <Icon d={icons.plus} />
         </button>,
       )}
-      <ul className="list card flush" aria-label={t('Accounts')}>
+      <ul ref={rows} className="list card flush account-rows" aria-label={t('Accounts')}>
         {w.accounts.map((a) => (
           <li key={a.id}>
             <button type="button" className="record" aria-label={t('Edit account {name}', { name: a.name })} onClick={() => setEditing(a)}>
-              <CategoryIcon icon={accountKinds[a.kind].glyph} color={a.color} />
+              <AccountMark account={a} />
               <span className="grow">
                 <span className="record-title">
-                  {a.name} {a.archived && <span className="badge quiet">{t('archived')}</span>}
+                  {a.name}
                 </span>
-                <span className="muted small">{t(accountKinds[a.kind].label)}</span>
+                <span className="muted small">{a.archived ? t('Archived') : t(accountKinds[a.kind].label)}</span>
               </span>
               <span className="amount">{w.money(a.balance)}</span>
             </button>
@@ -529,18 +515,20 @@ function Categories({ head }: { head: Head }) {
   return (
     <>
       {head(
-        <button type="button" className="secondary" onClick={() => setEditing('new')}>
-          {t('Add category')}
+        <button type="button" className="round" aria-label={t('Add category')} onClick={() => setEditing('new')}>
+          <Icon d={icons.plus} />
         </button>,
       )}
       {(['expense', 'income'] as const).map((kind) => {
         const mains = inOrder(w.categories).filter((c) => c.kind === kind && !isSubcategory(c, w.categories));
         const title = kind === 'expense' ? t('Expenses') : t('Income');
         return (
-          <section key={kind} className="stack tight" aria-label={title}>
-            <span className="muted small">{title}</span>
+          <section key={kind} aria-label={title}>
+            <div className="section-head">
+              <h2>{title}</h2>
+            </div>
             {/* A row per main category, its subcategories named small under it; it opens to show them as chips. */}
-            <ul className="card category-list" role="list">
+            <ul ref={rows} className="card category-list" role="list">
               {mains.map((m) => {
                 const subs = subcategoriesOf(m.id, w.categories);
                 const isOpen = open === m.id;
@@ -552,7 +540,7 @@ function Categories({ head }: { head: Head }) {
                           <CategoryIcon icon={m.icon} name={m.name} color={m.color} />
                           <span className="picker-main">
                             <span>{m.name}</span>
-                            <span className="muted small">{subs.map((c) => c.name).join(' · ')}</span>
+                            <span className="muted small">{subs.map((c) => c.name).join(t(', '))}</span>
                           </span>
                           <Icon d={icons.expand} className={isOpen ? 'picker-caret open' : 'picker-caret'} />
                         </button>
@@ -801,10 +789,7 @@ function CategoryForm({ category, under, onClose }: { category?: Category; under
             </select>
           </label>
         )}
-        {hasSubs ? (
-          <p className="muted small">{t('It has subcategories, so it stays a main category.')}</p>
-        ) : (
-          mains.length > 0 && (
+        {!hasSubs && mains.length > 0 && (
             <label className="field">
               {t('Under')}
               <select value={parentId ?? ''} onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : null)}>
@@ -816,13 +801,10 @@ function CategoryForm({ category, under, onClose }: { category?: Category; under
                 ))}
               </select>
             </label>
-          )
         )}
         <div className="grid2">
           {/* A subcategory wears its main category's colour. */}
-          {parent ? (
-            <p className="field muted small">{t("Subcategories wear their main category's colour.")}</p>
-          ) : (
+          {!parent && (
             <label className="field">
               {t('Colour')}
               <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
@@ -942,7 +924,7 @@ const importSources: ImportSourceEntry[] = [
   },
   {
     id: 'ic',
-    name: () => t('IC card'),
+    name: () => t('IC card (Suica, PASMO)'),
     hint: 'Suica, PASMO, ICOCA… held to the back of the phone',
     render: () => <ICCardImport />,
   },
@@ -1014,10 +996,7 @@ function Import() {
               return (
                 <li key={s.id}>
                   <button type="button" className="import-source-row" onClick={() => open(s.id)}>
-                    <span className="stack tight grow">
-                      <strong>{name}</strong>
-                      <span className="muted small">{t(s.hint)}</span>
-                    </span>
+                    <span className="grow">{name}</span>
                     <Icon d={icons.chevron} className="picker-caret" />
                   </button>
                 </li>
@@ -1094,7 +1073,7 @@ const vpassSource: PaymentsFile = {
  */
 /**
  * Any statement, chosen or pasted, before saying whose it is: it is read
- * as any bank's file, which goes on to RudWallet's own import for it if
+ * as any bank's file, which goes on to Save's own import for it if
  * there is one (BankImport).
  */
 function AnyStatement({ onText }: { onText: (text: string) => void }) {
@@ -1249,26 +1228,14 @@ function PaymentsImport({ source, initial }: { source: PaymentsFile; initial?: s
       {preview && preview.records > 0 && (
         <form className="stack" onSubmit={submit}>
           <ImportOutlookCard outlook={preview} from={preview.from} to={preview.to} checking={checking} />
-          <p>
-            {!preview.from || !preview.to
-              ? tn(preview.records, '{n} payment. Choose where each way of paying is recorded:', '{n} payments. Choose where each way of paying is recorded:')
-              : shortDate(preview.from) === shortDate(preview.to)
-                ? tn(preview.records, '{n} payment on {day}. Choose where each way of paying is recorded:', '{n} payments on {day}. Choose where each way of paying is recorded:', {
-                    day: shortDate(preview.from),
-                  })
-                : tn(preview.records, '{n} payment, {from} to {to}. Choose where each way of paying is recorded:', '{n} payments, {from} to {to}. Choose where each way of paying is recorded:', {
-                    from: shortDate(preview.from),
-                    to: shortDate(preview.to),
-                  })}
-          </p>
+          <h3>{t('Where they go')}</h3>
           {preview.methods.map((m) => (
             <ImportAccount
               key={m.method}
               label={
                 <>
-                  {m.method}
-                  {language() === 'en' && source.methodNames[m.method] && <span className="muted"> · {source.methodNames[m.method]}</span>}
-                  <span className="muted small"> · {tn(m.count, '{n} record', '{n} records')}</span>
+                  {language() === 'en' && source.methodNames[m.method] ? `${m.method} (${source.methodNames[m.method]})` : m.method}
+                  <span className="muted small">{tn(m.count, '{n} record', '{n} records')}</span>
                 </>
               }
               accounts={accounts}
@@ -1286,7 +1253,7 @@ function PaymentsImport({ source, initial }: { source: PaymentsFile; initial?: s
             </>
           )}
           {preview.problems.length > 0 && (
-            <div className="notice warn small">
+            <div className="small attention">
               {t("These rows can't be read and will be left out:")}
               <ul>
                 {preview.problems.map((p) => (
@@ -1500,7 +1467,7 @@ function StatementImport({ source, initial }: { source: StatementSource; initial
                 label={
                   <>
                     {t(a.role === 'bank' ? source.bankRole : statementRoles[a.role])}
-                    <span className="muted small"> · {tn(a.count, '{n} record', '{n} records')}</span>
+                    <span className="muted small">{tn(a.count, '{n} record', '{n} records')}</span>
                   </>
                 }
                 accounts={accounts}
@@ -1691,25 +1658,14 @@ function BudgetBakersImport({ initial }: { initial?: string }) {
       {preview && preview.records > 0 && (
         <form className="stack" onSubmit={submit}>
           <ImportOutlookCard outlook={preview} from={preview.from} to={preview.to} checking={checking} />
-          <p>
-            {!preview.from || !preview.to
-              ? tn(preview.records, "{n} record. Choose where each account's records go:", "{n} records. Choose where each account's records go:")
-              : shortDate(preview.from) === shortDate(preview.to)
-                ? tn(preview.records, "{n} record on {day}. Choose where each account's records go:", "{n} records on {day}. Choose where each account's records go:", {
-                    day: shortDate(preview.from),
-                  })
-                : tn(preview.records, "{n} record, {from} to {to}. Choose where each account's records go:", "{n} records, {from} to {to}. Choose where each account's records go:", {
-                    from: shortDate(preview.from),
-                    to: shortDate(preview.to),
-                  })}
-          </p>
+          <h3>{t('Where they go')}</h3>
           {preview.accounts.map((a) => (
             <ImportAccount
               key={a.name}
               label={
                 <>
                   {a.name}
-                  <span className="muted small"> · {tn(a.count, '{n} record', '{n} records')}</span>
+                  <span className="muted small">{tn(a.count, '{n} record', '{n} records')}</span>
                 </>
               }
               accounts={accounts}
@@ -1726,7 +1682,7 @@ function BudgetBakersImport({ initial }: { initial?: string }) {
             </>
           )}
           {preview.problems.length > 0 && (
-            <div className="notice warn small">
+            <div className="small attention">
               {t("These rows can't be read and will be left out:")}
               <ul>
                 {preview.problems.map((p) => (

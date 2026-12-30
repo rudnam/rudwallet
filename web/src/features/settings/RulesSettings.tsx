@@ -9,6 +9,7 @@ import { CategoryIcon, Icon, icons } from '../../components/Icon';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
 import { t, tn } from '../../i18n';
+import { rows } from '../../motion';
 
 export function RulesSettings() {
   const w = useWallet();
@@ -62,7 +63,7 @@ export function RulesSettings() {
             {t('No shops yet')}
           </p>
         ) : (
-          <ul className="list rows" aria-label={t('Shops')}>
+          <ul ref={rows} className="list rows" aria-label={t('Shops')}>
             {rules.payees.map((r) => (
               <li key={r.key} className="row wrap rule-row" aria-label={r.payee}>
                 <span className="grow">
@@ -108,7 +109,7 @@ export function RulesSettings() {
         ) : rules.cards.length === 0 ? (
           <p className="muted small">{t('No cards yet')}</p>
         ) : (
-          <ul className="list rows" aria-label={t('Cards')}>
+          <ul ref={rows} className="list rows" aria-label={t('Cards')}>
             {rules.cards.map((c) => (
               <li key={c.source} className="row wrap rule-row" aria-label={c.source}>
                 <span className="grow">

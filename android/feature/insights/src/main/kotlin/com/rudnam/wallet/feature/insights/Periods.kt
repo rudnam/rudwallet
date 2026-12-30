@@ -62,6 +62,17 @@ data class Period(val span: Span, val from: LocalDate, val to: LocalDate) {
         return (1..3).map { shift(-it).samePoint(days) }
     }
 
+    /**
+     * Six periods with this one among them: the last six, or the six up to it when it's longer
+     * ago. None for a range: it has no neighbours to compare with.
+     */
+    fun around(today: LocalDate): List<Period> {
+        if (span == Span.Range) return emptyList()
+        val latest = at(span, today)
+        val end = if (latest.shift(-5).from > from || from > latest.from) this else latest
+        return (5 downTo 0).map { end.shift(-it) }
+    }
+
     /** Its records' stats, of [accountId] or all accounts. */
     fun query(zone: ZoneId, accountId: Long?) =
         StatsQuery(from.atStartOfDay(zone).toInstant(), to.atStartOfDay(zone).toInstant(), zone, accountId)

@@ -1,38 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<!-- The Wallet mark: a cognac leather wallet with three cards fanned out of it, in the
-     app's account colours. Rounded like other icons, for tabs and the logo in the app; icon.svg is the same, full bleed.
-     android/icons.sh draws every PNG from these two. -->
-<defs>
-<filter id="soft" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#3b2613" flood-opacity=".32"/></filter>
-<filter id="soft2" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#2a1a0c" flood-opacity=".3"/></filter>
-<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .18 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
-<filter id="leather"><feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="4" seed="8"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 -.18"/><feComposite in2="SourceGraphic" operator="in"/></filter>
-<linearGradient id="chip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d892"/><stop offset="1" stop-color="#b48a3a"/></linearGradient>
-<linearGradient id="ra-lea" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#c97a43"/><stop offset=".55" stop-color="#a5532a"/><stop offset="1" stop-color="#7a3616"/></linearGradient>
-<radialGradient id="ra-sheen" cx=".28" cy=".1" r=".8"><stop offset="0" stop-color="#ffd9b0" stop-opacity=".35"/><stop offset="1" stop-color="#ffd9b0" stop-opacity="0"/></radialGradient>
-<radialGradient id="ra-bg" cx=".3" cy=".12" r="1.1"><stop offset="0" stop-color="#faf6ef"/><stop offset="1" stop-color="#e4dccc"/></radialGradient>
-<clipPath id="ra-clip"><path d="M96 226H372Q416 226 416 270V374Q416 416 372 416H140Q96 416 96 374Z"/></clipPath>
-<clipPath id="round"><rect width="512" height="512" rx="112"/></clipPath>
-</defs>
-<g clip-path="url(#round)">
-<rect id="tile" width="512" height="512" fill="url(#ra-bg)"/>
-<ellipse cx="256" cy="426" rx="168" ry="15" fill="#3a2410" opacity=".28"/><g filter="url(#soft)">
-<path d="M108 204H366Q402 204 402 240V384H108Z" fill="#3f190a"/>
-<g transform="rotate(-10 226.0 248)"><linearGradient id="k1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8a4c"/><stop offset="1" stop-color="#2f5b2e"/></linearGradient>
-<rect x="128" y="124" width="196" height="124" rx="16" fill="url(#k1)" filter="url(#soft2)"/>
-<rect x="128" y="124" width="196" height="124" rx="16" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
-</g><g transform="rotate(-2 258.0 250)"><linearGradient id="k2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d97757"/><stop offset="1" stop-color="#a9502f"/></linearGradient>
-<rect x="160" y="126" width="196" height="124" rx="16" fill="url(#k2)" filter="url(#soft2)"/>
-<rect x="160" y="126" width="196" height="124" rx="16" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
-</g><g transform="rotate(7 294.0 260)"><linearGradient id="k3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8463d"/><stop offset="1" stop-color="#8f2a23"/></linearGradient>
-<rect x="196" y="136" width="196" height="124" rx="16" fill="url(#k3)" filter="url(#soft2)"/>
-<rect x="196" y="136" width="196" height="124" rx="16" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
-<rect x="218" y="158" width="34" height="27" rx="6" fill="url(#chip)"/></g>
-<path d="M96 226H372Q416 226 416 270V374Q416 416 372 416H140Q96 416 96 374Z" fill="url(#ra-lea)"/>
-<g clip-path="url(#ra-clip)"><rect x="60" y="200" width="400" height="240" fill="#fff" filter="url(#leather)" opacity=".28"/><rect x="60" y="200" width="400" height="240" fill="#000" filter="url(#grain)" opacity=".35"/>
-<rect x="60" y="200" width="400" height="240" fill="url(#ra-sheen)"/></g>
-<path d="M98 228H414" stroke="#f0b48a" stroke-width="3" opacity=".6"/>
-<path d="M116 246H366Q398 246 398 278V366Q398 398 366 398H146Q116 398 116 368Z" fill="none" stroke="#f3dcb8" stroke-width="3.5" stroke-dasharray="10 8" stroke-linecap="round" opacity=".9"/>
-</g>
-</g>
+<!-- Save's mark, as in icon.svg, on a rounded tile: for tabs and the logo in the app. -->
+<rect width="512" height="512" rx="112" fill="#ffffff"/>
+<path d="M202.9 301.5C157.5 255.8 154.3 180 214.2 122.1C263.9 74.6 329 68.7 381.1 73.6C393.1 74.7 400.1 82.4 399.1 94.3C397.6 159.1 390.6 235.1 329.8 287.2C283.3 326.9 233.7 328.9 202.9 301.5Z" fill="#23a862"/>
+<path d="M92.1 376.1C103.2 394.1 120 406.3 139.1 414.6C158.3 423 179.2 427 199.6 427.1C216.2 427.2 232.7 424.5 246.6 418.7C259 413.5 269.1 405.8 275.6 396C281.3 387.4 283.6 378.8 281.2 371.3C278.7 363.9 270.6 355 260.7 345.8C248.1 334.1 232.6 321.7 220.7 303.6C204.9 279.6 204.8 245.9 214.3 220.8C224.6 193.5 242.3 171.9 260.5 152.1C278.7 132.4 298.3 114.4 317.6 96.4A6.5 6.5 0 0 1 326.5 106C307.3 123.9 289 142.6 273.3 162.9C257.5 183.3 244.1 205.6 238.4 228.4C233.2 249.5 235.4 269 247.7 284.5C256.9 296.2 270.6 306.5 284.9 319.2C296 329 309.3 340.8 315.6 360.3C321.9 379.7 315.8 401.2 305.6 416.2C294 433.2 276.2 444.7 258.2 450.5C237.9 457.1 217.3 457.7 197.6 455.2C173.6 452.1 150.7 444.4 130 432.9C109.3 421.5 89.8 405 77.6 385.1A8.5 8.5 0 0 1 92.1 376.1Z" fill="#171614"/>
 </svg>

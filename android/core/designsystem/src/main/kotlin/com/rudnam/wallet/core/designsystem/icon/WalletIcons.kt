@@ -9,18 +9,19 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 /**
- * RudWallet's line icons: drawn on a 24-unit grid with one round 1.7
+ * The app's line icons: drawn on a 24-unit grid with one round 1.7
  * stroke, so they read as one set ("h.01" segments draw as dots). They're
  * the website's (web/src/components/Icon.tsx), so the two stay alike.
  */
 object WalletIcons {
     private val cache = HashMap<String, ImageVector>()
 
-    fun line(d: String, stroke: Float = 1.7f): ImageVector = cache.getOrPut("$stroke:$d") {
+    /** An icon's line; [filled], what it goes round is filled too (the tab bar's chosen tab). */
+    fun line(d: String, stroke: Float = 1.7f, filled: Boolean = false): ImageVector = cache.getOrPut("$stroke:$filled:$d") {
         ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(
                 pathData = PathParser().parsePathString(d).toNodes(),
-                fill = null,
+                fill = if (filled) SolidColor(Color.Black) else null,
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = stroke,
                 strokeLineCap = StrokeCap.Round,
@@ -33,10 +34,16 @@ object WalletIcons {
     const val search = "M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13M20 20l-4.4-4.4"
     const val filter = "M4 8h16M8 5v6M4 16h16M16 13v6"
     const val question = "M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h.01"
-    const val records = "M4 6h16M4 12h16M4 18h10"
-    const val stats = "M4 20h16M7 16v-4M12 16V6M17 16v-7"
+    const val records = "M4 6.5h16M4 12h16M4 17.5h10"
+    const val stats = "M5 20v-7M12 20V5M19 20v-10"
+    const val goals = "M6 21V4M6 5h11.5l-2.5 4 2.5 4H6"
+
+    // The chosen tab's, filled in.
+    const val homeOn = "M12 2.9l9 7.6V19.3a1.7 1.7 0 0 1-1.7 1.7H14.6v-6.2H9.4V21H4.7A1.7 1.7 0 0 1 3 19.3v-8.8z"
+    const val goalsOn = "M6 21V4M6 5h11.5l-2.5 4 2.5 4H6z"
+    const val select = "M4 6.5l1.6 1.6L8.5 5M4 16.5l1.6 1.6 2.9-3.1M12.5 6.5H20M12.5 17H20"
     const val settings =
-        "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"
+        "M4 8h9M17 8h3M4 16h3M11 16h9M15 5.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4M9 13.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4"
     const val warning = "M12 4l9.5 16h-19zM12 10v4M12 17h.01"
     const val transfer = "M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"
     const val check = "M5 12.5l4.5 4.5L19 7"
@@ -53,13 +60,14 @@ object WalletIcons {
     const val calendar = "M4 6.5h16V20H4zM4 10.5h16M8.5 4v4M15.5 4v4"
     const val dot = "M12 12h.01"
     const val plus = "M12 5v14M5 12h14"
+    const val minus = "M5 12h14"
     const val up = "M4 17l6-6 4 4 6-7M15 8h5v5"
     const val down = "M4 7l6 6 4-4 6 7M15 16h5v-5"
     const val budgets = "M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z"
     const val repeat = "M17 2.5l3 3-3 3M4 11.5v-2a4 4 0 0 1 4-4h12M7 21.5l-3-3 3-3M20 12.5v2a4 4 0 0 1-4 4H4"
     const val appearance = "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17M12 3.5v17"
     const val globe = "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M3.5 9h17M3.5 15h17M12 3c-2.4 2.6-3.6 5.6-3.6 9s1.2 6.4 3.6 9M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9"
-    const val spark = "M12 3l1.8 5.7L19.5 10.5l-5.7 1.8L12 18l-1.8-5.7L4.5 10.5l5.7-1.8zM18.5 15.5l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z"
+    const val link = "M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"
     const val eye = "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6"
     const val eyeOff = "M4 4l16 16M9.9 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.3 7.4C3.9 9.2 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1M10 10a3 3 0 0 0 4 4"
     const val mail = "M3.5 6h17v12h-17zM3.5 6.5l8.5 6.5 8.5-6.5"
@@ -86,7 +94,7 @@ object WalletIcons {
         "phone" to "M7.5 3h9v18h-9zM11 18h2",
         "car" to "M4 16v-4l2-5h12l2 5v4zM4 12h16M5 16v2.5h2.5V16M16.5 16v2.5H19V16M7.5 14h.01M16.5 14h.01",
         "sport" to "M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11",
-        "beauty" to "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",
+        "beauty" to "M9 11V6l6-2.5V11M7.5 11h9v3.5h-9zM6.5 14.5h11V20a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z",
         "card" to "M3 6h18v12H3zM3 10h18M6.5 14.5h4",
         "bank" to "M3 9.5L12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18",
         "savings" to "M9 3.5h6M7 6.5h10l1 3V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9.5zM10 13.5h4",

@@ -23,7 +23,7 @@ SETTING UP (senders is empty, or the user wants to change something)
 1. Call get_overview for the accounts. Search the last 60 days of mail for senders that report money as it moves: card and debit use (利用速報, ご利用のお知らせ), bank withdrawals, deposits and transfers (引き落とし, 出金, 入金, 振込), top-ups (チャージ) and buys of investments (約定, 買付). Leave out shops' receipts and order confirmations (the card's email covers those), marketing, and bills announced before they are paid.
 2. Show the user one line per sender: its address, what it reports, and the account its money moves in. Name an account that doesn't exist yet as new. Ask them to confirm or correct the list. Wait for the answer.
 3. Create the accounts they agreed to (create_account; kind investment for a broker), then call set_email_tracking with the senders, and read_until: now, unless they asked for earlier mail too.
-4. Schedule yourself every hour with this prompt: "Call email_tracking in my Wallet connector and do one run as its guide says." Tell the user it's set up in one or two sentences.
+4. Schedule yourself every hour with this prompt: "Call email_tracking in my Save connector and do one run as its guide says." Tell the user it's set up in one or two sentences.
 
 EACH RUN
 1. Call email_tracking for senders and read_until, and get_overview for accounts, categories and funds. Note the time.

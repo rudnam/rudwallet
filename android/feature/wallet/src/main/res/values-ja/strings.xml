@@ -4,13 +4,8 @@
     <string name="feature_wallet_search">記録を検索</string>
     <string name="feature_wallet_hide_amounts">金額を隠す</string>
     <string name="feature_wallet_show_amounts">金額を表示</string>
-    <string name="feature_wallet_total_balance">総残高</string>
     <string name="feature_wallet_accounts">口座</string>
-    <string name="feature_wallet_per_day">1日あたり%s</string>
-    <string name="feature_wallet_over_budget">%s超過</string>
-    <string name="feature_wallet_latest_records">最近の記録</string>
     <string name="feature_wallet_all_records">すべての記録</string>
-    <string name="feature_wallet_nothing_recorded">今月の記録はまだありません。</string>
     <string name="feature_wallet_add_a_record">記録を追加</string>
     <string name="feature_wallet_unavailable">データを読み込めませんでした。</string>
     <string name="feature_wallet_offline">サーバーに接続できません。保存済みの内容を表示しています。</string>
@@ -19,22 +14,6 @@
     <string name="feature_wallet_update_unnamed">新しいバージョンが利用できます。</string>
     <string name="feature_wallet_update_install">アップデート</string>
     <string name="feature_wallet_update_later">あとで</string>
-    <string name="feature_wallet_setup_title">はじめの準備</string>
-    <string name="feature_wallet_setup_progress">%1$d / %2$d</string>
-    <string name="feature_wallet_setup_hide">閉じる</string>
-    <string name="feature_wallet_setup_accounts">口座を登録する</string>
-    <string name="feature_wallet_setup_accounts_action">口座を追加</string>
-    <string name="feature_wallet_setup_notifications">決済通知をオンにする</string>
-    <string name="feature_wallet_setup_notifications_action">設定する</string>
-    <string name="feature_wallet_setup_budget">月の予算を決める</string>
-    <string name="feature_wallet_setup_budget_action">予算を追加</string>
-    <string name="feature_wallet_setup_done">完了</string>
-    <string name="feature_wallet_setup_currency">金額の単位は%sです。</string>
-    <string name="feature_wallet_setup_change_currency">通貨を変更</string>
-    <string name="feature_wallet_setup_import">履歴を取り込む</string>
-    <string name="feature_wallet_demo">サンプルデータのデモです。</string>
-    <string name="feature_wallet_demo_detail">1日以内に削除されます。</string>
-    <string name="feature_wallet_demo_create">アカウントを作成</string>
     <string name="feature_wallet_confirm">メールアドレスの確認: %s にお送りしたリンクを開いてください。</string>
     <string name="feature_wallet_confirm_sent">送信しました。%s の受信箱をご確認ください。</string>
     <string name="feature_wallet_confirm_again">再送する</string>
@@ -46,11 +25,33 @@
     <string name="feature_wallet_an_account">口座</string>
     <string name="feature_wallet_coming_up_title">これからの支払い</string>
     <string name="feature_wallet_all">すべて</string>
-    <string name="feature_wallet_add_payment">支払いを追加</string>
-    <!-- This month: beside the amount spent -->
+    <!-- Net worth, this month, the next goal -->
     <string name="feature_wallet_spent">支出</string>
-    <string name="feature_wallet_spent_of">支出 / 予算%s</string>
-    <plurals name="feature_wallet_days_left">
-        <item quantity="other">残り%d日</item>
-    </plurals>
+    <string name="feature_wallet_net_worth">純資産</string>
+    <string name="feature_wallet_net_worth_over_time">純資産の推移</string>
+    <string name="feature_wallet_settings">設定</string>
+    <string name="feature_wallet_period">期間</string>
+    <string name="feature_wallet_range_month">1か月</string>
+    <string name="feature_wallet_range_half_year">6か月</string>
+    <string name="feature_wallet_range_year">1年</string>
+    <string name="feature_wallet_range_all">すべて</string>
+    <string name="feature_wallet_in_a_month">（1か月）</string>
+    <string name="feature_wallet_in_half_a_year">（6か月）</string>
+    <string name="feature_wallet_in_a_year">（1年）</string>
+    <string name="feature_wallet_since">（%sから）</string>
+    <string name="feature_wallet_left_to_spend">使える残り</string>
+    <string name="feature_wallet_over_budget">予算オーバー</string>
+    <string name="feature_wallet_goals">目標</string>
+    <string name="feature_wallet_set_a_goal">目標を決める</string>
+    <string name="feature_wallet_of">%sのうち</string>
+    <string name="feature_wallet_ready">達成</string>
+    <string name="feature_wallet_latest">最近の記録</string>
+    <string name="feature_wallet_all_upcoming">これからの支払いをすべて見る</string>
+    <string name="feature_wallet_payday">給料日</string>
+    <string name="feature_wallet_share_it_out">振り分ける</string>
+    <string name="feature_wallet_look_back">振り返る</string>
+    <string name="feature_wallet_kept">残った金額</string>
+    <string name="feature_wallet_more_out">支出が収入を超過</string>
+    <string name="feature_wallet_until">%sまで</string>
+    <string name="feature_wallet_short">不足</string>
 </resources>

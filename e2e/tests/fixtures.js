@@ -31,8 +31,9 @@ const PASSWORD = 'a long password';
 
 /**
  * Creates a fresh account through the API (the browser context gets its
- * session cookie) and opens the app signed in, its wallet in currency
- * (chosen in the welcome dialog: the tests' amounts are yen unless they say).
+ * session cookie) and opens the app signed in, its wallet in currency (yen,
+ * as the tests' amounts are, unless they say). null leaves the wallet as
+ * it's made, so the first screens come up.
  */
 async function signUp(page, { currency = 'JPY' } = {}) {
   const email = uniqueEmail();
@@ -40,21 +41,63 @@ async function signUp(page, { currency = 'JPY' } = {}) {
   base.expect(res.status(), await res.text()).toBe(201);
   // Open the emailed link, so screens look as they do for a settled account.
   await page.request.get(await confirmationLink(page.request, email));
+  if (currency) {
+    const { settings } = await (await page.request.get('/api/wallet')).json();
+    const { auto_confirm, default_account_id } = settings;
+    const set = await page.request.put('/api/settings', { data: { currency, auto_confirm, default_account_id } });
+    base.expect(set.ok(), await set.text()).toBe(true);
+  }
   await page.goto('/app/');
-  await base.expect(page.getByText('Total balance')).toBeVisible();
-  if (currency) await chooseCurrency(page, currency); // null leaves the dialog open
+  if (currency) await base.expect(page.getByText('Net worth')).toBeVisible();
   return email;
 }
 
-/** Answers a new wallet's welcome dialog with currency. */
-async function chooseCurrency(page, currency) {
-  const welcome = page.getByRole('dialog', { name: 'Welcome to Wallet' });
-  await welcome.getByRole('button', { name: 'Change' }).click();
-  await welcome.getByRole('searchbox', { name: 'Find a currency' }).fill(currency);
-  await welcome.getByRole('radio', { name: new RegExp(`\\b${currency}\\b`) }).click(); // choosing closes the list
-  await base.expect(welcome.getByRole('group', { name: 'Which currency do you use?' })).toContainText(currency);
-  await welcome.getByRole('button', { name: 'Continue' }).click();
-  await base.expect(welcome).toBeHidden();
+/** Finds a category in the open picker and chooses it. */
+async function pickCategory(page, name) {
+  const picker = page.getByRole('dialog', { name: /^(Choose a category|Category)/ });
+  if (name === 'No category') return picker.getByRole('button', { name, exact: true }).click();
+  await picker.getByRole('searchbox', { name: 'Find a category' }).fill(name);
+  await picker.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+}
+
+/**
+ * Adds a record the way a person does: what kind, how much, from which
+ * account, what it says besides, and the category, which saves it.
+ */
+async function addRecord(page, { kind = 'Spent', amount, account, payee, note, tags = [], category = 'No category' }) {
+  await page.getByRole('button', { name: 'Add record' }).click();
+  const add = page.getByRole('dialog', { name: 'New record' });
+  if (kind !== 'Spent') await add.getByText(kind, { exact: true }).click();
+  await add.getByRole('textbox', { name: /^Amount/ }).fill(String(amount));
+  if (account) {
+    await add.getByRole('button', { name: /^Account:/ }).click();
+    await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: account }).click();
+  }
+  if (payee || note || tags.length) {
+    await add.getByRole('button', { name: 'Shop, note and tags' }).click();
+    const more = page.getByRole('dialog', { name: kind === 'Got' ? 'From whom' : 'Shop' });
+    if (payee) await more.getByRole('combobox', { name: kind === 'Got' ? 'From whom' : 'Payee' }).fill(payee);
+    if (note) await more.getByLabel('Note').fill(note);
+    for (const tag of tags) {
+      await more.getByRole('combobox', { name: 'Tags' }).fill(tag);
+      await more.getByRole('combobox', { name: 'Tags' }).press('Enter');
+    }
+    await more.getByRole('button', { name: 'Done' }).click();
+  }
+  const quick = add.getByRole('group', { name: 'Category' }).getByRole('button', { name: category, exact: true });
+  if (await quick.count()) await quick.click();
+  else {
+    await add.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'All', exact: true }).click();
+    await pickCategory(page, category);
+  }
+  await base.expect(add).toBeHidden();
+}
+
+/** Opens the record called name (as its row is labelled) and its form. */
+async function openForm(page, name) {
+  await page.getByRole('button', { name }).click();
+  await page.getByRole('button', { name: 'Edit record' }).click();
+  return page.getByRole('dialog', { name: 'Edit record' });
 }
 
 const MAIL_API = process.env.MAIL_API || 'http://mail:8025'; // the mail catcher in e2e/compose.yml
@@ -105,4 +148,4 @@ async function sendNotifications(request, ...notifications) {
   return (await res.json()).notifications;
 }
 
-module.exports = { test, expect: base.expect, signUp, chooseCurrency, uniqueEmail, PASSWORD, confirmationLink, resetLink, PAYPAY, payPayCard, sendNotifications };
+module.exports = { test, expect: base.expect, signUp, addRecord, pickCategory, openForm, uniqueEmail, PASSWORD, confirmationLink, resetLink, PAYPAY, payPayCard, sendNotifications };

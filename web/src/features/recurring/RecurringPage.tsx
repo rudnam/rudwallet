@@ -22,12 +22,16 @@ import {
 } from '../../api';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { Dialog } from '../../components/Dialog';
+import { Figure } from '../../components/Figure';
 import { CategoryIcon, Icon, icons } from '../../components/Icon';
-import { amountInput, dayKey, parseAmount } from '../../money';
-import { href } from '../../router';
+import { SubHead } from '../../components/SubHead';
+import { amountInput, dayKey, parseAmount, parseDay } from '../../money';
+import { href, type Route } from '../../router';
+import { shortDate, TransferIcon } from '../home/HomePage';
 import { useWallet } from '../../wallet';
 import { t, tn, type Key } from '../../i18n';
 import { locale } from '../../language';
+import { rows } from '../../motion';
 
 const kinds: { kind: RecurringKind; label: Key; heading: Key }[] = [
   { kind: 'subscription', label: 'Subscription', heading: 'Subscriptions' },
@@ -35,9 +39,49 @@ const kinds: { kind: RecurringKind; label: Key; heading: Key }[] = [
   { kind: 'income', label: 'Income', heading: 'Income' },
 ];
 
+/** The recurring payments of one kind, as Insights and their own page show them. */
+export interface RecurringGroup {
+  kind: FormKind;
+  heading: Key;
+  active: Recurring[];
+  stopped: Recurring[];
+  /** Found in the records, not added yet. */
+  found: RecurringSuggestion[];
+  /** What the active ones come to in a month. */
+  monthly: number;
+}
+
+/** Subscriptions and bills always; income and transfers once there are any. */
+export function recurringGroups(o: RecurringOverview): RecurringGroup[] {
+  const heads: { kind: FormKind; heading: Key }[] = [...kinds, { kind: 'transfer', heading: 'Transfers' }];
+  return heads
+    .map(({ kind, heading }) => {
+      const mine = o.recurring.filter((r) => (kind === 'transfer' ? !!r.to_account_id : !r.to_account_id && r.kind === kind));
+      const active = mine.filter((r) => r.active);
+      return {
+        kind,
+        heading,
+        active,
+        stopped: mine.filter((r) => !r.active),
+        found: o.suggestions.filter((s) => (kind === 'transfer' ? !!s.to_account_id : !s.to_account_id && s.kind === kind)),
+        monthly: active.reduce((sum, r) => sum + Math.round(r.estimate / r.months), 0),
+      };
+    })
+    .filter((g) => g.kind === 'subscription' || g.kind === 'bill' || g.active.length + g.stopped.length + g.found.length > 0);
+}
+
 /** What a recurring payment's form offers: a transfer is one that goes into an account of the user's own. */
 type FormKind = RecurringKind | 'transfer';
 const formKinds: { kind: FormKind; label: Key }[] = [...kinds, { kind: 'transfer', label: 'Transfer' }];
+
+/** Under an amount: how often it's paid. */
+const per: Record<number, Key> = {
+  1: 'a month',
+  2: 'every 2 months',
+  3: 'every 3 months',
+  6: 'every 6 months',
+  12: 'a year',
+};
 
 const every: Record<number, Key> = {
   1: 'Every month',
@@ -49,19 +93,13 @@ const every: Record<number, Key> = {
 
 /** A YYYY-MM-DD day as "Dec 2" (with the year if it isn't this one). */
 export function formatDate(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const date = new Date(y, m - 1, d);
-  const year = y === new Date().getFullYear() ? undefined : 'numeric';
+  const date = parseDay(day);
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
   return date.toLocaleDateString(locale(), { year, month: 'short', day: 'numeric' });
 }
 
-/** A YYYY-MM-DD day as "Jan 1", without the year: upcoming days are at most two months away. */
-export function shortDate(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
-}
-
-export function RecurringPage() {
+/** Both pages: #/upcoming, everything due by date, and #/recurring?kind=…, what comes back every month. */
+export function RecurringPage({ route }: { route: Route }) {
   const w = useWallet();
   const [data, setData] = useState<RecurringOverview | null>(() => api.seen.recurring() ?? null);
   const [up, setUp] = useState<Upcoming | null>(() => api.seen.upcoming() ?? null);
@@ -106,104 +144,101 @@ export function RecurringPage() {
 
   const add = ({ name, kind, matches, amount, months, start_date, category_id, account_id }: RecurringSuggestion) =>
     api.createRecurring({ name, kind, matches, amount, months, start_date, category_id, account_id, active: true });
-  const suggestions = data?.suggestions ?? [];
-  const active = data?.recurring.filter((r) => r.active) ?? [];
-  const stopped = data?.recurring.filter((r) => !r.active) ?? [];
+  const upcoming = route.page === 'upcoming';
+  const groups = data ? recurringGroups(data) : [];
+  const wanted = route.params.get('kind') ?? 'subscription';
+  const group = groups.find((g) => g.kind === wanted) ?? groups[0];
 
   return (
-    <section className="stack">
-      <a className="back" href={href('home')}>
-        <Icon d={icons.back} />
-        {t('Home')}
-      </a>
-      <header className="page-head">
-        <div>
-          <h1>{t('Upcoming')}</h1>
-        </div>
-        <button type="button" className="secondary" onClick={() => setOneOff('new')}>
-          {t('Add')}
-        </button>
-      </header>
+    <section>
+      {upcoming ? (
+        <SubHead back={href('home')} from={t('Home')} title={t('Coming up')}>
+          <button type="button" className="round" aria-label={t('Add a payment')} onClick={() => setOneOff('new')}>
+            <Icon d={icons.plus} />
+          </button>
+        </SubHead>
+      ) : (
+        <SubHead back={href('stats')} from={t('Insights')} title={group ? t(group.heading) : ''}>
+          <button type="button" className="round" aria-label={t('Add')} onClick={() => setEditing('new')}>
+            <Icon d={icons.plus} />
+          </button>
+        </SubHead>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {data === null ? (
-        <p className="muted">{t('Loading…')}</p>
+      {upcoming ? (
+        up === null ? (
+          <div className="card waiting" />
+        ) : up.upcoming.length === 0 ? (
+          <p className="card nothing">{t('Nothing coming up yet')}</p>
+        ) : (
+          <ComingUp items={up.upcoming} onOpen={open} />
+        )
       ) : (
-        <>
-          {up && up.upcoming.length > 0 && <ComingUp items={up.upcoming} onOpen={open} />}
-
-          {suggestions.length > 0 && (
-            <div className="card stack" aria-label={t('Found in your records')}>
-              <div className="section-head">
-                <h2>{t('Found in your records')}</h2>
-                {suggestions.length > 1 && (
-                  <button type="button" className="link" onClick={() => act(() => Promise.all(suggestions.map(add)))}>
-                    {t('Add all')}
-                  </button>
-                )}
-              </div>
-              <ul className="list flush rows" aria-label={t('Suggestions')}>
-                {suggestions.map((s) => {
-                  const c = w.category(s.category_id);
-                  return (
-                    <li key={s.key} className="stack tight">
-                      <div className="row">
-                        <CategoryIcon icon={c?.icon} name={c?.name ?? s.name} color={c?.color} />
-                        <button
-                          type="button"
-                          className="grow unstyled"
-                          aria-label={t('Review {name}', { name: s.name })}
-                          onClick={() => setEditing(s)}
-                        >
-                          <strong className="block ellipsis">{s.name}</strong>
-                          <span className="muted small">
-                            {t(kindLabel(s.kind))} · {t(every[s.months])}
+        group && (
+          <div className="recurring-page">
+            {group.active.length > 0 && <div className="recurring-total">
+              <span className="muted">{t('Every month')}</span>
+              <span className="big-figure">
+                <Figure id={`recurring-${group.kind}`} amount={group.monthly} />
+              </span>
+              <span className="muted">{t('{amount} a year', { amount: w.money(group.active.reduce((sum, r) => sum + Math.round((r.estimate * 12) / r.months), 0)) })}</span>
+            </div>}
+            {group.active.length + group.found.length === 0 && <p className="card nothing">{t('None yet')}</p>}
+            {group.active.length > 0 && <Group title={t(group.heading)} items={group.active} onOpen={setEditing} />}
+            {group.found.length > 0 && (
+              <section aria-label={t('Found in your records')}>
+                <div className="section-head">
+                  <h2>{t('Found in your records')}</h2>
+                  {group.found.length > 1 && (
+                    <button type="button" className="link" onClick={() => act(() => Promise.all(group.found.map(add)))}>
+                      {t('Add all')}
+                    </button>
+                  )}
+                </div>
+                <ul ref={rows} className="list card flush" aria-label={t('Suggestions')}>
+                  {group.found.map((s) => {
+                    const c = w.category(s.category_id);
+                    return (
+                      <li key={s.key} className="found">
+                        <button type="button" className="record" aria-label={t('Review {name}', { name: s.name })} onClick={() => setEditing(s)}>
+                          <CategoryIcon icon={c?.icon} name={c?.name ?? s.name} color={c?.color} />
+                          <span className="grow">
+                            <span className="record-title">{s.name}</span>
+                            <span className="muted small">{tn(s.payments.length, '{n} payment', '{n} payments')}</span>
+                          </span>
+                          <span className="record-side">
+                            <span className="amount">{w.money(s.amount)}</span>
+                            <span className="muted small">{t(per[s.months])}</span>
                           </span>
                         </button>
-                        <span className="recurring-figures">
-                          <strong className="block">{w.money(s.amount)}</strong>
-                          <span className="muted small">{tn(s.payments.length, '{n} payment', '{n} payments')}</span>
-                        </span>
-                      </div>
-                      <div className="recurring-actions">
-                        <button type="button" className="link quiet" onClick={() => act(() => api.dismissRecurring(s.key))}>
-                          {t('Not recurring')}
-                        </button>
-                        <button type="button" className="link" aria-label={t('Add {name}', { name: s.name })} onClick={() => act(() => add(s))}>
-                          {t('Add')}
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-
-          {data.recurring.length === 0 && suggestions.length === 0 && (up?.upcoming.length ?? 0) === 0 && (
-            <div className="card stack empty">
-              <span className="empty-mark" aria-hidden="true">
-                <Icon d={icons.repeat} className="glyph" />
-              </span>
-              <h2>{t('Nothing coming up yet')}</h2>
-              <button type="button" onClick={() => setOneOff('new')}>
-                {t('Add a payment')}
-              </button>
-            </div>
-          )}
-
-          {kinds.map(({ kind, heading }) => {
-            const items = active.filter((r) => r.kind === kind && !r.to_account_id);
-            return items.length > 0 && <Group key={kind} title={t(heading)} items={items} onOpen={setEditing} />;
-          })}
-          {active.some((r) => r.to_account_id) && (
-            <Group title={t('Transfers')} items={active.filter((r) => r.to_account_id)} onOpen={setEditing} />
-          )}
-          {stopped.length > 0 && <Group title={t('Stopped')} items={stopped} onOpen={setEditing} />}
-        </>
+                        <div className="found-actions">
+                          <button type="button" className="pick suggested" aria-label={t('Add {name}', { name: s.name })} onClick={() => act(() => add(s))}>
+                            {t('Add')}
+                          </button>
+                          <button type="button" className="pick" onClick={() => act(() => api.dismissRecurring(s.key))}>
+                            {t(notThis[group.kind])}
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {group.stopped.length > 0 && (
+              <section>
+                <div className="section-head">
+                  <h2>{t('Stopped')}</h2>
+                </div>
+                <Group title={t('Stopped')} items={group.stopped} onOpen={setEditing} />
+              </section>
+            )}
+          </div>
+        )
       )}
       {oneOff && (
         <OneOffForm
@@ -218,7 +253,8 @@ export function RecurringPage() {
       )}
       {editing && (
         <RecurringForm
-          switcher={editing === 'new' ? switcher(true) : undefined}
+          switcher={editing === 'new' && upcoming ? switcher(true) : undefined}
+          kindFirst={upcoming ? undefined : group?.kind}
           recurring={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -231,77 +267,67 @@ export function RecurringPage() {
   );
 }
 
-function kindLabel(kind: RecurringKind): Key {
-  return kinds.find((k) => k.kind === kind)!.label;
-}
+/** What a suggestion's no is called, by its kind. */
+const notThis: Record<FormKind, Key> = {
+  subscription: 'Not a subscription',
+  bill: 'Not recurring',
+  income: 'Not recurring',
+  transfer: 'Not recurring',
+};
 
 function Group({ title, items, onOpen }: { title: string; items: Recurring[]; onOpen: (r: Recurring) => void }) {
   const w = useWallet();
-  const total = items.reduce((sum, r) => sum + Math.round(r.estimate / r.months), 0);
   return (
-    <div className="stack tight">
-      <div className="section-head">
-        <h2>{title}</h2>
-        {items[0].active && <span className="muted small">{t('About {amount} a month', { amount: w.money(total) })}</span>}
-      </div>
-      <ul className="list card flush" aria-label={title}>
-        {items.map((r) => {
-          const c = w.category(r.category_id);
-          return (
-            <li key={r.id}>
-              <button type="button" className="record" aria-label={t('Edit {name}', { name: r.name })} onClick={() => onOpen(r)}>
-                {r.to_account_id ? (
-                  <span className="cat-icon" aria-hidden="true">
-                    <Icon d={icons.transfer} className="glyph" />
-                  </span>
-                ) : (
-                  <CategoryIcon icon={c?.icon} name={c?.name ?? r.name} color={c?.color} />
-                )}
-                <span className="grow">
-                  <strong className="block ellipsis">{r.name}</strong>
-                  <span className={r.active && r.late ? 'small late' : 'muted small'}>{status(r)}</span>
+    <ul ref={rows} className="list card flush" aria-label={title}>
+      {items.map((r) => {
+        const c = w.category(r.category_id);
+        return (
+          <li key={r.id}>
+            <button type="button" className="record" aria-label={t('Edit {name}', { name: r.name })} onClick={() => onOpen(r)}>
+              {r.to_account_id ? <TransferIcon /> : <CategoryIcon icon={c?.icon} name={c?.name ?? r.name} color={c?.color} />}
+              <span className="grow">
+                <span className="record-title">{r.name}</span>
+                <span className={r.active && r.late ? 'small late' : 'muted small'}>{status(r)}</span>
+              </span>
+              <span className="record-side">
+                <span className="amount">
+                  {r.kind === 'bill' && !r.to_account_id && r.payments.length > 1 ? '≈ ' : ''}
+                  {w.money(r.estimate)}
                 </span>
-                <span className="recurring-figures">
-                  <strong className="block">
-                    {r.kind === 'bill' && !r.to_account_id && r.payments.length > 1 ? '≈ ' : ''}
-                    {w.money(r.estimate)}
-                  </strong>
-                  <span className="muted small">{t(every[r.months])}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+                <span className="muted small">{t(per[r.months])}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
 /** A day near today (within about half a year) without its year: "Jan 9", not "Jan 9, 2027". */
 function nearDate(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const away = Math.abs(new Date(y, m - 1, d).getTime() - Date.now());
+  const away = Math.abs(parseDay(day).getTime() - Date.now());
   return away < 180 * 864e5 ? shortDate(day) : formatDate(day);
 }
 
-/** When it was paid and when it's next due, in a line. */
+/** When it's next due, or was last paid. */
 function status(r: Recurring): string {
-  const formatDate = nearDate;
-  if (!r.active) return r.last_paid ? t('Last paid {date}', { date: formatDate(r.last_paid.date) }) : t('Stopped');
+  if (!r.active) return r.last_paid ? t('Last paid {date}', { date: nearDate(r.last_paid.date) }) : t('Stopped');
   if (!r.next_due) return '';
-  if (r.late) return t('Was due {date}', { date: formatDate(r.next_due) });
-  const next = t('Next {date}', { date: formatDate(r.next_due) });
-  return r.last_paid ? `${t('Paid {date}', { date: formatDate(r.last_paid.date) })} · ${next}` : next;
+  return r.late ? t('Was due {date}', { date: nearDate(r.next_due) }) : t('Next {date}', { date: nearDate(r.next_due) });
 }
 
 function RecurringForm({
   recurring,
   switcher,
+  kindFirst = 'subscription',
   onClose,
   onSaved,
 }: {
   recurring?: Recurring | RecurringSuggestion;
   switcher?: ReactNode;
+  /** What a new one starts as. */
+  kindFirst?: FormKind;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -309,7 +335,7 @@ function RecurringForm({
   const exp = w.settings.currency_exponent;
   const saved = recurring && 'id' in recurring ? recurring : undefined;
   const [name, setName] = useState(recurring?.name ?? '');
-  const [kind, setKind] = useState<FormKind>(recurring?.to_account_id ? 'transfer' : (recurring?.kind ?? 'subscription'));
+  const [kind, setKind] = useState<FormKind>(recurring?.to_account_id ? 'transfer' : (recurring?.kind ?? kindFirst));
   const [amount, setAmount] = useState(recurring ? amountInput(saved ? saved.amount : recurring.amount, exp) : '');
   const [months, setMonths] = useState(recurring?.months ?? 1);
   const [start, setStart] = useState(saved?.next_due ?? recurring?.start_date ?? dayKey(new Date()));
@@ -564,41 +590,26 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
   const shown = all ? items : near.length >= 3 ? near : items.slice(0, 3);
   const more = items.length - shown.length;
   return (
-    <div className="stack tight">
-      <div className="section-head">
-        <h2>{t('Coming up')}</h2>
-        {(more > 0 || all) && items.length > 3 && (
-          <button type="button" className="link" onClick={() => setAll(!all)}>
-            {all ? t('Show less') : t('Show all {n}', { n: items.length })}
-          </button>
-        )}
-      </div>
-      <ul className="list card flush" aria-label={t('Coming up')}>
+    <>
+      <ul ref={rows} className="list card flush" aria-label={t('Coming up')}>
         {shown.map((it) => {
           const c = w.category(it.category_id);
           const from = name(it.account_id);
           const to = name(it.to_account_id);
           const when =
             it.status === 'paid'
-              ? t('Paid · was due {date}', { date: shortDate(it.due_date) })
+              ? t('Paid, due {date}', { date: shortDate(it.due_date) })
               : it.status === 'late'
                 ? t('Was due {date}', { date: shortDate(it.due_date) })
                 : shortDate(it.due_date);
           return (
             <li key={`${it.type}-${it.id}`}>
               <button type="button" className="record" aria-label={t('Edit {name}', { name: it.name })} onClick={() => onOpen(it)}>
-                {it.kind === 'transfer' ? (
-                  <span className="cat-icon" aria-hidden="true">
-                    <Icon d={icons.transfer} className="glyph" />
-                  </span>
-                ) : (
-                  <CategoryIcon icon={c?.icon} name={c?.name ?? it.name} color={c?.color} />
-                )}
+                {it.kind === 'transfer' ? <TransferIcon /> : <CategoryIcon icon={c?.icon} name={c?.name ?? it.name} color={c?.color} />}
                 <span className="grow">
-                  <strong className="block ellipsis">{it.name}</strong>
+                  <span className="record-title">{it.name}</span>
                   <span className={it.status === 'late' ? 'small late block' : 'muted small block'}>
                     {when}
-                    {it.months > 0 && ` · ${t(every[it.months])}`}
                   </span>
                   {from && it.status !== 'paid' && (
                     <span className={it.short ? 'small late block ellipsis' : 'muted small block ellipsis'}>
@@ -607,12 +618,12 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
                   )}
                 </span>
                 {/* The amount, and under it what the account has left once it's paid. */}
-                <span className="recurring-figures">
-                  <strong className={it.kind === 'income' ? 'block income' : 'block'}>
+                <span className="record-side">
+                  <span className={it.kind === 'income' ? 'amount income' : 'amount'}>
                     {it.kind === 'income' ? '+' : ''}
                     {it.type === 'recurring' && it.kind === 'expense' && it.months > 0 ? '≈ ' : ''}
                     {w.money(it.amount)}
-                  </strong>
+                  </span>
                   {it.balance_after !== null && it.status !== 'paid' && (
                     <span className={it.short ? 'small late' : 'muted small'}>{t('{amount} left', { amount: w.money(it.balance_after) })}</span>
                   )}
@@ -622,7 +633,12 @@ function ComingUp({ items, onOpen }: { items: UpcomingItem[]; onOpen: (it: Upcom
           );
         })}
       </ul>
-    </div>
+      {(more > 0 || all) && items.length > 3 && (
+        <button type="button" className="secondary show-all" onClick={() => setAll(!all)}>
+          {all ? t('Show less') : t('Show all {n}', { n: items.length })}
+        </button>
+      )}
+    </>
   );
 }
 

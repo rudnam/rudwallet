@@ -16,10 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -39,7 +37,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +45,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.component.Button
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -195,20 +194,20 @@ internal fun ImportScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var showAllHistory by rememberSaveable { mutableStateOf(false) }
     val allSources = listOf(
-        Triple(ImportSource.PayPay, R.string.feature_imports_paypay_hint, R.string.feature_imports_paypay_how),
-        Triple(ImportSource.Mufg, R.string.feature_imports_mufg_hint, R.string.feature_imports_mufg_how),
-        Triple(ImportSource.PayPayBank, R.string.feature_imports_paypaybank_hint, R.string.feature_imports_paypaybank_how),
-        Triple(ImportSource.Vpass, R.string.feature_imports_vpass_hint, R.string.feature_imports_vpass_how),
-        Triple(ImportSource.IcCard, R.string.feature_imports_ic_hint, R.string.feature_imports_ic_how),
-        Triple(ImportSource.Bank, R.string.feature_imports_bank_hint, R.string.feature_imports_bank_how),
-        Triple(ImportSource.BudgetBakers, R.string.feature_imports_budgetbakers_hint, R.string.feature_imports_budgetbakers_how),
+        ImportSource.PayPay to R.string.feature_imports_paypay_how,
+        ImportSource.Mufg to R.string.feature_imports_mufg_how,
+        ImportSource.PayPayBank to R.string.feature_imports_paypaybank_how,
+        ImportSource.Vpass to R.string.feature_imports_vpass_how,
+        ImportSource.IcCard to R.string.feature_imports_ic_how,
+        ImportSource.Bank to R.string.feature_imports_bank_how,
+        ImportSource.BudgetBakers to R.string.feature_imports_budgetbakers_how,
     )
     // PayPay, MUFG, PayPay Bank, Vpass and IC cards are Japan's, in yen: the server takes them only into a wallet in JPY.
     val japanOnly = wallet != null && wallet.settings.currency != "JPY"
     val sources = if (japanOnly) allSources.filter { it.first == ImportSource.BudgetBakers || it.first == ImportSource.Bank } else allSources
     val q = query.trim()
-    val filteredSources = sources.filter { (source, hint, _) ->
-        q.isEmpty() || sourceLabel(source).contains(q, ignoreCase = true) || stringResource(hint).contains(q, ignoreCase = true)
+    val filteredSources = sources.filter { (source, how) ->
+        q.isEmpty() || sourceLabel(source).contains(q, ignoreCase = true) || stringResource(how).contains(q, ignoreCase = true)
     }
     ImportPage(stringResource(R.string.feature_imports_title), navigation) {
         item {
@@ -219,7 +218,7 @@ internal fun ImportScreen(
                         Button(
                             onClick = onPickAny,
                         ) { Text(stringResource(R.string.feature_imports_choose_any_file)) }
-                        OutlinedButton(onClick = onPaste) {
+                        QuietButton(onClick = onPaste) {
                             Text(stringResource(R.string.feature_imports_paste))
                         }
                     }
@@ -227,7 +226,7 @@ internal fun ImportScreen(
             }
         }
         item {
-            OutlinedTextField(
+            FormField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -238,11 +237,10 @@ internal fun ImportScreen(
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 Column {
-                    filteredSources.forEachIndexed { i, (source, hint, text) ->
-                        if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
+                    filteredSources.forEachIndexed { i, (source, text) ->
+                        if (i > 0) RowDivider()
                         Source(
                             name = sourceLabel(source),
-                            hint = stringResource(hint),
                             how = stringResource(text),
                             action = stringResource(if (source == ImportSource.IcCard) R.string.feature_imports_read_card else R.string.feature_imports_choose_file),
                             open = how == source.key,
@@ -272,7 +270,7 @@ internal fun ImportScreen(
                 WalletPanel(Modifier.fillMaxWidth()) {
                     Column {
                         visible.forEachIndexed { i, b ->
-                            if (i > 0) HorizontalDivider(color = WalletTheme.colors.border)
+                            if (i > 0) RowDivider()
                             BatchRow(b, wallet, undoing = history.undoing == b.id, onUndo = actions?.let { a -> { a.undo(b) } })
                         }
                     }
@@ -303,18 +301,15 @@ private fun sourceLabel(source: ImportSource) = when (source) {
     ImportSource.Bank -> stringResource(R.string.feature_imports_bank)
 }
 
-/** A source: its name and what to bring, tapped to pick the file (or read the card); how to get it opens below. */
+/** A source: its name, tapped to pick the file (or read the card); how to get it opens below. */
 @Composable
-private fun Source(name: String, hint: String, how: String, action: String, open: Boolean, onHow: () -> Unit, onClick: () -> Unit) {
+private fun Source(name: String, how: String, action: String, open: Boolean, onHow: () -> Unit, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = action, onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = action, onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-            }
+            Text(name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.bodyLarge)
             IconButton(onClick = onHow) {
                 LineIcon(WalletIcons.question, contentDescription = stringResource(R.string.feature_imports_how), tint = WalletTheme.colors.muted, size = 20.dp)
             }
@@ -324,31 +319,21 @@ private fun Source(name: String, hint: String, how: String, action: String, open
         if (open) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(how, style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
-                OutlinedButton(onClick = onClick) { Text(action) }
+                QuietButton(onClick = onClick) { Text(action) }
             }
         }
     }
 }
 
-/** A recent import: where from, the period, what it added and what it found already there, and Undo. */
+/** A recent import: where from, what it added and when, and Undo. */
 @Composable
 private fun BatchRow(b: ImportBatch, wallet: Wallet, undoing: Boolean, onUndo: (() -> Unit)?) {
     val format = rememberMoneyFormat(wallet.settings)
-    val zone = ZoneId.systemDefault()
     val title = listOfNotNull(b.source?.let { sourceLabel(it) } ?: "", b.label.ifEmpty { null }?.let { "••$it" }).joinToString(" ")
-    val period = if (b.from != null && b.to != null) format.dateRange(b.from!!.atZone(zone).toLocalDate(), b.to!!.atZone(zone).toLocalDate()) else null
-    val already = b.duplicates + b.matched
-    val what = buildList {
-        add(pluralStringResource(R.plurals.feature_imports_batch_added, b.imported, b.imported))
-        if (already > 0) add(pluralStringResource(R.plurals.feature_imports_batch_already, already, already))
-    }.joinToString(" · ")
     WalletListItem(
         headline = { Text(title, color = if (b.undone) WalletTheme.colors.muted else WalletTheme.colors.text) },
         supporting = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(listOfNotNull(format.dateTime(b.createdAt), period).joinToString(" · "))
-                Text(what)
-            }
+            Text(stringResource(R.string.feature_imports_batch_added_on, b.imported, format.date(b.createdAt.atZone(ZoneId.systemDefault()).toLocalDate())))
         },
         trailing = {
             when {

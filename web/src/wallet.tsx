@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, errorMessage, type Account, type Category, type Me, type Overview } from './api';
 import { Splash } from './components/Splash';
+import { forgetHabits } from './habits';
 import { t } from './i18n';
 import { wearingMainColours } from './categories';
 import { formatMoney } from './money';
@@ -29,6 +30,7 @@ export function WalletProvider({ me, children }: { me: Me; children: ReactNode }
   // What the app saw last time, while the fresh answer is on its way.
   const [overview, setOverview] = useState<Overview | null>(() => {
     forgetSeen(); // amounts on screen were another account's
+    forgetHabits();
     return api.seen.overview() ?? null;
   });
   const [hideAmounts, setHideAmounts] = useState(() => localStorage.getItem(hideAmountsKey) === '1');

@@ -38,4 +38,9 @@ export interface AuthOptions {
    * A forgotten password can be reset by email.
    */
   reset: boolean;
+  /**
+   * The currency used where the request seems to come from, for someone
+   * setting their wallet up before they have an account.
+   */
+  currency: string;
 }

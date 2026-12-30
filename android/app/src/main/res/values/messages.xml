@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The snackbar after the record sheet, worded as the website words them. -->
+<!-- What happened to a record, in the snackbar, worded as the website words them. -->
 <resources>
     <string name="message_added">Added %s</string>
     <string name="message_queued">Saved on this phone. It’s sent when you’re online.</string>
@@ -11,4 +11,18 @@
     <string name="message_restored">Record restored</string>
     <string name="message_undo_failed">Couldn’t undo: %s</string>
     <string name="message_offline">Can’t reach the server.</string>
+    <string name="message_added_under">%1$s under %2$s</string>
+    <string name="message_filed">%1$s is under %2$s</string>
+    <string name="message_confirmed_one">Confirmed %s</string>
+    <string name="message_dropped">Didn’t record %s</string>
+    <string name="message_dropped_twice">Deleted %s</string>
+    <string name="message_payment">Payment</string>
+    <plurals name="message_filed_all">
+        <item quantity="one">Confirmed %d payment</item>
+        <item quantity="other">Confirmed %d payments</item>
+    </plurals>
+    <plurals name="message_shop">
+        <item quantity="one">%1$d payment under %2$s</item>
+        <item quantity="other">%1$d payments under %2$s</item>
+    </plurals>
 </resources>

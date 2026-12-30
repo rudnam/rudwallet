@@ -16,9 +16,11 @@ import (
 	"github.com/rudnam/wallet-app/internal/account"
 	"github.com/rudnam/wallet-app/internal/config"
 	"github.com/rudnam/wallet-app/internal/demo"
+	"github.com/rudnam/wallet-app/internal/goals"
 	"github.com/rudnam/wallet-app/internal/httpx"
 	"github.com/rudnam/wallet-app/internal/mailer"
 	"github.com/rudnam/wallet-app/internal/mcp"
+	"github.com/rudnam/wallet-app/internal/moments"
 	"github.com/rudnam/wallet-app/internal/notify"
 	"github.com/rudnam/wallet-app/internal/prices"
 	"github.com/rudnam/wallet-app/internal/recurring"
@@ -40,8 +42,8 @@ type App struct {
 }
 
 // RunHourly deletes what is only kept for a while (expired demos, the trash,
-// the text of notifications that weren't payments) and looks up fund prices,
-// now and then every hour, until ctx ends: on time, whether or not anyone
+// the text of notifications that weren't payments), puts money aside for
+// goals on its day and looks up fund prices, now and then every hour, until ctx ends: on time, whether or not anyone
 // uses the app.
 func (a *App) RunHourly(ctx context.Context) {
 	hourly := time.NewTicker(time.Hour)
@@ -93,9 +95,11 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 			Password: cfg.SMTPPassword, From: cfg.MailFrom}
 	}
 	walletStore := wallet.NewStore(conn)
+	goalStore := goals.NewStore(conn, walletStore)
+	recurringStore := recurring.NewStore(conn)
 	var demoFiller account.DemoFiller
 	if cfg.Demo {
-		demoFiller = demo.Filler(walletStore)
+		demoFiller = demo.Filler(walletStore, goalStore, recurringStore)
 	}
 	accountStore := account.NewStore(conn)
 	accounts := account.NewHandler(account.Config{
@@ -108,17 +112,19 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 		PublicOrigin:      cfg.PublicOrigin,
 		AppScheme:         cfg.AndroidPackage,
 		Demo:              demoFiller,
+		Currency:          wallet.GuessCurrency,
 	}, accountStore)
 	accounts.Register(mux)
 	wallet.NewHandler(walletStore).Register(mux, accounts.RequireUser)
-	recurringStore := recurring.NewStore(conn)
 	notifyStore := notify.NewStore(conn)
 	notifyService := notify.NewService(notifyStore, walletStore, recurringStore)
 	notify.NewHandler(notifyStore, notifyService).Register(mux, accounts.RequireUser)
 	widget.NewHandler(walletStore).Register(mux, accounts.RequireUser)
 	recurringHandler := recurring.NewHandler(recurringStore, walletStore)
 	recurringHandler.Register(mux, accounts.RequireUser)
-	mcp.NewHandler(mcp.NewStore(conn), walletStore, recurringHandler, notifyService, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
+	goals.NewHandler(goalStore).Register(mux, accounts.RequireUser)
+	moments.New(conn, walletStore, goalStore, recurringHandler).Register(mux, accounts.RequireUser)
+	mcp.NewHandler(mcp.NewStore(conn), walletStore, goalStore, recurringHandler, notifyService, mcp.Config{Version: version, PublicOrigin: cfg.PublicOrigin, TrustProxy: cfg.TrustProxy}).Register(mux, accounts.RequireUser)
 
 	// Unknown API paths get a JSON 404 rather than the web page.
 	mux.Handle("/api/", httpx.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
@@ -130,6 +136,7 @@ func New(cfg config.Config, conn *sql.DB, static fs.FS, version string) *App {
 		accountStore.DeleteExpiredDemos,
 		walletStore.EmptyTrash,
 		func(ctx context.Context) error { return notifyStore.ForgetUnread(ctx, time.Now()) },
+		func(ctx context.Context) error { return goalStore.AddMonthly(ctx, time.Now()) },
 	}
 	if cfg.FundPricesURL != "" {
 		hourlyWork = append(hourlyWork, prices.NewUpdater(conn, cfg.FundPricesURL).Update)

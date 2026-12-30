@@ -9,18 +9,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -29,8 +27,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
@@ -40,23 +40,32 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.EmptyState
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.component.ShowMessages
+import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
+import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
-import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.designsystem.theme.bigFigures
 import com.rudnam.wallet.core.designsystem.theme.figures
+import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Fund
 import com.rudnam.wallet.core.model.FundInput
 import com.rudnam.wallet.core.model.MarketFund
 import com.rudnam.wallet.core.model.Transaction
-import com.rudnam.wallet.core.ui.AccountCard
+import com.rudnam.wallet.core.model.ValuePoint
+import com.rudnam.wallet.core.ui.AccountMark
+import com.rudnam.wallet.core.ui.AccountMarkShape
 import com.rudnam.wallet.core.ui.AddFundSheet
 import com.rudnam.wallet.core.ui.AmountFigure
 import com.rudnam.wallet.core.ui.EditFundSheet
@@ -64,12 +73,14 @@ import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.RecordDetail
 import com.rudnam.wallet.core.ui.ServerText
+import com.rudnam.wallet.core.ui.accountBalanceKey
 import com.rudnam.wallet.core.ui.accountCardKey
+import com.rudnam.wallet.core.ui.kindName
 import com.rudnam.wallet.core.ui.recordDays
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.sharedBounds
+import com.rudnam.wallet.core.ui.sharedText
 import java.time.Instant
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** Where the account page's taps lead. */
 interface AccountNavigation {
@@ -150,9 +161,7 @@ internal fun AccountScreen(
                 onBack = navigation::back,
                 actions = {
                     if (ready != null) {
-                        IconButton(onClick = navigation::editAccounts) {
-                            LineIcon(WalletIcons.edit, contentDescription = stringResource(R.string.feature_account_edit, ready.account.name))
-                        }
+                        TopBarIconButton(WalletIcons.edit, stringResource(R.string.feature_account_edit, ready.account.name), navigation::editAccounts)
                     }
                 },
                 scrollBehavior = scroll,
@@ -182,34 +191,31 @@ internal fun AccountScreen(
 private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, actions: AccountActions, now: Instant, modifier: Modifier) {
     val format = rememberMoneyFormat(state.wallet.settings)
     val invests = state.account.kind == AccountKind.Investment
+    val history = state.investments?.history.orEmpty()
+    // The day pointed at in the chart: its value shows in place of today's.
+    var at by remember(history.size) { mutableStateOf<Int?>(null) }
+    val point = at?.let(history::getOrNull)
     var adding by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "card") { AccountCard(state.account, format, Modifier.sharedBounds(accountCardKey(state.account.id), MaterialTheme.shapes.medium)) }
+        item(key = "balance") { Balance(state.account, point, format) }
+        if (state.account.kind == AccountKind.Cash) {
+            // Cash can't fill itself in: what's really there becomes the balance.
+            item(key = "count") { QuietButton(onClick = actions::count) { Text(stringResource(R.string.feature_account_count)) } }
+        }
         if (invests) {
-            item(key = "gain") { GainAndPutIn(state, format) }
-            val history = state.investments?.history.orEmpty()
-            if (history.size > 1) item(key = "chart") { ValueOverTime(history, format) }
+            item(key = "gain") { PutInAndGain(state, point, format) }
+            if (history.size > 1) item(key = "chart") { ValueOverTime(history, format, onPoint = { at = it }) }
             item(key = "funds") { Funds(state, format, onOpen = { editing = it.id }, onAdd = { adding = true }) }
         } else {
             item(key = "month") { InAndOut(state, format) }
         }
-        if (state.account.kind == AccountKind.Cash) {
-            // Cash can't fill itself in: what's really there becomes the balance.
-            item(key = "count") {
-                OutlinedButton(onClick = actions::count, modifier = Modifier.fillMaxWidth()) {
-                    LineIcon(WalletIcons.count, contentDescription = null, size = 18.dp)
-                    Box(Modifier.width(8.dp))
-                    Text(stringResource(R.string.feature_account_count))
-                }
-            }
-        }
         if (state.records.isEmpty()) {
-            if (!invests) item(key = "empty") { EmptyState(stringResource(R.string.feature_account_nothing)) }
+            if (!invests) item(key = "empty") { WalletPanel(Modifier.fillMaxWidth()) { EmptyState(stringResource(R.string.feature_account_nothing)) } }
         } else {
             recordDays(state.records, state.wallet, format, navigation::openRecord, now, detail = if (invests) RecordDetail.Fund else RecordDetail.Time)
         }
@@ -225,11 +231,37 @@ private fun Account(state: AccountUiState.Ready, navigation: AccountNavigation, 
     }
 }
 
+/** What's in the account, large, under its mark; both travel here from its row on Home. */
+@Composable
+private fun Balance(account: Account, point: ValuePoint?, format: MoneyFormat) {
+    val type = MaterialTheme.typography
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            AccountMark(account, Modifier.sharedBounds(accountCardKey(account.id), AccountMarkShape))
+            Text(if (point != null) format.date(point.day, "yMMMd") else stringResource(kindName(account.kind)), style = type.bodyMedium, color = WalletTheme.colors.muted)
+        }
+        val big = type.displayMedium.bigFigures()
+        if (point != null) {
+            Text(format.money(point.value), style = big, maxLines = 1, softWrap = false)
+        } else {
+            RollingAmount(account.balance, format::money, big, Modifier.sharedText(accountBalanceKey(account.id)), name = "account-${account.id}")
+        }
+    }
+}
+
 @Composable
 private fun InAndOut(state: AccountUiState.Ready, format: MoneyFormat) {
-    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        AmountFigure(stringResource(R.string.feature_account_out, format.monthName(state.month)), state.out, format)
-        AmountFigure(stringResource(R.string.feature_account_in), state.into, format, color = if (state.into > 0) WalletTheme.colors.positive else WalletTheme.colors.text)
+    Figures {
+        AmountFigure(stringResource(R.string.feature_account_out, format.date(state.month.atDay(1), "MMMM")), state.out, format)
+        AmountFigure(stringResource(R.string.feature_account_in), state.into, format)
+    }
+}
+
+/** A few amounts side by side, in a group of their own. */
+@Composable
+internal fun Figures(content: @Composable RowScope.() -> Unit) {
+    WalletPanel(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = PageMargin, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), content = content)
     }
 }
 
@@ -244,7 +276,7 @@ private fun CountCashDialog(state: AccountUiState.Ready, counting: AccountViewMo
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.feature_account_count_explain, format.money(state.account.balance)), color = WalletTheme.colors.muted)
-                OutlinedTextField(
+                FormField(
                     value = counting.text,
                     onValueChange = actions::type,
                     label = { Text(stringResource(R.string.feature_account_amount, state.wallet.settings.currency)) },

@@ -180,7 +180,7 @@ export function CategoryPicker({
                   if (subs.length === 0) return row(c, c.name);
                   const chosenSub = subs.find((s) => s.id === selected);
                   const holds = holding === c.id;
-                  const detail = chosenSub ? chosenSub.name : selected === c.id ? mainLabel(c) : subs.map((s) => s.name).join(' · ');
+                  const detail = chosenSub ? chosenSub.name : selected === c.id ? mainLabel(c) : subs.map((s) => s.name).join(t(', '));
                   return (
                     <li key={c.id}>
                       <button

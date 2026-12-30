@@ -237,7 +237,7 @@ func suggestion(g *group, today Date) (Suggestion, bool) {
 	kind := "bill"
 	if g.kind == "income" {
 		kind = "income"
-	} else if stable(recent) {
+	} else if stable(recent) && !g.records[0].household {
 		kind = "subscription"
 	}
 	need := minMonths

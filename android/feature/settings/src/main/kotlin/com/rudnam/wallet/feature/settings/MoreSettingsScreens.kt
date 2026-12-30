@@ -1,17 +1,13 @@
 package com.rudnam.wallet.feature.settings
 
-import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PersistableBundle
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,13 +29,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -68,17 +59,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.rudnam.wallet.core.data.notify.PhoneApp
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
+import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
+import com.rudnam.wallet.core.designsystem.component.SelectField
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
@@ -90,16 +83,20 @@ import com.rudnam.wallet.core.model.Me
 import com.rudnam.wallet.core.model.NotificationLayout
 import com.rudnam.wallet.core.model.NotificationStatus
 import com.rudnam.wallet.core.model.PaymentNotification
+import com.rudnam.wallet.core.model.PhoneApp
 import com.rudnam.wallet.core.model.Rules
 import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.ui.AccountMark
+import com.rudnam.wallet.core.ui.AddAppSheet
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.CategoryPickerSheet
 import com.rudnam.wallet.core.ui.ServerText
+import com.rudnam.wallet.core.ui.builtInApps
 import com.rudnam.wallet.core.ui.openNotificationAccess
+import com.rudnam.wallet.core.ui.rememberAlertPermission
 import com.rudnam.wallet.core.ui.rememberNotificationAccess
 import com.rudnam.wallet.core.ui.serverText
 import java.time.Instant
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** The snackbar for a page's messages. */
 @Composable
@@ -160,13 +157,13 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
             item { NotReady(rules, actions::reload) }
             return@SettingsPage
         }
-        item { SectionHeader(stringResource(R.string.feature_settings_shops), Modifier.padding(top = 8.dp)) }
         item {
+            SectionHeader(stringResource(R.string.feature_settings_shops), Modifier.padding(top = 16.dp))
             WalletPanel(Modifier.fillMaxWidth()) {
                 if (ready.payees.isEmpty()) {
                     Muted(stringResource(R.string.feature_settings_no_shops), Modifier.padding(12.dp))
                 }
-                ready.payees.forEachIndexed { i, rule ->
+                Rows(ready.payees, { it.key }) { rule ->
                     RuleRow(
                         title = rule.payee,
                         records = rule.records,
@@ -176,22 +173,20 @@ internal fun RulesScreen(wallet: Wallet?, rules: Loadable<Rules>, actions: Rules
                             actions.setShop(rule.key, rule.payee, it)
                         }
                     }
-                    if (i < ready.payees.lastIndex) RowDivider()
                 }
             }
         }
         item { AddShop(wallet, actions::addShop) }
-        item { SectionHeader(stringResource(R.string.feature_settings_cards), Modifier.padding(top = 8.dp)) }
         item {
+            SectionHeader(stringResource(R.string.feature_settings_cards), Modifier.padding(top = 16.dp))
             WalletPanel(Modifier.fillMaxWidth()) {
                 if (ready.cards.isEmpty()) {
                     Muted(stringResource(R.string.feature_settings_no_cards), Modifier.padding(12.dp))
                 }
-                ready.cards.forEachIndexed { i, rule ->
+                Rows(ready.cards, { it.source }) { rule ->
                     RuleRow(title = rule.source, records = rule.records, onForget = { actions.forgetCard(rule.source) }) {
                         AccountChoice(wallet, rule.accountId, stringResource(R.string.feature_settings_account_for, rule.source)) { actions.setCard(rule.source, it) }
                     }
-                    if (i < ready.cards.lastIndex) RowDivider()
                 }
             }
         }
@@ -243,7 +238,7 @@ private fun AccountChoice(wallet: Wallet, chosen: Long?, label: String, onChoose
     val options = wallet.activeAccounts + listOfNotNull(current?.takeIf { it.archived })
     Box {
         TextButton(onClick = { open = true }, modifier = Modifier.widthIn(max = 168.dp).semantics { contentDescription = "$label: ${current?.name.orEmpty()}" }) {
-            current?.let { AccountMark(it, Modifier.size(24.dp)) }
+            current?.let { AccountMark(it, height = 22.dp) }
             Text(
                 current?.name ?: stringResource(R.string.feature_settings_archived_account),
                 Modifier.padding(start = 8.dp),
@@ -256,7 +251,7 @@ private fun AccountChoice(wallet: Wallet, chosen: Long?, label: String, onChoose
             for (a in options) {
                 DropdownMenuItem(
                     text = { Text(a.name) },
-                    leadingIcon = { AccountMark(a, Modifier.size(28.dp)) },
+                    leadingIcon = { AccountMark(a, height = 22.dp) },
                     onClick = {
                         open = false
                         onChoose(a.id)
@@ -282,7 +277,7 @@ private fun AddShop(wallet: Wallet, onAdd: (String, Long) -> Unit) {
     WalletPanel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.feature_settings_add_shop), style = MaterialTheme.typography.titleSmall)
-            OutlinedTextField(
+            FormField(
                 value = name,
                 onValueChange = { name = it.take(60) },
                 label = { Text(stringResource(R.string.feature_settings_shop_name)) },
@@ -305,23 +300,6 @@ private fun AddShop(wallet: Wallet, onAdd: (String, Long) -> Unit) {
 }
 
 // ---------- Payment notifications ----------
-
-/**
- * On Android 13+ without permission to post notifications: asks for it.
- * Null when it's allowed (always, before 13), checked again on coming back.
- */
-@Composable
-private fun rememberAlertPermission(): (() -> Unit)? {
-    if (Build.VERSION.SDK_INT < 33) return null
-    val context = LocalContext.current
-    var allowed by remember { mutableStateOf(true) }
-    LifecycleResumeEffect(Unit) {
-        allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        onPauseOrDispose {}
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-    return if (allowed) null else ({ launcher.launch(Manifest.permission.POST_NOTIFICATIONS) })
-}
 
 @Composable
 internal fun NotificationsDestination(navigation: SettingsNavigation, snackbar: SnackbarHostState, viewModel: NotificationsViewModel = hiltViewModel()) {
@@ -424,12 +402,14 @@ internal fun NotificationsScreen(
                             Text(stringResource(if (access) R.string.feature_settings_access_on else R.string.feature_settings_access_off), Modifier.weight(1f))
                         }
                         if (access) {
-                            OutlinedButton(onClick = onOpenAccess) { Text(stringResource(R.string.feature_settings_turn_off)) }
+                            QuietButton(onClick = onOpenAccess) { Text(stringResource(R.string.feature_settings_turn_off)) }
                             onAllowAlerts?.let {
                                 Muted(stringResource(R.string.feature_settings_alerts_help), Modifier.padding(0.dp))
-                                OutlinedButton(onClick = it) { Text(stringResource(R.string.feature_settings_allow_alerts)) }
+                                QuietButton(onClick = it) { Text(stringResource(R.string.feature_settings_allow_alerts)) }
                             }
                         } else {
+                            // What's read, said before it's allowed (Google Play asks for it).
+                            Text(stringResource(R.string.feature_settings_only_payments), style = MaterialTheme.typography.bodyMedium)
                             Button(
                                 onClick = {
                                     triedAccess = true
@@ -443,9 +423,8 @@ internal fun NotificationsScreen(
                 }
             }
         }
-        item { Muted(stringResource(R.string.feature_settings_only_payments)) }
-        item { SectionHeader(stringResource(R.string.feature_settings_apps), Modifier.padding(top = 8.dp)) }
         item {
+            SectionHeader(stringResource(R.string.feature_settings_apps), Modifier.padding(top = 16.dp))
             Apps(
                 builtIn = if (japan) builtInApps else builtInApps.take(1),
                 picked = picked,
@@ -481,13 +460,12 @@ internal fun NotificationsScreen(
         }
         val list = (recent as? Loadable.Ready)?.value
         if (!list.isNullOrEmpty()) {
-            item { SectionHeader(stringResource(R.string.feature_settings_recent_notifications), Modifier.padding(top = 8.dp)) }
             item {
+                SectionHeader(stringResource(R.string.feature_settings_recent_notifications), Modifier.padding(top = 16.dp))
                 WalletPanel(Modifier.fillMaxWidth()) {
                     val shown = list.take(10)
-                    shown.forEachIndexed { i, n ->
+                    Rows(shown, { it.id }) { n ->
                         NotificationRow(n, onTeach = { actions.startTeaching(n) }.takeIf { n.teachable }, offerTeach = n.teachable && !n.learned)
-                        if (i < shown.lastIndex) RowDivider()
                     }
                 }
             }
@@ -502,28 +480,21 @@ private fun DefaultAccount(wallet: Wallet, onChoose: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val first = stringResource(R.string.feature_settings_first_account)
     val current = wallet.account(wallet.settings.defaultAccountId)?.takeIf { !it.archived }
-    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = Modifier.padding(16.dp)) {
-        OutlinedTextField(
-            value = current?.name ?: first,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(stringResource(R.string.feature_settings_payments_go_to)) },
-            leadingIcon = current?.let { { AccountMark(it, Modifier.size(28.dp)) } },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-        )
-        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(first) }, onClick = {
-                open = false
-                onChoose(null)
+    SelectField(
+        current?.name ?: first,
+        stringResource(R.string.feature_settings_payments_go_to),
+        Modifier.padding(PageMargin),
+        leadingIcon = current?.let { { AccountMark(it, height = 22.dp) } },
+    ) { close ->
+        DropdownMenuItem(text = { Text(first) }, onClick = {
+            close()
+            onChoose(null)
+        })
+        for (a in wallet.activeAccounts) {
+            DropdownMenuItem(text = { Text(a.name) }, leadingIcon = { AccountMark(a, height = 22.dp) }, onClick = {
+                close()
+                onChoose(a.id)
             })
-            for (a in wallet.activeAccounts) {
-                DropdownMenuItem(text = { Text(a.name) }, leadingIcon = { AccountMark(a, Modifier.size(28.dp)) }, onClick = {
-                    open = false
-                    onChoose(a.id)
-                })
-            }
         }
     }
 }
@@ -538,31 +509,30 @@ private fun shortDateTime(at: Instant, skeleton: String = "MMMdjmm"): String {
 
 @Composable
 private fun NotificationRow(n: PaymentNotification, onTeach: (() -> Unit)?, offerTeach: Boolean) {
-    val (label, tint) = when (n.status) {
-        NotificationStatus.Payment -> R.string.feature_settings_status_payment to WalletTheme.colors.positive
-        NotificationStatus.Matched -> R.string.feature_settings_status_matched to WalletTheme.colors.muted
-        NotificationStatus.Ignored -> R.string.feature_settings_status_ignored to WalletTheme.colors.muted
-        NotificationStatus.Unparsed -> R.string.feature_settings_status_unparsed to WalletTheme.colors.attention
+    val label = when (n.status) {
+        NotificationStatus.Payment -> R.string.feature_settings_status_payment
+        NotificationStatus.Matched -> R.string.feature_settings_status_matched
+        NotificationStatus.Ignored -> R.string.feature_settings_status_ignored
+        NotificationStatus.Unparsed -> R.string.feature_settings_status_unparsed
     }
-    val detail = if (n.detail.isNotEmpty() && n.status != NotificationStatus.Matched) " · " + serverText(n.detail) else ""
     WalletListItem(
         modifier = Modifier.semantics(mergeDescendants = true) {}.let { m -> onTeach?.let { m.clickable(onClick = it) } ?: m },
-        headline = { Text(n.title.ifEmpty { n.app } + if (n.text.isNotEmpty()) " · ${n.text}" else "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headline = { Text(n.title.ifEmpty { n.app }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supporting = {
             Column {
-                Text(shortDateTime(n.postedAt) + " · " + n.app + detail, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // Why it needs a look, or what it said.
+                val why = n.detail.takeIf { it.isNotEmpty() && n.status == NotificationStatus.Unparsed }?.let { serverText(it) }
+                Text(why ?: n.text.ifEmpty { n.app }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // An app the user added, read by guesswork or not at all: one tap to teach it.
                 // One read by what was taught can be tapped to teach again, without saying so on every row.
                 if (offerTeach) Text(stringResource(R.string.feature_settings_teach), color = WalletTheme.colors.action, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
             }
         },
         trailing = {
-            Text(
-                stringResource(label),
-                style = MaterialTheme.typography.labelSmall,
-                color = tint,
-                modifier = Modifier.background(tint.copy(alpha = 0.12f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = if (n.status == NotificationStatus.Unparsed) WalletTheme.colors.attention else WalletTheme.colors.text)
+                Text(shortDateTime(n.postedAt), style = MaterialTheme.typography.bodySmall, color = WalletTheme.colors.muted)
+            }
         },
     )
 }
@@ -621,7 +591,7 @@ internal fun WidgetsScreen(canPin: Boolean, onPin: (String) -> Unit, navigation:
 
 /** Copies [text]; a token is marked sensitive, so Android doesn't show it in its copy preview. */
 private fun copy(context: Context, text: String, sensitive: Boolean) {
-    val clip = ClipData.newPlainText("Wallet", text)
+    val clip = ClipData.newPlainText("Save", text)
     if (sensitive) {
         clip.description.extras = PersistableBundle().apply {
             putBoolean(if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE", true)
@@ -653,11 +623,6 @@ internal fun ClaudeDestination(navigation: SettingsNavigation, snackbar: Snackba
 @Composable
 internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions, onCopy: (String, Boolean) -> Unit, navigation: SettingsNavigation) {
     SettingsPage(stringResource(R.string.feature_settings_claude), navigation) {
-        if (me?.demo == true) {
-            // A demo can't make tokens: it would reach outside the app.
-            item { Text(stringResource(R.string.feature_settings_claude_demo), color = WalletTheme.colors.attention, modifier = Modifier.padding(horizontal = 4.dp)) }
-            return@SettingsPage
-        }
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -670,14 +635,12 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
         }
         state.fresh?.token?.let { token ->
             item {
-                WalletPanel(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(horizontal = 16.dp).background(WalletTheme.colors.attentionSoft, MaterialTheme.shapes.medium).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(stringResource(R.string.feature_settings_copy_token), style = MaterialTheme.typography.titleSmall)
-                        CopyRow(token, sensitive = true, onCopy)
-                    }
+                Column(
+                    Modifier.fillMaxWidth().background(WalletTheme.colors.attentionSoft, MaterialTheme.shapes.medium).padding(PageMargin),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.feature_settings_copy_token), style = MaterialTheme.typography.titleSmall)
+                    CopyRow(token, sensitive = true, onCopy)
                 }
             }
         }
@@ -685,20 +648,19 @@ internal fun ClaudeScreen(me: Me?, state: ClaudeUiState, actions: ClaudeActions,
         item { HowToConnect(state, onCopy) }
         val tokens = (state.tokens as? Loadable.Ready)?.value
         if (!tokens.isNullOrEmpty()) {
-            item { SectionHeader(stringResource(R.string.feature_settings_connections), Modifier.padding(top = 8.dp)) }
             item {
+                SectionHeader(stringResource(R.string.feature_settings_connections), Modifier.padding(top = 16.dp))
                 WalletPanel(Modifier.fillMaxWidth()) {
-                    tokens.forEachIndexed { i, t ->
-                        TokenRow(t, onDisconnect = { actions.askDisconnect(t) })
-                        if (i < tokens.lastIndex) RowDivider()
-                    }
+                    Rows(tokens, { it.id }) { t -> TokenRow(t, onDisconnect = { actions.askDisconnect(t) }) }
                 }
             }
         } else if (tokens == null) {
             item { NotReady(state.tokens) }
         }
-        item { SectionHeader(stringResource(R.string.feature_settings_from_email), Modifier.padding(top = 8.dp)) }
-        item { FromEmail(onCopy) }
+        item {
+            SectionHeader(stringResource(R.string.feature_settings_from_email), Modifier.padding(top = 16.dp))
+            FromEmail(onCopy)
+        }
     }
     state.disconnecting?.let { t ->
         AlertDialog(
@@ -746,7 +708,7 @@ private fun NewConnection(busy: Boolean, onCreate: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     WalletPanel(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
+            FormField(
                 value = name,
                 onValueChange = { name = it.take(60) },
                 label = { Text(stringResource(R.string.feature_settings_new_connection)) },
@@ -811,12 +773,11 @@ private fun HowToConnect(state: ClaudeUiState, onCopy: (String, Boolean) -> Unit
 
 @Composable
 private fun TokenRow(token: McpToken, onDisconnect: () -> Unit) {
-    val first = stringResource(if (token.signedIn) R.string.feature_settings_connected_day else R.string.feature_settings_made_day, shortDateTime(token.createdAt, "yMMMd"))
     val used = token.lastUsedAt?.let { stringResource(R.string.feature_settings_last_used_day, shortDateTime(it, "yMMMd")) }
         ?: stringResource(R.string.feature_settings_not_used)
     WalletListItem(
         headline = { Text(token.name) },
-        supporting = { Text("$first · $used") },
+        supporting = { Text(used) },
         trailing = { TextButton(onClick = onDisconnect) { Text(stringResource(R.string.feature_settings_disconnect), color = WalletTheme.colors.danger) } },
     )
 }

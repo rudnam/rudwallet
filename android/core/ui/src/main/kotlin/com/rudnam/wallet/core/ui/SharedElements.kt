@@ -6,6 +6,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +16,9 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
@@ -55,13 +56,14 @@ val LocalPageIsOnTop = compositionLocalOf<((LifecycleOwner) -> Boolean)?> { null
  * A page being closed (back) also fades itself out, whatever the navigation's own transition
  * does with it: on a phone, going back with Android's back, an account's page was seen staying
  * on screen untouched until its card had landed back in Wallet, then vanishing at once. A page
- * that's only covered by another stays in the back stack, and stays as it is.
+ * that's only covered by another stays in the back stack, and stays as it is. One that [rises]
+ * from the bottom fades late, so it's seen going back down.
  */
 @Composable
-fun AnimatedVisibilityScope.Page(content: @Composable () -> Unit) {
+fun AnimatedVisibilityScope.Page(rises: Boolean = false, content: @Composable () -> Unit) {
     val owner = LocalLifecycleOwner.current
     val closing = LocalPageIsOpen.current?.invoke(owner) == false
-    val shown = transition.animateFloat(transitionSpec = { WalletMotion.fadeOut() }, label = "closing") { state ->
+    val shown = transition.animateFloat(transitionSpec = { if (rises) WalletMotion.sinkAway() else WalletMotion.fadeOut() }, label = "closing") { state ->
         if (state == EnterExitState.PostExit && closing) 0f else 1f
     }
     CompositionLocalProvider(LocalPageAnimationScope provides this) {
@@ -74,6 +76,12 @@ fun accountCardKey(id: Long): Any = "account-card-$id"
 
 /** The same for the balance on it, which travels with the card, growing. */
 fun accountBalanceKey(id: Long): Any = "account-balance-$id"
+
+/** A goal's ring on its own page and the one in Home's tile. */
+fun goalTileKey(id: Long): Any = "goal-tile-$id"
+
+/** The same ring and the goal's icon in Goals' list; a key of its own, so nothing flies between the two tabs. */
+fun goalKey(id: Long): Any = "goal-$id"
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val PageBounds = BoundsTransform { _, _ -> WalletMotion.piece() }
@@ -147,6 +155,22 @@ fun Modifier.sharedText(key: Any, zIndex: Float = 0f): Modifier {
             boundsTransform = PageBounds,
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillHeight, Alignment.CenterStart),
             zIndexInOverlay = zIndex + 0.5f,
+        )
+    }
+}
+
+/** A picture (a goal's ring): it grows or shrinks as a whole into the one with the same [key] on the next page. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedPicture(key: Any): Modifier {
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val page = LocalPageAnimationScope.current ?: return this
+    return with(shared) {
+        this@sharedPicture.sharedBounds(
+            rememberSharedContentState(key),
+            page,
+            boundsTransform = PageBounds,
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Fit, Alignment.Center),
         )
     }
 }

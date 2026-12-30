@@ -5,16 +5,25 @@ import androidx.lifecycle.viewModelScope
 import com.rudnam.wallet.core.data.repository.AccountRepository
 import com.rudnam.wallet.core.data.repository.AuthRepository
 import com.rudnam.wallet.core.data.repository.ChangeResult
+import com.rudnam.wallet.core.data.repository.GoalRepository
+import com.rudnam.wallet.core.data.repository.InsightsRepository
+import com.rudnam.wallet.core.data.repository.MomentsRepository
+import com.rudnam.wallet.core.data.repository.RecurringRepository
+import com.rudnam.wallet.core.data.repository.StatsQuery
+import com.rudnam.wallet.core.data.repository.StatsResult
 import com.rudnam.wallet.core.data.repository.SyncResult
 import com.rudnam.wallet.core.data.repository.UpdateRepository
 import com.rudnam.wallet.core.data.repository.UserRepository
 import com.rudnam.wallet.core.data.repository.WalletRepository
-import com.rudnam.wallet.core.datastore.UserPreferencesRepository
 import com.rudnam.wallet.core.model.AppUpdate
 import com.rudnam.wallet.core.model.Me
+import com.rudnam.wallet.core.model.Plan
+import com.rudnam.wallet.core.model.Stats
+import com.rudnam.wallet.core.model.Upcoming
+import com.rudnam.wallet.core.model.Wallet
+import com.rudnam.wallet.core.model.Worth
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
-import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -31,16 +40,22 @@ import kotlinx.coroutines.launch
 class WalletViewModel @Inject constructor(
     private val wallet: WalletRepository,
     private val updates: UpdateRepository,
-    private val preferences: UserPreferencesRepository,
     private val accounts: AccountRepository,
     private val users: UserRepository,
     private val auth: AuthRepository,
     private val clock: Clock,
-    private val recurring: com.rudnam.wallet.core.data.repository.RecurringRepository,
+    private val recurring: RecurringRepository,
+    private val goals: GoalRepository,
+    private val insights: InsightsRepository,
+    private val moments: MomentsRepository,
 ) : ViewModel() {
     private val month: YearMonth = YearMonth.now(clock)
     private val from = month.atDay(1).atStartOfDay(clock.zone).toInstant()
     private val to = month.plusMonths(1).atDay(1).atStartOfDay(clock.zone).toInstant()
+
+    /** What was spent in each of the last months, for the bars beside this one. */
+    private val monthsQuery = StatsQuery(month.minusMonths(MONTHS_SHOWN - 1L).atDay(1).atStartOfDay(clock.zone).toInstant(), to, clock.zone)
+    private val lastMonths = MutableStateFlow<Stats?>(null)
 
     private val sync = MutableStateFlow(SyncState())
     private val update = MutableStateFlow<AppUpdate?>(null)
@@ -59,41 +74,46 @@ class WalletViewModel @Inject constructor(
 
     private val account = combine(users.me, confirmation, notificationAccess, ::Triple)
 
-    private val extras = combine(sync, update, notificationsSent, preferences.preferences, account) { s, u, n, p, a ->
-        Extras(s, u, n, p.setupDismissed, a.first, a.second, a.third)
+    private val extras = combine(sync, update, notificationsSent, account) { s, u, n, a ->
+        Extras(s, u, n, a.first, a.second, a.third)
     }
 
     private data class Extras(
         val sync: SyncState,
         val update: AppUpdate?,
         val notificationsSent: Boolean?,
-        val setupDismissed: Boolean,
         val me: Me?,
         val confirmation: Confirmation,
         val notificationAccess: Boolean?,
     )
 
+    private data class FromServer(val wallet: Wallet?, val upcoming: Upcoming?, val worth: Worth?, val plan: Plan?, val lastMonths: Stats?)
+
     val uiState: StateFlow<WalletUiState> = combine(
-        combine(wallet.wallet, recurring.upcoming, ::Pair),
+        combine(wallet.wallet, recurring.upcoming, goals.worth, goals.plan, lastMonths, ::FromServer),
         wallet.transactions(from, to),
         wallet.budgets,
         extras,
-    ) { (w, upcoming), records, budgets, x ->
+        combine(moments.payday, moments.monthEnd, ::Pair),
+    ) { s, records, budgets, x, m ->
+        val w = s.wallet
         when {
             w != null -> WalletUiState.Ready(
                 wallet = w,
                 accounts = w.activeAccounts,
-                month = monthSoFar(records, budgets, month, LocalDate.now(clock)),
-                latest = records.take(5),
-                // A demo is set up already: no checklist.
-                setup = if (x.me?.demo == true) null else setup(w.accounts.size, records.isNotEmpty(), budgets.isNotEmpty(), x.notificationsSent, x.setupDismissed),
+                month = monthSoFar(records, budgets, month, s.lastMonths),
+                latest = records.filter { it.confirmed }.take(6),
                 update = x.update,
                 refreshing = x.sync.refreshing,
                 me = x.me,
                 confirmation = x.confirmation,
-                // Only for someone whose notifications reached the server before: who never turned it on has the checklist.
-                notificationAccessLost = x.notificationAccess == false && x.notificationsSent == true && x.me?.demo != true,
-                upcoming = upcoming,
+                // Only for someone whose notifications reached the server before: it was asked about when they signed up.
+                notificationAccessLost = x.notificationAccess == false && x.notificationsSent == true,
+                upcoming = s.upcoming,
+                worth = s.worth,
+                plan = s.plan,
+                payday = m.first,
+                monthEnd = m.second,
             )
             x.sync.last == null || x.sync.refreshing -> WalletUiState.Loading
             else -> WalletUiState.Unavailable
@@ -105,7 +125,7 @@ class WalletViewModel @Inject constructor(
     init {
         refresh(userAsked = false)
         viewModelScope.launch { update.value = updates.check() }
-        // Whether the address is confirmed yet, and whether this is a demo.
+        // Whether the address is confirmed yet.
         viewModelScope.launch { users.refreshMe() }
     }
 
@@ -127,11 +147,6 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    /** From a demo to an account of one's own: signing out deletes the demo. */
-    fun leaveDemo() {
-        viewModelScope.launch { users.signOut() }
-    }
-
     private var resumedBefore = false
 
     /** The screen came back into view: the first time it's already loading, after that it asks again. */
@@ -144,8 +159,15 @@ class WalletViewModel @Inject constructor(
         if (refreshing?.isActive == true) return
         refreshing = viewModelScope.launch {
             sync.update { it.copy(refreshing = userAsked) }
-            // What's coming up, beside the wallet: its own answer, kept on the phone.
+            // Beside the wallet, what the server works out: answers of their own, kept on the phone.
             launch { recurring.refreshUpcoming(clock.zone) }
+            launch { goals.refreshWorth(clock.zone) }
+            launch { goals.refreshPlan(clock.zone) }
+            launch { moments.refresh(clock.zone) }
+            launch {
+                if (lastMonths.value == null) lastMonths.value = insights.seen(monthsQuery)
+                (insights.stats(monthsQuery) as? StatsResult.Done)?.let { lastMonths.value = it.stats }
+            }
             val result = wallet.refresh(from, to)
             sync.value = SyncState(refreshing = false, last = result)
             if (result == SyncResult.Done && notificationsSent.value != true) notificationsSent.value = wallet.hasSentNotifications()
@@ -157,13 +179,9 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    /** The card stack's new order, the front card first. If the server doesn't take it, the old order comes back. */
+    /** The accounts' new order. If the server doesn't take it, the old order comes back. */
     fun reorder(ids: List<Long>) {
         viewModelScope.launch { if (!accounts.setOrder(ids)) refresh(userAsked = false) }
-    }
-
-    fun dismissSetup() {
-        viewModelScope.launch { preferences.dismissSetup() }
     }
 
     fun updateLater() {
@@ -178,13 +196,6 @@ class WalletViewModel @Inject constructor(
 
     private fun post(message: WalletMessage) {
         _messages.update { if (message in it) it else it + message }
-    }
-
-    private fun setup(accounts: Int, hasRecords: Boolean, hasBudget: Boolean, notified: Boolean?, dismissed: Boolean): SetupChecklist? {
-        // Unknown until the server says whether notifications came: shown only once it's known, so it doesn't flicker.
-        if (dismissed || notified == null) return null
-        val list = SetupChecklist(accountsAdded = accounts > 1, notificationsOn = notified, budgetSet = hasBudget, noRecordsYet = !hasRecords)
-        return list.takeIf { it.done < it.total }
     }
 }
 

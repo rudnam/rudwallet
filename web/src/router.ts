@@ -21,12 +21,20 @@ function parse(): Route {
 // under a fifth of a second), with only transform and opacity animating, so it runs
 // on the GPU. The old page is gone at once: nothing is captured and nothing
 // crossfades. Tabs slide in from the side of the tab chosen, a page opened from one
-// comes in from the right and its tab from the left on the way back, a card on
-// Home opens into its account's page, and on the way back it slips into its
-// place in the stack again. With reduced motion, the page just changes.
-const tabs = ['home', 'records', 'stats', 'settings'];
-/** Pages opened from a tab, and the tab they belong to (App.tsx's subpages). */
-const opened: Record<string, string> = { card: 'home', account: 'home', review: 'records', duplicates: 'records', recurring: 'home', upcoming: 'home' };
+// comes in from the right and its tab from the left on the way back. An
+// account's card and balance, and a goal's icon, travel between the row tapped
+// and the page. With reduced motion, the page just changes.
+const tabs = ['home', 'records', 'stats', 'goals', 'settings'];
+/** Pages opened from a tab, and the tab they belong to. */
+export const opened: Record<string, string> = {
+  card: 'home',
+  account: 'home',
+  review: 'records',
+  duplicates: 'records',
+  recurring: 'stats',
+  upcoming: 'home',
+  goal: 'goals',
+};
 
 type Move = 'next' | 'prev' | 'forward' | 'back' | 'fade';
 
@@ -57,90 +65,53 @@ const entrances: Record<Move, [Keyframe[], number]> = {
   fade: [[{ opacity: 0.2, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 150],
 };
 
-/** The card just tapped on Home and the balance on it, so its account's page can open out of them. */
-let tappedCard: { id: string; card: DOMRect; amount?: DOMRect; at: number } | null = null;
-
-/** Called as a card on Home is tapped, before its page opens. */
-export function openingCard(id: number, el: HTMLElement) {
-  tappedCard = {
-    id: String(id),
-    card: el.getBoundingClientRect(),
-    amount: el.querySelector('.wallet-card-amount')?.getBoundingClientRect(),
-    at: performance.now(),
-  };
-}
-
-const cardMs = 340;
-
-/** A move from one place on screen to another, for something drawn at the second. */
-function between(from: DOMRect, to: DOMRect): string {
-  return `translate(${from.left - to.left}px, ${from.top - to.top}px)`;
-}
-
-/** Everything around el, up to main, comes in as el moves. */
-function bringInAround(el: HTMLElement, main: HTMLElement, frames: Keyframe[], delay: number) {
-  for (let at: HTMLElement = el; at !== main && at.parentElement; at = at.parentElement)
-    for (const other of at.parentElement.children)
-      if (other !== at) other.animate(frames, { duration: 240, delay, easing: ease, fill: 'backwards' });
-}
-
 /**
- * Opens the account's card out of the one tapped on Home: it travels to its
- * place at the top while its lower part is uncovered, and the balance goes
- * with it, growing. Nothing is stretched, so the name and digits stay sharp.
+ * What travels between a row and the page it opens: [data-move="account-3"]
+ * and its [data-move="account-3-amount"] are the same thing in both places.
  */
-function growCard(main: HTMLElement, id: string): boolean {
-  const from = tappedCard;
-  tappedCard = null;
-  if (!from || from.id !== id || performance.now() - from.at > 1000) return false;
-  const card = main.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`);
-  if (!card) return false;
-  const to = card.getBoundingClientRect();
-  if (!to.width || !to.height) return false;
-  // Measured before the card moves, and it with it.
-  const big = card.querySelector<HTMLElement>('.wallet-card-big');
-  const b = big?.getBoundingClientRect();
-  const covered = Math.max(0, to.height - from.card.height);
-  card.animate(
-    [
-      { transform: between(from.card, to), clipPath: `inset(0 ${Math.max(0, to.width - from.card.width)}px ${covered}px 0 round 13px)` },
-      { transform: 'none', clipPath: 'inset(0 0 0 0 round 16px)' },
-    ],
-    { duration: cardMs, easing: ease },
-  );
-  if (big && b && from.amount) {
-    // Where the tapped card's balance was, on the card's own moving grid.
-    const x = from.amount.left - from.card.left - (b.left - to.left);
-    const y = from.amount.top - from.card.top - (b.top - to.top);
-    big.animate(
+const travellers = '[data-move]';
+const travelMs = 340;
+
+function travelling(root: ParentNode, key: string): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(travellers)].filter((el) => el.dataset.move === key || el.dataset.move!.startsWith(`${key}-`));
+}
+
+/** Where they are now, before the page changes; nothing if they're off screen. */
+function places(root: ParentNode, key: string): Map<string, DOMRect> {
+  const out = new Map<string, DOMRect>();
+  for (const el of travelling(root, key)) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.bottom > 0 && r.top < innerHeight) out.set(el.dataset.move!, r);
+  }
+  return out;
+}
+
+/** Each goes from where it was to where it is, everything round them comes in. */
+function travel(main: HTMLElement, key: string, from: Map<string, DOMRect>): boolean {
+  const els = travelling(main, key).filter((el) => from.has(el.dataset.move!));
+  if (els.length === 0) return false;
+  // Measured before anything moves.
+  const to = els.map((el) => el.getBoundingClientRect());
+  if (to.some((r) => !r.width || r.top > innerHeight)) return false;
+  main.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: ease });
+  els.forEach((el, i) => {
+    const a = from.get(el.dataset.move!)!;
+    const b = to[i];
+    // An amount lines up on its right in a row and on its left on the page: scaled by its height, from the corner.
+    el.animate(
       [
-        { transformOrigin: 'top left', transform: `translate(${x}px, ${y}px) scale(${from.amount.height / b.height})` },
+        { transformOrigin: 'top left', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.height / b.height})` },
         { transformOrigin: 'top left', transform: 'none' },
       ],
-      { duration: cardMs, easing: ease },
+      { duration: travelMs, easing: ease },
     );
-  }
-  bringInAround(card, main, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 70);
+  });
   return true;
 }
 
-/** Puts the account's card back into its place in the stack on Home, the other way round. */
-function shrinkCard(main: HTMLElement, id: string, from: DOMRect | undefined): boolean {
-  if (!from?.width || !from.height || from.bottom < 0 || from.top > innerHeight) return false;
-  const card = main.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`);
-  if (!card) return false;
-  const to = card.getBoundingClientRect();
-  if (!to.width || !to.height) return false;
-  // In its own layer throughout, so it slides under the cards stacked over it as they come in.
-  card.animate(
-    [
-      { transform: between(from, to), height: `${from.height}px` },
-      { transform: 'none', height: `${to.height}px` },
-    ],
-    { duration: cardMs, easing: ease },
-  );
-  bringInAround(card, main, [{ opacity: 0 }, { opacity: 1 }], 60);
-  return true;
+/** The thing a page is about, as data-move names it. */
+function subject(r: Route): string | null {
+  return r.page === 'account' || r.page === 'goal' ? `${r.page}-${r.params.get('id')}` : null;
 }
 
 let current = parse();
@@ -149,12 +120,10 @@ const listeners = new Set<() => void>();
 function onHashChange() {
   const next = parse();
   const how = move(current, next);
-  // The account page's card, measured before that page goes, to shrink back into Wallet.
-  const leaving =
-    current.page === 'account' && next.page === 'home'
-      ? document.querySelector<HTMLElement>(`main.page [data-card="${CSS.escape(current.params.get('id') ?? '')}"]`)?.getBoundingClientRect()
-      : undefined;
-  const leftId = current.params.get('id') ?? '';
+  // What the row and the page share, measured before this page goes.
+  const key = how === 'forward' ? subject(next) : how === 'back' ? subject(current) : null;
+  const before = document.querySelector('main.page');
+  const from = key && before ? places(before, key) : null;
   current = next;
   // Drawn now, so the new page is on screen in this same frame and can be animated.
   flushSync(() => listeners.forEach((l) => l()));
@@ -162,20 +131,12 @@ function onHashChange() {
   const html = document.documentElement;
   // Not the page's frame: the new-record button in it stays put (App.tsx).
   const main = document.querySelector<HTMLElement>('main.page .page-content');
-  if (!how || !main || next.page === 'add' || still()) {
-    tappedCard = null;
-    return;
-  }
+  if (!how || !main || next.page === 'add' || still()) return;
   // The last move, for the tests.
-  if (how === 'forward' && next.page === 'account' && growCard(main, next.params.get('id') ?? '')) {
-    html.dataset.nav = 'card';
+  if (key && from && travel(main, key, from)) {
+    html.dataset.nav = how === 'forward' ? 'open' : 'close';
     return;
   }
-  if (how === 'back' && leaving && shrinkCard(main, leftId, leaving)) {
-    html.dataset.nav = 'card-back';
-    return;
-  }
-  tappedCard = null;
   html.dataset.nav = how;
   const [frames, duration] = entrances[how];
   main.animate(frames, { duration, easing: ease });

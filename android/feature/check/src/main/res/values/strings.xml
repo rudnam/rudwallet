@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Worded as the website words them; web/src/locales/ja.ts has the Japanese. -->
+<resources>
+    <string name="feature_check_title">Payments to check</string>
+    <string name="feature_check_to_check">%d to check</string>
+    <string name="feature_check_first">First payment</string>
+    <string name="feature_check_all">All</string>
+    <string name="feature_check_check_all">Check all %d</string>
+    <string name="feature_check_check">Check</string>
+    <string name="feature_check_amount_unknown">Amount?</string>
+    <string name="feature_check_payment">Payment</string>
+    <string name="feature_check_left">%d left</string>
+    <string name="feature_check_edit">Edit %s</string>
+    <string name="feature_check_dont_record">Don’t record</string>
+    <string name="feature_check_confirm">Confirm</string>
+    <string name="feature_check_confirm_all">Confirm all %d</string>
+    <string name="feature_check_confirm_some">Confirm %d ready</string>
+    <string name="feature_check_enter_amount">Enter the amount</string>
+    <string name="feature_check_recorded_already">Recorded already?</string>
+    <string name="feature_check_same_payment">Same payment</string>
+    <string name="feature_check_keep_both">Keep both</string>
+    <string name="feature_check_keep_too">Keep %s too</string>
+    <string name="feature_check_file_under">File %1$s under %2$s</string>
+    <string name="feature_check_category_for">Category for %s</string>
+    <string name="feature_check_other">Other</string>
+    <string name="feature_check_choose_category">Choose a category</string>
+    <string name="feature_check_from_now_on">%s from now on?</string>
+    <string name="feature_check_all_checked">All checked</string>
+    <string name="feature_check_left_until">Left until %s</string>
+</resources>

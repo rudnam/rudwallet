@@ -1,42 +1,37 @@
-const { test, expect, signUp } = require('./fixtures');
+const { test, expect, signUp, addRecord, openForm } = require('./fixtures');
 
 test('add, edit and delete a record', async ({ page }) => {
   await signUp(page);
-  await expect(page.getByText('Total balance')).toBeVisible();
-  await expect(page.getByText('Nothing recorded this month yet.')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Latest' }).getByRole('button', { name: 'Add a record' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Add record' }).click();
   const dialog = page.getByRole('dialog', { name: 'New record' });
   // The amount has focus, so typing goes straight into it.
   await expect(dialog.getByLabel('Amount (JPY)')).toBeFocused();
-  await page.keyboard.type('1,200');
+  await page.keyboard.type('1200');
   await expect(dialog.getByLabel('Amount (JPY)')).toHaveValue('1,200');
-  // The account is a row of chips, with the only account chosen.
-  await expect(dialog.getByRole('radiogroup', { name: 'Account' }).getByRole('radio', { name: 'Cash' })).toBeChecked();
-  // The date is a chip, until it's tapped.
-  await expect(dialog.getByRole('group', { name: 'Date' }).getByRole('button', { name: /^Today, / })).toBeVisible();
-  // A transfer picks both accounts as chips.
-  await dialog.getByRole('radio', { name: 'Transfer' }).check();
-  await expect(dialog.getByRole('radiogroup', { name: 'From' }).getByRole('radio', { name: 'Cash' })).toBeChecked();
-  await dialog.getByRole('radio', { name: 'Expense' }).check();
-  await dialog.getByRole('group', { name: 'Category' }).getByRole('button').click();
-  const picker = page.getByRole('dialog', { name: 'Choose a category' });
-  await picker.getByRole('button', { name: /^Food & Drinks/ }).click();
-  await picker.getByRole('button', { name: 'Food & Drinks (general)' }).click();
-  await dialog.getByLabel('Payee').fill('Ramen Taro');
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  // From the only account, today.
+  await expect(dialog.getByRole('button', { name: 'Account: Cash' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Date: Today' })).toBeVisible();
+  // Where it was is there to say, but needn't be.
+  await dialog.getByRole('button', { name: 'Shop, note and tags' }).click();
+  await page.getByRole('dialog', { name: 'Shop' }).getByRole('combobox', { name: 'Payee' }).fill('Ramen Taro');
+  await page.getByRole('dialog', { name: 'Shop' }).getByRole('button', { name: 'Done' }).click();
+  // The category saves it.
+  await dialog.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Food & Drinks' }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText('¥1,200 under Food & Drinks')).toBeVisible();
 
   // Wallet updates: the balance and the latest records; Insights, where it went.
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
   const latest = page.getByRole('list', { name: 'Latest records' });
   await expect(latest).toContainText('Ramen Taro');
 
   // Edit it from the Records page.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Activity' }).click();
   await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
-  await page.getByRole('button', { name: /Ramen Taro/ }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit record' });
+  const edit = await openForm(page, /Ramen Taro/);
   await edit.getByLabel('Amount (JPY)').fill('980');
   await edit.getByLabel('Note').fill('Extra egg');
   await edit.getByRole('button', { name: 'Save' }).click();
@@ -47,7 +42,7 @@ test('add, edit and delete a record', async ({ page }) => {
   await expect(changes).toContainText('Amount¥1,200¥980');
   await expect(changes).toContainText('NoteNoneExtra egg');
   // Back returns to the form with the edits kept.
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('dialog', { name: 'Save changes?' }).getByRole('button', { name: 'Back' }).click();
   await expect(edit.getByLabel('Amount (JPY)')).toHaveValue('980');
   await edit.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -57,12 +52,14 @@ test('add, edit and delete a record', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Change undone')).toBeVisible();
   await expect(page.getByRole('button', { name: /Ramen Taro, −¥1,200/ })).toBeVisible();
-  await page.getByRole('button', { name: /Ramen Taro/ }).click();
+  await openForm(page, /Ramen Taro/);
   await expect(edit.getByLabel('Note')).toHaveValue('');
   // Saving with nothing changed just closes.
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByRole('list', { name: 'Changes' })).toBeHidden();
+  await page.keyboard.press('Escape'); // from the payment, back to the list
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Search, then delete.
   await page.getByRole('button', { name: 'Search', exact: true }).click();
@@ -72,15 +69,13 @@ test('add, edit and delete a record', async ({ page }) => {
   await page.getByLabel('Search records').fill('ramen');
   await page.getByLabel('Search records').press('Enter');
   page.on('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: /Ramen Taro/ }).click();
-  await page.getByRole('dialog', { name: 'Edit record' }).getByRole('button', { name: 'Delete' }).click();
+  await (await openForm(page, /Ramen Taro/)).getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No records match.')).toBeVisible();
   // Undo brings it back, note and all.
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('Record restored')).toBeVisible();
   await expect(page.getByRole('button', { name: /Ramen Taro, −¥1,200/ })).toBeVisible();
-  await page.getByRole('button', { name: /Ramen Taro/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Edit record' }).getByLabel('Payee')).toHaveValue('Ramen Taro');
+  await expect((await openForm(page, /Ramen Taro/)).getByLabel('Payee')).toHaveValue('Ramen Taro');
   await page.getByRole('dialog', { name: 'Edit record' }).getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No records match.')).toBeVisible();
 });
@@ -100,16 +95,19 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
   // Withdraw cash: a transfer changes both balances but not the total.
   await page.getByRole('button', { name: 'Add record' }).click();
   const rec = page.getByRole('dialog', { name: 'New record' });
-  await rec.getByText('Transfer', { exact: true }).click();
+  await rec.getByText('Moved', { exact: true }).click();
   await rec.getByLabel('Amount (JPY)').fill('10000');
-  await rec.getByRole('radiogroup', { name: 'From' }).getByRole('radio', { name: 'MUFG' }).check();
-  await rec.getByRole('radiogroup', { name: 'To' }).getByRole('radio', { name: 'Cash' }).check();
-  await rec.getByRole('button', { name: 'Save' }).click();
+  // Choosing the other side's account swaps the two.
+  await rec.getByRole('button', { name: 'From Cash' }).click();
+  await page.getByRole('dialog', { name: 'From' }).getByRole('button', { name: /MUFG/ }).click();
+  await expect(rec.getByRole('button', { name: 'To Cash' })).toBeVisible();
+  await rec.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(rec).toBeHidden();
   await page.goto('/app/#/');
   const accounts = page.getByRole('list', { name: 'Accounts' });
   await expect(accounts.getByRole('listitem').filter({ hasText: 'MUFG' })).toContainText('¥40,000');
   await expect(accounts.getByRole('listitem').filter({ hasText: 'Cash' })).toContainText('¥10,000');
-  await expect(page.locator('.hero-figure')).toHaveText('¥50,000');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('¥50,000');
 
   // A food budget of ¥1,000, then a ¥1,200 lunch.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Insights' }).click();
@@ -123,14 +121,7 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
   await b.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('list', { name: 'Budgets' })).toContainText('¥1,000 left');
 
-  await page.getByRole('button', { name: 'Add record' }).click();
-  const lunch = page.getByRole('dialog', { name: 'New record' });
-  await lunch.getByLabel('Amount (JPY)').fill('1200');
-  await lunch.getByRole('group', { name: 'Category' }).getByRole('button').click();
-  const picker = page.getByRole('dialog', { name: 'Choose a category' });
-  await picker.getByRole('button', { name: /^Food & Drinks/ }).click();
-  await picker.getByRole('button', { name: 'Food & Drinks (general)' }).click();
-  await lunch.getByRole('button', { name: 'Save' }).click();
+  await addRecord(page, { amount: 1200, category: 'Food & Drinks' });
   await expect(page.getByRole('list', { name: 'Budgets' })).toContainText('¥200 over');
 });
 
@@ -160,7 +151,7 @@ test('Stats says where the month is heading, and what budgets leave per day', as
   const len = new Date(y, m + 1, 0).getDate();
   const left = len - 9;
   await page.goto('/app/#/stats');
-  await expect(page.locator('.heading-for')).toContainText(`is heading for about${yen(5400 * len)}`);
+  await expect(page.locator('.heading-for')).toContainText(`is heading for about ${yen(5400 * len)}`);
   const budgets = page.getByRole('list', { name: 'Budgets' });
   const eating = budgets.getByRole('listitem').filter({ hasText: 'Eating out' });
   // What's left, and the most a day that keeps within it.
@@ -179,9 +170,7 @@ test('Stats says where the month is heading, and what budgets leave per day', as
 
   // Home says how the month stands against the budget for everything.
   await page.goto('/app/#/');
-  await expect(page.locator('.month-now')).toContainText('¥54,000');
-  await expect(page.locator('.month-now')).toContainText('spent of ¥50,000');
-  await expect(page.locator('.month-now')).toContainText('¥4,000 over');
+  await expect(page.locator('.tiles').getByRole('link').first()).toContainText(/¥4,000over budget/);
 });
 
 test('deleting an account says what goes with it, and offers to archive it', async ({ page }) => {
@@ -239,11 +228,9 @@ test('the currency can change until there are records', async ({ page }) => {
   await page.goto('/app/#/settings?section=general');
   await page.getByLabel('Main currency').selectOption('USD');
   await page.goto('/app/#/');
-  await expect(page.locator('.hero-figure')).toHaveText('$0.00');
-  await page.getByRole('button', { name: 'Add record' }).click();
-  await page.getByRole('dialog', { name: 'New record' }).getByLabel('Amount (USD)').fill('12.50');
-  await page.getByRole('dialog', { name: 'New record' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.hero-figure')).toHaveText('−$12.50');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('$0.00');
+  await addRecord(page, { amount: '12.50' });
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('−$12.50');
   await page.goto('/app/#/settings?section=general');
   await page.getByLabel('Main currency').selectOption('EUR');
   await expect(page.getByRole('alert')).toHaveText("the currency can't change once you have records");
@@ -273,7 +260,7 @@ test('import records exported from Wallet by BudgetBakers', async ({ page }) => 
   ].join('\n');
   const file = { name: 'records.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
   await page.getByLabel('CSV file', { exact: true }).setInputFiles(file);
-  await expect(page.getByText(/^4 records/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
   await expect(page.getByLabel(/^Rakuten Bank/).locator('option:checked')).toHaveText('New account: Rakuten Bank');
   // The new account's name can be changed; one the user has is used as it is.
   await page.getByLabel('New account name').fill('Rakuten Savings');
@@ -284,7 +271,7 @@ test('import records exported from Wallet by BudgetBakers', async ({ page }) => 
   // BudgetBakers' categories are matched to the closest of the user's.
   await expect(page.getByLabel('Category for Bar, cafe')).toHaveText('Eating out');
   await expect(page.getByLabel('Category for Salary')).toHaveText('Salary');
-  await expect(page.getByLabel('Category for Coffee beans')).toHaveText('Coffee beans');
+  await expect(page.getByLabel('Category for Coffee beans')).toHaveText('New: Coffee beans');
 
   // Several at once.
   await page.getByLabel('Choose Bar, cafe').check();
@@ -343,14 +330,11 @@ test('add a default category the user is missing', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Match the new default categories/ })).toHaveCount(0);
 });
 
-test('a new user is walked through setting up, and daily adding remembers things', async ({ page }) => {
+test('daily adding remembers things', async ({ page }) => {
   await signUp(page);
-  const setup = page.getByLabel('Get set up');
-  await expect(setup).toContainText('0 of 3');
-  await expect(setup).toContainText('Amounts are in JPY');
-
+  await page.goto('/app/#/settings?section=accounts');
   // Pick the kind, tap a suggested name, and say what's owed on the card.
-  await setup.getByRole('button', { name: 'Add account' }).click();
+  await page.getByRole('button', { name: 'Add account' }).click();
   const acct = page.getByRole('dialog', { name: 'New account' });
   await expect(acct.getByLabel('Name', { exact: true })).toHaveCount(0); // asks the kind first
   await acct.getByRole('radio', { name: 'Credit card' }).check();
@@ -358,38 +342,69 @@ test('a new user is walked through setting up, and daily adding remembers things
   await expect(acct.getByLabel('Name', { exact: true })).toHaveValue('PayPay Card');
   await acct.getByLabel('Owed today (JPY)').fill('12000');
   await acct.getByRole('button', { name: 'Add account' }).click();
-  await expect(page.getByText('Added PayPay Card')).toBeVisible();
-  await expect(setup).toContainText('1 of 3');
+  await page.goto('/app/#/');
   await expect(page.getByRole('list', { name: 'Accounts' })).toContainText('−¥12,000');
 
-  // The first record, on the card.
-  await page.getByRole('button', { name: 'Add record' }).click();
-  let rec = page.getByRole('dialog', { name: 'New record' });
-  await rec.getByLabel('Amount (JPY)').fill('640');
-  await rec.getByRole('group', { name: 'Category' }).getByRole('button').click();
-  const picker = page.getByRole('dialog', { name: 'Choose a category' });
-  await picker.getByRole('button', { name: /^Food & Drinks/ }).click();
-  await picker.getByRole('button', { name: 'Food & Drinks (general)' }).click();
-  await rec.getByLabel('Payee').fill('Matsuya');
-  await rec.getByRole('radiogroup', { name: 'Account' }).getByRole('radio', { name: 'PayPay Card' }).check();
-  await rec.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added ¥640')).toBeVisible();
+  for (let i = 0; i < 2; i++) await addRecord(page, { amount: 640, account: /PayPay Card/, payee: 'Matsuya', category: 'Eating out' });
 
-  // Next time: the card is preselected, and the payee brings its category.
+  // Next time: the card is preselected, and what's paid often is a tap to add again.
   await page.getByRole('button', { name: 'Add record' }).click();
-  rec = page.getByRole('dialog', { name: 'New record' });
-  await expect(rec.getByRole('radiogroup', { name: 'Account' }).getByRole('radio', { name: 'PayPay Card' })).toBeChecked();
+  const rec = page.getByRole('dialog', { name: 'New record' });
+  await expect(rec.getByRole('button', { name: 'Account: PayPay Card' })).toBeVisible();
+  await rec.getByRole('button', { name: 'Matsuya ¥640' }).click();
+  await expect(rec).toBeHidden();
+  const matsuya = async () => (await (await page.request.get('/api/transactions')).json()).filter((r) => r.payee === 'Matsuya').length;
+  expect(await matsuya()).toBe(3);
+  // Undo takes it away.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(matsuya).toBe(2);
+
+  // The shop brings its category to the front.
+  await page.getByRole('button', { name: 'Add record' }).click();
+  await rec.getByRole('button', { name: 'Shop, note and tags' }).click();
+  const more = page.getByRole('dialog', { name: 'Shop' });
+  await more.getByRole('list', { name: 'Recently paid' }).getByRole('button', { name: 'Matsuya' }).click();
+  await more.getByRole('button', { name: 'Done' }).click();
   await rec.getByLabel('Amount (JPY)').fill('720');
-  await expect(rec.locator('#payees option[value="Matsuya"]')).toHaveCount(1);
-  await rec.getByLabel('Payee').fill('Matsuya');
-  await expect(rec.getByRole('group', { name: 'Category' }).getByRole('button')).toContainText('Food & Drinks');
+  await expect(rec.getByRole('group', { name: 'Category' }).getByRole('button').first()).toHaveText('Eating out');
+});
 
-  // Hiding the checklist keeps it hidden.
-  await page.keyboard.press('Escape');
-  await setup.getByRole('button', { name: 'Hide' }).click();
-  await page.reload();
-  await expect(page.getByText('Total balance')).toBeVisible();
-  await expect(page.getByLabel('Get set up')).toHaveCount(0);
+test('a payment opens on what else was spent there, and changes category alone or with the others', async ({ page }) => {
+  await signUp(page);
+  const { accounts, categories } = await (await page.request.get('/api/wallet')).json();
+  const cat = (name) => categories.find((c) => c.name === name).id;
+  const now = new Date();
+  for (const [ago, amount] of [[0, 620], [0, 480], [1, 900], [2, 300]]) {
+    const at = ago ? new Date(now.getFullYear(), now.getMonth() - ago, 10, 12) : now;
+    const data = { kind: 'expense', amount, account_id: accounts[0].id, category_id: cat('Food & Drinks'), occurred_at: at.toISOString(), payee: 'Lawson' };
+    expect((await page.request.post('/api/transactions', { data })).status()).toBe(201);
+  }
+  await page.goto('/app/#/records');
+  await page.getByRole('button', { name: /^Lawson, −¥620/ }).click();
+  const view = page.getByRole('dialog', { name: 'Lawson' });
+  const here = view.getByRole('region', { name: /^Here in / });
+  await expect(here).toContainText('¥1,100');
+  await expect(here).toContainText('2 payments');
+  await expect(view.getByRole('list', { name: 'Other times' }).getByRole('listitem')).toHaveCount(3);
+
+  await view.getByRole('button', { name: 'Add a note' }).click();
+  await page.getByRole('dialog', { name: 'Note' }).getByLabel('Note').fill('Onigiri');
+  await page.getByRole('dialog', { name: 'Note' }).getByRole('button', { name: 'Save' }).click();
+  await expect(view.getByRole('button', { name: 'Note: Onigiri' })).toBeVisible();
+
+  // Only this one, then all of them.
+  const under = async (name) => (await (await page.request.get('/api/transactions')).json()).filter((r) => r.category_id === cat(name)).length;
+  const change = async (name, answer) => {
+    await view.getByRole('button', { name: /^Category:/ }).click();
+    await page.getByRole('dialog', { name: 'Change to' }).getByRole('button', { name, exact: true }).click();
+    await page.getByRole('dialog', { name: `${name} for the other 3 too?` }).getByRole('button', { name: answer }).click();
+  };
+  await change('Shopping', 'Only this one');
+  await expect(view.getByRole('button', { name: 'Category: Shopping' })).toBeVisible();
+  expect(await under('Shopping')).toBe(1);
+  await change('Transport', 'All from Lawson');
+  await expect(page.getByText('4 payments under Transport')).toBeVisible();
+  expect(await under('Transport')).toBe(4);
 });
 
 test('categories wear line icons, and a new one can pick its own', async ({ page }) => {
@@ -417,9 +432,10 @@ test('import PayPay transaction history', async ({ page }) => {
   expect((await page.request.post('/api/transactions', { data: emailed })).status()).toBe(201);
 
   await page.goto('/app/#/settings?section=import');
+  await page.reload(); // with the accounts just made
   await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(payPayCsv(day)) });
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
   await expect(page.getByLabel(/^PayPayカード/)).toHaveValue(String(card.id));
   await expect(page.getByLabel(/^PayPay残高/).locator('option:checked')).toHaveText('New account: PayPay');
   await expect(page.getByLabel(/^PayPay銀行/).locator('option:checked')).toHaveText('New account: PayPay銀行');
@@ -427,8 +443,8 @@ test('import PayPay transaction history', async ({ page }) => {
   // Before anything is recorded: what's new, and what's already there.
   await expect(page.getByText('2 new records to add')).toBeVisible();
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
-  await page.getByText('Already recorded another way · 1').click();
-  await expect(page.getByRole('group').filter({ hasText: 'Already recorded another way' })).toContainText('PayPay Card−¥1,280');
+  await page.getByText('1 already recorded another way').click();
+  await expect(page.getByRole('group').filter({ hasText: 'already recorded another way' })).toContainText('−¥1,280PayPay Card');
   await page.getByRole('button', { name: 'Import 2 payments' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 2 records, skipped 1 already recorded from notifications or by hand, created 2 accounts');
   await expect(page.getByRole('list').filter({ hasText: '2 added' })).toContainText('PayPay');
@@ -488,9 +504,10 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
   const upload = () => page.getByLabel('PayPay CSV file').setInputFiles({ name: 'paypay.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 
   await page.goto('/app/#/settings?section=import');
+  await page.reload(); // with the accounts just made
   await page.getByRole('button', { name: /^PayPay(?! Bank)/ }).click();
   await upload();
-  await page.getByLabel(/^PayPayポイント ·/).selectOption({ label: "Don't import" });
+  await page.getByLabel(/^PayPayポイント/).selectOption({ label: "Don't import" });
   // Counted again for the choice: the points' rows are left out.
   await expect(page.getByText('2 are paid in ways you’re not importing')).toBeVisible();
   await page.getByRole('button', { name: 'Import 1 payment' }).click();
@@ -498,7 +515,7 @@ test('leave PayPay points out of an import, and remember it', async ({ page }) =
 
   // The next import suggests leaving points out again.
   await upload();
-  await expect(page.getByLabel(/^PayPayポイント ·/).locator('option:checked')).toHaveText("Don't import");
+  await expect(page.getByLabel(/^PayPayポイント/).locator('option:checked')).toHaveText("Don't import");
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto('/app/#/records');
@@ -528,13 +545,13 @@ test('paste or choose any statement, and the app tells whose it is', async ({ pa
   await page.getByLabel('The file’s rows').fill(payPayCsv(day));
   await page.getByRole('button', { name: 'Read', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'PayPay', exact: true })).toBeVisible();
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
 
   // So does a Vpass statement chosen as any file, in Shift_JIS as Vpass sends it.
   await page.getByRole('button', { name: 'All services' }).click();
   await page.getByLabel('Choose a file').setInputFiles({ name: '202612.csv', mimeType: 'text/csv', buffer: vpassStatement });
   await expect(page.getByRole('heading', { name: 'Vpass', exact: true })).toBeVisible();
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
 });
 
 /**
@@ -560,6 +577,7 @@ test('import an MUFG statement, then reconcile cash', async ({ page }) => {
   expect((await api.post('/api/transactions', { data: charge })).status()).toBe(201);
 
   await page.goto('/app/#/settings?section=import');
+  await page.reload(); // with the accounts just made
   await page.getByRole('button', { name: /^MUFG/ }).click();
   await page.getByLabel('MUFG CSV file').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: mufgStatement });
   await expect(page.getByText(/^12 rows/)).toBeVisible();
@@ -616,16 +634,17 @@ test('import a Vpass statement', async ({ page }) => {
   expect((await api.post('/api/transactions', { data: notified })).status()).toBe(201);
 
   await page.goto('/app/#/settings?section=import');
+  await page.reload(); // with the accounts just made
   await page.getByRole('button', { name: /^Vpass/ }).click();
   await page.getByLabel('Vpass CSV file').setInputFiles({ name: '202612.csv', mimeType: 'text/csv', buffer: vpassStatement });
-  await expect(page.getByText(/^3 payments/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where they go' })).toBeVisible();
   // The card, read from Shift_JIS, goes to the card account named like it.
   await expect(page.getByLabel(/^Amazonマスター/)).toHaveValue(String(amazon));
   await expect(page.getByText('2 new records to add')).toBeVisible();
   await expect(page.getByText('1 is already recorded another way (a notification, by hand, or another import)')).toBeVisible();
   await expect(page.getByLabel('Category for ローソン')).toHaveText('Convenience stores');
   // The statement gives days, not times: a row shows its day only.
-  await expect(page.getByText('· Nov 9 · Amazon Mastercard')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Nov 9' }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Import 2 payments' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 2 records, skipped 1 already recorded from notifications or by hand');
   await expect(page.getByRole('list').filter({ hasText: '2 added' })).toContainText('Vpass');
@@ -744,11 +763,7 @@ test('choose records to recategorise, move and delete them together', async ({ p
 
 test('a page seen before shows at once while it reloads, unless something changed', async ({ page }) => {
   await signUp(page);
-  await page.getByRole('button', { name: 'Add record' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New record' });
-  await dialog.getByLabel('Amount (JPY)').fill('1200');
-  await dialog.getByLabel('Payee').fill('Ramen Taro');
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await addRecord(page, { amount: 1200, payee: 'Ramen Taro' });
   const latest = page.getByRole('list', { name: 'Latest records' });
   await expect(latest).toContainText('−¥1,200');
 
@@ -775,15 +790,14 @@ test('a page seen before shows at once while it reloads, unless something change
   await page.goto('/app/#/records?q=ramen');
   await expect(page.getByRole('button', { name: /Ramen Taro, −¥1,200/ })).toBeVisible();
   await nav.getByRole('link', { name: 'Home', exact: true }).click();
-  await latest.getByRole('button', { name: /Ramen Taro/ }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit record' });
+  const edit = await openForm(page, /Ramen Taro/);
   await edit.getByLabel('Amount (JPY)').fill('980');
   await edit.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(latest).toContainText('−¥980');
   hold();
   await page.goto('/app/#/records?q=ramen');
-  await expect(page.getByText('Loading…')).toBeVisible();
+  await expect(page.locator('.records-column .waiting')).toBeVisible();
   await expect(page.getByText('−¥1,200')).toHaveCount(0);
   release();
   await expect(page.getByRole('button', { name: /Ramen Taro, −¥980/ })).toBeVisible();
@@ -812,7 +826,7 @@ test('the app opens on the wallet it showed last time, before the server answers
   // The server is slow (or the phone offline): Home shows what it saw last time.
   const answer = await holdBack(page, '**/api/**');
   await page.reload();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
   await expect(latest).toContainText('Ramen Taro');
   await expect(page.getByRole('status')).toHaveCount(0);
   answer();
@@ -830,16 +844,11 @@ test('a record added offline is kept on the phone and sent once back online', as
   await context.setOffline(true);
 
   // Added without a connection: it shows, and counts, straight away.
-  await page.getByRole('button', { name: 'Add record' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New record' });
-  await dialog.getByLabel('Amount (JPY)').fill('1200');
-  await dialog.getByLabel('Payee').fill('Ramen Taro');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog).toBeHidden();
+  await addRecord(page, { amount: 1200, payee: 'Ramen Taro' });
   await expect(page.getByText('Saved on this phone')).toBeVisible();
   await expect(latest).toContainText('Ramen Taro');
   await expect(latest).toContainText('Not sent yet');
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
 
   // It can still be changed before it goes.
   await latest.getByRole('button', { name: /Ramen Taro/ }).click();
@@ -848,7 +857,7 @@ test('a record added offline is kept on the phone and sent once back online', as
   await edit.getByLabel('Amount (JPY)').fill('980');
   await edit.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥980/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥980/);
 
   // Elsewhere in the app too, where the server would list it.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Activity' }).click();
@@ -890,11 +899,12 @@ test('searching records looks through every month', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Blue Bottle/ })).toHaveCount(1);
 });
 
-test('on a phone, the add record sheet drags down to close', async ({ page }) => {
+test('on a phone, a sheet drags down to close', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signUp(page);
-  await page.getByRole('button', { name: 'Add record' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New record' });
+  await page.goto('/app/#/settings?section=accounts');
+  await page.getByRole('button', { name: 'Add account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New account' });
   await expect(dialog).toBeVisible();
   // Let the sheet finish rising, so the grabber is where it stays.
   await dialog.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
@@ -912,7 +922,7 @@ test('on a phone, the add record sheet drags down to close', async ({ page }) =>
   await page.mouse.up();
   await page.waitForTimeout(300);
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Amount (JPY)').fill('500');
+  await expect(dialog.getByRole('radio', { name: 'Cash' })).toBeVisible();
 
   // So does a slow one.
   await page.mouse.move(x, y);
@@ -934,7 +944,7 @@ test('on a phone, the add record sheet drags down to close', async ({ page }) =>
 
   // A quick flick closes it too, short as it is. The events go in one go inside the page,
   // so they're a moment apart however fast this machine is.
-  await page.getByRole('button', { name: 'Add record' }).click();
+  await page.getByRole('button', { name: 'Add account' }).click();
   await expect(dialog).toBeVisible();
   await dialog.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
   await grab.evaluate((el, [x, y]) => {
@@ -949,7 +959,7 @@ test('on a phone, the add record sheet drags down to close', async ({ page }) =>
 test('on a wide screen, the sidebar stays put while the page scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await signUp(page);
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(page.getByText('Net worth')).toBeVisible();
   await page.mouse.wheel(0, 2000);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -963,7 +973,7 @@ test('on a wide screen, the sidebar stays put while the page scrolls', async ({ 
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test('a record is tapped in with one thumb: amount on the number pad, category, Save', async ({ page }) => {
+  test('a record is tapped in with one thumb: amount on the number pad, then its category', async ({ page }) => {
     await signUp(page);
     await page.getByRole('button', { name: 'Add record' }).click();
     const dialog = page.getByRole('dialog', { name: 'New record' });
@@ -980,63 +990,49 @@ test.describe('on a touch screen', () => {
     const box = await pad.boundingBox();
     expect(box.y + box.height).toBeGreaterThan(844 - 4);
 
-    // Picking a category leaves the pad where it is.
-    await dialog.getByRole('group', { name: 'Category' }).getByRole('button').tap();
-    const picker = page.getByRole('dialog', { name: 'Choose a category' });
-    await picker.getByRole('button', { name: /^Food & Drinks/ }).tap();
-    await picker.getByRole('button', { name: 'Food & Drinks (general)' }).tap();
-    await expect(pad).toBeVisible();
-    expect((await pad.boundingBox()).y).toBe(box.y);
-
-    // The payee brings up the phone's keyboard, so the pad steps aside until it's done.
-    await dialog.getByLabel('Payee').tap();
-    await expect(pad).toBeHidden();
-    await dialog.getByLabel('Payee').fill('Ramen Taro');
-    await amount.tap();
-    await expect(pad).toBeVisible();
-
-    await pad.getByRole('button', { name: 'Save' }).tap();
-    await expect(page.getByText('Added ¥1,002')).toBeVisible();
-    await expect(page.locator('.hero-figure')).toHaveText('−¥1,002');
+    // The categories are there already, each a thumb's reach from the pad.
+    const food = dialog.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Food & Drinks' });
+    await expect(food).toBeInViewport();
+    await food.tap();
+    await expect(page.getByText('¥1,002 under Food & Drinks')).toBeVisible();
+    await expect(page.locator('.net-worth .big-figure')).toHaveText('−¥1,002');
   });
 });
 
-test('holding a card on Wallet lifts it, and dragging it changes the order', async ({ page }) => {
+test('holding an account on Home lifts it, and dragging it changes the order', async ({ page }) => {
   await signUp(page);
   for (const name of ['Bank', 'Card']) {
     expect((await page.request.post('/api/accounts', { data: { name, kind: 'bank' } })).status()).toBe(201);
   }
   await page.reload();
   const stack = page.getByRole('list', { name: 'Accounts' });
-  const names = () => stack.getByRole('listitem').locator('.wallet-card-head > .ellipsis').allTextContents();
-  // Back to front: the first account is in front.
-  await expect.poll(names).toEqual(['Card', 'Bank', 'Cash']);
+  const names = () => stack.locator('.account-name').allTextContents();
+  await expect.poll(names).toEqual(['Cash', 'Bank', 'Card']);
 
-  // Hold the back card, then drag it down to the front.
-  const back = await stack.getByRole('listitem').filter({ hasText: 'Card' }).boundingBox();
-  await page.mouse.move(back.x + 40, back.y + 20);
+  // Hold the first, then drag it down past the others.
+  const first = await stack.getByRole('listitem').first().boundingBox();
+  await page.mouse.move(first.x + 90, first.y + 28);
   await page.mouse.down();
   await page.waitForTimeout(600);
-  await expect(stack.locator('.wallet-card.lifted')).toHaveCount(1);
-  for (let y = 1; y <= 6; y++) await page.mouse.move(back.x + 40, back.y + 20 + y * 20);
+  await expect(stack.locator('.lifted')).toHaveCount(1);
+  for (let y = 1; y <= 6; y++) await page.mouse.move(first.x + 90, first.y + 28 + (y * first.height * 2) / 6);
   // Letting go saves the order; the reload below waits for it to be saved.
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/accounts/order') && r.request().method() === 'PUT');
   await page.mouse.up();
   expect((await saved).status()).toBe(204);
-  await expect(stack.locator('.wallet-card.lifted')).toHaveCount(0);
-  await expect.poll(names).toEqual(['Bank', 'Cash', 'Card']);
-  // Dropping didn't open the card, and the order is kept.
-  await expect(page.getByText('Total balance')).toBeVisible();
+  await expect(stack.locator('.lifted')).toHaveCount(0);
+  await expect.poll(names).toEqual(['Bank', 'Card', 'Cash']);
+  // Dropping didn't open the account, and the order is kept.
+  await expect(page.getByText('Net worth')).toBeVisible();
   await page.reload();
-  await expect.poll(names).toEqual(['Bank', 'Cash', 'Card']);
-  await expect(stack.locator('.wallet-card.front')).toContainText('Card');
+  await expect.poll(names).toEqual(['Bank', 'Card', 'Cash']);
 
-  // A tap still opens the card.
-  await stack.getByRole('listitem').first().click({ position: { x: 40, y: 20 } }); // Bank's edge, at the back now
+  // A tap still opens the account.
+  await stack.getByRole('listitem').first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bank' })).toBeVisible();
 });
 
-test('a card on Wallet opens its account, and cash can be counted', async ({ page }) => {
+test('an account on Home opens its page, and cash can be counted', async ({ page }) => {
   await signUp(page);
   await page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Cash' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cash' })).toBeVisible();
@@ -1046,11 +1042,11 @@ test('a card on Wallet opens its account, and cash can be counted', async ({ pag
   await dialog.getByLabel('Amount (JPY)').fill('5000');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Counted: ¥5,000')).toBeVisible();
-  await expect(page.locator('.wallet-card-big')).toHaveText('¥5,000');
+  await expect(page.locator('.account-hero .big-figure')).toHaveText('¥5,000');
   await expect(page.getByRole('list', { name: 'Records' })).toContainText('¥5,000');
-  // Back to Wallet.
+  // Back to Home.
   await page.getByRole('link', { name: 'Home' }).first().click();
-  await expect(page.locator('.hero-figure')).toHaveText('¥5,000');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('¥5,000');
 });
 
 test('appearance follows the phone, or stays light or dark as chosen', async ({ page }) => {
@@ -1077,21 +1073,19 @@ test.describe('with reduced motion', () => {
   });
 });
 
-test('with a mouse, every account chip on the record form is in reach', async ({ page }) => {
+test('a record moves to another account in its form', async ({ page }) => {
   await signUp(page);
-  const names = ['Mizuho Everyday Banking', 'Rakuten Online Savings', 'Emergency Savings Account', 'Travel Fund'];
-  const created = await Promise.all(names.map((name) => page.request.post('/api/accounts', { data: { name, kind: 'bank' } })));
-  for (const res of created) expect(res.status()).toBe(201);
+  expect((await page.request.post('/api/accounts', { data: { name: 'Travel Fund', kind: 'bank' } })).status()).toBe(201);
   await page.reload();
-  await page.getByRole('button', { name: 'Add record' }).click();
-  const pick = page.getByRole('dialog', { name: 'New record' }).getByRole('radiogroup', { name: 'Account' });
-  // A mouse can't swipe the row sideways, so the chips wrap onto more lines rather than run off the edge.
-  const row = await pick.boundingBox();
-  const last = pick.locator('label').filter({ hasText: 'Travel Fund' });
-  const chip = await last.boundingBox();
-  expect(chip.x + chip.width).toBeLessThanOrEqual(row.x + row.width + 1);
-  await last.click();
-  await expect(pick.getByRole('radio', { name: 'Travel Fund' })).toBeChecked();
+  await addRecord(page, { amount: 500, payee: 'Kiosk' });
+  const form = await openForm(page, /Kiosk/);
+  await form.getByRole('button', { name: 'Account: Cash' }).click();
+  await page.getByRole('dialog', { name: 'Account', exact: true }).getByRole('button', { name: /Travel Fund/ }).click();
+  await expect(form.getByRole('button', { name: 'Account: Travel Fund' })).toBeVisible();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('list', { name: 'Changes' })).toContainText('AccountCashTravel Fund');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('list', { name: 'Accounts' }).getByRole('listitem').filter({ hasText: 'Travel Fund' })).toContainText('−¥500');
 });
 
 test('amounts can be hidden and shown with the toggle', async ({ page }) => {
@@ -1101,17 +1095,17 @@ test('amounts can be hidden and shown with the toggle', async ({ page }) => {
     data: { kind: 'expense', amount: 1200, account_id: accounts[0].id, occurred_at: new Date().toISOString(), payee: 'Bakery' },
   })).status()).toBe(201);
   await page.reload();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
 
   await page.getByRole('button', { name: 'Hide amounts' }).first().click();
-  await expect(page.locator('.hero-figure')).toHaveText('••••');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('••••');
   await expect(page.getByRole('list', { name: 'Latest records' })).toContainText('••••');
 
   await page.reload();
-  await expect(page.locator('.hero-figure')).toHaveText('••••');
+  await expect(page.locator('.net-worth .big-figure')).toHaveText('••••');
 
   await page.getByRole('button', { name: 'Show amounts' }).first().click();
-  await expect(page.locator('.hero-figure')).toHaveText(/−¥1,200/);
+  await expect(page.locator('.net-worth .big-figure')).toHaveText(/−¥1,200/);
 });
 
 /**
@@ -1136,6 +1130,7 @@ test('a PayPay Bank statement is known by any statement, and its PayPay money is
 
   // Chosen as any statement, the file goes to PayPay Bank's import.
   await page.goto('/app/#/settings?section=import');
+  await page.reload(); // with the accounts just made
   await page.getByLabel('Choose a file').setInputFiles({ name: 'meisai.csv', mimeType: 'text/csv', buffer: payPayBankStatement });
   await expect(page.getByRole('heading', { name: 'PayPay Bank' })).toBeVisible();
   await expect(page.getByText(/^7 rows/)).toBeVisible();

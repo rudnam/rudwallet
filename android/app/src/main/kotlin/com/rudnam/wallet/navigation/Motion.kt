@@ -7,17 +7,26 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
+import com.rudnam.wallet.feature.check.navigation.CheckRoute
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
-import com.rudnam.wallet.feature.settings.navigation.WelcomeRoute
+import com.rudnam.wallet.feature.moments.navigation.MonthEndRoute
+import com.rudnam.wallet.feature.moments.navigation.PaydayRoute
+import com.rudnam.wallet.feature.record.navigation.AddRoute
 import com.rudnam.wallet.feature.signin.navigation.SignInRoute
+import com.rudnam.wallet.feature.start.navigation.PayAppsRoute
+import com.rudnam.wallet.feature.start.navigation.StartRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
+import kotlinx.coroutines.flow.Flow
 
 // How pages change. One thing moves at a time, and not far, so going around the app is calm:
 //
@@ -31,11 +40,16 @@ import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 //   tabs have a direction without the whole screen swinging round.
 // - An account's page opens around its card, which grows out of Wallet (core/ui's
 //   SharedElements.kt): the page only fades, so the card is what moves.
+// - What's done one thing at a time and then put away (adding a record, the check cards, payday,
+//   a month's end: what closes with a cross) rises from the bottom, and goes back down the way it came.
 //
 // Every page draws its own ground (core/ui's Page), so a page fading in over another covers it.
 
 /** How far a page slides, as a share of the screen's width. */
 private const val SLIDE_SHARE = 6
+
+/** How far a flow goes down under the back gesture, as a share of the screen's height. */
+private const val SINK_SHARE = 5
 
 /** How quickly the old tab fades, and then the new one comes in. */
 private const val TAB_OUT = 90
@@ -49,7 +63,7 @@ private const val TAB_DRIFT = 20
 private fun NavBackStackEntry.tab(): Int {
     if (destination.hasRoute(ActivityRoute::class)) {
         val r = toRoute<ActivityRoute>()
-        if (r.month != null || r.account != null || r.category != null || r.query != null || r.tag != null) return -1
+        if (r.month != null || r.account != null || r.category != null || r.query != null || r.tag != null || r.search) return -1
     }
     if (destination.hasRoute(InsightsRoute::class)) {
         val r = toRoute<InsightsRoute>()
@@ -64,13 +78,21 @@ private fun NavBackStackEntry.isAccount() = destination.hasRoute(AccountRoute::c
 
 private fun NavBackStackEntry.isWallet() = destination.hasRoute(WalletRoute::class)
 
-private fun NavBackStackEntry.isAuthGate() = destination.hasRoute(SignInRoute::class) || destination.hasRoute(WelcomeRoute::class)
+private fun NavBackStackEntry.isAuthGate() = destination.hasRoute(SignInRoute::class) || destination.hasRoute(StartRoute::class) || destination.hasRoute(PayAppsRoute::class)
 
-private enum class Kind { Tabs, Stack, OverCard, Fade }
+private fun NavBackStackEntry.isFlow() = destination.isFlow()
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.kind(): Kind = when {
+/** Whether it's one of those that rise from the bottom. */
+internal fun NavDestination.isFlow() = hasRoute(AddRoute::class) || hasRoute(CheckRoute::class) || hasRoute(PaydayRoute::class) || hasRoute(MonthEndRoute::class)
+
+private enum class Kind { Tabs, Stack, OverCard, Fade, Flow }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.kind(above: NavBackStackEntry, below: NavBackStackEntry): Kind = when {
+    // From the first screens on to signing up is a step like any other.
+    initialState.isAuthGate() && targetState.isAuthGate() -> Kind.Stack
     (initialState.isWallet() && targetState.isAccount()) || (initialState.isAccount() && targetState.isWallet()) -> Kind.OverCard
     initialState.isAuthGate() || targetState.isAuthGate() -> Kind.Fade
+    above.isFlow() && !below.isFlow() -> Kind.Flow
     initialState.isTab() && targetState.isTab() -> Kind.Tabs
     else -> Kind.Stack
 }
@@ -80,6 +102,11 @@ private val coverIn =
     slideInHorizontally(WalletMotion.pageSpring()) { it / SLIDE_SHARE } + fadeIn(WalletMotion.pageSpring())
 private val coverOut =
     slideOutHorizontally(WalletMotion.pageSpring()) { it / SLIDE_SHARE } + fadeOut(WalletMotion.pageSpring())
+
+// A flow, from the bottom and back down.
+private val rise = slideInVertically(WalletMotion.pageSpring()) { it }
+private val sink = slideOutVertically(WalletMotion.pageSpring()) { it }
+private val sinkDragged = slideOutVertically(WalletMotion.dragged()) { it / SINK_SHARE } + fadeOut(WalletMotion.dragged())
 
 // Under the back gesture, the transition follows the finger, so it runs evenly
 // (WalletMotion.dragged), and the page goes the way the finger does.
@@ -107,27 +134,29 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabOut(): ExitTran
         fadeOut(tween(TAB_OUT, easing = WalletMotion.EmphasizedAccelerate))
 }
 
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition = when (kind()) {
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition = when (kind(above = targetState, below = initialState)) {
     Kind.Tabs -> tabIn()
     Kind.Stack -> coverIn
+    Kind.Flow -> rise
     Kind.OverCard, Kind.Fade -> fadeOver
 }
 
 // The page underneath stays as it is, under the one coming in, till that one has covered it.
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(): ExitTransition = when (kind()) {
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(): ExitTransition = when (kind(above = targetState, below = initialState)) {
     Kind.Tabs -> tabOut()
-    Kind.Stack, Kind.OverCard, Kind.Fade -> ExitTransition.KeepUntilTransitionsFinished
+    Kind.Stack, Kind.OverCard, Kind.Fade, Kind.Flow -> ExitTransition.KeepUntilTransitionsFinished
 }
 
 // The page underneath is already in place as the one above goes.
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter(): EnterTransition = when (kind()) {
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter(): EnterTransition = when (kind(above = initialState, below = targetState)) {
     Kind.Tabs -> tabIn()
-    Kind.Stack, Kind.OverCard, Kind.Fade -> EnterTransition.None
+    Kind.Stack, Kind.OverCard, Kind.Fade, Kind.Flow -> EnterTransition.None
 }
 
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition = when (kind()) {
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition = when (kind(above = initialState, below = targetState)) {
     Kind.Tabs -> tabOut()
     Kind.Stack -> coverOut
+    Kind.Flow -> sink
     Kind.OverCard, Kind.Fade -> fadeAway
 }
 
@@ -135,8 +164,9 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTr
 private const val EDGE_RIGHT = 1
 
 /** [popExit] under the back gesture, [swipeEdge] the edge it started from. */
-internal fun AnimatedContentTransitionScope<NavBackStackEntry>.predictivePopExit(swipeEdge: Int): ExitTransition = when (kind()) {
+internal fun AnimatedContentTransitionScope<NavBackStackEntry>.predictivePopExit(swipeEdge: Int): ExitTransition = when (kind(above = initialState, below = targetState)) {
     Kind.Tabs -> tabOut()
     Kind.Stack -> coverDragged(toLeft = swipeEdge == EDGE_RIGHT)
+    Kind.Flow -> sinkDragged
     Kind.OverCard, Kind.Fade -> fadeDragged
 }

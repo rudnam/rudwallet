@@ -44,8 +44,10 @@ type Config struct {
 	AppScheme string
 	// Demo, if set, lets visitors try a demo account it fills (demo.go),
 	// which lasts DemoTTL (default a day).
-	Demo    DemoFiller
-	DemoTTL time.Duration
+	Demo DemoFiller
+	// Currency guesses what the visitor's place pays with; nil: nothing is guessed.
+	Currency func(*http.Request) string
+	DemoTTL  time.Duration
 }
 
 type Handler struct {

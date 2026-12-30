@@ -7,6 +7,7 @@ import { api, errorMessage, type PaymentNotification } from '../../api';
 import { formatDay, formatTime } from '../../money';
 import { useWallet } from '../../wallet';
 import { serverText, t, tx, type Key } from '../../i18n';
+import { rows } from '../../motion';
 
 const statusText: Record<PaymentNotification['status'], Key> = {
   payment: 'Recorded',
@@ -39,7 +40,7 @@ export function NotificationSettings() {
 
   return (
     <div className="card stack">
-      <p className="notice small">
+      <p className="small">
         {tx('Turn it on in the Android app: {where}', {
           where: <strong>{t('Settings › Payment notifications')}</strong>,
         })}
@@ -75,20 +76,19 @@ export function NotificationSettings() {
       {recent && recent.length > 0 && (
         <div className="stack tight">
           <h3>{t('Recent notifications')}</h3>
-          <ul className="list rows" aria-label={t('Recent notifications')}>
+          <ul ref={rows} className="list rows" aria-label={t('Recent notifications')}>
             {recent.slice(0, 10).map((n) => (
               <li key={n.id} className="row">
                 <span className="grow">
-                  <span className="block ellipsis">
-                    {n.title || n.app}
-                    {n.text ? ` · ${n.text}` : ''}
-                  </span>
+                  <span className="block ellipsis">{n.title || n.app}</span>
+                  <span className="block muted small ellipsis">{(n.status === 'unparsed' && n.detail && serverText(n.detail)) || n.text || n.app || n.package}</span>
+                </span>
+                <span className="record-side">
+                  <span className={n.status === 'unparsed' ? 'small attention' : 'small'}>{t(statusText[n.status])}</span>
                   <span className="muted small">
-                    {formatDay(new Date(n.posted_at))} {formatTime(new Date(n.posted_at))} · {n.app || n.package}
-                    {n.detail && n.status !== 'matched' ? ` · ${serverText(n.detail)}` : ''}
+                    {formatDay(new Date(n.posted_at))} {formatTime(new Date(n.posted_at))}
                   </span>
                 </span>
-                <span className={`badge status-${n.status}`}>{t(statusText[n.status])}</span>
               </li>
             ))}
           </ul>

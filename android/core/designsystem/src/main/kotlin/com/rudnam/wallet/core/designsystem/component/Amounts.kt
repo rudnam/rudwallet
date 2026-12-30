@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -51,11 +52,13 @@ class SeenValues {
 val LocalSeenValues = staticCompositionLocalOf<SeenValues?> { null }
 
 /** A value on its way from what was last shown to what it is now; [progress] goes from 0 to 1. */
-private class Moving(val from: Double, val to: Double)
+internal class Moving(val from: Double, val to: Double) {
+    fun at(progress: Float): Float = (from + (to - from) * progress).toFloat()
+}
 
 /** Where [value] is drawn: from what was last shown under [name] (without one there, it's there at once), settling at it. */
 @Composable
-private fun moving(value: Double, name: String?, first: Double = value): Pair<Moving, Animatable<Float, *>> {
+internal fun moving(value: Double, name: String?, first: Double = value): Pair<Moving, Animatable<Float, *>> {
     val seen = LocalSeenValues.current
     var move by remember {
         val start = name?.let { seen?.get(it) } ?: first
@@ -109,14 +112,19 @@ fun RollingAmount(
     )
 }
 
-/** [shown] with its digits [at] of the way from those of [before], matched from the right: ones with ones. */
+/**
+ * [shown] with its digits [at] of the way from those of [before], matched from the right: ones with ones.
+ * A 1 is narrower than a 0, so each digit's room goes from the old one's to its own, and none runs into the next.
+ */
 private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layout: TextLayoutResult, measurer: TextMeasurer, style: TextStyle) {
     val old = before.filter(Char::isDigit)
     var left = shown.count(Char::isDigit)
+    // How far what comes next is from its place, while the digits before it take more or less room than theirs.
+    var aside = 0f
     shown.forEachIndexed { i, c ->
         val box = layout.getBoundingBox(i)
         if (!c.isDigit()) {
-            drawText(measurer.measure(c.toString(), style), topLeft = Offset(box.left, 0f))
+            drawText(measurer.measure(c.toString(), style), topLeft = Offset(box.left + aside, 0f))
             return@forEachIndexed
         }
         left--
@@ -124,15 +132,19 @@ private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layo
         val place = was + (c.digitToInt() - was) * at
         val digit = floor(place).toInt()
         val turn = place - digit
-        clipRect(top = 0f, bottom = size.height) {
-            drawText(measurer.measure(digit.toString(), style), topLeft = Offset(box.left, -turn * size.height))
-            if (turn > 0f) drawText(measurer.measure(((digit + 1) % 10).toString(), style), topLeft = Offset(box.left, (1 - turn) * size.height))
+        val width = { d: Int -> measurer.measure(d.toString(), style).size.width.toFloat() }
+        val room = width(was) + (width(c.digitToInt()) - width(was)) * at
+        fun turning(d: Int, y: Float) = drawText(measurer.measure(d.toString(), style), topLeft = Offset(box.left + aside + (room - width(d)) / 2, y))
+        clipRect(left = -size.width, top = 0f, right = size.width * 2, bottom = size.height) {
+            turning(digit, -turn * size.height)
+            if (turn > 0f) turning((digit + 1) % 10, (1 - turn) * size.height)
         }
+        aside += room - width(c.digitToInt())
     }
 }
 
 /**
- * How much of a budget is used: the accent's bar, red once it's over, filling from where it stood
+ * How much of a budget is used: an orange bar, red once it's over, filling from where it stood
  * last ([name]). [today]: how far through the month it is, a tick on the bar, so being ahead
  * or behind shows without a word.
  */
@@ -140,14 +152,14 @@ private fun DrawScope.drawRolling(shown: String, before: String, at: Float, layo
 fun BudgetBar(used: Float, over: Boolean, modifier: Modifier = Modifier, today: Float? = null, name: String? = null, height: Dp = 8.dp) {
     val colors = WalletTheme.colors
     val (move, progress) = moving(used.coerceIn(0f, 1f).toDouble(), name)
-    val fill = if (over) colors.danger else colors.chart
+    val fill = if (over) colors.danger else colors.spendFill
     val overhang = if (today != null) 4.dp else 0.dp
     Canvas(modifier.fillMaxWidth().height(height + overhang * 2)) {
         val top = overhang.toPx()
         val bar = Size(size.width, height.toPx())
         val round = CornerRadius(bar.height / 2)
-        drawRoundRect(colors.border, Offset(0f, top), bar, round)
-        val at = (move.from + (move.to - move.from) * progress.value).toFloat()
+        drawRoundRect(colors.fill, Offset(0f, top), bar, round)
+        val at = move.at(progress.value)
         if (at > 0f) drawRoundRect(fill, Offset(0f, top), bar.copy(width = maxOf(bar.width * at, bar.height)), round)
         today?.let {
             val w = 2.dp.toPx()

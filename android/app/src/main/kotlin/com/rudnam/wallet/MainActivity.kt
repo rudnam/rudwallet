@@ -3,9 +3,23 @@ package com.rudnam.wallet
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.core.content.IntentCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.rudnam.wallet.core.data.ic.IcCardException
 import com.rudnam.wallet.core.data.ic.IcCardReader
@@ -15,25 +29,6 @@ import com.rudnam.wallet.core.data.repository.GoogleReturn
 import com.rudnam.wallet.core.data.repository.GoogleReturns
 import com.rudnam.wallet.core.data.repository.ImportRepository
 import com.rudnam.wallet.core.data.repository.PlayStoreUpdates
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.net.URLEncoder
-import javax.inject.Inject
-import android.net.Uri
-import android.os.Bundle
-import android.os.SystemClock
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.activity.compose.setContent
 import com.rudnam.wallet.core.datastore.Appearance
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.ui.LocalHideAmounts
@@ -41,8 +36,13 @@ import com.rudnam.wallet.core.ui.LocalToggleHideAmounts
 import com.rudnam.wallet.ui.RudWalletApp
 import com.rudnam.wallet.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
+import java.net.URLEncoder
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The app's one activity. It draws edge to edge, keeps the splash screen
@@ -101,17 +101,18 @@ class MainActivity : AppCompatActivity() {
             }
             val reviewCount by viewModel.reviewCount.collectAsStateWithLifecycle()
             WalletTheme(darkTheme = dark) {
-                val settings by viewModel.settings.collectAsStateWithLifecycle()
+                val wallet by viewModel.current.collectAsStateWithLifecycle()
                 CompositionLocalProvider(
                     LocalHideAmounts provides ready.hideAmounts,
                     LocalToggleHideAmounts provides viewModel::toggleHideAmounts,
                 ) {
                     RudWalletApp(
                         signedIn = ready.signedIn,
+                        gate = ready.gate,
                         reviewCount = reviewCount,
                         links = links.receiveAsFlow(),
                         recordEvents = viewModel.recordEvents,
-                        settings = settings,
+                        wallet = wallet,
                         onUndo = viewModel::undo,
                         signOuts = viewModel.signOuts,
                         onPlayUpdate = ::updateFromPlay,

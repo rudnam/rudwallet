@@ -29,21 +29,23 @@ test('recurring payments: suggested from the records, added, and counted in the 
   const found = page.getByRole('list', { name: 'Suggestions' });
   await expect(found.getByRole('listitem')).toHaveCount(2);
   await expect(found).toContainText('Netflix');
-  await expect(found).toContainText('Subscription · Every month');
+  await expect(found).toContainText('a month');
   await expect(found).toContainText('4 payments');
   await expect(found).toContainText('¥1,590');
 
   // One isn't recurring after all; the other is added with a tap.
-  await found.getByRole('listitem').filter({ hasText: 'Spotify' }).getByRole('button', { name: 'Not recurring' }).click();
+  await found.getByRole('listitem').filter({ hasText: 'Spotify' }).getByRole('button', { name: 'Not a subscription' }).click();
   await expect(found.getByRole('listitem')).toHaveCount(1);
   await page.getByRole('button', { name: 'Add Netflix' }).click();
   await expect(page.getByRole('list', { name: 'Suggestions' })).toBeHidden();
   const subscriptions = page.getByRole('list', { name: 'Subscriptions' });
   await expect(subscriptions).toContainText('Netflix');
   if (dueToday) {
-    await expect(subscriptions).toContainText(/Paid .* · Next /);
+    await expect(subscriptions).toContainText(/Next /);
     // Due a month after the last payment: coming up.
+    await page.goto('/app/#/upcoming');
     await expect(page.getByRole('list', { name: 'Coming up' })).toContainText('Netflix');
+    await page.goto('/app/#/recurring');
   } else {
     await expect(subscriptions).toContainText('Was due');
   }
@@ -58,7 +60,8 @@ test('recurring payments: suggested from the records, added, and counted in the 
   await expect(page.getByRole('list', { name: 'Stopped' })).toContainText('Netflix');
 
   // A bill added by hand, due today.
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.goto('/app/#/upcoming');
+  await page.getByRole('button', { name: 'Add a payment' }).click();
   await page.getByRole('dialog', { name: 'New upcoming payment' }).getByText('Repeats', { exact: true }).click();
   const add = page.getByRole('dialog', { name: 'New recurring payment' });
   await add.getByText('Bill', { exact: true }).click();
@@ -67,16 +70,19 @@ test('recurring payments: suggested from the records, added, and counted in the 
   await add.getByText('Every 2 months', { exact: true }).click();
   await add.getByRole('button', { name: 'Add' }).click();
   await expect(add).toBeHidden();
-  await expect(page.getByRole('list', { name: 'Bills and utilities' })).toContainText('Water');
   await expect(page.getByRole('list', { name: 'Coming up' })).toContainText('Water');
   await expect(page.getByRole('list', { name: 'Coming up' })).toContainText('¥2,000');
+  // Insights lists it under what comes back every month, at half its price a month.
+  await page.goto('/app/#/stats');
+  await page.getByRole('region', { name: 'Every month' }).getByRole('link', { name: /Bills and utilities.*1 active.*¥1,000/ }).click();
+  await expect(page.getByRole('list', { name: 'Bills and utilities' })).toContainText('Water');
 
   // Insights counts it in where the month is heading. (On a month's last
   // day the month isn't still going, so there's nothing ahead to show.)
   const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   if (now.getDate() < last) {
     await page.goto('/app/#/stats');
-    await expect(page.locator('.heading-for')).toHaveText(/ is heading for about¥2,000$/);
+    await expect(page.locator('.heading-for')).toHaveText(/ is heading for about ¥2,000$/);
   }
 });
 
@@ -88,15 +94,18 @@ test('upcoming payments: a card bill, the balance after it, and the next ones on
   const pay = { kind: 'income', amount: 50000, account_id: bank.id, payee: 'Salary', occurred_at: new Date().toISOString() };
   expect((await api.post('/api/transactions', { data: pay })).status()).toBe(201);
 
-  // Nothing is due: Home still has the way to add one.
+  // Nothing is due: Home leaves it out, and its page says so.
   await page.goto('/app/');
-  await expect(page.locator('.coming-up')).toHaveText('Coming upAdd a payment');
+  await expect(page.getByRole('list', { name: 'Latest records' })).toContainText('Salary');
+  const soon = page.getByRole('region', { name: 'Coming up' });
+  await expect(soon).toHaveCount(0);
 
   // The card's bill, paid from the bank in a few days.
   const due = new Date(Date.now() + 3 * 864e5);
   const day = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
   await page.goto('/app/#/upcoming');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('Nothing coming up yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Add a payment' }).click();
   const add = page.getByRole('dialog', { name: 'New upcoming payment' });
   await add.getByLabel('Amount (JPY)').fill('30000');
   await add.getByLabel('Due').fill(day);
@@ -111,13 +120,13 @@ test('upcoming payments: a card bill, the balance after it, and the next ones on
 
   // Home shows when, what and how much, and warns once the bank can't cover it.
   await page.goto('/app/');
-  const next = page.locator('.coming-up').getByRole('listitem');
+  const next = soon.getByRole('listitem');
   await expect(next).toHaveCount(1);
   await expect(next).toContainText(due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
   await expect(next).toContainText('Card');
   await expect(next).toContainText('¥30,000');
-  await page.locator('.coming-up').getByRole('link', { name: 'Upcoming payments' }).click();
-  await expect(page.getByRole('heading', { name: 'Upcoming' })).toBeVisible();
+  await soon.getByRole('link', { name: 'Everything coming up' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Coming up' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit Card' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit upcoming payment' });
   await edit.getByLabel('Amount (JPY)').fill('80000');
@@ -125,5 +134,5 @@ test('upcoming payments: a card bill, the balance after it, and the next ones on
   await expect(list).toContainText('Bank would be short');
   await expect(list).toContainText(/.¥30,000 left/);
   await page.goto('/app/');
-  await expect(page.locator('.coming-up .short')).toContainText('Bank won’t cover what’s coming up');
+  await expect(soon.locator('.short')).toContainText('Bank won’t cover what’s coming up');
 });

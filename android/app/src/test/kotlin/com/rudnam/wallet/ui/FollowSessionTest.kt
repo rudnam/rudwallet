@@ -8,8 +8,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.feature.insights.navigation.InsightsRoute
 import com.rudnam.wallet.feature.signin.navigation.SignInRoute
+import com.rudnam.wallet.feature.start.navigation.PayAppsRoute
+import com.rudnam.wallet.feature.start.navigation.StartRoute
 import com.rudnam.wallet.feature.wallet.navigation.WalletRoute
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -30,14 +33,16 @@ class FollowSessionTest {
 
     private lateinit var state: RudWalletAppState
     private val links = Channel<String>(Channel.BUFFERED)
-    private var signedIn by mutableStateOf(false)
+    private var gate by mutableStateOf<Gate?>(Gate.SignIn)
 
     private fun open() = compose.setContent {
         state = rememberRudWalletAppState()
-        FollowSession(signedIn, remember { links.receiveAsFlow() }, state)
+        FollowSession(gate, remember { links.receiveAsFlow() }, state)
         NavHost(state.navController, startDestination = WalletRoute) {
             composable<WalletRoute> {}
             composable<SignInRoute> {}
+            composable<StartRoute> {}
+            composable<PayAppsRoute> {}
             composable<InsightsRoute> {}
         }
     }
@@ -50,7 +55,7 @@ class FollowSessionTest {
         open()
         compose.runOnIdle {
             assertTrue(state.onSignIn)
-            signedIn = true
+            gate = Gate.Open
         }
         compose.runOnIdle { assertTrue(showing<WalletRoute>()) }
     }
@@ -61,7 +66,7 @@ class FollowSessionTest {
         links.trySend("budgets")
         compose.runOnIdle {
             assertTrue(state.onSignIn)
-            signedIn = true
+            gate = Gate.Open
         }
         compose.runOnIdle {
             assertTrue(showing<InsightsRoute>())
@@ -73,9 +78,30 @@ class FollowSessionTest {
 
     @Test
     fun `signed in, a widget's page opens at once`() {
-        signedIn = true
+        gate = Gate.Open
         links.trySend("budgets")
         open()
+        compose.runOnIdle { assertTrue(showing<InsightsRoute>()) }
+    }
+
+    @Test
+    fun `someone new sees the first screens, and a link waits till they're past everything asked`() {
+        gate = Gate.Start
+        links.trySend("budgets")
+        open()
+        compose.runOnIdle {
+            assertTrue(showing<StartRoute>())
+            state.navController.navigate(SignInRoute(signUp = true))
+        }
+        compose.runOnIdle { gate = null } // signed up: what they answered is being sent
+        compose.runOnIdle {
+            assertTrue(state.onSignIn)
+            gate = Gate.PayApps
+        }
+        compose.runOnIdle {
+            assertTrue(showing<PayAppsRoute>())
+            gate = Gate.Open
+        }
         compose.runOnIdle { assertTrue(showing<InsightsRoute>()) }
     }
 }

@@ -3,52 +3,72 @@ package com.rudnam.wallet.core.network.retrofit
 import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkAccountInput
-import com.rudnam.wallet.core.network.model.NetworkFund
-import com.rudnam.wallet.core.network.model.NetworkFundInput
-import com.rudnam.wallet.core.network.model.NetworkFundValue
-import com.rudnam.wallet.core.network.model.NetworkInvestments
-import com.rudnam.wallet.core.network.model.NetworkMarketFund
-import com.rudnam.wallet.core.network.model.NetworkBudget
-import com.rudnam.wallet.core.network.model.NetworkCategory
-import com.rudnam.wallet.core.network.model.NetworkCategoryInput
-import com.rudnam.wallet.core.network.model.NetworkDeleteMe
-import com.rudnam.wallet.core.network.model.NetworkCardRuleInput
-import com.rudnam.wallet.core.network.model.NetworkFileImport
-import com.rudnam.wallet.core.network.model.NetworkICCardImport
-import com.rudnam.wallet.core.network.model.NetworkImportBatches
-import com.rudnam.wallet.core.network.model.NetworkImportPreview
-import com.rudnam.wallet.core.network.model.NetworkUndoneImport
-import com.rudnam.wallet.core.network.model.NetworkImportResult
-import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
-import com.rudnam.wallet.core.network.model.NetworkIncomingNotifications
-import com.rudnam.wallet.core.network.model.NetworkMcpToken
-import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
+import com.rudnam.wallet.core.network.model.NetworkAgainList
 import com.rudnam.wallet.core.network.model.NetworkAppCode
 import com.rudnam.wallet.core.network.model.NetworkAuthOptions
-import com.rudnam.wallet.core.network.model.NetworkCredentials
-import com.rudnam.wallet.core.network.model.NetworkDemo
-import com.rudnam.wallet.core.network.model.NetworkEmail
-import com.rudnam.wallet.core.network.model.NetworkMe
-import com.rudnam.wallet.core.network.model.NetworkName
-import com.rudnam.wallet.core.network.model.NetworkPayeeRuleInput
-import com.rudnam.wallet.core.network.model.NetworkRules
-import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkBudgetInput
 import com.rudnam.wallet.core.network.model.NetworkBulkChange
 import com.rudnam.wallet.core.network.model.NetworkBulkResult
+import com.rudnam.wallet.core.network.model.NetworkCardRuleInput
+import com.rudnam.wallet.core.network.model.NetworkCategory
+import com.rudnam.wallet.core.network.model.NetworkCategoryId
+import com.rudnam.wallet.core.network.model.NetworkCategoryInput
+import com.rudnam.wallet.core.network.model.NetworkChanged
+import com.rudnam.wallet.core.network.model.NetworkCredentials
+import com.rudnam.wallet.core.network.model.NetworkDeleteMe
+import com.rudnam.wallet.core.network.model.NetworkDepositInput
 import com.rudnam.wallet.core.network.model.NetworkDownloads
+import com.rudnam.wallet.core.network.model.NetworkEmail
 import com.rudnam.wallet.core.network.model.NetworkError
+import com.rudnam.wallet.core.network.model.NetworkFileImport
+import com.rudnam.wallet.core.network.model.NetworkFund
+import com.rudnam.wallet.core.network.model.NetworkFundInput
+import com.rudnam.wallet.core.network.model.NetworkFundValue
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
+import com.rudnam.wallet.core.network.model.NetworkICCardImport
 import com.rudnam.wallet.core.network.model.NetworkIds
+import com.rudnam.wallet.core.network.model.NetworkImportBatches
+import com.rudnam.wallet.core.network.model.NetworkImportPreview
+import com.rudnam.wallet.core.network.model.NetworkImportResult
+import com.rudnam.wallet.core.network.model.NetworkIncomingNotification
+import com.rudnam.wallet.core.network.model.NetworkIncomingNotifications
+import com.rudnam.wallet.core.network.model.NetworkInvestments
+import com.rudnam.wallet.core.network.model.NetworkMarketFund
+import com.rudnam.wallet.core.network.model.NetworkMcpToken
+import com.rudnam.wallet.core.network.model.NetworkMe
+import com.rudnam.wallet.core.network.model.NetworkMonthClose
+import com.rudnam.wallet.core.network.model.NetworkMonthEndAnswer
+import com.rudnam.wallet.core.network.model.NetworkName
 import com.rudnam.wallet.core.network.model.NetworkNotifications
+import com.rudnam.wallet.core.network.model.NetworkPaydayAnswer
+import com.rudnam.wallet.core.network.model.NetworkPaydayShare
+import com.rudnam.wallet.core.network.model.NetworkPayeeRuleInput
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
 import com.rudnam.wallet.core.network.model.NetworkReconcile
 import com.rudnam.wallet.core.network.model.NetworkReconcileResult
 import com.rudnam.wallet.core.network.model.NetworkRecordInput
-import com.rudnam.wallet.core.network.model.NetworkStats
+import com.rudnam.wallet.core.network.model.NetworkRegroupInput
+import com.rudnam.wallet.core.network.model.NetworkRules
 import com.rudnam.wallet.core.network.model.NetworkSetAsideList
+import com.rudnam.wallet.core.network.model.NetworkSettingsInput
+import com.rudnam.wallet.core.network.model.NetworkShop
+import com.rudnam.wallet.core.network.model.NetworkShopCategory
+import com.rudnam.wallet.core.network.model.NetworkStart
+import com.rudnam.wallet.core.network.model.NetworkStats
 import com.rudnam.wallet.core.network.model.NetworkTag
 import com.rudnam.wallet.core.network.model.NetworkTransaction
+import com.rudnam.wallet.core.network.model.NetworkUndoneImport
 import com.rudnam.wallet.core.network.model.NetworkWallet
-import com.rudnam.wallet.core.network.model.NetworkRegroupInput
+import com.rudnam.wallet.core.network.model.NetworkWidgetSummary
+import com.rudnam.wallet.core.network.model.NetworkWorth
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
@@ -64,12 +84,6 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** README.md's API table: the parts the native screens use so far. */
 internal interface WalletApi {
@@ -120,6 +134,18 @@ internal interface WalletApi {
 
     @PUT("api/transactions/{id}")
     suspend fun updateTransaction(@Path("id") id: Long, @Body input: NetworkRecordInput): NetworkTransaction
+
+    @POST("api/transactions/{id}/file")
+    suspend fun fileTransaction(@Path("id") id: Long, @Body category: NetworkCategoryId): NetworkTransaction
+
+    @GET("api/transactions/again")
+    suspend fun again(): NetworkAgainList
+
+    @GET("api/shops")
+    suspend fun shop(@Query("payee") payee: String, @Query("kind") kind: String, @Query("tz") zone: String): NetworkShop
+
+    @PUT("api/shops/category")
+    suspend fun fileShop(@Body input: NetworkShopCategory): NetworkChanged
 
     @DELETE("api/transactions/{id}")
     suspend fun deleteTransaction(@Path("id") id: Long): Response<Unit>
@@ -180,6 +206,45 @@ internal interface WalletApi {
     @DELETE("api/upcoming/{id}")
     suspend fun deleteOneOff(@Path("id") id: Long): Response<Unit>
 
+    @GET("api/worth")
+    suspend fun worth(@Query("tz") zone: String): NetworkWorth
+
+    @GET("api/plan")
+    suspend fun plan(@Query("tz") zone: String): NetworkPlan
+
+    @PUT("api/plan")
+    suspend fun setPlan(@Body input: NetworkPlanInput): Response<Unit>
+
+    @POST("api/goals")
+    suspend fun createGoal(@Body input: NetworkGoalInput): Response<Unit>
+
+    @PUT("api/goals/{id}")
+    suspend fun updateGoal(@Path("id") id: Long, @Body input: NetworkGoalInput): Response<Unit>
+
+    @DELETE("api/goals/{id}")
+    suspend fun deleteGoal(@Path("id") id: Long): Response<Unit>
+
+    @POST("api/goals/{id}/deposits")
+    suspend fun addToGoal(@Path("id") id: Long, @Body input: NetworkDepositInput): Response<Unit>
+
+    @DELETE("api/goals/{goal}/deposits/{id}")
+    suspend fun deleteDeposit(@Path("goal") goalId: Long, @Path("id") id: Long): Response<Unit>
+
+    @GET("api/payday")
+    suspend fun payday(@Query("tz") zone: String): NetworkPaydayAnswer
+
+    @POST("api/payday")
+    suspend fun sharePay(@Query("tz") zone: String, @Body share: NetworkPaydayShare): NetworkPaydayAnswer
+
+    @GET("api/month-end")
+    suspend fun monthEnd(@Query("tz") zone: String): NetworkMonthEndAnswer
+
+    @POST("api/month-end")
+    suspend fun closeMonth(@Query("tz") zone: String, @Body close: NetworkMonthClose): Response<Unit>
+
+    @POST("api/start")
+    suspend fun start(@Body input: NetworkStart): Response<Unit>
+
     @GET("api/notifications")
     suspend fun notifications(): NetworkNotifications
 
@@ -196,7 +261,7 @@ internal interface WalletApi {
     suspend fun widgetSummary(@Query("from") from: String, @Query("to") to: String): NetworkWidgetSummary
 
     @POST("api/notifications")
-    suspend fun sendNotifications(@Body body: NetworkIncomingNotifications): Response<Unit>
+    suspend fun sendNotifications(@Body body: NetworkIncomingNotifications): NetworkNotifications
 
     @GET("api/downloads")
     suspend fun downloads(@Query("since") since: Int? = null): NetworkDownloads
@@ -212,9 +277,6 @@ internal interface WalletApi {
 
     @POST("api/signup")
     suspend fun signup(@Body credentials: NetworkCredentials): NetworkMe
-
-    @POST("api/demo")
-    suspend fun startDemo(@Body demo: NetworkDemo): NetworkMe
 
     @POST("api/password/forgot")
     suspend fun forgotPassword(@Body email: NetworkEmail): Response<Unit>
@@ -328,6 +390,14 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
 
     override suspend fun updateRecord(id: Long, input: NetworkRecordInput) = call { api.updateTransaction(id, input) }
 
+    override suspend fun fileRecord(id: Long, categoryId: Long) = call { api.fileTransaction(id, NetworkCategoryId(categoryId)) }
+
+    override suspend fun again() = call { api.again() }
+
+    override suspend fun shop(payee: String, kind: String, zone: String) = call { api.shop(payee, kind, zone) }
+
+    override suspend fun fileShop(input: NetworkShopCategory) = call { api.fileShop(input) }
+
     override suspend fun deleteRecord(id: Long) = call { api.deleteTransaction(id).orThrow() }
 
     override suspend fun restoreRecords(ids: List<Long>) = call { api.restoreTransactions(NetworkIds(ids)).orThrow() }
@@ -390,6 +460,32 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
 
     override suspend fun deleteOneOff(id: Long) = call { api.deleteOneOff(id).orThrow() }
 
+    override suspend fun worth(zone: String) = call { api.worth(zone) }
+
+    override suspend fun plan(zone: String) = call { api.plan(zone) }
+
+    override suspend fun setPlan(input: NetworkPlanInput) = call { api.setPlan(input).orThrow() }
+
+    override suspend fun createGoal(input: NetworkGoalInput) = call { api.createGoal(input).orThrow() }
+
+    override suspend fun updateGoal(id: Long, input: NetworkGoalInput) = call { api.updateGoal(id, input).orThrow() }
+
+    override suspend fun deleteGoal(id: Long) = call { api.deleteGoal(id).orThrow() }
+
+    override suspend fun addToGoal(id: Long, amount: Long) = call { api.addToGoal(id, NetworkDepositInput(amount)).orThrow() }
+
+    override suspend fun deleteDeposit(goalId: Long, id: Long) = call { api.deleteDeposit(goalId, id).orThrow() }
+
+    override suspend fun payday(zone: String) = call { api.payday(zone) }
+
+    override suspend fun sharePay(zone: String, share: NetworkPaydayShare) = call { api.sharePay(zone, share) }
+
+    override suspend fun monthEnd(zone: String) = call { api.monthEnd(zone) }
+
+    override suspend fun closeMonth(zone: String, close: NetworkMonthClose) = call { api.closeMonth(zone, close).orThrow() }
+
+    override suspend fun start(input: NetworkStart) = call { api.start(input).orThrow() }
+
     override suspend fun notifications() = call { api.notifications() }
 
     override suspend fun templates() = call { api.templates() }
@@ -401,7 +497,7 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
     override suspend fun widgetSummary(from: Instant, to: Instant) = call { api.widgetSummary(rfc3339(from), rfc3339(to)) }
 
     override suspend fun sendNotifications(notifications: List<NetworkIncomingNotification>) =
-        call { api.sendNotifications(NetworkIncomingNotifications(notifications)).orThrow() }
+        call { api.sendNotifications(NetworkIncomingNotifications(notifications)) }
 
     override suspend fun me() = call { api.me() }
 
@@ -411,7 +507,6 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
 
     override suspend fun signup(email: String, password: String) = call { api.signup(NetworkCredentials(email, password)) }
 
-    override suspend fun startDemo(zone: String) = call { api.startDemo(NetworkDemo(zone)) }
 
     override suspend fun forgotPassword(email: String) = call { api.forgotPassword(NetworkEmail(email)).orThrow() }
 

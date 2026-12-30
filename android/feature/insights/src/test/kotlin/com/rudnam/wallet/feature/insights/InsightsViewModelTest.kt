@@ -66,16 +66,16 @@ class InsightsViewModelTest {
         val state = viewModel().loaded()
         assertEquals(Period.at(Span.Month, today), state.period)
         assertEquals(19_570L, state.stats!!.spent)
-        val trend = state.trend as Trend.Compared
-        assertEquals(Verdict.More, trend.verdict)
-        assertEquals(30, trend.percent)
+        assertEquals(Trend(Verdict.More, 4_570), state.trend)
         assertEquals(2, state.budgets!!.size)
         assertNotNull(state.heading)
-        // Food & Drinks, against the ¥15,000 it usually comes to by now.
-        assertEquals(listOf(TallyItem(10, 19_570, 15_000)), state.spending)
+        assertEquals(listOf(TallyItem(10, 19_570)), state.spending)
+        assertEquals(6, state.around.size)
+        assertEquals(state.period, state.around.last())
+        assertEquals(6, state.spentAround!!.size)
         assertTrue(state.atLatest)
-        // The month and the three before it, each up to the same day.
-        assertTrue(insights.asked.size >= 4)
+        // The month, the three before it up to the same day, and the last six at once.
+        assertTrue(insights.asked.size >= 5)
     }
 
     @Test
@@ -124,7 +124,7 @@ class InsightsViewModelTest {
 
         insights.failure = null
         val before = insights.asked.size
-        events.send(RecordEvent.Added(500))
+        events.send(RecordEvent.Added(SampleWallet.records.first()))
         vm.uiState.first { (it as? InsightsUiState.Ready)?.problem == null }
         assertTrue(insights.asked.size > before)
     }

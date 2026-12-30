@@ -1,6 +1,5 @@
 package com.rudnam.wallet.feature.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,24 +10,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,28 +40,24 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rudnam.wallet.core.data.notify.PhoneApp
 import com.rudnam.wallet.core.data.notify.amountIn
 import com.rudnam.wallet.core.designsystem.component.Button
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RowDivider
+import com.rudnam.wallet.core.designsystem.component.Rows
+import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
+import com.rudnam.wallet.core.designsystem.component.WalletSheet
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.ui.serverText
+import com.rudnam.wallet.core.model.PhoneApp
+import com.rudnam.wallet.core.ui.AppIcon
+import com.rudnam.wallet.core.ui.AppRow
 import com.rudnam.wallet.core.ui.R as CoreUiR
-
-/** The apps RudWallet reads out of the box, by package, as the list names them. */
-internal val builtInApps = listOf(
-    PhoneApp("com.google.android.apps.walletnfcrel", "Google Wallet"),
-    PhoneApp("jp.ne.paypay.android.app", "PayPay"),
-    PhoneApp("com.smbc_card.vpass", "Vpass"),
-)
+import com.rudnam.wallet.core.ui.serverText
 
 /**
  * Payment notifications › Apps: the apps whose notifications are read, the
@@ -96,15 +81,15 @@ internal fun Apps(
             AppRow(app, icon, on, onSwitch, Modifier.toggleable(on, role = Role.Switch) { onSwitch(app, it) }, ownSwitch = false)
             RowDivider()
         }
-        for (app in picked) {
+        Rows(picked, { it.packageName }) { app ->
             val on = app.packageName !in off
             val learning = on && app.packageName !in learned
             AppRow(app, icon, on, onSwitch, Modifier.clickable { onOpen(app) }, ownSwitch = true, status = if (learning) stringResource(R.string.feature_settings_app_learning) else null)
-            RowDivider()
         }
+        if (picked.isNotEmpty()) RowDivider()
         WalletListItem(
             modifier = Modifier.clickable(onClick = onAdd),
-            headline = { Text(stringResource(R.string.feature_settings_app_add)) },
+            headline = { Text(stringResource(CoreUiR.string.core_ui_app_add)) },
             leading = {
                 Box(Modifier.size(40.dp).background(WalletTheme.colors.sunken, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                     LineIcon(WalletIcons.plus, contentDescription = null, size = 20.dp)
@@ -114,38 +99,12 @@ internal fun Apps(
     }
 }
 
-/** An app and its switch. [ownSwitch]: the row does something else, so the switch is tapped (and read out) by itself. */
-@Composable
-private fun AppRow(
-    app: PhoneApp,
-    icon: (String) -> ImageBitmap?,
-    on: Boolean,
-    onSwitch: (PhoneApp, Boolean) -> Unit,
-    modifier: Modifier,
-    ownSwitch: Boolean,
-    status: String? = null,
-) {
-    WalletListItem(
-        modifier = modifier,
-        headline = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supporting = status?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        leading = { AppIcon(app, icon) },
-        trailing = {
-            if (ownSwitch) {
-                Switch(checked = on, onCheckedChange = { onSwitch(app, it) }, modifier = Modifier.semantics { contentDescription = app.label })
-            } else {
-                Switch(checked = on, onCheckedChange = null)
-            }
-        },
-    )
-}
-
 /** An added app: how it's read, and stopping that or forgetting what it learned. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppSheet(app: PhoneApp, learned: Boolean, icon: (String) -> ImageBitmap?, onForget: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppIcon(app, icon)
@@ -158,72 +117,8 @@ internal fun AppSheet(app: PhoneApp, learned: Boolean, icon: (String) -> ImageBi
                     color = WalletTheme.colors.muted,
                 )
             }
-            if (learned) OutlinedButton(onClick = onForget) { Text(stringResource(R.string.feature_settings_app_forget)) }
-            OutlinedButton(onClick = onRemove) { Text(stringResource(R.string.feature_settings_app_remove, app.label)) }
-        }
-    }
-}
-
-/** The phone's apps, searchable by name; picking one adds it and closes the sheet. Null [apps] while they're listed. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun AddAppSheet(apps: List<PhoneApp>?, icon: (String) -> ImageBitmap?, onPick: (PhoneApp) -> Unit, onDismiss: () -> Unit) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var query by rememberSaveable { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.feature_settings_app_add), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.feature_settings_app_find)) },
-                leadingIcon = { LineIcon(WalletIcons.search, contentDescription = null, tint = WalletTheme.colors.muted, size = 18.dp) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            LineIcon(WalletIcons.close, contentDescription = stringResource(CoreUiR.string.core_ui_clear), size = 18.dp)
-                        }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            )
-            if (apps == null) {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
-            } else {
-                val shown = remember(apps, query) { apps.filter { it.label.contains(query.trim(), ignoreCase = true) } }
-                if (shown.isEmpty()) {
-                    Text(
-                        stringResource(R.string.feature_settings_app_none, query.trim()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = WalletTheme.colors.muted,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
-                    items(shown, key = { it.packageName }) { app ->
-                        WalletListItem(
-                            modifier = Modifier.clickable { onPick(app) },
-                            headline = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leading = { AppIcon(app, icon) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The app's own icon, or its first letter on a tile where the phone has none. */
-@Composable
-private fun AppIcon(app: PhoneApp, icon: (String) -> ImageBitmap?) {
-    val bitmap = remember(app.packageName) { icon(app.packageName) }
-    if (bitmap != null) {
-        Image(bitmap, contentDescription = null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
-    } else {
-        Box(Modifier.size(40.dp).background(WalletTheme.colors.sunken, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-            Text(app.label.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = WalletTheme.colors.muted)
+            if (learned) QuietButton(onClick = onForget) { Text(stringResource(R.string.feature_settings_app_forget)) }
+            QuietButton(onClick = onRemove) { Text(stringResource(R.string.feature_settings_app_remove, app.label)) }
         }
     }
 }
@@ -287,7 +182,7 @@ internal fun TeachSheet(teaching: Teaching, onTeach: (amount: IntRange, shop: In
 
     fun range(r: IntRange) = all[r.first].range.first..all[r.last].range.last
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = WalletTheme.colors.surface) {
+    WalletSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.feature_settings_teach_step, step + 1), style = MaterialTheme.typography.labelMedium, color = WalletTheme.colors.muted)
             Text(
@@ -355,14 +250,10 @@ internal fun TeachSheet(teaching: Teaching, onTeach: (amount: IntRange, shop: In
             }
 
             if (step == 2) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = !moneyIn, onClick = { moneyIn = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                        Text(stringResource(R.string.feature_settings_teach_paid))
-                    }
-                    SegmentedButton(selected = moneyIn, onClick = { moneyIn = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                        Text(stringResource(R.string.feature_settings_teach_received))
-                    }
-                }
+                Segmented(
+                    listOf(false to stringResource(R.string.feature_settings_teach_paid), true to stringResource(R.string.feature_settings_teach_received)),
+                    moneyIn, { moneyIn = it }, stringResource(R.string.feature_settings_kind),
+                )
             }
 
             teaching.problem?.let {

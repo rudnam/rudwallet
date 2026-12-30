@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +36,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,25 +63,28 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.designsystem.component.Button
+import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.PageMargin
+import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
+import com.rudnam.wallet.core.ui.R as UiR
 import com.rudnam.wallet.core.ui.serverText
 
 @Composable
-internal fun SignInDestination(viewModel: SignInViewModel = hiltViewModel()) {
+internal fun SignInDestination(onBack: (() -> Unit)?, viewModel: SignInViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     SignInScreen(
@@ -98,12 +101,13 @@ internal fun SignInDestination(viewModel: SignInViewModel = hiltViewModel()) {
         },
         language = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore('-'),
         onLanguage = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) },
+        onBack = onBack,
     )
 }
 
 /**
  * Signing in (docs/design, "sign in"): the brand, Google, email and
- * password, and the ways to an account, a forgotten password or the demo.
+ * password, and the ways to an account or past a forgotten password.
  */
 @Composable
 internal fun SignInScreen(
@@ -112,21 +116,10 @@ internal fun SignInScreen(
     onGoogle: () -> Unit,
     language: String,
     onLanguage: (String) -> Unit,
-) {
-    if (state.startingDemo) {
-        Column(
-            Modifier.fillMaxSize().background(WalletTheme.colors.ground),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CircularProgressIndicator()
-            Text(stringResource(R.string.feature_signin_demo_loading), color = WalletTheme.colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        }
-        return
-    }
+    onBack: (() -> Unit)? = null,
+) = Box(Modifier.fillMaxSize().background(WalletTheme.colors.ground)) {
     Column(
         Modifier.fillMaxSize()
-            .background(WalletTheme.colors.ground)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -149,6 +142,9 @@ internal fun SignInScreen(
         }
         Languages(language, onLanguage)
     }
+    onBack?.let {
+        Box(Modifier.statusBarsPadding().padding(start = PageMargin, top = 14.dp)) { TopBarIconButton(WalletIcons.back, stringResource(UiR.string.core_ui_back), it) }
+    }
 }
 
 @Composable
@@ -159,8 +155,7 @@ private fun Brand() {
             contentDescription = null,
             modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)),
         )
-        Text("Wallet", color = WalletTheme.colors.text, style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.feature_signin_tagline), color = WalletTheme.colors.muted, textAlign = TextAlign.Center)
+        Text("Save", color = WalletTheme.colors.text, style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -200,7 +195,7 @@ private fun Form(state: SignInUiState, actions: SignInActions, onGoogle: () -> U
             )
             Message(state.notice)
             if (state.options.google) {
-                OutlinedButton(onClick = onGoogle, enabled = !state.busy, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                QuietButton(onClick = onGoogle, enabled = !state.busy, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     GoogleMark()
                     Spacer(Modifier.size(12.dp))
                     Text(stringResource(R.string.feature_signin_google), color = WalletTheme.colors.text)
@@ -211,7 +206,7 @@ private fun Form(state: SignInUiState, actions: SignInActions, onGoogle: () -> U
                     HorizontalDivider(Modifier.weight(1f), color = WalletTheme.colors.border)
                 }
             }
-            OutlinedTextField(
+            FormField(
                 value = state.email,
                 onValueChange = actions::setEmail,
                 label = { Text(stringResource(R.string.feature_signin_email)) },
@@ -219,7 +214,7 @@ private fun Form(state: SignInUiState, actions: SignInActions, onGoogle: () -> U
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress + ContentType.Username },
             )
-            OutlinedTextField(
+            FormField(
                 value = state.password,
                 onValueChange = actions::setPassword,
                 label = { Text(stringResource(R.string.feature_signin_password)) },
@@ -256,12 +251,6 @@ private fun Form(state: SignInUiState, actions: SignInActions, onGoogle: () -> U
             ) { Text(stringResource(if (signingIn) R.string.feature_signin_to_sign_up else R.string.feature_signin_to_sign_in)) }
         }
     }
-    if (state.options.demo) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.feature_signin_just_looking), color = WalletTheme.colors.muted, style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = actions::startDemo, enabled = !state.busy) { Text(stringResource(R.string.feature_signin_try_demo)) }
-        }
-    }
 }
 
 @Composable
@@ -269,9 +258,8 @@ private fun Forgot(state: SignInUiState, actions: SignInActions) {
     WalletPanel(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.feature_signin_reset_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            if (state.notice == null) Text(stringResource(R.string.feature_signin_reset_intro), color = WalletTheme.colors.muted)
             Message(state.notice)
-            OutlinedTextField(
+            FormField(
                 value = state.email,
                 onValueChange = actions::setEmail,
                 label = { Text(stringResource(R.string.feature_signin_email)) },

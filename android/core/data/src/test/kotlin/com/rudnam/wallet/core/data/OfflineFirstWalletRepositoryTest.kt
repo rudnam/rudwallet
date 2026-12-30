@@ -4,34 +4,49 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.Fetched
+import com.rudnam.wallet.core.data.repository.HabitsCache
 import com.rudnam.wallet.core.data.repository.OfflineFirstWalletRepository
+import com.rudnam.wallet.core.data.repository.ServerGoalRepository
+import com.rudnam.wallet.core.data.repository.ServerInsightsRepository
 import com.rudnam.wallet.core.data.repository.ServerInvestmentRepository
 import com.rudnam.wallet.core.data.repository.ServerRecurringRepository
-import com.rudnam.wallet.core.model.FundInput
 import com.rudnam.wallet.core.data.repository.ServerSettingsRepository
-import com.rudnam.wallet.core.model.AccountInput
-import com.rudnam.wallet.core.model.AccountKind
-import com.rudnam.wallet.core.model.CategoryInput
-import com.rudnam.wallet.core.model.CategoryKind
-import com.rudnam.wallet.core.data.repository.ServerInsightsRepository
+import com.rudnam.wallet.core.data.repository.StatsCache
 import com.rudnam.wallet.core.data.repository.StatsQuery
 import com.rudnam.wallet.core.data.repository.StatsResult
-import com.rudnam.wallet.core.model.BudgetInput
 import com.rudnam.wallet.core.data.repository.SyncResult
-import com.rudnam.wallet.core.data.repository.HabitsCache
-import com.rudnam.wallet.core.data.repository.StatsCache
 import com.rudnam.wallet.core.database.WalletCache
 import com.rudnam.wallet.core.database.WalletDatabase
+import com.rudnam.wallet.core.model.AccountInput
+import com.rudnam.wallet.core.model.AccountKind
+import com.rudnam.wallet.core.model.BudgetInput
+import com.rudnam.wallet.core.model.CategoryInput
+import com.rudnam.wallet.core.model.CategoryKind
+import com.rudnam.wallet.core.model.FundInput
+import com.rudnam.wallet.core.model.GoalFollows
+import com.rudnam.wallet.core.model.GoalInput
+import com.rudnam.wallet.core.network.ApiException
 import com.rudnam.wallet.core.network.SignedOutException
 import com.rudnam.wallet.core.network.WalletNetworkDataSource
 import com.rudnam.wallet.core.network.model.NetworkAccount
 import com.rudnam.wallet.core.network.model.NetworkApk
 import com.rudnam.wallet.core.network.model.NetworkBudget
 import com.rudnam.wallet.core.network.model.NetworkDownloads
+import com.rudnam.wallet.core.network.model.NetworkGoal
+import com.rudnam.wallet.core.network.model.NetworkGoalInput
 import com.rudnam.wallet.core.network.model.NetworkNotifications
+import com.rudnam.wallet.core.network.model.NetworkPlan
+import com.rudnam.wallet.core.network.model.NetworkPlanInput
+import com.rudnam.wallet.core.network.model.NetworkPlanSettings
 import com.rudnam.wallet.core.network.model.NetworkSettings
 import com.rudnam.wallet.core.network.model.NetworkTransaction
 import com.rudnam.wallet.core.network.model.NetworkWallet
+import com.rudnam.wallet.core.network.model.NetworkWorth
+import com.rudnam.wallet.core.network.model.NetworkWorthPoint
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -43,10 +58,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.io.IOException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -57,7 +68,7 @@ class OfflineFirstWalletRepositoryTest {
     @After
     fun close() = db.close()
 
-    private class FakeNetwork : WalletNetworkDataSource {
+    private class FakeNetwork : WalletNetworkDataSource by unusedNetwork() {
         var failure: Exception? = null
         val funds = mutableListOf(com.rudnam.wallet.core.network.model.NetworkFund(61, 6, "S&P500", "253266", 101_250, 90_000, 23_410))
         var records = listOf(
@@ -66,6 +77,31 @@ class OfflineFirstWalletRepositoryTest {
         )
 
         private fun check() = failure?.let { throw it }
+
+        private var goals = listOf<NetworkGoal>()
+
+        override suspend fun worth(zone: String): NetworkWorth {
+            check()
+            return NetworkWorth(listOf(NetworkWorthPoint("2026-11-14", 25_970)), listOf(NetworkWorthPoint("2026-11-14", 25_970)))
+        }
+
+        override suspend fun plan(zone: String): NetworkPlan {
+            check()
+            return NetworkPlan(NetworkPlanSettings(usual = 60_000), goals)
+        }
+        override suspend fun setPlan(input: NetworkPlanInput) = error("unused")
+        override suspend fun createGoal(input: NetworkGoalInput) {
+            check()
+            goals = goals + NetworkGoal(goals.size + 1L, input.name, input.icon, input.amount, input.follows, input.accountId, input.monthly, input.addDay)
+        }
+        override suspend fun updateGoal(id: Long, input: NetworkGoalInput) = error("unused")
+        override suspend fun deleteGoal(id: Long) {
+            check()
+            if (goals.none { it.id == id }) throw ApiException(404, "no such goal")
+            goals = goals.filter { it.id != id }
+        }
+        override suspend fun addToGoal(id: Long, amount: Long) = error("unused")
+        override suspend fun deleteDeposit(goalId: Long, id: Long) = error("unused")
 
         override suspend fun wallet(): NetworkWallet {
             check()
@@ -129,14 +165,14 @@ class OfflineFirstWalletRepositoryTest {
         override suspend fun setAccountOrder(ids: List<Long>) = Unit
         override suspend fun tags() = emptyList<com.rudnam.wallet.core.network.model.NetworkTag>()
         override suspend fun widgetSummary(from: Instant, to: Instant) = com.rudnam.wallet.core.network.model.NetworkWidgetSummary()
-        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>) {
+        override suspend fun sendNotifications(notifications: List<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>): com.rudnam.wallet.core.network.model.NetworkNotifications {
             sentNotifications += notifications
+            return com.rudnam.wallet.core.network.model.NetworkNotifications()
         }
         val sentNotifications = mutableListOf<com.rudnam.wallet.core.network.model.NetworkIncomingNotification>()
         override suspend fun authOptions() = com.rudnam.wallet.core.network.model.NetworkAuthOptions()
         override suspend fun login(email: String, password: String) = com.rudnam.wallet.core.network.model.NetworkMe(email, token = "t")
         override suspend fun signup(email: String, password: String) = com.rudnam.wallet.core.network.model.NetworkMe(email, token = "t")
-        override suspend fun startDemo(zone: String) = com.rudnam.wallet.core.network.model.NetworkMe("demo@example.com", demo = true, token = "t")
         override suspend fun forgotPassword(email: String) = Unit
         override suspend fun appToken(code: String, verifier: String) = com.rudnam.wallet.core.network.model.NetworkMe("g@example.com", token = "t")
         override suspend fun resendConfirmation() = Unit
@@ -354,6 +390,29 @@ class OfflineFirstWalletRepositoryTest {
 
         wallet.forget()
         assertNull(insights.seen(query))
+    }
+
+    @Test
+    fun `goals and net worth stay on the phone, and one deleted already is deleted`() = runTest {
+        val network = FakeNetwork()
+        val io = StandardTestDispatcher(testScheduler)
+        val goals = ServerGoalRepository(network, db.answerDao(), json, clock, io)
+        assertNull(goals.plan.first())
+        val input = GoalInput("Trip", "travel", 180_000, GoalFollows.SetAside, accountId = 3, monthly = 15_000, addDay = 25, spends = true)
+        assertEquals(ChangeResult.Saved, goals.create(input))
+        goals.refreshPlan(clock.zone)
+        goals.refreshWorth(clock.zone)
+        network.failure = IOException("offline")
+        assertEquals(Fetched.Offline, goals.refreshPlan(clock.zone))
+        // Another start, still offline.
+        val again = ServerGoalRepository(network, db.answerDao(), json, clock, io)
+        val trip = again.plan.first()!!.goals.single()
+        assertEquals("Trip", trip.name)
+        assertNull(trip.accountId) // money put aside follows no account
+        assertEquals(25_970L, again.worth.first()!!.days.last().value)
+        network.failure = null
+        assertEquals(ChangeResult.Saved, again.delete(trip.id))
+        assertEquals(ChangeResult.Saved, again.delete(trip.id))
     }
 
     @Test

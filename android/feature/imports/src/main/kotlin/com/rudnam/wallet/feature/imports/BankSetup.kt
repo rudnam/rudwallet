@@ -13,9 +13,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,10 +26,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
-import com.rudnam.wallet.core.designsystem.component.OutlinedButton
+import com.rudnam.wallet.core.designsystem.component.QuietButton
+import com.rudnam.wallet.core.designsystem.component.Segmented
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
@@ -42,7 +41,6 @@ import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import com.rudnam.wallet.core.ui.serverText
 import java.time.LocalDate
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** How many of a file's first records are shown to check. */
 private const val CHECK_ROWS = 4
@@ -125,7 +123,7 @@ internal fun LazyListScope.bankCheck(stage: ReviewStage.Check, wallet: Wallet, a
     stage.error?.let { item { Notice(if (it.isEmpty()) stringResource(R.string.feature_imports_offline) else serverText(it), tone = NoticeTone.Attention) } }
     item(key = "answer") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-            OutlinedButton(onClick = actions::showWhere, enabled = !stage.busy) { Text(stringResource(R.string.feature_imports_bank_wrong)) }
+            QuietButton(onClick = actions::showWhere, enabled = !stage.busy) { Text(stringResource(R.string.feature_imports_bank_wrong)) }
             Button(
                 onClick = actions::readRight,
                 enabled = !stage.busy && p.records > 0,
@@ -140,22 +138,7 @@ private fun <T> Choice(question: String, answers: List<Pair<T, String>>, selecte
     val colors = WalletTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(question, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            answers.forEachIndexed { i, (value, label) ->
-                SegmentedButton(
-                    selected = selected == value,
-                    onClick = { if (selected != value) onSelect(value) },
-                    enabled = enabled,
-                    shape = SegmentedButtonDefaults.itemShape(i, answers.size),
-                    icon = {},
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = colors.text,
-                        activeContentColor = colors.surface,
-                        inactiveContainerColor = colors.surface,
-                    ),
-                ) { Text(label, maxLines = 1) }
-            }
-        }
+        Segmented(answers, selected, { if (selected != it) onSelect(it) }, question, enabled = enabled)
     }
 }
 
@@ -198,7 +181,7 @@ internal fun LazyListScope.bankSetup(stage: ReviewStage.Setup, actions: ReviewAc
                     modifier = Modifier.width(132.dp).clickable(enabled = !stage.busy, role = Role.Button, onClickLabel = name) { actions.pickColumn(i) },
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(name.ifEmpty { "·" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(name.ifEmpty { "–" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(role.orEmpty(), style = MaterialTheme.typography.labelSmall, color = colors.action)
                         HorizontalDivider(color = colors.border)
                         for (row in file.sample.take(SETUP_ROWS)) {
@@ -216,7 +199,7 @@ internal fun LazyListScope.bankSetup(stage: ReviewStage.Setup, actions: ReviewAc
                 SetupStep.Amount -> TextButton(onClick = actions::separateColumns, modifier = Modifier.weight(1f, fill = false)) {
                     Text(stringResource(R.string.feature_imports_bank_separate))
                 }
-                SetupStep.Description -> OutlinedButton(onClick = { actions.pickColumn(-1) }, enabled = !stage.busy) {
+                SetupStep.Description -> QuietButton(onClick = { actions.pickColumn(-1) }, enabled = !stage.busy) {
                     Text(stringResource(R.string.feature_imports_bank_no_column))
                 }
                 else -> {}

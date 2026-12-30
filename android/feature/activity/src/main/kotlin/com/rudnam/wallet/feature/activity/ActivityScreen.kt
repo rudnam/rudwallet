@@ -8,20 +8,24 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -29,11 +33,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -46,12 +48,16 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
@@ -66,12 +72,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.EmptyState
+import com.rudnam.wallet.core.designsystem.component.FilterChip
+import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.HeaderLink
 import com.rudnam.wallet.core.designsystem.component.PageLoading
+import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.PeriodArrows
 import com.rudnam.wallet.core.designsystem.component.ShowMessages
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
+import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.component.stepTransform
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
@@ -92,7 +103,6 @@ import com.rudnam.wallet.core.ui.recordDays
 import com.rudnam.wallet.core.ui.rememberMoneyFormat
 import java.time.Instant
 import java.time.YearMonth
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** Where Activity's taps lead. */
 interface ActivityNavigation {
@@ -107,7 +117,7 @@ interface ActivityNavigation {
 }
 
 @Composable
-internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, viewModel: ActivityViewModel = hiltViewModel()) {
+internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: SnackbarHostState, toCheck: LazyListScope.(first: Boolean) -> Unit, viewModel: ActivityViewModel = hiltViewModel(), openSearch: Boolean = false) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val res = LocalResources.current
 
@@ -118,13 +128,6 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
 
     ShowMessages(viewModel.messages, viewModel::messageShown) { message ->
         val text = when (message) {
-            is ActivityMessage.ConfirmedOne -> {
-                val payee = message.record.payee.ifEmpty { res.getString(R.string.feature_activity_payment) }
-                message.category?.let { res.getString(R.string.feature_activity_filed_payee, payee, it) } ?: res.getString(R.string.feature_activity_confirmed_payee, payee)
-            }
-            is ActivityMessage.Confirmed -> res.getQuantityString(R.plurals.feature_activity_confirmed, message.count, message.count)
-            is ActivityMessage.DeletedOne -> res.getString(R.string.feature_activity_deleted_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
-            is ActivityMessage.DiscardedOne -> res.getString(R.string.feature_activity_discarded_payee, message.payee.ifEmpty { res.getString(R.string.feature_activity_payment) })
             is ActivityMessage.Restored ->
                 if (message.count == 1) res.getString(R.string.feature_activity_restored_one) else res.getQuantityString(R.plurals.feature_activity_restored, message.count, message.count)
             ActivityMessage.Offline -> res.getString(R.string.feature_activity_offline)
@@ -142,11 +145,8 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
                 if (message.skipped > 0) done + " " + res.getQuantityString(R.plurals.feature_activity_didnt_fit, message.skipped, message.skipped) else done
             }
         }
-        // Filing a payment can be undone, and so can a delete: the server keeps deleted records a day.
+        // A delete can be undone: the server keeps deleted records a day.
         val undo: (() -> Unit)? = when (message) {
-            is ActivityMessage.ConfirmedOne -> ({ viewModel.unconfirm(message.record) })
-            is ActivityMessage.DeletedOne -> ({ viewModel.restore(listOf(message.id)) })
-            is ActivityMessage.DiscardedOne -> ({ viewModel.restore(listOf(message.id)) })
             is ActivityMessage.Bulk -> (message.change as? BulkChange.Delete)?.ids?.takeIf { message.changed > 0 }?.let { ids -> { viewModel.restore(ids) } }
             else -> null
         }
@@ -162,21 +162,22 @@ internal fun ActivityDestination(navigation: ActivityNavigation, snackbar: Snack
     ) { s ->
         when (s) {
             ActivityUiState.Loading -> PageLoading(Modifier.fillMaxSize())
-            is ActivityUiState.Ready -> ActivityScreen(s, viewModel, navigation)
+            is ActivityUiState.Ready -> ActivityScreen(s, viewModel, navigation, toCheck, openSearch = openSearch)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActions, navigation: ActivityNavigation, now: Instant = Instant.now()) {
+internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActions, navigation: ActivityNavigation, toCheck: LazyListScope.(first: Boolean) -> Unit = {}, now: Instant = Instant.now(), openSearch: Boolean = false) {
     val format = rememberMoneyFormat(state.wallet.settings)
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val choosing = state.selected != null
     val f = state.filter
-    val hasActiveFilter = f.accountId != null || f.categoryId != null || f.tag.isNotEmpty()
-    var showSearch by rememberSaveable { mutableStateOf(f.query.isNotEmpty()) }
-    var showFilters by rememberSaveable { mutableStateOf(hasActiveFilter) }
+    val narrowed = f.accountId != null || f.categoryId != null || f.tag.isNotEmpty() || f.query.isNotEmpty()
+    var showSearch by rememberSaveable { mutableStateOf(narrowed || openSearch) }
+    // Opened to type in, rather than to show what the page is narrowed to.
+    var typing by rememberSaveable { mutableStateOf(openSearch) }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = TopAppBarDefaults.windowInsets,
@@ -184,26 +185,25 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
             WalletTopBar(
                 title = { Text(stringResource(R.string.feature_activity_title)) },
                 actions = {
-                    TopBarIconButton(
-                        glyph = WalletIcons.search,
-                        contentDescription = stringResource(R.string.feature_activity_search),
-                        onClick = { showSearch = !showSearch },
-                        active = showSearch,
-                    )
-                    TopBarIconButton(
-                        glyph = WalletIcons.filter,
-                        contentDescription = stringResource(R.string.feature_activity_filters),
-                        onClick = { showFilters = !showFilters },
-                        active = showFilters,
-                        badgeDot = hasActiveFilter && !showFilters,
-                    )
-                    Box(Modifier.widthIn(min = 72.dp), contentAlignment = Alignment.CenterEnd) {
-                        if (!state.records.isNullOrEmpty()) {
-                            TextButton(onClick = { actions.startChoosing() }) {
-                                Text(stringResource(if (choosing) DesignSystemR.string.designsystem_done else R.string.feature_activity_select))
-                            }
-                        }
+                    if (!state.records.isNullOrEmpty()) {
+                        TopBarIconButton(
+                            glyph = if (choosing) WalletIcons.check else WalletIcons.select,
+                            contentDescription = stringResource(if (choosing) DesignSystemR.string.designsystem_done else R.string.feature_activity_select),
+                            onClick = { actions.startChoosing() },
+                            active = choosing,
+                        )
                     }
+                    Spacer(Modifier.width(4.dp))
+                    TopBarIconButton(
+                        glyph = if (showSearch) WalletIcons.close else WalletIcons.search,
+                        contentDescription = stringResource(R.string.feature_activity_search),
+                        onClick = {
+                            showSearch = !showSearch
+                            typing = showSearch
+                        },
+                        active = showSearch,
+                        badgeDot = narrowed,
+                    )
                 },
                 scrollBehavior = scroll,
             )
@@ -216,26 +216,18 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
         ) {
             val currentMonth = YearMonth.from(now.atZone(java.time.ZoneId.systemDefault()))
             Column(Modifier.fillMaxSize()) {
-                PeriodAndSummary(state, format, actions, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                 AnimatedVisibility(
-                    visible = showSearch || f.query.isNotEmpty(),
+                    visible = showSearch,
                     enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
                     exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
                 ) {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { SearchBar(state, actions) }
-                }
-                AnimatedVisibility(
-                    visible = showFilters || hasActiveFilter,
-                    enter = expandVertically(WalletMotion.piece()) + fadeIn(WalletMotion.fadeIn()),
-                    exit = shrinkVertically(WalletMotion.piece()) + fadeOut(WalletMotion.fadeOut()),
-                ) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SearchBar(state, actions, typing, onTyping = { typing = false })
                         FilterChips(state, actions)
-                        if (state.tags.isNotEmpty() || f.tag.isNotEmpty()) {
-                            TagFilter(state, actions)
-                        }
+                        if (state.tags.isNotEmpty() || f.tag.isNotEmpty()) TagFilter(state, actions)
                     }
                 }
+                PeriodAndSummary(state, format, actions, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                 // Month bar stays stationary on top; everything below transitions together,
                 // with wallet-wide To check and possible duplicates shown only on the current month.
                 AnimatedContent(
@@ -253,12 +245,10 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
                     val showInbox = pageState.month == currentMonth && !pf.everyMonth
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
-                        if (showInbox && pageState.toReview.isNotEmpty()) {
-                            toCheck(pageState, format, actions, navigation, now)
-                        }
+                        if (showInbox && !pChoosing) toCheck(false)
                         if (showInbox && pageState.caught > 0 && !pChoosing) {
                             item(key = "caught", contentType = "caught") { Box(Modifier.animateItem()) { Caught(pageState.caught, navigation) } }
                         }
@@ -269,7 +259,7 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
                         when {
                             pageState.searchOffline -> item(key = "offline") { Box(Modifier.animateItem()) { Note(stringResource(R.string.feature_activity_search_offline)) } }
                             records == null -> item(key = "loading") { Box(Modifier.animateItem().fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-                            records.isEmpty() -> item(key = "empty") { Box(Modifier.animateItem()) { EmptyState(stringResource(R.string.feature_activity_nothing)) } }
+                            records.isEmpty() -> item(key = "empty") { Box(Modifier.animateItem()) { WalletPanel(Modifier.fillMaxWidth()) { EmptyState(stringResource(R.string.feature_activity_nothing)) } } }
                             else -> {
                                 if (pageState.capped) item(key = "capped") { Note(stringResource(R.string.feature_activity_capped, "2,000")) }
                                 recordDays(
@@ -288,15 +278,14 @@ internal fun ActivityScreen(state: ActivityUiState.Ready, actions: ActivityActio
 /** "N possible duplicates", leading to them. */
 @Composable
 private fun Caught(count: Int, navigation: ActivityNavigation) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        LineIcon(WalletIcons.check, contentDescription = null, tint = WalletTheme.colors.muted, size = 18.dp)
+    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             pluralStringResource(R.plurals.feature_activity_caught, count, count),
-            Modifier.weight(1f).padding(horizontal = 8.dp),
+            Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             color = WalletTheme.colors.muted,
         )
-        TextButton(onClick = navigation::openDuplicates) { Text(stringResource(R.string.feature_activity_review_caught)) }
+        HeaderLink(stringResource(R.string.feature_activity_review_caught), onClick = navigation::openDuplicates)
     }
 }
 
@@ -315,8 +304,8 @@ private fun PeriodAndSummary(
 ) {
     val colors = WalletTheme.colors
     val f = state.filter
-    Column(modifier) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+    WalletPanel(modifier.fillMaxWidth()) { Column(Modifier.padding(start = PageMargin, end = PageMargin, top = 6.dp, bottom = 14.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             if (f.everyMonth) {
                 Text(
                     if (f.query.isNotBlank()) stringResource(R.string.feature_activity_every_month) else stringResource(R.string.feature_activity_tag_every_month, f.tag),
@@ -350,24 +339,33 @@ private fun PeriodAndSummary(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             AmountFigure(stringResource(R.string.feature_activity_spent), state.spent, format)
-            AmountFigure(stringResource(R.string.feature_activity_income), state.income, format, color = if (state.income > 0) colors.positive else colors.text)
-            AmountFigure(stringResource(R.string.feature_activity_net), state.income - state.spent, format, signed = true)
+            if (state.income > 0) {
+                AmountFigure(stringResource(R.string.feature_activity_income), state.income, format, color = colors.positive)
+                AmountFigure(stringResource(R.string.feature_activity_kept), state.income - state.spent, format)
+            }
         }
-    }
+    } }
 }
 
 private fun monthTitle(month: YearMonth, format: MoneyFormat): String =
     month.atDay(1).format(java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(format.locale, "yMMMM"), format.locale))
 
 @Composable
-private fun SearchBar(state: ActivityUiState.Ready, actions: ActivityActions) {
+private fun SearchBar(state: ActivityUiState.Ready, actions: ActivityActions, typing: Boolean, onTyping: () -> Unit) {
     val colors = WalletTheme.colors
     val f = state.filter
     var text by rememberSaveable(f.query) { mutableStateOf(f.query) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(typing) {
+        if (typing) {
+            focus.requestFocus()
+            onTyping()
+        }
+    }
     TextField(
         value = text,
         onValueChange = { text = it },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
         placeholder = { Text(stringResource(R.string.feature_activity_search)) },
         leadingIcon = { LineIcon(WalletIcons.search, contentDescription = null, size = 20.dp, tint = colors.muted) },
         trailingIcon = {
@@ -379,10 +377,10 @@ private fun SearchBar(state: ActivityUiState.Ready, actions: ActivityActions) {
             }
         },
         singleLine = true,
-        shape = MaterialTheme.shapes.medium,
+        shape = CircleShape,
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = colors.sunken,
-            unfocusedContainerColor = colors.sunken,
+            focusedContainerColor = colors.surface,
+            unfocusedContainerColor = colors.surface,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
         ),
@@ -489,7 +487,7 @@ private fun BulkBar(state: ActivityUiState.Ready, actions: ActivityActions) {
     var deleting by rememberSaveable { mutableStateOf(false) }
     var tagging by rememberSaveable { mutableStateOf(false) }
     var categorizing by rememberSaveable { mutableStateOf(false) }
-    Surface(color = WalletTheme.colors.sunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
+    Surface(color = WalletTheme.colors.surface, shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, WalletTheme.colors.border), modifier = Modifier.fillMaxWidth().animateContentSize(WalletMotion.piece())) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -585,7 +583,7 @@ private fun TagDialog(state: ActivityUiState.Ready, chosen: Set<Long>, onDismiss
         title = { Text(stringResource(R.string.feature_activity_tag_with)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                FormField(
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,

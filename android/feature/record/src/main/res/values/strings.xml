@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Worded as the website words them; web/src/locales/ja.ts has the Japanese. -->
 <resources>
-    <string name="feature_record_new">New record</string>
     <string name="feature_record_edit">Edit record</string>
     <string name="feature_record_review">Review payment</string>
     <string name="feature_record_expense">Expense</string>
@@ -43,9 +42,33 @@
     <string name="feature_record_offline">Can’t reach the server. Changing a saved record needs a connection.</string>
     <string name="feature_record_sent_meanwhile">This record was just sent. Open it again to change it.</string>
     <string name="feature_record_signed_out">You’ve been signed out. Sign in again to save.</string>
-    <string name="feature_record_delete_digit">Delete last digit</string>
-    <string name="feature_record_number_pad">Number pad</string>
     <string name="feature_record_duplicate">Possible duplicate: you already have a record of this amount around this time.</string>
     <string name="feature_record_waiting">Not sent yet</string>
     <string name="feature_record_refused">The server didn’t take this record: %s. Change it and save, or delete it.</string>
+    <string name="feature_record_spent">Spent</string>
+    <string name="feature_record_got">Got</string>
+    <string name="feature_record_moved">Moved</string>
+    <string name="feature_record_move">Move</string>
+    <string name="feature_record_again">Again</string>
+    <string name="feature_record_shop">Shop</string>
+    <string name="feature_record_shop_note_tags">Shop, note and tags</string>
+    <string name="feature_record_account_named">Account: %s</string>
+    <string name="feature_record_date_named">Date: %s</string>
+    <string name="feature_record_category_named">Category: %s</string>
+    <string name="feature_record_note_named">Note: %s</string>
+    <string name="feature_record_choose_category">Choose a category</string>
+    <string name="feature_record_add_note">Add a note</string>
+    <string name="feature_record_here_in">Here in %s</string>
+    <string name="feature_record_other_times">Other times</string>
+    <string name="feature_record_change_to">Change to</string>
+    <string name="feature_record_to_account">To %s</string>
+    <plurals name="feature_record_payments">
+        <item quantity="one">%d payment</item>
+        <item quantity="other">%d payments</item>
+    </plurals>
+    <plurals name="feature_record_others_too">
+        <item quantity="one">%2$s for the other one too?</item>
+        <item quantity="other">%2$s for the other %1$d too?</item>
+    </plurals>
+    <string name="feature_record_title_new">New record</string>
 </resources>

@@ -1,25 +1,44 @@
 package com.rudnam.wallet.feature.record.navigation
 
-import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
+import com.rudnam.wallet.core.model.Transaction
+import com.rudnam.wallet.core.model.TransactionStatus
+import com.rudnam.wallet.core.ui.Page
+import com.rudnam.wallet.feature.record.AddDestination
+import com.rudnam.wallet.feature.record.PaymentDestination
 import com.rudnam.wallet.feature.record.RecordSheetDestination
 import kotlinx.serialization.Serializable
 
-/**
- * The record sheet: a new record (no [id]), or the record with [id] to
- * change, confirm or delete; [payee] fills in a new one's payee. The
- * website's #/add and #/record open it.
- */
+/** Adding a record: the website's #/add. */
 @Serializable
-data class RecordRoute(val id: Long? = null, val payee: String? = null)
+data object AddRoute
+
+/** A record, opened: what it was, and what else happened at its shop. */
+@Serializable
+data class PaymentRoute(val id: Long)
+
+/** The form of the record with [id], to change it, or to check it before it counts. */
+@Serializable
+data class RecordRoute(val id: Long)
+
+/** Where a tap on a record leads: its page, or for one still to check or not sent yet, its form. */
+fun Transaction.route(): Any = if (status == TransactionStatus.Review || pending != null) RecordRoute(id) else PaymentRoute(id)
+
+fun NavGraphBuilder.recordScreens(onEdit: (Long) -> Unit, onClose: () -> Unit) {
+    composable<AddRoute> { Page(rises = true) { AddDestination(onClose) } }
+    composable<PaymentRoute> { Page { PaymentDestination(onEdit, onClose) } }
+    recordSheet(onClose)
+}
 
 /**
  * A dialog destination, so the page under it stays on screen, the back
  * gesture closes it, and its ViewModel goes with it. The sheet draws its own
  * scrim and window (Material 3's modal bottom sheet).
  */
-fun NavGraphBuilder.recordSheet(onDone: () -> Unit) {
+private fun NavGraphBuilder.recordSheet(onDone: () -> Unit) {
     dialog<RecordRoute>(dialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         RecordSheetDestination(onDone)
     }

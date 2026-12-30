@@ -5,17 +5,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import androidx.core.content.edit
+import com.rudnam.wallet.core.model.PhoneApp
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.text.Collator
 import java.util.Currency
 import javax.inject.Inject
 import javax.inject.Singleton
-
-/** An app on the phone, by its package and the name the phone shows. */
-data class PhoneApp(val packageName: String, val label: String)
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The apps whose payment notifications are read besides the built-in ones

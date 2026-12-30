@@ -1,4 +1,4 @@
-// Importing a file from any bank or card: RudWallet reads it by itself where
+// Importing a file from any bank or card: Save reads it by itself where
 // it can, the user checks a few rows, and only if they look wrong is asked,
 // one column at a time, where the date, the amount and the description are.
 // The answer is remembered for the next file like it.
@@ -65,7 +65,7 @@ function bothWays(s: string): { dmy: string; mdy: string } | null {
 }
 
 /**
- * Any bank's or card's file. One that RudWallet has an import of its own
+ * Any bank's or card's file. One that Save has an import of its own
  * for, which reads more from it, goes there (onSource, with its text).
  * initial: a file's text already read (chosen or pasted on the import page).
  */
@@ -301,7 +301,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
               ))}
             </ul>
           ) : (
-            <p className="notice warn small">{t('No records were found in the file. Check the date’s and the amount’s columns.')}</p>
+            <p className="small attention">{t('No records were found in the file. Check the date’s and the amount’s columns.')}</p>
           )}
           {file?.dates_ambiguous && firstDate && (
             <fieldset className="chip-pick">
@@ -355,7 +355,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
             label={
               <>
                 {t('Account')}
-                <span className="muted small"> · {tn(preview.records, '{n} record', '{n} records')}</span>
+                <span className="muted small">{tn(preview.records, '{n} record', '{n} records')}</span>
               </>
             }
             accounts={accounts}
@@ -371,7 +371,7 @@ export function BankImport({ onSource, initial }: { onSource: (source: BuiltInSo
             </>
           )}
           {preview.problems.length > 0 && (
-            <div className="notice warn small">
+            <div className="small attention">
               {t("These rows can't be read and will be left out:")}
               <ul>
                 {preview.problems.map((p) => (

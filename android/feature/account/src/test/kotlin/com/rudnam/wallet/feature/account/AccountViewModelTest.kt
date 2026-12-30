@@ -5,13 +5,17 @@ import androidx.navigation.testing.invoke
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.data.repository.CountResult
 import com.rudnam.wallet.core.model.FundInput
-import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.core.testing.MainDispatcherRule
 import com.rudnam.wallet.core.testing.SampleWallet
 import com.rudnam.wallet.core.testing.TestAccountRepository
 import com.rudnam.wallet.core.testing.TestInvestmentRepository
 import com.rudnam.wallet.core.testing.TestWalletRepository
+import com.rudnam.wallet.core.ui.FundSaved
+import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.feature.account.navigation.AccountRoute
+import java.time.Clock
+import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,8 +26,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Clock
-import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -105,18 +107,15 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun `months are named where they start, evenly where they don't all fit`() {
+    fun `months are named where they start, at most five, and years once there are many`() {
+        val format = MoneyFormat(Locale.US, SampleWallet.wallet.settings)
         val from = LocalDate.of(2026, 7, 30)
-        fun named(count: Long, dayDp: Float) = (0L..count).map { from.plusDays(it) }.let { days ->
-            days.indices.mapNotNull { i -> tickAt(days, i, dayDp)?.let { days[i].toString().take(7) to it } }
-        }
-        // A phone's width: every month, however many days it has.
-        assertEquals(listOf("2026-08", "2026-09", "2026-10", "2026-11", "2026-12"), named(150, 1.8f).map { it.first })
-        assertEquals(listOf("2026-09", "2026-11", "2027-01", "2027-03"), named(240, 1f).map { it.first })
-        assertEquals(listOf("2027-01" to "y", "2028-01" to "y"), named(800, 0.2f))
-        val days = (0L..9L).map { LocalDate.of(2026, 9, 1).plusDays(it) }
+        fun named(count: Long) = ticksFor((0L..count).map(from::plusDays), format).map { it.label }
+        assertEquals(listOf("Aug", "Sep", "Oct", "Nov", "Dec"), named(150))
+        assertEquals(listOf("Aug", "Oct", "Dec", "Feb"), named(240))
+        assertEquals(listOf("2027", "2028", "2029"), named(1_000))
         // Within a month: its first and last day.
-        assertEquals(listOf(0, 9), (0..9).filter { tickAt(days, it, 30f) == "MMMd" })
+        assertEquals(listOf("Sep 1", "Sep 10"), ticksFor((0L..9L).map { LocalDate.of(2026, 9, 1).plusDays(it) }, format).map { it.label })
     }
 
     @Test

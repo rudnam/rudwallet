@@ -1,9 +1,16 @@
 package com.rudnam.wallet.feature.activity
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.model.BulkChange
@@ -15,8 +22,6 @@ import com.rudnam.wallet.core.model.TransactionStatus
 import com.rudnam.wallet.core.testing.SampleWallet
 import java.time.YearMonth
 import java.util.TimeZone
-import kotlin.math.abs
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -46,12 +51,6 @@ class ActivityScreenshotTest {
         override fun search(query: String) {}
         override fun setTag(tag: String?) {}
         override fun clearSearch() {}
-        override fun pickCategory(record: Long, category: Long?) {}
-        override fun setRemember(record: Long, on: Boolean) {}
-        override fun confirm(item: ReviewItem, category: Long?) {}
-        override fun confirmAll() {}
-        override fun discard(item: ReviewItem) {}
-        override fun deleteDuplicate(item: ReviewItem) {}
         override fun startChoosing() {}
         override fun toggle(id: Long) {}
         override fun chooseAll(all: Boolean) {}
@@ -64,40 +63,10 @@ class ActivityScreenshotTest {
         override fun back() {}
     }
 
-    /**
-     * Three to check: one at a new shop, waiting for a category; one ready (a shop's
-     * category); one a possible duplicate of a record already there.
-     */
-    private val review = listOf(
-        ReviewItem(
-            SampleWallet.records.first { it.id == 19L }.copy(id = 33, status = TransactionStatus.Review, payee = "IKEA Online", amount = 4_994, categoryId = null, sourceLabel = "PayPay Card"),
-            categoryId = null, overriding = false, remember = false, match = null, suggestedId = 11,
-        ),
-        ReviewItem(
-            SampleWallet.records.first { it.id == 19L }.copy(id = 31, status = TransactionStatus.Review, payee = "Doutor Kanda", sourceLabel = "Mastercard 1234"),
-            categoryId = 13, overriding = false, remember = false, match = null,
-        ),
-        ReviewItem(
-            SampleWallet.records.first { it.id == 16L }.copy(id = 32, status = TransactionStatus.Review, duplicateOfId = 16),
-            categoryId = 11, overriding = false, remember = false, match = SampleWallet.records.first { it.id == 16L },
-        ),
-    )
-
-    /** The same three in dollars, for the English store listing. */
-    private val worldReview = listOf(
-        ReviewItem(
-            SampleWallet.World.records.first { it.id == 19L }.copy(id = 33, status = TransactionStatus.Review, payee = "Home Store Online", amount = 4_994, categoryId = null, sourceLabel = "Credit card"),
-            categoryId = null, overriding = false, remember = false, match = null, suggestedId = 11,
-        ),
-        ReviewItem(
-            SampleWallet.World.records.first { it.id == 19L }.copy(id = 31, status = TransactionStatus.Review, payee = "Corner Café Downtown", sourceLabel = "Card ending 1234"),
-            categoryId = 13, overriding = false, remember = false, match = null,
-        ),
-        ReviewItem(
-            SampleWallet.World.records.first { it.id == 16L }.copy(id = 32, status = TransactionStatus.Review, duplicateOfId = 16),
-            categoryId = 11, overriding = false, remember = false, match = SampleWallet.World.records.first { it.id == 16L },
-        ),
-    )
+    /** Where the app puts what's waiting for a check (feature:check). */
+    private fun waiting(): LazyListScope.(Boolean) -> Unit = {
+        item(key = "to-check") { Box(Modifier.animateItem().fillMaxWidth().height(200.dp)) { Text("To check") } }
+    }
 
     private fun state(selected: Set<Long>? = null, filter: RecordFilter = RecordFilter(), caught: Int = 0, world: Boolean = false, japanese: Boolean = false) = ActivityUiState.Ready(
         wallet = if (world) SampleWallet.World.wallet else if (japanese) SampleWallet.InJapanese.wallet else SampleWallet.wallet,
@@ -109,7 +78,6 @@ class ActivityScreenshotTest {
         spent = 19_570,
         income = 280_000,
         tags = listOf(Tag("dinner", 4), Tag("trip", 2)),
-        toReview = if (selected == null && !filter.everyMonth) (if (world) worldReview else review) else emptyList(),
         selected = selected,
         refreshing = false,
         busy = false,
@@ -144,28 +112,22 @@ class ActivityScreenshotTest {
     @Test
     fun choosing() = shot("choosing", state(selected = setOf(18L, 16L)))
 
-    /** A payment dealt with: the panel closes up and the records below come with it, no gap opening between them. */
+    /** The last payment dealt with: its card goes, and the records glide up to where it was. */
     @Test
     fun closingUp() {
-        val state = mutableStateOf(state())
-        compose.setContent { WalletTheme { ActivityScreen(state.value, nothing, navigation, now = SampleWallet.now) } }
-        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
-        fun between() = top("Today") - top("Not a duplicate")
-        val apart = between()
-        val before = top("Today")
+        val waiting = mutableStateOf(true)
+        compose.setContent { WalletTheme { ActivityScreen(state(), nothing, navigation, toCheck = if (waiting.value) waiting() else { {} }, now = SampleWallet.now) } }
+        fun top() = compose.onNodeWithText("Today").fetchSemanticsNode().positionInRoot.y
+        val before = top()
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { state.value = state.value.copy(toReview = state.value.toReview.drop(1)) }
-        var widest = 0f
-        repeat(30) {
-            compose.mainClock.advanceTimeBy(16)
-            widest = maxOf(widest, abs(between() - apart))
-        }
+        compose.runOnUiThread { waiting.value = false }
+        val seen = List(60) { compose.mainClock.advanceTimeBy(16); top() }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        assertEquals(apart, between(), 1f)
-        assertTrue(top("Today") < before - 100)
-        // A frame's worth apart at most, where the space between them is 72.
-        assertTrue("came ${widest}px apart", widest < 30f)
+        val after = top()
+        assertTrue("Today went from $before to $after", after < before - 100)
+        assertTrue("jumped: $seen", seen.any { it < before - 20 && it > after + 20 })
+        assertTrue("went back down: $seen", seen.zipWithNext().all { (a, b) -> b <= a + 1f })
     }
 
     @Test

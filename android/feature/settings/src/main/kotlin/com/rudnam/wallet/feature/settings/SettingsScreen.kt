@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +51,8 @@ import androidx.core.os.LocaleListCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.datastore.Appearance
+import com.rudnam.wallet.core.designsystem.R as DesignSystemR
+import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.RowDivider
@@ -66,9 +67,10 @@ import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.ui.Currencies
 import com.rudnam.wallet.core.ui.ServerText
+import com.rudnam.wallet.core.ui.currencyPicker
 import com.rudnam.wallet.core.ui.serverText
+import com.rudnam.wallet.core.ui.suggestedCurrencies
 import java.util.Locale
-import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 
 /** Where Settings' rows lead. */
 interface SettingsNavigation {
@@ -90,7 +92,7 @@ private val sections = listOf(
     Section("appearance", R.string.feature_settings_appearance, WalletIcons.appearance, R.string.feature_settings_group_app),
     Section("language", R.string.feature_settings_language, WalletIcons.globe, R.string.feature_settings_group_app),
     Section("widgets", R.string.feature_settings_widgets, WalletIcons.glyphs.getValue("phone"), R.string.feature_settings_group_app),
-    Section("claude", R.string.feature_settings_claude, WalletIcons.spark, R.string.feature_settings_group_app),
+    Section("claude", R.string.feature_settings_claude, WalletIcons.link, R.string.feature_settings_group_app),
 )
 
 private val groups = listOf(R.string.feature_settings_group_money, R.string.feature_settings_group_recording, R.string.feature_settings_group_app)
@@ -118,7 +120,7 @@ internal fun SettingsMessages(viewModel: SettingsViewModel, snackbar: SnackbarHo
     }
 }
 
-/** Settings, the fourth tab: a short menu in groups, then who's signed in (docs/design, "settings"). */
+/** Settings, opened from the top of Home: a short menu in groups, then who's signed in (docs/design, "settings"). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
@@ -135,6 +137,7 @@ internal fun SettingsScreen(
         topBar = {
             WalletTopBar(
                 title = { Text(stringResource(R.string.feature_settings_title)) },
+                onBack = navigation::back,
                 scrollBehavior = scroll,
             )
         },
@@ -142,18 +145,17 @@ internal fun SettingsScreen(
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (group in groups) {
                 item(key = group) {
-                    SectionHeader(stringResource(group), Modifier.padding(top = 12.dp))
+                    SectionHeader(stringResource(group), Modifier.padding(top = if (group == groups.first()) 8.dp else 26.dp))
                 }
                 item(key = "$group-rows") {
                     WalletPanel(Modifier.fillMaxWidth()) {
                         val rows = sections.filter { it.group == group }
                         rows.forEachIndexed { i, s ->
+                            if (i > 0) RowDivider(start = MenuRowInset)
                             MenuRow(s, summary(s.id, state), onClick = { navigation.open("settings?section=${s.id}") })
-                            if (i < rows.lastIndex) RowDivider()
                         }
                     }
                 }
@@ -184,44 +186,39 @@ private fun summary(id: String, state: SettingsUiState): String {
     }
 }
 
+/** Where a row's name starts. */
+private val MenuRowInset = PageMargin + 23.dp + 14.dp
+
 /** A row of the menu: its picture, its name and, at its end, how it's set. */
 @Composable
 private fun MenuRow(section: Section, summary: String, onClick: () -> Unit) {
     val muted = WalletTheme.colors.muted
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 54.dp).padding(horizontal = PageMargin, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(section.glyph)
+        IconTile(section.glyph, tint = WalletTheme.colors.text)
         Text(stringResource(section.label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall.figures(), color = muted, maxLines = 1)
         LineIcon(WalletIcons.chevron, contentDescription = null, tint = muted, size = 18.dp)
     }
 }
 
-/** Who's signed in, with Sign out and Delete account; a demo has End demo, which deletes it. */
+/** Who's signed in, with Sign out and Delete account. */
 @Composable
 private fun Me(state: SettingsUiState, actions: SettingsActions) {
     val me = state.me ?: return
     Column {
-        SectionHeader(stringResource(R.string.feature_settings_your_account), Modifier.padding(top = 20.dp, bottom = 4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (me.demo) stringResource(R.string.feature_settings_demo_detail) else me.email,
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            TextButton(onClick = actions::signOut, modifier = Modifier.offset(x = 12.dp)) {
-                Text(stringResource(if (me.demo) R.string.feature_settings_end_demo else R.string.feature_settings_sign_out))
+        SectionHeader(stringResource(R.string.feature_settings_your_account), Modifier.padding(top = 26.dp))
+        WalletPanel(Modifier.fillMaxWidth()) {
+            Row(Modifier.heightIn(min = 54.dp).padding(start = PageMargin, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(me.email, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TextButton(onClick = actions::signOut) { Text(stringResource(R.string.feature_settings_sign_out)) }
             }
         }
-        if (!me.demo) {
-            TextButton(onClick = actions::startDeleting, modifier = Modifier.offset(x = (-12).dp)) {
-                Text(stringResource(R.string.feature_settings_delete_account), color = WalletTheme.colors.danger)
-            }
+        TextButton(onClick = actions::startDeleting, modifier = Modifier.padding(top = 6.dp).offset(x = (-8).dp)) {
+            Text(stringResource(R.string.feature_settings_delete_account), color = WalletTheme.colors.danger)
         }
     }
 }
@@ -235,7 +232,7 @@ private fun DeleteAccountDialog(email: String, hasPassword: Boolean, state: Dele
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.feature_settings_delete_account_detail, email), color = WalletTheme.colors.muted)
-                OutlinedTextField(
+                FormField(
                     value = state.text,
                     onValueChange = actions::typeConfirmation,
                     label = { Text(stringResource(if (hasPassword) R.string.feature_settings_your_password else R.string.feature_settings_type_email)) },
@@ -264,7 +261,8 @@ private fun DeleteAccountDialog(email: String, hasPassword: Boolean, state: Dele
 internal fun SettingsPage(
     title: String,
     navigation: SettingsNavigation,
-    floatingActionButton: @Composable () -> Unit = {},
+    /** The page's main action, a round button at the end of its top bar. */
+    action: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -275,14 +273,14 @@ internal fun SettingsPage(
             WalletTopBar(
                 title = { Text(title) },
                 onBack = navigation::back,
+                actions = { action() },
                 scrollBehavior = scroll,
             )
         },
-        floatingActionButton = floatingActionButton,
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

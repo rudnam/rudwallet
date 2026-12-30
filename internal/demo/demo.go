@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/rudnam/wallet-app/internal/goals"
+	"github.com/rudnam/wallet-app/internal/recurring"
 	"github.com/rudnam/wallet-app/internal/sample"
 	"github.com/rudnam/wallet-app/internal/wallet"
 )
@@ -18,13 +20,13 @@ const months = 6
 
 // Filler returns the function that fills a new demo wallet, named in lang
 // ("en" or "ja") and dated in the visitor's time zone.
-func Filler(w *wallet.Store) func(ctx context.Context, userID int64, lang string, zone *time.Location) error {
+func Filler(w *wallet.Store, g *goals.Store, rs *recurring.Store) func(ctx context.Context, userID int64, lang string, zone *time.Location) error {
 	return func(ctx context.Context, userID int64, lang string, zone *time.Location) error {
-		return fill(ctx, w, userID, lang, time.Now().In(zone))
+		return fill(ctx, w, g, rs, userID, lang, time.Now().In(zone))
 	}
 }
 
-func fill(ctx context.Context, w *wallet.Store, userID int64, lang string, now time.Time) error {
+func fill(ctx context.Context, w *wallet.Store, g *goals.Store, rs *recurring.Store, userID int64, lang string, now time.Time) error {
 	if err := w.SetUp(ctx, userID, lang, "JPY"); err != nil { // the sample is in yen
 		return err
 	}
@@ -114,6 +116,30 @@ func fill(ctx context.Context, w *wallet.Store, userID int64, lang string, now t
 		if _, err := w.CreateBudget(ctx, userID, wallet.Budget{Name: b.Name, CategoryID: cat, Amount: b.Amount}); err != nil {
 			return fmt.Errorf("budget %s: %w", b.Name, err)
 		}
+	}
+	for _, goal := range s.Goals {
+		created, err := g.Create(ctx, userID, goals.Goal{Name: goal.Name, Icon: goal.Icon, Amount: goal.Amount,
+			Follows: goal.Follows, Monthly: goal.Monthly, AddDay: goal.AddDay, Spends: goal.Spends})
+		if err != nil {
+			return fmt.Errorf("goal %s: %w", goal.Name, err)
+		}
+		for _, d := range goal.Deposits {
+			if _, err := g.AddTo(ctx, userID, created.ID, d.Value, d.At); err != nil {
+				return fmt.Errorf("goal %s: %w", goal.Name, err)
+			}
+		}
+	}
+	for _, b := range s.Bills {
+		account := accounts[b.Account]
+		if _, err := rs.Create(ctx, userID, recurring.Recurring{Name: b.Name, Kind: "bill", Matches: []string{wallet.PayeeKey(b.Name)}, Amount: b.Amount, Months: 1,
+			StartDate: recurring.Date{Time: time.Date(b.Start.Year(), b.Start.Month(), b.Start.Day(), 0, 0, 0, 0, time.UTC)},
+			AccountID: &account, CategoryID: category(b.Category), Active: true}); err != nil {
+			return fmt.Errorf("bill %s: %w", b.Name, err)
+		}
+	}
+	birth := s.BirthYear
+	if err := g.SetSettings(ctx, userID, goals.Settings{Growth: s.Growth, BirthYear: &birth}); err != nil {
+		return err
 	}
 	// Payments from the phone's notifications, waiting under To review as real ones would.
 	for _, p := range s.Review {

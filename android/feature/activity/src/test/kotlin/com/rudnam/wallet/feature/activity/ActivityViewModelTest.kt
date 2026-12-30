@@ -9,9 +9,9 @@ import com.rudnam.wallet.core.model.TransactionStatus
 import com.rudnam.wallet.core.testing.MainDispatcherRule
 import com.rudnam.wallet.core.testing.SampleWallet
 import com.rudnam.wallet.core.testing.TestActivityRepository
-import com.rudnam.wallet.core.testing.TestRecordRepository
 import com.rudnam.wallet.core.testing.TestWalletRepository
 import com.rudnam.wallet.feature.activity.navigation.ActivityRoute
+import java.time.Clock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,7 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.Clock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -33,18 +32,16 @@ class ActivityViewModelTest {
     private val toCheck = SampleWallet.records.filter { it.status == TransactionStatus.Review }
     private val wallet = TestWalletRepository().apply { send(SampleWallet.wallet, SampleWallet.budgets, SampleWallet.records) }
     private val activity = TestActivityRepository().apply { sendReview(toCheck) }
-    private val records = TestRecordRepository()
     private val clock = Clock.fixed(SampleWallet.now, SampleWallet.zone)
 
-    private fun viewModel(route: ActivityRoute = ActivityRoute()) = ActivityViewModel(SavedStateHandle(route), wallet, activity, records, clock)
+    private fun viewModel(route: ActivityRoute = ActivityRoute()) = ActivityViewModel(SavedStateHandle(route), wallet, activity, clock)
 
     private suspend fun ActivityViewModel.ready() = uiState.first { it is ActivityUiState.Ready && it.records != null } as ActivityUiState.Ready
 
     @Test
-    fun `the month's records, with those to check above them and not among them`() = runTest {
+    fun `the month's records, without those still to check`() = runTest {
         val state = viewModel().ready()
         assertEquals(SampleWallet.records.size - toCheck.size, state.records!!.size)
-        assertEquals(toCheck.map { it.id }, state.toReview.map { it.record.id })
         assertEquals(19_570, state.spent)
         assertEquals(280_000, state.income)
     }
@@ -72,49 +69,6 @@ class ActivityViewModelTest {
         assertTrue((vm.uiState.first { it is ActivityUiState.Ready && (it as ActivityUiState.Ready).searchOffline } as ActivityUiState.Ready).searchOffline)
         vm.clearSearch()
         assertTrue(!vm.ready().filter.everyMonth)
-    }
-
-    @Test
-    fun `a category picked for a payment makes it ready, and Confirm all sends the picks first`() = runTest {
-        val vm = viewModel()
-        val item = vm.ready().toReview.single()
-        assertTrue(!item.ready) // no amount and no category yet
-        vm.pickCategory(item.record.id, 11)
-        assertEquals(11L, vm.ready().toReview.single().categoryId)
-        vm.confirm(vm.ready().toReview.single())
-        assertEquals(TransactionStatus.Confirmed, records.updated.single().second.status)
-        assertEquals(11L, records.updated.single().second.categoryId)
-    }
-
-    @Test
-    fun `one tap files a payment under what's suggested, and undoing it also forgets the shop`() = runTest {
-        activity.sendReview(toCheck.map { it.copy(amount = 640) })
-        val vm = viewModel()
-        val item = vm.ready().toReview.single()
-        assertEquals(11L, item.offeredId)
-        assertTrue(!item.ready) // a suggestion is only filed when tapped, not with Confirm all
-        vm.confirm(item)
-        assertEquals(TransactionStatus.Confirmed, records.updated.single().second.status)
-        assertEquals(11L, records.updated.single().second.categoryId)
-        val message = vm.messages.value.single() as ActivityMessage.ConfirmedOne
-        assertEquals("Groceries", message.category)
-        vm.unconfirm(message.record)
-        assertEquals(TransactionStatus.Review, records.updated.last().second.status)
-        assertEquals(null, records.updated.last().second.categoryId)
-        assertEquals(listOf("FamilyMart"), activity.forgotten)
-    }
-
-    @Test
-    fun `a payment to check can be discarded without recording, and undone`() = runTest {
-        val vm = viewModel()
-        val item = vm.ready().toReview.single()
-        vm.discard(item)
-        assertEquals(listOf(item.record.id), records.deleted)
-        val message = vm.messages.value.single() as ActivityMessage.DiscardedOne
-        assertEquals(item.record.id, message.id)
-        assertEquals(item.record.payee, message.payee)
-        vm.restore(listOf(item.record.id))
-        assertEquals(listOf(listOf(item.record.id)), activity.restored)
     }
 
     @Test

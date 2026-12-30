@@ -25,6 +25,7 @@ import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.FundSaved
 import com.rudnam.wallet.feature.record.navigation.RecordRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,11 +35,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import javax.inject.Inject
-
-/** How many recent payees the form offers. */
-internal const val FEW_PAYEES = 4
 
 /** Why the sheet can't do what was asked; each has words of its own. */
 enum class RecordProblem { NoAmount, BadUnits, Offline, SentMeanwhile, SignedOut }
@@ -52,15 +48,13 @@ sealed interface RecordUiState {
     data class Ready(
         val wallet: Wallet,
         val form: RecordForm,
-        /** The record being changed, or null for a new one. */
-        val record: Transaction?,
+        /** The record being changed. */
+        val record: Transaction,
         /** The investment account a transfer is into or out of, and the fund it buys or sells there. */
         val invested: Account? = null,
         val fund: Fund? = null,
         /** The picker with every category is open. */
         val pickingCategory: Boolean = false,
-        /** Recent payees, offered while a new record has none yet. */
-        val recentPayees: List<String>,
         /** Payees matching what's typed, for the field's suggestions. */
         val payeeSuggestions: List<String>,
         val tagSuggestions: List<String>,
@@ -72,8 +66,7 @@ sealed interface RecordUiState {
         val confirming: List<Change>?,
         val confirmingDelete: Boolean,
     ) : RecordUiState {
-        val isNew: Boolean get() = record == null
-        val reviewing: Boolean get() = record?.status == TransactionStatus.Review
+        val reviewing: Boolean get() = record.status == TransactionStatus.Review
     }
 }
 
@@ -84,7 +77,6 @@ class RecordViewModel @Inject constructor(
     private val records: RecordRepository,
     private val investments: InvestmentRepository,
     private val events: RecordEvents,
-    private val clock: Clock,
 ) : ViewModel() {
     private val route = savedState.toRoute<RecordRoute>()
 
@@ -113,34 +105,20 @@ class RecordViewModel @Inject constructor(
         val form = s.form
         when {
             s.missing -> RecordUiState.Missing
-            form == null || s.habits == null -> RecordUiState.Loading
-            else -> ready(w, form, s, s.habits)
+            form == null || s.record == null || s.habits == null -> RecordUiState.Loading
+            else -> ready(w, form, s.record, s, s.habits)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecordUiState.Loading)
 
     init {
         viewModelScope.launch {
             val w = wallet.wallet.filterNotNull().first()
-            val exponent = w.settings.currencyExponent
-            val record = route.id?.let { records.get(it) }
-            if (route.id != null && record == null) {
+            val record = records.get(route.id)
+            if (record == null) {
                 sheet.update { it.copy(missing = true) }
                 return@launch
             }
-            val form = if (record != null) {
-                RecordForm.from(record, exponent)
-            } else {
-                val active = w.activeAccounts
-                val last = records.lastAccount()?.takeIf { id -> active.any { it.id == id } }
-                val account = last ?: active.firstOrNull()?.id ?: 0
-                RecordForm(
-                    occurredAt = clock.instant(),
-                    accountId = account,
-                    toAccountId = active.firstOrNull { it.id != account }?.id ?: 0,
-                    payee = route.payee.orEmpty(),
-                )
-            }
-            sheet.update { it.copy(form = form, record = record) }
+            sheet.update { it.copy(form = RecordForm.from(record, w.settings.currencyExponent), record = record) }
         }
         viewModelScope.launch {
             val habits = records.habits()
@@ -150,16 +128,15 @@ class RecordViewModel @Inject constructor(
         }
     }
 
-    private fun ready(w: Wallet, form: RecordForm, s: Sheet, habits: RecordHabits): RecordUiState.Ready {
+    private fun ready(w: Wallet, form: RecordForm, record: Transaction, s: Sheet, habits: RecordHabits): RecordUiState.Ready {
         val typed = form.payee.trim()
         return RecordUiState.Ready(
             wallet = w,
             form = form,
-            record = s.record,
+            record = record,
             invested = form.invested(w),
             fund = form.fund(w, habits.funds),
             pickingCategory = s.pickingCategory,
-            recentPayees = if (s.record == null && typed.isEmpty()) habits.payees.keys.take(FEW_PAYEES) else emptyList(),
             payeeSuggestions = if (typed.isEmpty()) emptyList() else habits.payees.keys.filter { it.contains(typed, ignoreCase = true) && it != typed }.take(5),
             tagSuggestions = habits.tags.filter { t -> form.tags.none { it.equals(t, ignoreCase = true) } },
             busy = s.busy,
@@ -181,10 +158,8 @@ class RecordViewModel @Inject constructor(
         }
     }
 
-    fun press(key: PadKey) {
-        val exponent = (uiState.value as? RecordUiState.Ready)?.wallet?.settings?.currencyExponent ?: 0
-        edit { it.copy(amount = pressKey(it.amount, key, exponent)) }
-    }
+    /** The amount as typed, or empty for none. */
+    fun setAmount(amount: String) = edit { it.copy(amount = amount) }
 
     /** A category picked from the picker (or null to clear it): it's chosen, and the picker closes. */
     fun pickCategory(id: Long?) {
@@ -195,25 +170,12 @@ class RecordViewModel @Inject constructor(
     /** Opens or closes the picker with every category. */
     fun showAllCategories(show: Boolean) = sheet.update { it.copy(pickingCategory = show) }
 
-    /** A payee typed or picked; one paid before brings what was chosen there last (on a new record). */
-    fun setPayee(payee: String) {
-        val s = sheet.value
-        val habit = s.habits?.payees?.get(payee)?.takeIf { s.record == null }
-        val active = (uiState.value as? RecordUiState.Ready)?.wallet?.activeAccounts.orEmpty()
-        edit { f ->
-            if (habit == null) return@edit f.copy(payee = payee)
-            f.copy(
-                payee = payee,
-                kind = if (habit.kind != TransactionKind.Transfer) habit.kind else f.kind,
-                categoryId = f.categoryId ?: habit.categoryId,
-                accountId = if (active.any { it.id == habit.accountId }) habit.accountId else f.accountId,
-            )
-        }
-    }
+    fun setPayee(payee: String) = edit { it.copy(payee = payee) }
 
-    fun setAccount(id: Long) = edit { it.copy(accountId = id) }
+    /** Another account; for a transfer, the other side's swaps them. */
+    fun setAccount(id: Long) = edit { it.from(id) }
 
-    fun setToAccount(id: Long) = edit { it.copy(toAccountId = id) }
+    fun setToAccount(id: Long) = edit { it.to(id) }
 
     /** A fund chosen, or null for none. */
     fun setFund(id: Long?) = edit { it.copy(fundId = id, fundChosen = true) }
@@ -253,7 +215,7 @@ class RecordViewModel @Inject constructor(
             return false
         }
         val record = state.record
-        if (record != null && !state.reviewing) {
+        if (!state.reviewing) {
             val changes = describeChanges(record, input)
             if (changes.isEmpty()) {
                 _finished.value = true
@@ -274,16 +236,14 @@ class RecordViewModel @Inject constructor(
     fun cancelChanges() = sheet.update { it.copy(confirming = null) }
 
     private fun commit(input: RecordInput) {
-        val record = sheet.value.record
+        val record = sheet.value.record ?: return
         sheet.update { it.copy(busy = true, confirming = null) }
         viewModelScope.launch {
-            val result = if (record == null) records.add(input) else records.update(record.id, input)
+            val result = records.update(record.id, input)
             when (result) {
                 is SaveResult.Saved, SaveResult.Queued, SaveResult.Done -> {
                     events.send(
                         when {
-                            record == null && result == SaveResult.Queued -> RecordEvent.Queued
-                            record == null -> RecordEvent.Added(input.amount)
                             record.status == TransactionStatus.Review -> RecordEvent.Confirmed
                             // Not on the server yet (the outbox): nothing to put back.
                             record.id < 0 -> RecordEvent.Queued
@@ -330,7 +290,7 @@ class RecordViewModel @Inject constructor(
     }
 }
 
-private fun Transaction.toInputForUndo() = RecordInput(
+internal fun Transaction.toInputForUndo() = RecordInput(
     kind, amount, accountId, toAccountId, categoryId, occurredAt, payee, note, status, tags, remember = false, fundId = fundId, units = units,
 )
 
