@@ -1522,7 +1522,7 @@ button.check-what:hover:not(:disabled) { background: none; }
 .visits .record { min-height: 54px; }
 .visits .record.current { cursor: default; }
 .visits .record.current:hover { background: none; }
-.visit-day { display: inline-flex; align-items: center; gap: 8px; }
+.visits .record .visit-day { flex-direction: row; align-items: center; gap: 8px; }
 .visit-now { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--cc, var(--accent)) var(--cat-mix), #000); flex: none; }
 .dialog.change-to .cat-grid { margin: 0 -10px; padding: 6px 0 8px; }
 .dialog.one-or-all { text-align: center; }
