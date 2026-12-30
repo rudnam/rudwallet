@@ -29,7 +29,7 @@ test('the introduction page opens a demo full of sample data', async ({ page }) 
   // Nothing that reaches outside the app.
   await page.goto('/app/#/settings?section=claude');
   await expect(page.getByText('it isn’t available in the demo', { exact: false })).toBeVisible();
-  await expect(page.getByLabel('New connection')).toHaveCount(0);
+  await expect(page.getByText('Connect with a token')).toHaveCount(0);
 
   // From the demo to an account of one's own.
   await page.goto('/app/#/settings');

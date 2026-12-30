@@ -959,8 +959,16 @@ button.chip:hover:not(:disabled) { background: var(--sunken); }
 .tag-remove:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
 .tag-remove svg { width: 14px; height: 14px; }
 .address { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--radius-sm); background: var(--sunken); }
-.email-tracking { margin-top: 20px; }
-.email-tracking p { margin: 0; }
+/* What's tapped to copy it. */
+.copy-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; }
+button.card.copy-row { padding: 16px; border: 0; border-radius: var(--radius); color: var(--text); font-weight: 430; line-height: 1.45; white-space: normal; }
+button.card.copy-row:hover:not(:disabled) { background: var(--surface); }
+.copy-row .nav-icon { width: 20px; height: 20px; color: var(--muted); }
+.assistants { gap: 32px; }
+.assistants .list.flush { --in: 16px; }
+.token-setup { padding: 0 16px; }
+.token-setup[open] { padding-bottom: 16px; }
+.token-setup > summary { padding: 16px 0; cursor: pointer; font-weight: 560; }
 .address .row { flex-wrap: wrap; }
 .address code { font-size: var(--text-md); overflow-wrap: anywhere; user-select: all; }
 .steps { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 10px; }

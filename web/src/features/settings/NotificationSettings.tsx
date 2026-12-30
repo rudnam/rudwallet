@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage, type PaymentNotification } from '../../api';
 import { formatDay, formatTime } from '../../money';
 import { useWallet } from '../../wallet';
-import { serverText, t, tx, type Key } from '../../i18n';
+import { serverText, t, type Key } from '../../i18n';
 import { rows } from '../../motion';
 
 const statusText: Record<PaymentNotification['status'], Key> = {
@@ -40,12 +40,7 @@ export function NotificationSettings() {
 
   return (
     <div className="card stack">
-      <p className="small">
-        {tx('Turn it on in the Android app: {where}', {
-          where: <strong>{t('Settings › Payment notifications')}</strong>,
-        })}
-      </p>
-
+      {recent?.length === 0 && <p>{t('Turn it on in the Android app.')}</p>}
       <label className="check with-icon">
         <input type="checkbox" checked={autoConfirm} onChange={(e) => setSetting({ auto_confirm: e.target.checked })} />
         <span className="grow">{t('Confirm known shops automatically')}</span>

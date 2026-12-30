@@ -403,10 +403,10 @@ for (const [name, viewport] of [
     await page.goto('/app/#/settings?section=claude');
     await expect(page.getByTestId('mcp-url')).toBeVisible();
     await shot('12-settings-claude');
-    await page.getByLabel('New connection').fill('Claude Desktop');
+    await page.getByText('Connect with a token').click();
+    await page.getByLabel('Name', { exact: true }).fill('Claude Desktop');
     await page.getByRole('button', { name: 'Make a token' }).click();
     await expect(page.getByTestId('mcp-token')).toBeVisible();
-    await page.getByText('How to connect').click();
     await shot('13-settings-claude-connected');
     // A Claude connector asks to connect.
     const reg = await (await page.request.post('/oauth/register', { data: { client_name: 'Claude', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] } })).json();
