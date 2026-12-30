@@ -29,8 +29,12 @@ func TestRecurring(t *testing.T) {
 		}
 	}
 	// Netflix every month for five months, the latest a minute ago; a café now and then.
+	// Clamp to each month's last day so the 31st doesn't overflow a 30-day month into this month.
+	nowTokyo := now.In(tokyo)
 	for k := range 5 {
-		record("Netflix - ネットフリックス", 1590, now.AddDate(0, -k, 0))
+		first := time.Date(nowTokyo.Year(), nowTokyo.Month()-time.Month(k), 1, nowTokyo.Hour(), nowTokyo.Minute(), nowTokyo.Second(), nowTokyo.Nanosecond(), tokyo)
+		day := min(nowTokyo.Day(), first.AddDate(0, 1, -1).Day())
+		record("Netflix - ネットフリックス", 1590, first.AddDate(0, 0, day-1))
 	}
 	record("Café", 800, now.AddDate(0, 0, -3))
 	record("Café", 650, now.AddDate(0, 0, -10))
