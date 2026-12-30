@@ -154,6 +154,8 @@ export function GroupedAccountList({ accounts }: { accounts: Account[] }) {
       return { kind, items, total, meta: accountKinds[kind] };
     });
 
+  const hasMulti = groups.some((g) => g.items.length > 1);
+
   return (
     <ul className="list card flush grouped-list" aria-label={t('Accounts')}>
       {groups.map(({ kind, items, total, meta }) => {
@@ -163,11 +165,12 @@ export function GroupedAccountList({ accounts }: { accounts: Account[] }) {
           return (
             <li key={kind}>
               <a className="record" href={href('account', { id: items[0].id })}>
-                <AccountMark account={{ id: items[0].id, color: meta.color, kind }} />
+                <AccountMark account={items[0]} />
                 <span className="grow account-name">{t(meta.label)}</span>
                 <span className="amount">
                   <Figure amount={total} id={`group-${kind}`} />
                 </span>
+                {hasMulti && <span className="grouped-chevron-spacer" aria-hidden="true" />}
               </a>
             </li>
           );
