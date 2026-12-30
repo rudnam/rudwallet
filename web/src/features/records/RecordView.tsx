@@ -178,46 +178,71 @@ function useShop(r: Transaction): Shop | null {
   return shop;
 }
 
-/** This month at the shop, beside the five before it, and the last times there. */
+/** This month at the shop, beside the five before it, and the recent times there. */
 function AtShop({ shop, r, color, onOpen }: { shop: Shop; r: Transaction; color?: string; onOpen: (r: Transaction) => void }) {
   const w = useWallet();
-  const now = shop.months[shop.months.length - 1];
+  const initial = () => {
+    const d = new Date(r.occurred_at);
+    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const found = shop.months.findIndex((m) => m.month === ym);
+    return found >= 0 ? found : shop.months.length - 1;
+  };
+  const [chosen, setChosen] = useState(initial);
+  useEffect(() => {
+    setChosen(initial());
+  }, [r.id, shop.months]);
+  const selected = shop.months[chosen] ?? shop.months[shop.months.length - 1];
   const most = Math.max(...shop.months.map((m) => m.amount), 1);
   const monthOf = (m: string) => parseDay(`${m}-01`);
-  const others = shop.latest.filter((x) => x.id !== r.id).slice(0, 5);
   const { at } = useMoving('shop', 1, 0, 600);
-  const month = monthOf(now.month).toLocaleDateString(locale(), { month: 'long' });
+  const month = monthOf(selected.month).toLocaleDateString(locale(), { month: 'long' });
   return (
     <>
       <section className="card at-shop" aria-label={r.kind === 'income' ? month : t('Here in {month}', { month })}>
         <div className="at-shop-head">
           <span>
             <strong className="block">{r.kind === 'income' ? month : t('Here in {month}', { month })}</strong>
-            <span className="at-shop-sum">{w.money(now.amount)}</span>
+            <span className="at-shop-sum">{w.money(selected.amount)}</span>
           </span>
-          <span className="muted">{tn(now.count, '{n} payment', '{n} payments')}</span>
+          <span className="muted">{tn(selected.count, '{n} payment', '{n} payments')}</span>
         </div>
         <ul className="month-bars" style={{ '--cc': color } as CSSProperties}>
-          {shop.months.map((m, i) => (
-            <li key={m.month} className={i === shop.months.length - 1 ? 'on' : ''} aria-label={`${monthOf(m.month).toLocaleDateString(locale(), { month: 'long' })}: ${w.money(m.amount)}`}>
-              <span className="month-bar">
-                <span style={{ height: `max(4px, ${(m.amount / most) * 100}%)`, transform: `scaleY(${at})`, transitionDelay: `${i * 30}ms` }} />
-              </span>
-              <span aria-hidden="true">{formatMonthShort(monthOf(m.month))}</span>
-            </li>
-          ))}
+          {shop.months.map((m, i) => {
+            const on = i === chosen;
+            return (
+              <li key={m.month} className={on ? 'on' : ''}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${monthOf(m.month).toLocaleDateString(locale(), { month: 'long' })}: ${w.money(m.amount)}`}
+                  onClick={() => setChosen(i)}
+                >
+                  <span className="month-bar">
+                    <span style={{ height: `max(4px, ${(m.amount / most) * 100}%)`, transform: `scaleY(${at})`, transitionDelay: `${i * 30}ms` }} />
+                  </span>
+                  <span aria-hidden="true">{formatMonthShort(monthOf(m.month))}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </section>
-      {others.length > 0 && (
-        <ul className="list card flush plain-rows visits" aria-label={t('Other times')}>
-          {others.map((x) => (
-            <li key={x.id}>
-              <button type="button" className="record" onClick={() => onOpen(x)}>
-                <span className="grow">{formatDay(new Date(x.occurred_at))}</span>
-                <span className={`amount ${x.kind}`}>{w.money(x.amount, x.kind === 'income')}</span>
-              </button>
-            </li>
-          ))}
+      {shop.latest.length > 0 && (
+        <ul className="list card flush plain-rows visits" style={{ '--cc': color } as CSSProperties} aria-label={t('Times here')}>
+          {shop.latest.map((x) => {
+            const current = x.id === r.id;
+            return (
+              <li key={x.id}>
+                <button type="button" className={current ? 'record current' : 'record'} aria-current={current ? 'true' : undefined} onClick={() => !current && onOpen(x)}>
+                  <span className="grow visit-day">
+                    {current && <span className="visit-now" aria-hidden="true" />}
+                    {formatDay(new Date(x.occurred_at))}
+                  </span>
+                  <span className={`amount ${x.kind}`}>{w.money(x.amount, x.kind === 'income')}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

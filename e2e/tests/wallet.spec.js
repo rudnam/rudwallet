@@ -389,7 +389,17 @@ test('a payment opens on what else was spent there, and changes category alone o
   const here = view.getByRole('region', { name: /^Here in / });
   await expect(here).toContainText('¥1,100');
   await expect(here).toContainText('2 payments');
-  await expect(view.getByRole('list', { name: 'Other times' }).getByRole('listitem')).toHaveCount(3);
+  const visits = view.getByRole('list', { name: 'Times here' });
+  await expect(visits.getByRole('listitem')).toHaveCount(4);
+  await expect(visits.locator('button[aria-current="true"]')).toContainText('¥620');
+
+  // Clicking an earlier month bar updates the header total and count while keeping the full list.
+  const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long' });
+  await here.getByRole('button', { name: new RegExp(`^${prevMonth}:`) }).click();
+  await expect(here).toContainText(`Here in ${prevMonth}`);
+  await expect(here).toContainText('¥900');
+  await expect(here).toContainText('1 payment');
+  await expect(visits.getByRole('listitem')).toHaveCount(4);
 
   await view.getByRole('button', { name: 'Add a note' }).click();
   await page.getByRole('dialog', { name: 'Note' }).getByLabel('Note').fill('Onigiri');

@@ -21,7 +21,7 @@ import (
 
 const (
 	shopMonths = 6
-	shopLatest = 6
+	shopLatest = 100
 	// againDays is how far back what the user keeps adding by hand is looked for.
 	againDays = 60
 	maxAgain  = 3

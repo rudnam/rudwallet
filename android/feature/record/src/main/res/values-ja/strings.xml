@@ -57,7 +57,7 @@
     <string name="feature_record_choose_category">カテゴリを選んでください</string>
     <string name="feature_record_add_note">メモを追加</string>
     <string name="feature_record_here_in">%sのこのお店</string>
-    <string name="feature_record_other_times">ほかの日</string>
+    <string name="feature_record_times_here">このお店での支払い</string>
     <string name="feature_record_change_to">変更先</string>
     <string name="feature_record_to_account">%sへ</string>
     <plurals name="feature_record_payments">

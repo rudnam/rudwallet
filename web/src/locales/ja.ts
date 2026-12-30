@@ -924,7 +924,7 @@ export const ja = {
   'Add a note': 'メモを追加',
   'Note: {note}': 'メモ：{note}',
   'Here in {month}': '{month}のこのお店',
-  'Other times': 'ほかの日',
+  'Times here': 'このお店での支払い',
   'Change to': '変更先',
   '{category} for the other one too?': 'ほかの1件も「{category}」にしますか？',
   '{category} for the other {n} too?': 'ほかの{n}件も「{category}」にしますか？',

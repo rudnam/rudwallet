@@ -59,7 +59,7 @@
     <string name="feature_record_choose_category">Choose a category</string>
     <string name="feature_record_add_note">Add a note</string>
     <string name="feature_record_here_in">Here in %s</string>
-    <string name="feature_record_other_times">Other times</string>
+    <string name="feature_record_times_here">Times here</string>
     <string name="feature_record_change_to">Change to</string>
     <string name="feature_record_to_account">To %s</string>
     <plurals name="feature_record_payments">
