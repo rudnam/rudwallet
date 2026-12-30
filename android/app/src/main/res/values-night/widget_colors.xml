@@ -13,4 +13,5 @@
     <color name="widget_goal">#A49CFF</color>
     <color name="widget_goal_fill">#8D83FF</color>
     <color name="widget_positive">#4FD083</color>
+    <color name="widget_positive_fill">#43C878</color>
 </resources>

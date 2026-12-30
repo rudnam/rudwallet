@@ -70,31 +70,58 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- The overall budget's meter, as in widget_month.xml: one bar per state. -->
-        <ProgressBar
-            android:id="@+id/meter"
-            style="?android:attr/progressBarStyleHorizontal"
+        <!-- The overall budget's meter with a vertical "today" pace notch: one bar per state. -->
+        <FrameLayout
+            android:id="@+id/meter_box"
             android:layout_width="match_parent"
-            android:layout_height="8dp"
-            android:layout_marginTop="10dp"
-            android:max="1000"
-            android:maxHeight="8dp"
-            android:minHeight="8dp"
-            android:progress="700"
-            android:progressDrawable="@drawable/widget_meter" />
+            android:layout_height="14dp"
+            android:layout_marginTop="7dp">
 
-        <ProgressBar
-            android:id="@+id/meter_over"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="8dp"
-            android:layout_marginTop="10dp"
-            android:max="1000"
-            android:maxHeight="8dp"
-            android:minHeight="8dp"
-            android:progress="1000"
-            android:progressDrawable="@drawable/widget_meter_over"
-            android:visibility="gone" />
+            <ProgressBar
+                android:id="@+id/meter"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_gravity="center_vertical"
+                android:max="1000"
+                android:maxHeight="8dp"
+                android:minHeight="8dp"
+                android:progress="700"
+                android:progressDrawable="@drawable/widget_meter" />
+
+            <ProgressBar
+                android:id="@+id/meter_ahead"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_gravity="center_vertical"
+                android:max="1000"
+                android:maxHeight="8dp"
+                android:minHeight="8dp"
+                android:progress="700"
+                android:progressDrawable="@drawable/widget_meter_ahead"
+                android:visibility="gone" />
+
+            <ProgressBar
+                android:id="@+id/meter_over"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_gravity="center_vertical"
+                android:max="1000"
+                android:maxHeight="8dp"
+                android:minHeight="8dp"
+                android:progress="1000"
+                android:progressDrawable="@drawable/widget_meter_over"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/meter_pace"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
+        </FrameLayout>
     </LinearLayout>
 
     <TextView
