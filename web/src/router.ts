@@ -127,7 +127,7 @@ function onHashChange() {
   current = next;
   // Drawn now, so the new page is on screen in this same frame and can be animated.
   flushSync(() => listeners.forEach((l) => l()));
-  window.scrollTo(0, 0);
+  if (how) window.scrollTo(0, 0);
   const html = document.documentElement;
   // Not the page's frame: the new-record button in it stays put (App.tsx).
   const main = document.querySelector<HTMLElement>('main.page .page-content');
