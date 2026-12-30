@@ -99,14 +99,14 @@ func TestBroaderDefaults(t *testing.T) {
 	}
 	withOther := append(old, Category{ID: 4, Name: "Other", Kind: "expense"})
 	g = ImportCategory{Kind: "expense"}
-	suggestNamed(withOther, &g, "Lent out")
+	suggestNamed(withOther, &g, "Insurance")
 	if g.CategoryID == nil || *g.CategoryID != 4 {
-		t.Errorf("Lent out in an older wallet: %+v", g)
+		t.Errorf("Insurance in an older wallet: %+v", g)
 	}
 	g = ImportCategory{Kind: "income"}
-	suggestNamed(old, &g, "Paid back to me")
+	suggestNamed(old, &g, "Dividends")
 	if g.CategoryID == nil || *g.CategoryID != 2 {
-		t.Errorf("Paid back to me in an older wallet: %+v", g)
+		t.Errorf("Dividends in an older wallet: %+v", g)
 	}
 	g = ImportCategory{Kind: "expense"}
 	suggestNamed(nil, &g, "Pets")
@@ -122,7 +122,7 @@ func TestBroaderDefaults(t *testing.T) {
 	g = ImportCategory{Kind: "expense"}
 	suggestNamed([]Category{{ID: 3, Name: "Shopping", Kind: "expense"}}, &g, "Pets")
 	if g.CategoryID == nil || *g.CategoryID != 3 {
-		t.Errorf("Pets in a wallet without Family: %+v", g)
+		t.Errorf("Pets in a wallet without Family & Gifts: %+v", g)
 	}
 	if got := guessCategory("expense", "NETFLIX.COM", ""); got != "Streaming & games" {
 		t.Errorf("Netflix: %q", got)
