@@ -244,10 +244,10 @@ button.acc-row:hover { background: color-mix(in srgb, var(--sunken) 55%, var(--s
 .mbars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 18px 0 18px; }
 .mbar {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px;
-  padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--muted); font-size: 0.8125rem; font-weight: 500;
+  padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; font: inherit; color: var(--muted); font-size: 0.8125rem; font-weight: 500;
   transition: color 0.15s;
 }
-.mbar:hover { color: var(--text); }
+.mbar:hover:not(:disabled) { background: none; color: var(--text); }
 .mbar-wrap { display: flex; align-items: flex-end; width: 100%; height: 118px; }
 .mbar-col {
   width: 100%; max-width: 46px; margin: 0 auto; border-radius: 6px; background: var(--fill);

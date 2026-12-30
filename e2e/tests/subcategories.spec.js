@@ -145,6 +145,41 @@ test('an old wallet groups its categories like a new one', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Edit category Other', exact: true })).toBeVisible();
 });
 
+// Non-default categories are offered for removal (unticked by default),
+// showing record counts when used; ticking and applying removes them.
+test('an old wallet can remove non-default categories', async ({ page }) => {
+  await signUp(page);
+  const { accounts } = await (await page.request.get('/api/wallet')).json();
+  const subsRes = await page.request.post('/api/categories', {
+    data: { name: 'Subscriptions', kind: 'expense', icon: 'bills', color: '#6d6fc4' },
+  });
+  expect(subsRes.status()).toBe(201);
+  const subs = await subsRes.json();
+  const coffeeRes = await page.request.post('/api/categories', {
+    data: { name: 'Coffee shops', kind: 'expense', icon: 'food', color: '#2aa198' },
+  });
+  expect(coffeeRes.status()).toBe(201);
+  for (let i = 0; i < 2; i++) {
+    expect((await page.request.post('/api/transactions', {
+      data: { kind: 'expense', amount: 500, account_id: accounts[0].id, category_id: subs.id, occurred_at: '2026-04-01T12:00:00Z' },
+    })).status()).toBe(201);
+  }
+  await page.goto('/app/#/settings?section=categories');
+  await page.getByRole('button', { name: /Match the new default categories/ }).click();
+  const offer = page.getByRole('dialog', { name: 'Match the new default categories' });
+  const subsBox = offer.getByRole('checkbox', { name: /Subscriptions.*2 records/ });
+  const coffeeBox = offer.getByRole('checkbox', { name: 'Coffee shops' });
+  await expect(subsBox).not.toBeChecked();
+  await expect(coffeeBox).not.toBeChecked();
+  await expect(offer.getByRole('button', { name: 'Apply' })).toBeDisabled();
+  await subsBox.check();
+  await offer.getByRole('button', { name: 'Apply' }).click();
+  await expect(offer).toBeHidden();
+  const after = (await (await page.request.get('/api/wallet')).json()).categories;
+  expect(after.find((x) => x.name === 'Subscriptions')).toBeUndefined();
+  expect(after.find((x) => x.name === 'Coffee shops')).toBeDefined();
+});
+
 // No category tiles: the Category row opens the picker directly, can clear back to None,
 // and the form details appear in priority order: Category, Account, Date, Note, Payee, Tags.
 test('a record’s form names its category, and can take it off', async ({ page }) => {

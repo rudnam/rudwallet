@@ -21,6 +21,7 @@ import com.rudnam.wallet.core.network.model.NetworkDepositInput
 import com.rudnam.wallet.core.network.model.NetworkDownloads
 import com.rudnam.wallet.core.network.model.NetworkEmail
 import com.rudnam.wallet.core.network.model.NetworkError
+import com.rudnam.wallet.core.network.model.NetworkExtraCategory
 import com.rudnam.wallet.core.network.model.NetworkFileImport
 import com.rudnam.wallet.core.network.model.NetworkFund
 import com.rudnam.wallet.core.network.model.NetworkFundInput
@@ -321,6 +322,9 @@ internal interface WalletApi {
     @POST("api/categories/refresh")
     suspend fun refresh(@Body input: NetworkRegroupInput): Response<Unit>
 
+    @GET("api/categories/extra")
+    suspend fun extraCategories(): List<NetworkExtraCategory>
+
     @POST("api/categories")
     suspend fun createCategory(@Body input: NetworkCategoryInput): Response<Unit>
 
@@ -535,6 +539,8 @@ internal class RetrofitWalletNetwork @Inject constructor(retrofit: Retrofit, pri
     override suspend fun refreshOffer() = call { api.refreshOffer() }
 
     override suspend fun refresh(input: NetworkRegroupInput) = call { api.refresh(input).orThrow() }
+
+    override suspend fun extraCategories() = call { api.extraCategories() }
 
     override suspend fun createCategory(input: NetworkCategoryInput) = call { api.createCategory(input).orThrow() }
 

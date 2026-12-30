@@ -81,6 +81,17 @@ data class NetworkCategory(
 )
 
 @Serializable
+data class NetworkExtraCategory(
+    val id: Long,
+    val name: String,
+    val kind: String = "expense",
+    val icon: String = "",
+    val color: String = "",
+    @SerialName("parent_id") val parentId: Long? = null,
+    @SerialName("record_count") val recordCount: Int = 0,
+)
+
+@Serializable
 data class NetworkTransaction(
     val id: Long,
     val kind: String,

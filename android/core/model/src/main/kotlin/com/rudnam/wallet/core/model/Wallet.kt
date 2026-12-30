@@ -141,6 +141,9 @@ data class Category(
     val parentId: Long? = null,
 )
 
+/** A category that isn't a current default, with how many records use it. */
+data class ExtraCategory(val category: Category, val recordCount: Int = 0)
+
 data class Budget(
     val id: Long,
     val name: String,

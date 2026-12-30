@@ -285,3 +285,55 @@ func TestRefreshDefaults(t *testing.T) {
 		t.Errorf("offer afterwards %v, want %v", got, want)
 	}
 }
+
+func TestExtraCategories(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	c, bob := newClient(t, ts), newClient(t, ts)
+	c.signup("a@example.com")
+	bob.signup("b@example.com")
+	o := overview(t, c)
+	cash := o.Accounts[0].ID
+
+	var extra []wallet.ExtraCategory
+	if code := c.do("GET", "/api/categories/extra", nil, &extra); code != 200 || len(extra) != 0 {
+		t.Fatalf("new wallet extra: %d %+v", code, extra)
+	}
+	var subs, coffee wallet.Category
+	if code := c.do("POST", "/api/categories", map[string]any{"name": "Subscriptions", "kind": "expense", "icon": "bills", "color": "#6d6fc4"}, &subs); code != 201 {
+		t.Fatalf("create Subscriptions: %d", code)
+	}
+	if code := c.do("POST", "/api/categories", map[string]any{"name": "Coffee shops", "kind": "expense", "icon": "food", "color": "#2aa198"}, &coffee); code != 201 {
+		t.Fatalf("create Coffee shops: %d", code)
+	}
+	for range 2 {
+		if code := c.do("POST", "/api/transactions", map[string]any{
+			"kind": "expense", "amount": 500, "account_id": cash, "category_id": subs.ID, "occurred_at": "2026-04-01T12:00:00Z",
+		}, nil); code != 201 {
+			t.Fatalf("create tx: %d", code)
+		}
+	}
+
+	if code := c.do("GET", "/api/categories/extra", nil, &extra); code != 200 {
+		t.Fatalf("extra: %d", code)
+	}
+	counts := map[int64]int{}
+	for _, e := range extra {
+		counts[e.ID] = e.RecordCount
+	}
+	if len(counts) != 2 || counts[subs.ID] != 2 || counts[coffee.ID] != 0 {
+		t.Fatalf("extra counts = %v, want {%d:2 %d:0}", counts, subs.ID, coffee.ID)
+	}
+	// Bob doesn't see Alice's extra categories.
+	var bobExtra []wallet.ExtraCategory
+	if code := bob.do("GET", "/api/categories/extra", nil, &bobExtra); code != 200 || len(bobExtra) != 0 {
+		t.Errorf("bob extra: %d %+v", code, bobExtra)
+	}
+	// Deleting one removes it from extra.
+	if code := c.do("DELETE", fmt.Sprintf("/api/categories/%d", subs.ID), nil, nil); code != 204 {
+		t.Fatalf("delete: %d", code)
+	}
+	if code := c.do("GET", "/api/categories/extra", nil, &extra); code != 200 || len(extra) != 1 || extra[0].ID != coffee.ID {
+		t.Errorf("after delete: %d %+v", code, extra)
+	}
+}

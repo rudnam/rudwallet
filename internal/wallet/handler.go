@@ -84,6 +84,7 @@ func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) ht
 	route("POST /api/categories/regroup", h.regroup)
 	route("GET /api/categories/refresh", h.refreshOffer)
 	route("POST /api/categories/refresh", h.refresh)
+	route("GET /api/categories/extra", h.extraCategories)
 	route("POST /api/categories", h.createCategory)
 	route("PUT /api/categories/{id}", h.updateCategory)
 	route("DELETE /api/categories/{id}", h.deleteCategory)
@@ -432,6 +433,16 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) error {
 	cats, err := h.store.Refresh(r.Context(), userID(r), in.IDs)
 	if err != nil {
 		return storeErr(err, "category")
+	}
+	httpx.WriteJSON(w, http.StatusOK, cats)
+	return nil
+}
+
+// extraCategories lists the user's categories that aren't current defaults.
+func (h *Handler) extraCategories(w http.ResponseWriter, r *http.Request) error {
+	cats, err := h.store.ExtraCategories(r.Context(), userID(r))
+	if err != nil {
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, cats)
 	return nil

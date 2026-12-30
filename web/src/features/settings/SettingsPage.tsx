@@ -3,7 +3,7 @@
 // categories, currency, and import.
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../categories';
-import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type StatementBank, type MUFGBalance, skipAccount } from '../../api';
+import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ExtraCategory, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type StatementBank, type MUFGBalance, skipAccount } from '../../api';
 import { AmountField } from '../../components/Amount';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
@@ -502,6 +502,7 @@ function Categories({ head }: { head: Head }) {
   const [missing, setMissing] = useState<Category[]>([]);
   const [regroup, setRegroup] = useState<Category[]>([]);
   const [refresh, setRefresh] = useState<Category[]>([]);
+  const [extra, setExtra] = useState<ExtraCategory[]>([]);
   const [matching, setMatching] = useState(false);
   // The main category open, showing its subcategories as chips; one at a time.
   const [open, setOpen] = useState<number | null>(null);
@@ -511,8 +512,9 @@ function Categories({ head }: { head: Head }) {
     api.missingCategories().then(setMissing, () => setMissing([]));
     api.regroupOffer().then(setRegroup, () => setRegroup([]));
     api.refreshOffer().then(setRefresh, () => setRefresh([]));
+    api.extraCategories().then(setExtra, () => setExtra([]));
   }, [names]);
-  const suggestions = missing.length + regroup.length + refresh.length;
+  const suggestions = missing.length + regroup.length + refresh.length + extra.length;
 
   return (
     <>
@@ -608,6 +610,7 @@ function Categories({ head }: { head: Head }) {
           missing={missing}
           regroup={regroup}
           refresh={refresh}
+          extra={extra}
           onError={setError}
           onClose={() => setMatching(false)}
         />
@@ -619,19 +622,21 @@ function Categories({ head }: { head: Head }) {
 /**
  * Matching the defaults a new wallet starts with: moving the categories it
  * keeps under a main category there, giving them the names and icons it has,
- * and adding the ones this wallet doesn't have. All ticked to start with;
- * Apply does the ticked ones.
+ * adding the ones this wallet doesn't have, and optionally removing non-default
+ * categories (unticked to start with). Apply does the ticked ones.
  */
 function DefaultsDialog({
   missing,
   regroup,
   refresh,
+  extra,
   onError,
   onClose,
 }: {
   missing: Category[];
   regroup: Category[];
   refresh: Category[];
+  extra: ExtraCategory[];
   onError: (e: string) => void;
   onClose: () => void;
 }) {
@@ -639,6 +644,7 @@ function DefaultsDialog({
   const [moves, setMoves] = useState(() => new Set(regroup.map((c) => c.id)));
   const [updates, setUpdates] = useState(() => new Set(refresh.map((c) => c.id)));
   const [adds, setAdds] = useState(() => new Set(missing.map((c) => `${c.kind}:${c.name}`)));
+  const [removes, setRemoves] = useState<Set<number>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const toggle = <T,>(set: Set<T>, v: T, on: boolean) => {
     const next = new Set(set);
@@ -656,6 +662,9 @@ function DefaultsDialog({
       if (updates.size > 0) await api.refresh([...updates]);
       for (const c of missing.filter((x) => adds.has(`${x.kind}:${x.name}`))) {
         await api.createCategory({ name: c.name, kind: c.kind, icon: c.icon, color: c.color, parent_id: c.parent_id ?? null });
+      }
+      for (const id of removes) {
+        await api.deleteCategory(id);
       }
       await w.refresh();
       onClose();
@@ -722,7 +731,23 @@ function DefaultsDialog({
             })}
           </fieldset>
         )}
-        <button type="submit" disabled={busy || (moves.size === 0 && updates.size === 0 && adds.size === 0)}>
+        {extra.length > 0 && (
+          <fieldset className="stack tight">
+            <legend className="muted small">{t('Remove')}</legend>
+            {extra.map((c) => {
+              const main = c.parent_id != null ? w.category(c.parent_id) : undefined;
+              return (
+                <label key={c.id} className="check with-icon">
+                  <input type="checkbox" checked={removes.has(c.id)} onChange={(e) => setRemoves(toggle(removes, c.id, e.target.checked))} />
+                  <CategoryIcon icon={c.icon} name={c.name} color={c.color} size="small" />
+                  <span className="grow">{main ? `${main.name} › ${c.name}` : c.name}</span>
+                  {c.record_count > 0 && <span className="muted small">{tn(c.record_count, '{n} record', '{n} records')}</span>}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+        <button type="submit" disabled={busy || (moves.size === 0 && updates.size === 0 && adds.size === 0 && removes.size === 0)}>
           {t('Apply')}
         </button>
       </form>

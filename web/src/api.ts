@@ -83,6 +83,11 @@ export interface Category {
   parent_id?: number | null;
 }
 
+/** A category that isn't a current default, with how many records use it. */
+export interface ExtraCategory extends Category {
+  record_count: number;
+}
+
 export type TransactionKind = 'expense' | 'income' | 'transfer';
 
 export interface Transaction {
@@ -1061,6 +1066,8 @@ export const api = {
   regroup: (ids: number[]) => request<Category[]>('POST', '/api/categories/regroup', { ids }),
   refreshOffer: () => request<Category[]>('GET', '/api/categories/refresh'),
   refresh: (ids: number[]) => request<Category[]>('POST', '/api/categories/refresh', { ids }),
+  /** User categories that aren't current defaults, with each one's record count. */
+  extraCategories: () => request<ExtraCategory[]>('GET', '/api/categories/extra'),
   createCategory: (c: Omit<Category, 'id'>) => request<Category>('POST', '/api/categories', c),
   updateCategory: (id: number, c: Omit<Category, 'id'>) => request<Category>('PUT', `/api/categories/${id}`, c),
   deleteCategory: (id: number) => request<void>('DELETE', `/api/categories/${id}`),

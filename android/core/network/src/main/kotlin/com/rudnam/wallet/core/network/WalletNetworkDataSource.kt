@@ -12,6 +12,7 @@ import com.rudnam.wallet.core.network.model.NetworkCategoryInput
 import com.rudnam.wallet.core.network.model.NetworkChanged
 import com.rudnam.wallet.core.network.model.NetworkDeleteMe
 import com.rudnam.wallet.core.network.model.NetworkDownloads
+import com.rudnam.wallet.core.network.model.NetworkExtraCategory
 import com.rudnam.wallet.core.network.model.NetworkFileImport
 import com.rudnam.wallet.core.network.model.NetworkFund
 import com.rudnam.wallet.core.network.model.NetworkFundInput
@@ -267,6 +268,9 @@ interface WalletNetworkDataSource {
 
     /** Gives the offered categories among [input]'s ids the name and icon new wallets have. */
     suspend fun refresh(input: NetworkRegroupInput)
+
+    /** The user's categories that aren't current defaults, with each one's record count. */
+    suspend fun extraCategories(): List<NetworkExtraCategory>
 
     suspend fun createCategory(input: NetworkCategoryInput)
 
