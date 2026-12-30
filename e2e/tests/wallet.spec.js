@@ -86,6 +86,8 @@ test('a new account, a transfer, and a budget that runs over', async ({ page }) 
   await page.getByRole('link', { name: /Accounts/ }).click();
   await page.getByRole('button', { name: 'Add account' }).click();
   const acct = page.getByRole('dialog', { name: 'New account' });
+  await acct.getByRole('radio', { name: 'E-money' }).check();
+  await expect(acct.getByRole('radio', { name: '#d97757' })).toBeChecked();
   await acct.getByRole('radio', { name: 'Bank account' }).check();
   await acct.getByRole('button', { name: 'MUFG' }).click();
   await acct.getByLabel('Balance today (JPY)').fill('50000');

@@ -444,9 +444,9 @@ class OfflineFirstWalletRepositoryTest {
         val settings = ServerSettingsRepository(network, com.rudnam.wallet.core.network.Server(), db.walletDao(), db.transactionDao(), db.budgetDao(), io)
         wallet.refresh(from, to)
 
-        assertEquals(ChangeResult.Saved, settings.saveAccount(null, AccountInput("PayPay", AccountKind.EMoney, 5000, "#d4553f", false)))
+        assertEquals(ChangeResult.Saved, settings.saveAccount(null, AccountInput("PayPay", AccountKind.EMoney, 5000, "#d97757", false)))
         assertEquals(listOf("Cash", "PayPay"), wallet.wallet.first()!!.accounts.map { it.name })
-        assertEquals(ChangeResult.Saved, settings.saveAccount(2, AccountInput("PayPay", AccountKind.EMoney, 5000, "#d4553f", archived = true)))
+        assertEquals(ChangeResult.Saved, settings.saveAccount(2, AccountInput("PayPay", AccountKind.EMoney, 5000, "#d97757", archived = true)))
         assertEquals(listOf("Cash"), wallet.wallet.first()!!.activeAccounts.map { it.name })
         // Its records go with it.
         assertEquals(ChangeResult.Saved, settings.deleteAccount(1))

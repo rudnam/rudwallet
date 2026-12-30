@@ -8,7 +8,7 @@ import { glyphs, Icon } from './Icon';
 export const accountKinds: Record<AccountKind, { label: Key; glyph: string; color: string; names: Key[] }> = {
   bank: { label: 'Bank account', glyph: 'bank', color: '#3b6ea8', names: ['MUFG', 'SMBC', 'Mizuho', 'Rakuten Bank', 'Japan Post Bank'] },
   credit_card: { label: 'Credit card', glyph: 'card', color: '#c8463d', names: ['PayPay Card', 'Rakuten Card', 'Amex', 'SMBC Card'] },
-  e_money: { label: 'E-money', glyph: 'phone', color: '#d4553f', names: ['PayPay', 'Suica', 'PASMO', 'ICOCA', 'nanaco'] },
+  e_money: { label: 'E-money', glyph: 'phone', color: '#d97757', names: ['PayPay', 'Suica', 'PASMO', 'ICOCA', 'nanaco'] },
   cash: { label: 'Cash', glyph: 'money', color: '#4f8a4c', names: ['Cash'] },
   savings: { label: 'Savings', glyph: 'savings', color: '#b08a3e', names: ['Savings', 'Emergency fund'] },
   investment: { label: 'Investment', glyph: 'growth', color: '#5b4a8a', names: ['PayPay Securities', 'SBI Securities', 'Rakuten Securities', 'NISA'] },

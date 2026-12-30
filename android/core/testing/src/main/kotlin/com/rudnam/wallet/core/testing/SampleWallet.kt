@@ -47,7 +47,7 @@ object SampleWallet {
         settings = WalletSettings("JPY", 0, autoConfirm = true, defaultAccountId = 1),
         accounts = listOf(
             Account(1, "Cash", AccountKind.Cash, 0, 26_450, "#4f8a4c", archived = false),
-            Account(3, "PayPay", AccountKind.EMoney, 0, 30_140, "#d4553f", archived = false),
+            Account(3, "PayPay", AccountKind.EMoney, 0, 30_140, "#d97757", archived = false),
             Account(5, "PayPay Card", AccountKind.CreditCard, 0, -46_770, "#c8463d", archived = false),
             Account(2, "MUFG", AccountKind.Bank, 0, 1_001_780, "#3b6ea8", archived = false),
             Account(4, "Old card", AccountKind.CreditCard, 0, 0, "#888888", archived = true),
