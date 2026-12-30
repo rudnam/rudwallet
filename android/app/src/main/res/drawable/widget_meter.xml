@@ -6,6 +6,6 @@
     </item>
     <!-- Scaled, not clipped, so its end is round too. -->
     <item android:id="@android:id/progress">
-        <scale android:scaleWidth="100%" android:scaleGravity="start"><shape><solid android:color="@color/widget_spend_fill" /><corners android:radius="4dp" /></shape></scale>
+        <scale android:scaleWidth="100%" android:scaleGravity="start"><shape><solid android:color="@color/widget_positive_fill" /><corners android:radius="4dp" /></shape></scale>
     </item>
 </layer-list>

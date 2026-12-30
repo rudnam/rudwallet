@@ -47,14 +47,26 @@ class WidgetViewsTest {
 
     @Test
     fun `one row tall, it shows the figure, payments to check and the meter, no line or add button`() {
-        val view = WidgetViews.month(context, WidgetData.Summary(summary), full = false).apply(context, FrameLayout(context))
+        val view = WidgetViews.month(context, WidgetData.Summary(summary), full = false, pace = 0.5f).apply(context, FrameLayout(context))
         assertEquals("¥19,570", view.text(R.id.spent))
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.content).visibility)
         assertNull(view.findViewById<View>(R.id.detail))
         assertNull(view.findViewById<View>(R.id.add))
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.meter).visibility)
+        assertEquals(View.GONE, view.findViewById<View>(R.id.meter_ahead).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.meter_pace).visibility)
         assertEquals(context.getColor(R.color.widget_text), view.findViewById<TextView>(R.id.spent).currentTextColor)
         assertTrue(view.text(R.id.review).contains("2"))
+    }
+
+    @Test
+    fun `ahead of pace shows the orange meter and pace notch`() {
+        val ahead = summary.copy(spent = 45_000, budget = WidgetBudget("Everything", 60_000, 45_000))
+        val view = WidgetViews.month(context, WidgetData.Summary(ahead), full = false, pace = 0.5f).apply(context, FrameLayout(context))
+        assertEquals(View.GONE, view.findViewById<View>(R.id.meter).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.meter_ahead).visibility)
+        assertEquals(View.GONE, view.findViewById<View>(R.id.meter_over).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.meter_pace).visibility)
     }
 
     @Test
@@ -83,9 +95,12 @@ class WidgetViewsTest {
     @Test
     fun `budgets show as many as fit, an overspent one says by how much`() {
         val options = Bundle().apply { putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200) }
-        val view = WidgetViews.budgets(context, WidgetData.Summary(summary), options).apply(context, FrameLayout(context))
+        val view = WidgetViews.budgets(context, WidgetData.Summary(summary), options, pace = 0.5f).apply(context, FrameLayout(context))
         val rows = view.findViewById<LinearLayout>(R.id.rows)
         assertEquals(2, rows.childCount)
+        assertEquals(View.VISIBLE, rows.getChildAt(0).findViewById<View>(R.id.meter).visibility)
+        assertEquals(View.VISIBLE, rows.getChildAt(0).findViewById<View>(R.id.meter_pace).visibility)
+        assertEquals(View.VISIBLE, rows.getChildAt(1).findViewById<View>(R.id.meter_over).visibility)
         assertEquals(context.getString(R.string.widget_over, "¥1,100"), rows.getChildAt(1).text(R.id.left))
     }
 
