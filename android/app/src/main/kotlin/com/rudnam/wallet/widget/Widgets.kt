@@ -6,6 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
@@ -32,6 +36,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.math.BigDecimal
 import java.text.NumberFormat
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Currency
@@ -183,7 +188,7 @@ internal object WidgetViews {
      * One row tall, the figure (red when over budget), payments to check and the meter: no line under it, no add button;
      * [labelled], with the label above the figure too.
      */
-    internal fun month(c: Context, data: WidgetData, full: Boolean, labelled: Boolean = false): RemoteViews {
+    internal fun month(c: Context, data: WidgetData, full: Boolean, labelled: Boolean = false, pace: Float = monthProgress()): RemoteViews {
         val v = RemoteViews(c.packageName, if (full) R.layout.widget_month else R.layout.widget_month_row)
         if (full) v.setOnClickPendingIntent(R.id.add, open(c, "add"))
         val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, c, data) }
@@ -195,11 +200,11 @@ internal object WidgetViews {
         val budget = s.budget
         if (!full) {
             // One row tall, there's the figure and the meter, no line: the figure turns red when over budget.
-            val over = budget?.let { meter(v, s.spent, it.amount) }
-            if (budget == null) listOf(R.id.meter, R.id.meter_over).forEach { v.setViewVisibility(it, View.GONE) }
+            val over = budget?.let { meter(v, c, s.spent, it.amount, pace) }
+            if (budget == null) v.setViewVisibility(R.id.meter_box, View.GONE)
             v.setTextColor(R.id.spent, c.getColor(if (over == true) R.color.widget_danger else R.color.widget_text))
         } else if (budget != null) {
-            val over = meter(v, s.spent, budget.amount)
+            val over = meter(v, c, s.spent, budget.amount, pace)
             v.setTextColor(R.id.detail, c.getColor(if (over) R.color.widget_danger else R.color.widget_muted))
             v.setTextViewText(
                 R.id.detail,
@@ -210,7 +215,7 @@ internal object WidgetViews {
                 },
             )
         } else {
-            listOf(R.id.meter, R.id.meter_over).forEach { v.setViewVisibility(it, View.GONE) }
+            v.setViewVisibility(R.id.meter_box, View.GONE)
             v.setTextColor(R.id.detail, c.getColor(R.color.widget_muted))
             v.setTextViewText(R.id.detail, c.getString(R.string.widget_balance, money(s, s.balance)))
         }
@@ -228,7 +233,7 @@ internal object WidgetViews {
     private const val ROW_DP = 40
     private const val TITLE_DP = 42
 
-    fun budgets(c: Context, data: WidgetData, options: Bundle?): RemoteViews {
+    fun budgets(c: Context, data: WidgetData, options: Bundle?, pace: Float = monthProgress()): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_budgets)
         v.setTextViewText(R.id.eyebrow, c.getString(R.string.widget_budgets_in, YearMonth.now().month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())))
         v.removeAllViews(R.id.rows)
@@ -248,7 +253,7 @@ internal object WidgetViews {
         for (b in s.budgets.take(fits)) {
             val row = RemoteViews(c.packageName, R.layout.widget_budget_row)
             row.setTextViewText(R.id.name, b.name)
-            val over = meter(row, b.spent, b.amount)
+            val over = meter(row, c, b.spent, b.amount, pace)
             row.setTextViewText(
                 R.id.left,
                 if (over) c.getString(R.string.widget_over, money(s, b.spent - b.amount)) else c.getString(R.string.widget_left, money(s, b.amount - b.spent)),
@@ -315,15 +320,46 @@ internal object WidgetViews {
         v.setOnClickPendingIntent(R.id.root, open(c, "home"))
     }
 
-    /** Fills the budget's bar, the accent's or, over it, the red one (RemoteViews can't recolour a bar); whether it's over. */
-    private fun meter(v: RemoteViews, spent: Long, amount: Long): Boolean {
+    /** How far along the current month today is, 0..1. */
+    internal fun monthProgress(today: LocalDate = LocalDate.now()): Float =
+        (today.dayOfMonth.toFloat() / today.lengthOfMonth().toFloat()).coerceIn(0f, 1f)
+
+    /**
+     * Fills the budget's bar (green behind pace, orange ahead of pace, red over budget) and draws
+     * a vertical "today" pace notch over it. Returns whether spending is over budget.
+     */
+    private fun meter(v: RemoteViews, c: Context, spent: Long, amount: Long, pace: Float): Boolean {
         val over = spent > amount
+        val share = if (amount <= 0) 1f else spent.toFloat() / amount.toFloat()
+        val ahead = !over && share > pace
         // ProgressBar takes ints; per mille keeps any amount in range.
         val progress = if (amount <= 0) 1000 else minOf(1000L, spent * 1000 / amount).toInt()
-        v.setViewVisibility(R.id.meter, if (over) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.meter_box, View.VISIBLE)
+        v.setViewVisibility(R.id.meter, if (!over && !ahead) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.meter_ahead, if (ahead) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.meter_over, if (over) View.VISIBLE else View.GONE)
-        v.setProgressBar(if (over) R.id.meter_over else R.id.meter, 1000, progress, false)
+        val active = when {
+            over -> R.id.meter_over
+            ahead -> R.id.meter_ahead
+            else -> R.id.meter
+        }
+        v.setProgressBar(active, 1000, progress, false)
+        v.setImageViewBitmap(R.id.meter_pace, paceBitmap(c, pace))
         return over
+    }
+
+    /** Crisp vertical "today" tick drawn onto a transparent bitmap so it overlays cleanly on any launcher. */
+    private fun paceBitmap(c: Context, pace: Float): Bitmap {
+        val width = 400
+        val height = 28
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val x = (pace.coerceIn(0f, 1f) * width).coerceIn(8f, width - 8f)
+        val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.getColor(R.color.widget_bg) }
+        val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.getColor(R.color.widget_text) }
+        canvas.drawRoundRect(RectF(x - 5f, 0f, x + 5f, height.toFloat()), 4f, 4f, halo)
+        canvas.drawRoundRect(RectF(x - 2.5f, 2f, x + 2.5f, height - 2f), 2.5f, 2.5f, tick)
+        return bmp
     }
 
     /** Days left in the month, today included, as the app counts them. */

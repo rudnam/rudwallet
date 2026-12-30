@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ahead of pace for the month, still within budget. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape><solid android:color="@color/widget_track" /><corners android:radius="4dp" /></shape>
+    </item>
+    <!-- Scaled, not clipped, so its end is round too. -->
+    <item android:id="@android:id/progress">
+        <scale android:scaleWidth="100%" android:scaleGravity="start"><shape><solid android:color="@color/widget_spend_fill" /><corners android:radius="4dp" /></shape></scale>
+    </item>
+</layer-list>
