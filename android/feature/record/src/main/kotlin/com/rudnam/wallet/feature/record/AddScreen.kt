@@ -51,7 +51,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.Fund
 import com.rudnam.wallet.core.model.TransactionKind
@@ -196,7 +195,7 @@ private fun Again(state: AddUiState.Ready, format: MoneyFormat, actions: AddActi
                     headline = { Text(a.payee.ifEmpty { category?.name.orEmpty() }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     Modifier.clickable(enabled = !state.busy, role = Role.Button) { actions.add(a) },
                     leading = { CategoryIcon(category) },
-                    trailing = { Text(format.money(a.amount, signed = a.kind == TransactionKind.Income), style = MaterialTheme.typography.titleSmall.figures()) },
+                    trailing = { Text(format.money(a.amount, signed = a.kind == TransactionKind.Income), style = MaterialTheme.typography.titleSmall) },
                     minHeight = 58.dp,
                 )
             }

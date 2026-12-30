@@ -113,7 +113,7 @@
     <string name="feature_settings_category">カテゴリ</string>
     <string name="feature_settings_this_month">今月</string>
     <string name="feature_settings_new_record">新しい記録</string>
-    <string name="feature_settings_widgets_how">「ホーム画面に追加」をタップするか、ホーム画面の何もないところを長押しして「ウィジェット」をタップし、Saveを探してください。</string>
+    <string name="feature_settings_widgets_how">ホーム画面の何もないところを長押しして「ウィジェット」をタップし、Saveを探してください。</string>
     <string name="feature_settings_add_to_home">ホーム画面に追加</string>
     <string name="feature_settings_status_payment">記録済み</string>
     <string name="feature_settings_status_matched">記録済みと照合</string>
@@ -131,15 +131,12 @@
     <string name="feature_settings_first_account">最初の口座</string>
     <string name="feature_settings_recent_notifications">最近の通知</string>
     <string name="feature_settings_disconnect_question">「%s」の接続を解除しますか？あなたのデータにアクセスできなくなります。</string>
-    <string name="feature_settings_claude_app">Claudeアプリ: 設定 › コネクタ › カスタムコネクタを追加 で、このアドレスを貼り付けて、ここで許可してください。</string>
-    <string name="feature_settings_claude_address">MCPサーバーのアドレス</string>
-    <string name="feature_settings_mcp_other">ほかのアプリ: このアドレスをリモートMCPサーバーとして追加します。アプリが自分でログインできない場合は、下でトークンを発行して Authorization: Bearer … ヘッダーで送ってください。</string>
+    <string name="feature_settings_claude_address">アドレス</string>
+    <string name="feature_settings_copy_open_claude">コピーしてClaudeを開く</string>
+    <string name="feature_settings_with_token">トークンで接続</string>
+    <string name="feature_settings_token_name">名前</string>
     <string name="feature_settings_copy_token">このトークンを今コピーしてください。二度と表示されません。</string>
-    <string name="feature_settings_new_connection">新しい接続</string>
     <string name="feature_settings_make_token">トークンを発行</string>
-    <string name="feature_settings_how_token">トークンで接続する方法</string>
-    <string name="feature_settings_claude_code_run">Claude Code: 次を実行（タップでコピー）</string>
-    <string name="feature_settings_claude_desktop_how">Claude Desktop: 設定 → 開発者 → 構成を編集 を開き、claude_desktop_config.json に次を追加します（Node.jsが必要です）。その後Claude Desktopを再起動してください。</string>
     <string name="feature_settings_last_used_day">最終利用 %s</string>
     <string name="feature_settings_not_used">まだ使っていません</string>
     <string name="feature_settings_disconnect">接続を解除</string>
@@ -177,7 +174,6 @@
     <string name="feature_settings_name_nisa">NISA</string>
     <string name="feature_settings_cash_not_in_fund">現金（未投資分、%s）</string>
     <string name="feature_settings_from_email">メールから記録</string>
-    <string name="feature_settings_from_email_how">Saveに接続済みで、メールを読めるアシスタントに貼り付けてください。</string>
     <string name="feature_settings_email_prompt">Saveで、メールからの記録を設定して。Saveのメール記録ガイドを読んで、その手順に従って。</string>
     <string name="feature_settings_copy_prompt">プロンプトをコピー</string>
     <string name="feature_settings_kind">種類</string>

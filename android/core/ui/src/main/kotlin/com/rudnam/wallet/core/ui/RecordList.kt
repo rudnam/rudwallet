@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,15 +36,16 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rudnam.wallet.core.designsystem.component.IconRowInset
+import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Pending
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
@@ -61,8 +65,9 @@ fun List<Transaction>.byDay(zone: ZoneId = ZoneId.systemDefault()): List<List<Tr
 }
 
 /**
- * Records as the app lists them: a heading per day with its net (none when
+ * Records as the app lists them, in one group: a heading per day with its net (none when
  * nothing that day is confirmed, rather than ¥0; or, without [totals], ever), and its rows.
+ * Each day is an item of its own, so the list they're in puts no space between its items.
  */
 fun LazyListScope.recordDays(
     records: List<Transaction>,
@@ -80,9 +85,10 @@ fun LazyListScope.recordDays(
     /** On each day, after its own animation: e.g. how the records move as the month changes. */
     modifier: Modifier = Modifier,
 ) {
-    for (day in records.byDay()) {
+    val days = records.byDay()
+    days.forEachIndexed { i, day ->
         item(key = "day-${day.first().id}", contentType = "day") {
-            DayGroup(day, wallet, format, onOpen, now, selected, onToggle, detail, totals, Modifier.animateItem().then(modifier))
+            DayGroup(day, i == 0, i == days.lastIndex, wallet, format, onOpen, now, selected, onToggle, detail, totals, Modifier.animateItem().then(modifier))
         }
     }
 }
@@ -90,6 +96,8 @@ fun LazyListScope.recordDays(
 @Composable
 private fun DayGroup(
     day: List<Transaction>,
+    first: Boolean,
+    last: Boolean,
     wallet: Wallet,
     format: MoneyFormat,
     onOpen: (Transaction) -> Unit,
@@ -100,14 +108,23 @@ private fun DayGroup(
     totals: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier) {
+    val group = MaterialTheme.shapes.medium
+    val square = CornerSize(0.dp)
+    val shape = group.copy(
+        topStart = if (first) group.topStart else square,
+        topEnd = if (first) group.topEnd else square,
+        bottomStart = if (last) group.bottomStart else square,
+        bottomEnd = if (last) group.bottomEnd else square,
+    )
+    WalletPanel(modifier.fillMaxWidth(), shape = shape) {
+        if (!first) RowDivider(Modifier.padding(top = 4.dp), end = PageMargin)
         DayHeading(day, format, now, totals)
-        RecordGroup(day, wallet, format, selected, detail) { if (selected != null) onToggle(it) else onOpen(it) }
+        RecordRows(day, wallet, format, selected, detail) { if (selected != null) onToggle(it) else onOpen(it) }
+        Spacer(Modifier.height(4.dp))
     }
 }
 
 /** Records in one group, whatever their day. One that's new comes in as the others make room for it. */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun RecordGroup(
     records: List<Transaction>,
@@ -117,19 +134,23 @@ fun RecordGroup(
     detail: RecordDetail = RecordDetail.Account,
     onClick: (Transaction) -> Unit,
 ) {
+    WalletPanel(Modifier.fillMaxWidth()) { RecordRows(records, wallet, format, selected, detail, onClick) }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun RecordRows(records: List<Transaction>, wallet: Wallet, format: MoneyFormat, selected: Set<Long>?, detail: RecordDetail, onClick: (Transaction) -> Unit) {
     // The ones here when it was first drawn are just there.
     val first = remember { records.mapTo(mutableSetOf()) { it.id } }
-    WalletPanel(Modifier.fillMaxWidth()) {
-        LookaheadScope {
-            Column {
-                records.forEachIndexed { i, t ->
-                    key(t.id) {
-                        val shown = remember { Animatable(if (t.id in first) 1f else 0f) }
-                        LaunchedEffect(Unit) { shown.animateTo(1f, WalletMotion.fadeIn()) }
-                        Column(Modifier.animateBounds(this@LookaheadScope).graphicsLayer { alpha = shown.value }) {
-                            if (i > 0) RowDivider(start = IconRowInset)
-                            RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { onClick(t) }
-                        }
+    LookaheadScope {
+        Column {
+            records.forEachIndexed { i, t ->
+                key(t.id) {
+                    val shown = remember { Animatable(if (t.id in first) 1f else 0f) }
+                    LaunchedEffect(Unit) { shown.animateTo(1f, WalletMotion.fadeIn()) }
+                    Column(Modifier.animateBounds(this@LookaheadScope).graphicsLayer { alpha = shown.value }) {
+                        if (i > 0) RowDivider(start = IconRowInset)
+                        RecordRow(t, wallet, format, chosen = selected?.let { t.id in it }, detail = detail) { onClick(t) }
                     }
                 }
             }
@@ -140,13 +161,14 @@ fun RecordGroup(
 @Composable
 private fun DayHeading(day: List<Transaction>, format: MoneyFormat, now: Instant, totals: Boolean) {
     val net = day.sumOf { it.signedAmount }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(bottom = 10.dp).semantics(mergeDescendants = true) {}) {
+    val style = MaterialTheme.typography.bodySmall.copy(color = WalletTheme.colors.muted)
+    Row(Modifier.fillMaxWidth().padding(start = PageMargin, end = PageMargin, top = 16.dp, bottom = 2.dp).semantics(mergeDescendants = true) {}) {
         Text(
             format.day(day.first().occurredAt, stringResource(R.string.core_ui_today), stringResource(R.string.core_ui_yesterday), now),
             Modifier.weight(1f).alignByBaseline(),
-            style = MaterialTheme.typography.titleMedium,
+            style = style.copy(fontWeight = FontWeight.Medium),
         )
-        if (totals && net != 0L) Text(format.money(net, signed = true), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium.figures(), color = WalletTheme.colors.muted)
+        if (totals && net != 0L) Text(format.money(net, signed = true), Modifier.alignByBaseline(), style = style)
     }
 }
 
@@ -237,12 +259,12 @@ fun RecordRow(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     amount,
-                    style = MaterialTheme.typography.titleSmall.figures(),
+                    style = MaterialTheme.typography.titleSmall,
                     color = if (t.kind == TransactionKind.Income) colors.positive else colors.text,
                     maxLines = 1,
                 )
                 when (detail) {
-                    RecordDetail.Time -> Text(format.time(t.occurredAt), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted, maxLines = 1)
+                    RecordDetail.Time -> Text(format.time(t.occurredAt), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1)
                     RecordDetail.Account -> account?.let { Text(it.name, Modifier.widthIn(max = 132.dp), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     RecordDetail.Fund -> Unit
                 }

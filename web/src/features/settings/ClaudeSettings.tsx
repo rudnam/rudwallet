@@ -6,7 +6,7 @@ import { api, errorMessage, type MCPToken } from '../../api';
 import { Icon, icons } from '../../components/Icon';
 import { formatDay } from '../../money';
 import { useWallet } from '../../wallet';
-import { t, t as tr, tx } from '../../i18n';
+import { t, t as tr } from '../../i18n';
 import { rows } from '../../motion';
 
 export function ClaudeSettings() {
@@ -90,91 +90,96 @@ function Connections() {
   );
 
   return (
-    <div className="card stack">
-      <p className="small">
-        {tx('{where}: Settings › Connectors › Add custom connector, paste this address, then allow it here.', {
-          where: <strong>{t('In the Claude app')}</strong>,
-        })}
-      </p>
-      <p className="small">
-        {tx('{where}: add this address as a remote MCP server. If it can’t sign in by itself, make a token below and send it as the header {header}.', {
-          where: <strong>{t('In other apps')}</strong>,
-          header: <code>Authorization: Bearer …</code>,
-        })}
-      </p>
-      <div className="address">
-        <span className="muted small">{t('MCP server address')}</span>
-        <code data-testid="mcp-url">{mcpURL}</code>
-      </div>
-
-      {fresh?.token && (
-        <div className="stack tight" role="status">
-          <strong>{t("Copy this token now. It won't be shown again.")}</strong>
-          <button type="button" className="code-button" onClick={() => copy(fresh.token!, 'token')}>
-            <code data-testid="mcp-token">{fresh.token}</code> <Icon d={copied === 'token' ? icons.check : icons.copy} className="inline-icon" />
+    <div className="stack assistants">
+      <ul className="list card flush">
+        <li>
+          <button type="button" className="record copy-row" onClick={() => copy(mcpURL, 'address')}>
+            <span className="grow">
+              <span className="muted small">{t('Address')}</span>
+              <span className="ellipsis" data-testid="mcp-url">
+                {mcpURL}
+              </span>
+            </span>
+            <Icon d={copied === 'address' ? icons.check : icons.copy} className="nav-icon" />
           </button>
-        </div>
-      )}
-
-      <form className="row wrap" onSubmit={create}>
-        <label className="field grow">
-          {t('New connection')}
-          <input maxLength={60} placeholder="Claude Desktop" value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <button type="submit" className="align-end">
-          {t('Make a token')}
-        </button>
-      </form>
-
-      <details className="stack tight">
-        <summary>{t('How to connect with a token')}</summary>
-        <p className="small">
-          <strong>Claude Code:</strong> {t('run (tap to copy)')}
-        </p>
-        <button type="button" className="code-button" onClick={() => copy(claudeCode, 'code')}>
-          <code>{claudeCode}</code> <Icon d={copied === 'code' ? icons.check : icons.copy} className="inline-icon" />
-        </button>
-        <p className="small">
-          <strong>Claude Desktop:</strong>{' '}
-          {tx('open Settings → Developer → Edit Config, and add this to {file} (it needs Node.js). Then restart Claude Desktop.', {
-            file: <code>claude_desktop_config.json</code>,
-          })}
-        </p>
-        <button type="button" className="code-button" onClick={() => copy(desktop, 'desktop')}>
-          <pre className="small">{desktop}</pre>
-          <Icon d={copied === 'desktop' ? icons.check : icons.copy} className="inline-icon" />
-        </button>
-      </details>
+        </li>
+        <li>
+          <a className="record" href="https://claude.ai/customize/connectors" target="_blank" rel="noreferrer" onClick={() => void copy(mcpURL, 'address')}>
+            <span className="grow record-title">{t('Copy and open Claude')}</span>
+            <Icon d={icons.chevron} className="nav-icon muted" />
+          </a>
+        </li>
+      </ul>
 
       {tokens && tokens.length > 0 && (
-        <ul ref={rows} className="list rows" aria-label={t('Connections')}>
-          {tokens.map((t) => (
-            <li key={t.id} className="row">
-              <span className="grow">
-                <span className="block">{t.name}</span>
-                <span className="muted small">
-                  {t.last_used_at ? tr('Last used {day}', { day: formatDay(new Date(t.last_used_at)) }) : tr('Not used yet')}
-                  {t.read_only && tr(', read-only')}
+        <section>
+          <div className="section-head">
+            <h2>{t('Connections')}</h2>
+          </div>
+          <ul ref={rows} className="list card flush" aria-label={t('Connections')}>
+            {tokens.map((t) => (
+              <li key={t.id} className="record">
+                <span className="grow">
+                  <span className="record-title">{t.name}</span>
+                  <span className="muted small">
+                    {t.last_used_at ? tr('Last used {day}', { day: formatDay(new Date(t.last_used_at)) }) : tr('Not used yet')}
+                    {t.read_only && tr(', read-only')}
+                  </span>
                 </span>
-              </span>
-              <button type="button" className="link danger" onClick={() => remove(t)}>
-                {tr('Disconnect')}
-              </button>
-            </li>
-          ))}
-        </ul>
+                <button type="button" className="link danger" onClick={() => remove(t)}>
+                  {tr('Disconnect')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      <div className="stack email-tracking">
-        <h2>{t('Track from email')}</h2>
-        <p>{t('Paste this to an assistant that’s connected to Save and can read your mail.')}</p>
-        <p className="address">{emailPrompt()}</p>
-        <div>
-          <button type="button" onClick={() => copy(emailPrompt(), 'email')}>
-            {copied === 'email' ? t('Copied') : t('Copy prompt')}
-          </button>
+      <section>
+        <div className="section-head">
+          <h2>{t('Track from email')}</h2>
         </div>
-      </div>
+        <button type="button" className="card copy-row" aria-label={t('Copy prompt')} onClick={() => copy(emailPrompt(), 'email')}>
+          <span className="grow">{emailPrompt()}</span>
+          <Icon d={copied === 'email' ? icons.check : icons.copy} className="nav-icon" />
+        </button>
+      </section>
+
+      <details className="card token-setup">
+        <summary>{t('Connect with a token')}</summary>
+        <div className="stack">
+          <form className="row wrap" onSubmit={create}>
+            <label className="field grow">
+              {t('Name')}
+              <input maxLength={60} placeholder="Claude Desktop" value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <button type="submit" className="align-end">
+              {t('Make a token')}
+            </button>
+          </form>
+          {fresh?.token && (
+            <div className="stack tight" role="status">
+              <strong>{t("Copy this token now. It won't be shown again.")}</strong>
+              <button type="button" className="code-button" onClick={() => copy(fresh.token!, 'token')}>
+                <code data-testid="mcp-token">{fresh.token}</code> <Icon d={copied === 'token' ? icons.check : icons.copy} className="inline-icon" />
+              </button>
+            </div>
+          )}
+          <div className="stack tight">
+            <h3>Claude Code</h3>
+            <button type="button" className="code-button" onClick={() => copy(claudeCode, 'code')}>
+              <code>{claudeCode}</code> <Icon d={copied === 'code' ? icons.check : icons.copy} className="inline-icon" />
+            </button>
+          </div>
+          <div className="stack tight">
+            <h3>claude_desktop_config.json</h3>
+            <button type="button" className="code-button" onClick={() => copy(desktop, 'desktop')}>
+              <pre className="small">{desktop}</pre>
+              <Icon d={copied === 'desktop' ? icons.check : icons.copy} className="inline-icon" />
+            </button>
+          </div>
+        </div>
+      </details>
       {error && (
         <p role="alert" className="error">
           {error}

@@ -37,9 +37,11 @@
     <string name="feature_goals_by_hand">By hand</string>
     <string name="feature_goals_spent">Spent when it’s reached</string>
     <string name="feature_goals_delete_question">Delete this goal?</string>
-    <string name="feature_goals_plan">Plan</string>
+    <string name="feature_goals_saving_monthly">Saving each month</string>
     <string name="feature_goals_saved_monthly">Saved each month (%1$s)</string>
-    <string name="feature_goals_as_usual">%1$s, as usual</string>
+    <string name="feature_goals_your_usual">Your usual</string>
+    <string name="feature_goals_use_usual">Use your usual, %1$s</string>
+    <string name="feature_goals_ten_years">In 10 years</string>
     <string name="feature_goals_growth">Growth a year (%)</string>
     <string name="feature_goals_birth_year">Birth year</string>
     <string name="feature_goals_enter_name">Enter a name.</string>

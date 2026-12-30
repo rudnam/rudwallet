@@ -1,6 +1,6 @@
 // Typing an amount: the figure large in the middle, and on a phone the app's
 // own number pad under it, so the keyboard never covers what it's about.
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import type { Settings } from '../api';
 import { t } from '../i18n';
 import { useSlide } from '../motion';
@@ -29,9 +29,38 @@ export function press(typed: string, key: string, exp: number): string {
   return grouped(plain + key);
 }
 
-/** What a field for an amount holds after a change. Commas come in as it's typed, but not while a digit in the middle is changed: the caret would jump. */
-export function typedIn({ value, selectionStart }: HTMLInputElement): string {
-  return selectionStart === value.length && /^[\d,]+(\.\d*)?$/.test(value) ? grouped(value.replace(/,/g, '')) : value;
+/**
+ * What a field for an amount holds after a change. Commas come in as it's
+ * typed, but not while a digit in the middle is changed (the caret would
+ * jump), nor over a comma typed by hand, which can be the decimal mark
+ * ("12,50"; parseAmount tells them apart).
+ */
+function typedIn({ value, selectionStart }: HTMLInputElement, before: string): string {
+  const commas = (text: string) => text.split(',').length;
+  if (selectionStart !== value.length || !/^-?[\d,]+(\.\d*)?$/.test(value)) return value;
+  if (commas(value) > commas(before) || /,\d{0,2}$/.test(before)) return value;
+  return grouped(value.replace(/,/g, ''));
+}
+
+/** Once the field is left: the amount that was read, written as amounts are. */
+function tidied(typed: string, exp: number): string {
+  const sign = typed.startsWith('-') ? '-' : '';
+  const amount = parseAmount(typed.slice(sign.length).replace(/\.$/, ''), exp);
+  return amount === null ? typed : sign + grouped(amountInput(amount, exp));
+}
+
+/** The box an amount is typed in, wherever one is. */
+export function AmountField({ value, onType, exp, ...rest }: { value: string; onType: (typed: string) => void; exp: number } & Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'onBlur'>) {
+  return (
+    <input
+      inputMode={exp === 0 ? 'numeric' : 'decimal'}
+      autoComplete="off"
+      {...rest}
+      value={value}
+      onChange={(e) => onType(typedIn(e.target, value))}
+      onBlur={() => onType(tidied(value, exp))}
+    />
+  );
 }
 
 export function AmountInput({ typed, onType, settings, label }: { typed: string; onType: (typed: string) => void; settings: Money; label?: string }) {
@@ -41,16 +70,15 @@ export function AmountInput({ typed, onType, settings, label }: { typed: string;
     <label ref={figure} className={typed ? 'amount-input' : 'amount-input untyped'}>
       <span className="sr-only">{label ?? t('Amount ({currency})', { currency: settings.currency })}</span>
       <span aria-hidden="true">{currencySymbol(settings)}</span>
-      <input
-        inputMode={touch ? 'none' : settings.currency_exponent === 0 ? 'numeric' : 'decimal'}
-        autoComplete="off"
+      <AmountField
+        {...(touch && { inputMode: 'none' })}
+        exp={settings.currency_exponent}
         placeholder="0"
         // Grows with the number, so the currency sign stays beside it.
         size={Math.max(typed.length, 1)}
         data-autofocus
         value={typed}
-        onChange={(e) => onType(typedIn(e.target))}
-        onBlur={() => onType(/^[\d,]+(\.\d*)?$/.test(typed) ? grouped(typed.replace(/,/g, '')) : typed)}
+        onType={onType}
       />
     </label>
   );

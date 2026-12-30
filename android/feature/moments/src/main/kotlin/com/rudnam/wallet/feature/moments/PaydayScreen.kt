@@ -47,8 +47,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rudnam.wallet.core.data.repository.ChangeResult
 import com.rudnam.wallet.core.designsystem.component.Cta
 import com.rudnam.wallet.core.designsystem.component.FlowLayout
-import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.component.IconRowInset
+import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.RollingAmount
 import com.rudnam.wallet.core.designsystem.component.RowDivider
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
@@ -58,8 +58,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.designsystem.theme.mixedWith
 import com.rudnam.wallet.core.ui.AmountSheet
 import com.rudnam.wallet.core.ui.R as UiR
@@ -118,9 +116,9 @@ internal fun PaydayScreen(state: PaydayUiState, onSet: (goalId: Long, amount: Lo
                 WalletListItem(
                     headline = { Text(stringResource(R.string.feature_moments_bills), style = MaterialTheme.typography.titleSmall) },
                     Modifier.clickable(role = Role.Button, onClick = onBills),
-                    leading = { IconCircle(WalletIcons.glyphs.getValue("receipt"), colors.sunken, tint = colors.text) },
+                    leading = { IconTile(WalletIcons.glyphs.getValue("receipt"), colors.sunken, colors.text) },
                     supporting = { Text(pluralStringResource(R.plurals.feature_moments_bills_before, payday.billCount, payday.billCount, until), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1) },
-                    trailing = { Text(format.money(payday.billTotal), style = MaterialTheme.typography.titleSmall.figures()) },
+                    trailing = { Text(format.money(payday.billTotal), style = MaterialTheme.typography.titleSmall) },
                     minHeight = 70.dp,
                 )
             }
@@ -128,7 +126,7 @@ internal fun PaydayScreen(state: PaydayUiState, onSet: (goalId: Long, amount: Lo
                 if (i > 0 || payday.billCount > 0) RowDivider(start = IconRowInset)
                 WalletListItem(
                     headline = { Text(part.goal.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leading = { IconCircle(goalGlyph(part.goal.icon), colors.goalFill) },
+                    leading = { IconTile(goalGlyph(part.goal.icon), colors.goalFill) },
                     supporting = part.goal.ready?.let { { Text(whenReady(it, state.plan, format, now), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1) } },
                     trailing = { Stepper(part, state.step, format.money(part.amount), onSet = { onSet(part.goal.id, it) }, onType = { typing = part.goal.id }) },
                     minHeight = 70.dp,
@@ -154,7 +152,7 @@ internal fun Failed(failed: ChangeResult?) {
 
 /** The one figure a moment is about. */
 internal val FlowFigure: TextStyle
-    @Composable get() = MaterialTheme.typography.displayMedium.copy(fontSize = 52.sp, lineHeight = 60.sp).bigFigures()
+    @Composable get() = MaterialTheme.typography.displayMedium.copy(fontSize = 52.sp, lineHeight = 60.sp)
 
 /** The pay on a line: the bills, each goal's part, and what's left. Its parts move as they're changed. */
 @Composable
@@ -197,7 +195,7 @@ private fun Stepper(part: PaydayUiState.Part, step: Long, amount: String, onSet:
             Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(role = Role.Button, onClick = onType).widthIn(min = 78.dp).heightIn(min = 44.dp)
                 .semantics { contentDescription = said }.padding(horizontal = 5.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(amount, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall.figures(), maxLines = 1) }
+        ) { Text(amount, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall, maxLines = 1) }
         StepButton(WalletIcons.plus, stringResource(R.string.feature_moments_more_for, name), part.amount < part.needs) { move(part.more(step)) }
     }
 }
@@ -208,7 +206,7 @@ private fun StepButton(icon: String, description: String, enabled: Boolean, onCl
     // As big to the finger as any button, however small it looks.
     Box(Modifier.size(width = 40.dp, height = 48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(36.dp).background(colors.ground, CircleShape), contentAlignment = Alignment.Center) {
-            LineIcon(icon, contentDescription = null, tint = if (enabled) colors.text else colors.muted.copy(alpha = 0.45f), size = 18.dp, stroke = 2.3f)
+            LineIcon(icon, contentDescription = null, tint = if (enabled) colors.text else colors.muted.copy(alpha = 0.45f), size = 18.dp, bold = true)
         }
     }
 }

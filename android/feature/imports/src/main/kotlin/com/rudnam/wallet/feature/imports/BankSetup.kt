@@ -67,7 +67,7 @@ internal fun LazyListScope.bankCheck(stage: ReviewStage.Check, wallet: Wallet, a
         Text(
             stringResource(R.string.feature_imports_bank_check),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
+            modifier = Modifier.semantics { heading() },
         )
     }
     item(key = "read") {
@@ -137,7 +137,7 @@ internal fun LazyListScope.bankCheck(stage: ReviewStage.Check, wallet: Wallet, a
 private fun <T> Choice(question: String, answers: List<Pair<T, String>>, selected: T, enabled: Boolean, onSelect: (T) -> Unit) {
     val colors = WalletTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(question, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
+        Text(question, style = MaterialTheme.typography.labelLarge)
         Segmented(answers, selected, { if (selected != it) onSelect(it) }, question, enabled = enabled)
     }
 }
@@ -166,7 +166,7 @@ internal fun LazyListScope.bankSetup(stage: ReviewStage.Setup, actions: ReviewAc
         Text(
             stringResource(question),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
+            modifier = Modifier.semantics { heading() },
         )
     }
     item(key = "columns") {

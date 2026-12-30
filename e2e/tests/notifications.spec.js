@@ -11,6 +11,10 @@ test('a Google Wallet payment waits for review, once', async ({ page }) => {
   const when = Date.now() - 60_000;
   const tap = { package: googleWallet, when, title: 'Lawson', text: '¥550 with Visa •••• 1234' };
   const send = (...notifications) => sendNotifications(api, ...notifications);
+  // Nothing has come yet: where to turn it on.
+  const turnOn = page.getByText('Turn it on in the Android app.');
+  await page.goto('/app/#/settings?section=notifications');
+  await expect(turnOn).toBeVisible();
   const [first, other] = await send(tap, { package: googleWallet, when: when + 1, title: 'Card added', text: 'Visa •••• 1234 is ready' });
   expect(first.status).toBe('payment');
   expect(other.status).toBe('ignored');
@@ -26,9 +30,9 @@ test('a Google Wallet payment waits for review, once', async ({ page }) => {
 
   await page.goto('/app/#/settings');
   await page.getByRole('link', { name: /Payment notifications/ }).click();
-  await expect(page.getByText('Turn it on in the Android app')).toBeVisible();
   const list = page.getByRole('list', { name: 'Recent notifications' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(turnOn).toHaveCount(0);
   await expect(list.getByRole('listitem').filter({ hasText: 'Lawson' })).toContainText('Recorded');
   await expect(list.getByRole('listitem').filter({ hasText: 'Card added' })).toContainText('Not a payment');
 });

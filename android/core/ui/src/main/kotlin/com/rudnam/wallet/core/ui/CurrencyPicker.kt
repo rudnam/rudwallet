@@ -84,7 +84,6 @@ fun LazyListScope.currencyPicker(
                     stringResource(R.string.core_ui_currency_none, query.trim()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = WalletTheme.colors.muted,
-                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         } else {

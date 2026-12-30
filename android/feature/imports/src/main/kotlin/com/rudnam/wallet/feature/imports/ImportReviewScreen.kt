@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
@@ -56,6 +55,7 @@ import com.rudnam.wallet.core.designsystem.component.ProblemMessage
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.SelectField
+import com.rudnam.wallet.core.designsystem.component.Switch
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
@@ -240,7 +240,7 @@ private fun GroupHeader(status: ImportRowStatus, count: Int, open: Boolean, onCl
         count,
     )
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -418,7 +418,7 @@ private fun BulkBar(p: ImportPreview, wallet: Wallet, stage: ReviewStage.Ready, 
         picked.size == p.categories.size -> ToggleableState.On
         else -> ToggleableState.Indeterminate
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         TriStateCheckbox(state = state, onClick = actions::toggleAll)
         Text(
             if (picked.isEmpty()) {
@@ -453,7 +453,7 @@ private fun GroupRow(g: ImportCategoryGroup, wallet: Wallet, newCategories: List
         CategoryValue.None -> null
     }
     val choose = stringResource(R.string.feature_imports_choose_named, g.name)
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (bulk) {
             Checkbox(checked = g.key in stage.picked, onCheckedChange = { actions.toggle(g.key) }, modifier = Modifier.semantics { contentDescription = choose })
         } else {
@@ -706,7 +706,7 @@ internal fun ImportSummary(result: ImportResult, navigation: ImportsNavigation) 
         if (result.categoriesCreated > 0) add(pluralStringResource(R.plurals.feature_imports_created_categories, result.categoriesCreated, result.categoriesCreated))
     }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

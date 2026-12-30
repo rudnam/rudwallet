@@ -114,7 +114,7 @@
     <string name="feature_settings_category">Category</string>
     <string name="feature_settings_this_month">This month</string>
     <string name="feature_settings_new_record">New record</string>
-    <string name="feature_settings_widgets_how">Tap Add to home screen, or touch and hold an empty part of the home screen, tap Widgets, and find Save.</string>
+    <string name="feature_settings_widgets_how">Touch and hold an empty part of the home screen, tap Widgets, and find Save.</string>
     <string name="feature_settings_add_to_home">Add to home screen</string>
     <string name="feature_settings_status_payment">Recorded</string>
     <string name="feature_settings_status_matched">Already recorded</string>
@@ -132,15 +132,12 @@
     <string name="feature_settings_first_account">First account</string>
     <string name="feature_settings_recent_notifications">Recent notifications</string>
     <string name="feature_settings_disconnect_question">Disconnect “%s”? It can no longer reach your wallet.</string>
-    <string name="feature_settings_claude_app">In the Claude app: Settings › Connectors › Add custom connector, paste this address, then allow it here.</string>
-    <string name="feature_settings_claude_address">MCP server address</string>
-    <string name="feature_settings_mcp_other">In other apps: add this address as a remote MCP server. If it can’t sign in by itself, make a token below and send it as the header Authorization: Bearer …</string>
+    <string name="feature_settings_claude_address">Address</string>
+    <string name="feature_settings_copy_open_claude">Copy and open Claude</string>
+    <string name="feature_settings_with_token">Connect with a token</string>
+    <string name="feature_settings_token_name">Name</string>
     <string name="feature_settings_copy_token">Copy this token now. It won’t be shown again.</string>
-    <string name="feature_settings_new_connection">New connection</string>
     <string name="feature_settings_make_token">Make a token</string>
-    <string name="feature_settings_how_token">How to connect with a token</string>
-    <string name="feature_settings_claude_code_run">Claude Code: run (tap to copy)</string>
-    <string name="feature_settings_claude_desktop_how">Claude Desktop: open Settings → Developer → Edit Config, and add this to claude_desktop_config.json (it needs Node.js). Then restart Claude Desktop.</string>
     <string name="feature_settings_last_used_day">Last used %s</string>
     <string name="feature_settings_not_used">Not used yet</string>
     <string name="feature_settings_disconnect">Disconnect</string>
@@ -180,7 +177,6 @@
     <string name="feature_settings_name_nisa">NISA</string>
     <string name="feature_settings_cash_not_in_fund">Cash, not in a fund (%s)</string>
     <string name="feature_settings_from_email">Track from email</string>
-    <string name="feature_settings_from_email_how">Paste this to an assistant that’s connected to Save and can read your mail.</string>
     <string name="feature_settings_email_prompt">Set up email tracking in Save. Read Save’s email tracking guide and follow it.</string>
     <string name="feature_settings_copy_prompt">Copy prompt</string>
     <string name="feature_settings_kind">Kind</string>

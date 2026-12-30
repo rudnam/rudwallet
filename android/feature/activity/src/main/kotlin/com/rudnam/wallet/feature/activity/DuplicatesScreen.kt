@@ -43,7 +43,6 @@ import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.WalletTopBar
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.SetAsideRecord
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.TransactionKind
@@ -156,7 +155,7 @@ internal fun MatchRow(payee: String, at: String, amount: String, account: String
             Text(at, style = MaterialTheme.typography.bodySmall, color = colors.muted)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(amount, style = MaterialTheme.typography.titleSmall.figures(), maxLines = 1)
+            Text(amount, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             account?.let { Text(it, Modifier.widthIn(max = 132.dp), style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }

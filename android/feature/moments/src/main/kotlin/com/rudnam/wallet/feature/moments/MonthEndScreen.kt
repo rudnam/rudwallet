@@ -45,8 +45,6 @@ import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.component.stepTransition
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.ui.CategoryIcon
 import com.rudnam.wallet.core.ui.MoneyFormat
@@ -109,7 +107,7 @@ private fun LookBack(state: MonthEndUiState.Ready, title: String, format: MoneyF
         },
     ) {
         FlowHeading(title)
-        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 8.dp)) {
+        Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
             Text(stringResource(if (month.kept < 0) R.string.feature_moments_over else R.string.feature_moments_kept), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
             RollingAmount(abs(month.kept), { format.money(it) }, FlowFigure)
         }
@@ -139,7 +137,7 @@ private fun LookBack(state: MonthEndUiState.Ready, title: String, format: MoneyF
                             leading = { CategoryIcon(category) },
                             trailing = {
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(format.money(c.spent), style = MaterialTheme.typography.titleSmall.figures())
+                                    Text(format.money(c.spent), style = MaterialTheme.typography.titleSmall)
                                     Text(stringResource(if (c.spent < c.usual) R.string.feature_moments_less else R.string.feature_moments_more, by), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                                 }
                             },
@@ -177,7 +175,7 @@ private fun TowardGoal(state: MonthEndUiState.Ready, goal: Goal, format: MoneyFo
                     Text(
                         if (then.reached) stringResource(R.string.feature_moments_ready) else after?.let { said(it) }.orEmpty(),
                         Modifier.padding(bottom = 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 33.sp, lineHeight = 38.sp).bigFigures(), maxLines = 1,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 33.sp, lineHeight = 38.sp), maxLines = 1,
                     )
                 }
             }

@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -25,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.wallet.core.designsystem.component.EmptyState
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
-import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.Notice
 import com.rudnam.wallet.core.designsystem.component.NoticeTone
+import com.rudnam.wallet.core.designsystem.component.PlainIcon
 import com.rudnam.wallet.core.designsystem.component.ProblemMessage
 import com.rudnam.wallet.core.designsystem.component.SectionHeader
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
@@ -62,11 +61,11 @@ class ComponentsTest {
                 Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeader("Money")
                     WalletPanel(Modifier.fillMaxWidth()) {
-                        WalletListItem(headline = { Text("Accounts") }, leading = { IconTile(WalletIcons.budgets) }, trailing = { Text("¥12,340") })
+                        WalletListItem(headline = { Text("Accounts") }, leading = { PlainIcon(WalletIcons.budgets) }, trailing = { Text("¥12,340") })
                         HorizontalDivider(Modifier.padding(start = 72.dp), color = WalletTheme.colors.border)
                         WalletListItem(
                             headline = { Text("Netflix") },
-                            leading = { IconTile(WalletIcons.repeat) },
+                            leading = { PlainIcon(WalletIcons.repeat) },
                             supporting = { Text("Paid Nov 3 · next Dec 3") },
                             trailing = { Text("¥1,490") },
                         )

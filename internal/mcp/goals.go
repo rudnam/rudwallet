@@ -5,6 +5,7 @@ package mcp
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"time"
 
@@ -20,6 +21,7 @@ var goalFields = map[string]any{
 	"account_id": map[string]any{"type": "integer", "description": "For account."},
 	"monthly":    map[string]any{"type": "string", "description": "For account and set_aside: what goes towards it each month, a decimal amount. It decides when the goal is ready."},
 	"add_day":    map[string]any{"type": []string{"integer", "null"}, "description": "For set_aside: the day of the month (1 to 31) monthly is put aside by itself; null when the user adds it."},
+	"icon":       iconArg,
 	"spends":     map[string]any{"type": "boolean", "description": "The money is spent once it's all there, as for a car, so the plan takes it off then."},
 }
 
@@ -39,10 +41,25 @@ var goalTools = []*tool{
 		Name:  "list_goals",
 		Title: "Goals",
 		Description: "What the user is saving up for: how much is there, and the month each will be ready. " +
-			"Also the plan the dates come from: what's saved each month in all and yearly growth. Dates are estimates that leave out inflation.",
+			"Also the plan the dates come from (what's saved each month in all, what's usual, and yearly growth) and net worth in the years ahead. Dates are estimates that leave out inflation.",
 		InputSchema: object(map[string]any{"time_zone": map[string]any{"type": "string", "description": "IANA name, e.g. Asia/Tokyo. Default UTC."}}),
 		Annotations: readOnly,
 		run:         listGoals,
+	},
+	{
+		Name:  "set_savings_plan",
+		Title: "Set the savings plan",
+		Description: "Change what the goals' dates and the years ahead are worked out from; answers as list_goals does. Give only what changes. " +
+			"growth_percent is how much everything the user has grows a year on average: cash barely does, and an index fund has over decades, " +
+			"so it depends on how much of their money is invested (get_overview says). Suggest a cautious one and say why; ask before changing it.",
+		InputSchema: object(map[string]any{
+			"monthly":        map[string]any{"type": []string{"string", "null"}, "description": "What's saved each month in all, a decimal amount; null: whatever the last months kept on average."},
+			"growth_percent": map[string]any{"type": "number", "minimum": 0, "maximum": 20},
+			"birth_year":     map[string]any{"type": []string{"integer", "null"}, "description": "For the user's age beside a year."},
+			"time_zone":      timeZoneArg,
+		}),
+		Annotations: changes,
+		run:         setPlan,
 	},
 	{
 		Name:        "create_goal",
@@ -150,11 +167,70 @@ func listGoals(c *call, args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	plan := map[string]any{"saving_each_month": monthly, "growth_percent_a_year": float64(p.Settings.Growth) / 100}
+	usual, _ := c.money(p.Settings.Usual)
+	plan := map[string]any{"saving_each_month": monthly, "usual_each_month": usual, "follows_usual": p.Settings.Monthly == nil,
+		"growth_percent_a_year": float64(p.Settings.Growth) / 100}
 	if p.Settings.BirthYear != nil {
 		plan["birth_year"] = *p.Settings.BirthYear
 	}
-	return map[string]any{"currency": c.currency, "goals": list, "plan": plan}, nil
+	// What there'll be, a point a year.
+	ahead := []map[string]any{}
+	for i, m := range p.Ahead {
+		if i == len(p.Ahead)-1 || i > 0 && m.Month[5:] == p.Ahead[0].Month[5:] {
+			worth, _ := c.money(m.Value)
+			ahead = append(ahead, map[string]any{"month": m.Month, "net_worth": worth})
+		}
+	}
+	return map[string]any{"currency": c.currency, "goals": list, "plan": plan, "ahead": ahead}, nil
+}
+
+func setPlan(c *call, args json.RawMessage) (any, error) {
+	var in struct {
+		Monthly   json.RawMessage `json:"monthly"`
+		Growth    *float64        `json:"growth_percent"`
+		BirthYear json.RawMessage `json:"birth_year"`
+		TimeZone  string          `json:"time_zone"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	if in.Monthly == nil && in.Growth == nil && in.BirthYear == nil {
+		return nil, toolErrorf("give monthly, growth_percent or birth_year to change")
+	}
+	if _, err := c.money(0); err != nil { // loads the currency
+		return nil, err
+	}
+	p, err := c.h.goals.Plan(c.r.Context(), c.userID, time.Now(), time.UTC)
+	if err != nil {
+		return nil, err
+	}
+	st := p.Settings
+	if in.Monthly != nil {
+		var s *string
+		if err := json.Unmarshal(in.Monthly, &s); err != nil {
+			return nil, toolErrorf("monthly must be a decimal amount as a string, or null")
+		}
+		if st.Monthly, err = c.optAmount(s, "monthly"); err != nil {
+			return nil, err
+		}
+	}
+	if in.Growth != nil {
+		if *in.Growth < 0 || *in.Growth > 100 {
+			return nil, toolErrorf("growth_percent must be from 0 to 20")
+		}
+		st.Growth = int(math.Round(*in.Growth * 100))
+	}
+	if in.BirthYear != nil {
+		st.BirthYear = nil
+		if err := json.Unmarshal(in.BirthYear, &st.BirthYear); err != nil {
+			return nil, toolErrorf("birth_year must be a year, or null")
+		}
+	}
+	if err := c.h.goals.SetSettings(c.r.Context(), c.userID, st); err != nil {
+		return nil, goalErr(err)
+	}
+	zone, _ := json.Marshal(map[string]string{"time_zone": in.TimeZone})
+	return listGoals(c, zone)
 }
 
 // goalArgs are what create_goal and update_goal take; absent ones are left alone.
@@ -166,6 +242,7 @@ type goalArgs struct {
 	Monthly   *string         `json:"monthly"`
 	AddDay    json.RawMessage `json:"add_day"`
 	Spends    *bool           `json:"spends"`
+	Icon      *string         `json:"icon"`
 }
 
 func (c *call) setGoal(g *goals.Goal, in goalArgs) error {
@@ -183,6 +260,12 @@ func (c *call) setGoal(g *goals.Goal, in goalArgs) error {
 	}
 	if in.Spends != nil {
 		g.Spends = *in.Spends
+	}
+	if in.Icon != nil {
+		if err := checkIcon(*in.Icon); err != nil {
+			return err
+		}
+		g.Icon = *in.Icon
 	}
 	amount, err := c.optAmount(in.Amount, "amount")
 	if err != nil {

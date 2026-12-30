@@ -1,4 +1,4 @@
-// Records grouped by day, newest first.
+// Records in one group, their days marked in it, newest first.
 import { useEffect, useRef } from 'react';
 import type { Transaction } from '../api';
 import { comeIn, rows } from '../motion';
@@ -76,7 +76,7 @@ export function TransactionList({
               {/* Nothing confirmed yet that day: no total, rather than ¥0. */}
               {net !== 0 && <span className="muted">{w.money(net, true)}</span>}
             </div>
-            <ul ref={rows} className="list flush card">
+            <ul ref={rows} className="list flush">
               {day.items.map((t) => (
                 <Row key={t.id} t={t} onOpen={onOpen} selected={selected?.has(t.id)} onToggle={selected && onToggle} fresh={fresh(t.id) && !day.items.every((o) => fresh(o.id))} detail={detail} />
               ))}

@@ -12,7 +12,6 @@
     <string name="widget_add">New record</string>
     <string name="widget_spent_this_month">Spent this month</string>
     <string name="widget_budgets_in">%1$s budgets</string>
-    <string name="widget_per_day">%1$s a day left</string>
     <string name="widget_over_budget">%1$s over budget</string>
     <string name="widget_balance">Total balance %1$s</string>
     <string name="widget_left">%1$s left</string>

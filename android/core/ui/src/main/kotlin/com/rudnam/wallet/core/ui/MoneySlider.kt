@@ -31,60 +31,64 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 
 /** An amount on a slider, in round steps, with what it stands for and how much it is over it. [onDone]: once it's let go. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoneySlider(label: String, value: Long, max: Long, step: Long, format: MoneyFormat, onMove: (Long) -> Unit, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+    val shown = format.money(value)
+    WalletPanel(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = PageMargin, top = 16.dp, end = PageMargin, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Text(shown, style = MaterialTheme.typography.titleSmall)
+            }
+            MoneySlide(label, value, max, step, shown, onMove, onDone = onDone)
+        }
+    }
+}
+
+/** Only what's slid, under a figure of its own; [shown] is that figure, for TalkBack. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MoneySlide(label: String, value: Long, max: Long, step: Long, shown: String, onMove: (Long) -> Unit, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
     val colors = WalletTheme.colors
     val haptics = rememberHaptics()
-    val shown = format.money(value)
     val now by rememberUpdatedState(value)
     val slider = remember(max, step) { SliderState(value.toFloat(), 0, 0f..max.coerceAtLeast(1).toFloat()) }
     LaunchedEffect(slider, value) { slider.value = value.toFloat() }
-    WalletPanel(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = PageMargin, top = 15.dp, end = PageMargin, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text(shown, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp).bigFigures())
+    Slider(
+        state = slider,
+        onValueChange = {
+            // The end may not be a round one: near it, it's the end.
+            val to = if (max - it < step / 2f) max else (it / step).roundToLong() * step
+            slider.value = to.toFloat()
+            if (to != now) {
+                haptics.select()
+                onMove(to)
             }
-            Slider(
-                state = slider,
-                onValueChange = {
-                    // The end may not be a round one: near it, it's the end.
-                    val to = if (max - it < step / 2f) max else (it / step).roundToLong() * step
-                    slider.value = to.toFloat()
-                    if (to != now) {
-                        haptics.select()
-                        onMove(to)
-                    }
-                },
-                onValueChangeFinished = onDone,
-                modifier = Modifier.semantics {
-                    contentDescription = label
-                    stateDescription = shown
-                },
-                thumb = { Box(Modifier.size(28.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape)) },
-                track = { s ->
-                    // Material leaves half a thumb at each end; the line runs to the card's margins all the same.
-                    Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-                        val out = 14.dp.toPx()
-                        val round = CornerRadius(size.height / 2)
-                        drawRoundRect(colors.fill, Offset(-out, 0f), Size(size.width + out * 2, size.height), round)
-                        drawRoundRect(colors.goalFill, Offset(-out, 0f), Size(out + size.width * s.coercedValueAsFraction, size.height), round)
-                    }
-                },
-            )
-        }
-    }
+        },
+        onValueChangeFinished = onDone,
+        modifier = modifier.semantics {
+            contentDescription = label
+            stateDescription = shown
+        },
+        thumb = { Box(Modifier.size(28.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape)) },
+        track = { s ->
+            // Material leaves half a thumb at each end; the line runs to the card's margins all the same.
+            Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+                val out = 14.dp.toPx()
+                val round = CornerRadius(size.height / 2)
+                drawRoundRect(colors.fill, Offset(-out, 0f), Size(size.width + out * 2, size.height), round)
+                drawRoundRect(colors.goalFill, Offset(-out, 0f), Size(out + size.width * s.coercedValueAsFraction, size.height), round)
+            }
+        },
+    )
 }
 
 /** How far a slider goes, in what steps. */

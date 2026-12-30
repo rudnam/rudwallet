@@ -24,7 +24,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -54,8 +53,10 @@ import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FieldLabel
 import com.rudnam.wallet.core.designsystem.component.FilterChip
 import com.rudnam.wallet.core.designsystem.component.FormField
+import com.rudnam.wallet.core.designsystem.component.IconRowInset
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.Rows
+import com.rudnam.wallet.core.designsystem.component.Switch
 import com.rudnam.wallet.core.designsystem.component.TopBarIconButton
 import com.rudnam.wallet.core.designsystem.component.WalletListItem
 import com.rudnam.wallet.core.designsystem.component.WalletPanel
@@ -64,13 +65,11 @@ import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.designsystem.theme.parseHexColor
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
 import com.rudnam.wallet.core.model.Wallet
 import com.rudnam.wallet.core.ui.AccountMark
-import com.rudnam.wallet.core.ui.AccountRowInset
 import com.rudnam.wallet.core.ui.MoneyFormat
 import com.rudnam.wallet.core.ui.kindColor
 import com.rudnam.wallet.core.ui.kindName
@@ -132,7 +131,7 @@ internal fun AccountsScreen(wallet: Wallet?, editor: AccountEditor?, actions: Ac
             item {
                 val format = rememberMoneyFormat(wallet.settings)
                 WalletPanel(Modifier.fillMaxWidth()) {
-                    Rows(wallet.accounts, { it.id }, AccountRowInset) { a ->
+                    Rows(wallet.accounts, { it.id }, IconRowInset) { a ->
                         AccountRow(a, format, onClick = { actions.edit(a) })
                     }
                 }
@@ -144,7 +143,7 @@ internal fun AccountsScreen(wallet: Wallet?, editor: AccountEditor?, actions: Ac
 
 @Composable
 internal fun Intro(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted, modifier = Modifier.padding(horizontal = 4.dp))
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = WalletTheme.colors.muted)
 }
 
 @Composable
@@ -232,7 +231,7 @@ private fun AccountSheet(wallet: Wallet, editor: AccountEditor, actions: Account
                     label = { Text(stringResource(balanceLabel, currency)) },
                     placeholder = { Text("0") },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.figures(),
+                    textStyle = MaterialTheme.typography.bodyLarge,
                     isError = editor.problem == AccountProblem.BadBalance,
                     supportingText = if (editor.problem == AccountProblem.BadBalance) { { Text(stringResource(R.string.feature_settings_enter_balance)) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),

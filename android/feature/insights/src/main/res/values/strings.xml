@@ -24,7 +24,6 @@
     <string name="feature_insights_no_spending">No spending recorded in this period.</string>
     <string name="feature_insights_heading_for">%s is heading for about</string>
     <string name="feature_insights_edit">Edit</string>
-    <string name="feature_insights_a_day">%s a day</string>
     <string name="feature_insights_over">%s over</string>
     <string name="feature_insights_less_by_now">%s less than usual by now</string>
     <string name="feature_insights_more_by_now">%s more than usual by now</string>

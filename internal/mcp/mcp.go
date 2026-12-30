@@ -1,7 +1,8 @@
 // Package mcp lets an MCP client (Claude, ChatGPT, Cursor, or any other)
-// connect to a user's wallet at /mcp, so an AI assistant can look through their
-// records and tidy them: sort uncategorised records, fix categories, add
-// categories. A client sends an access token as "Authorization: Bearer
+// connect to a user's wallet at /mcp, so an AI assistant can do for them what
+// the app can: answer questions about their money, record and sort payments,
+// and keep their budgets, goals and plan. What needs the phone or a file (the
+// imports, reading notifications) stays in the app. A client sends an access token as "Authorization: Bearer
 // <token>": one the user made in Settings → AI assistants, or one the client got by
 // having the user sign in and approve it (OAuth, see oauth.go), which is how
 // Claude's connectors and other remote MCP clients work.
@@ -26,6 +27,7 @@ import (
 	"github.com/rudnam/wallet-app/internal/db"
 	"github.com/rudnam/wallet-app/internal/goals"
 	"github.com/rudnam/wallet-app/internal/httpx"
+	"github.com/rudnam/wallet-app/internal/moments"
 	"github.com/rudnam/wallet-app/internal/notify"
 	"github.com/rudnam/wallet-app/internal/recurring"
 	"github.com/rudnam/wallet-app/internal/wallet"
@@ -37,6 +39,8 @@ type Config struct {
 	// PublicOrigin is the site's address, e.g. https://app.example.com, which
 	// sign-in names as its issuer. Empty means the request's own.
 	PublicOrigin string
+	// FormerOrigins are addresses the site had before and is still reached at.
+	FormerOrigins []string
 	// TrustProxy reads the client IP, and whether the request came over
 	// HTTPS, from the headers the reverse proxy adds.
 	TrustProxy bool
@@ -50,13 +54,14 @@ type Handler struct {
 	// upcoming keeps recurring and one-off payments.
 	upcoming *recurring.Handler
 	notify   *notify.Service
+	moments  *moments.Service
 	// limit caps how often one IP address can register clients.
 	limit *httpx.RateLimiter
 }
 
 // NewHandler serves /mcp, the sign-in for MCP clients, and the token settings.
-func NewHandler(st *Store, w *wallet.Store, g *goals.Store, up *recurring.Handler, ns *notify.Service, cfg Config) *Handler {
-	return &Handler{cfg: cfg, store: st, wallet: w, goals: g, upcoming: up, notify: ns, limit: httpx.NewRateLimiter(10, time.Minute)}
+func NewHandler(st *Store, w *wallet.Store, g *goals.Store, up *recurring.Handler, ns *notify.Service, ms *moments.Service, cfg Config) *Handler {
+	return &Handler{cfg: cfg, store: st, wallet: w, goals: g, upcoming: up, notify: ns, moments: ms, limit: httpx.NewRateLimiter(10, time.Minute)}
 }
 
 func (h *Handler) Register(mux *http.ServeMux, requireUser func(http.Handler) http.Handler) {
@@ -230,7 +235,15 @@ func writeRPC(w http.ResponseWriter, res rpcResponse) {
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
-const instructions = `This is the user's personal finance app (a wallet). Amounts are decimal strings in the user's currency. Records ("transactions") are expenses, income or transfers between the user's accounts. Use get_overview first to learn the accounts and categories. To tidy up, list_uncategorized_payees shows records without a category grouped by payee, and categorize_payees files them; prefer the user's existing categories, and ask before creating new ones or deleting any.`
+const instructions = `This is Save, the user's personal finance app. Amounts are decimal strings in the user's currency. Records ("transactions") are expenses, income or transfers between the user's accounts. Give the user's own time_zone wherever a tool takes one.
+
+Start with get_overview: it says where the user stands (accounts, categories and funds with their IDs, this month, budgets, payday, goals, what's due) and what's waiting for them. Read it again after changes. For what the user usually does, look at get_shop and earlier records before asking.
+- How is it going: month_review for a month against what's usual, list_budgets, net_worth, list_goals and list_upcoming_payments. payday says what's left to spend until the next pay.
+- Payments to check: list_records with status "review", then confirm_record with the category. A shop's earlier records (get_shop) say where it belongs.
+- Tidying: list_uncategorized_payees and categorize_payees; get_shop and set_shop_category for a shop filed wrongly; list_duplicates; find_recurring_payments for subscriptions not kept yet.
+- Saving: goals say when things are affordable, from what's saved each month (set_savings_plan) and what's put towards each.
+
+Prefer the user's existing categories. Ask before creating accounts, categories, budgets or goals, before changing the plan, and before deleting anything. Money never really moves: the app only keeps track.`
 
 // dispatch answers one request. A read-only connection sees, and may call,
 // only the tools marked readOnlyHint.

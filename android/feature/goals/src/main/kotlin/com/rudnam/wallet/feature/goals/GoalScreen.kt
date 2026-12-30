@@ -68,8 +68,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.bigFigures
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Goal
 import com.rudnam.wallet.core.model.GoalFollows
 import com.rudnam.wallet.core.model.Plan
@@ -131,7 +129,7 @@ internal fun GoalScreen(id: Long, state: GoalsUiState, actions: GoalsActions, na
         when (open) {
             GoalSheets.Edit -> GoalSheet(goal, ready.wallet, actions, close, onDeleting = { deleted = true }, onDeleted = navigation::back)
             GoalSheets.AddMoney -> AddMoneySheet(goal, ready.wallet.settings, actions, close)
-            GoalSheets.Plan -> PlanSheet(plan.settings, ready.wallet.settings, ready.now, actions, close)
+            GoalSheets.Plan -> PlanSheet(plan, ready.wallet.settings, ready.now, actions, close)
             null -> Unit
         }
     }
@@ -166,14 +164,14 @@ private fun OneGoal(goal: Goal, plan: Plan, state: GoalsUiState.Ready, actions: 
         Box(Modifier.padding(bottom = 24.dp).graphicsLayer { scaleX = swell.value; scaleY = swell.value }.sharedPicture(goalTileKey(goal.id))) {
             Ring("goal-${goal.id}", goal.share, 208.dp, 20.dp, Modifier.sharedPicture(goalKey(goal.id))) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    RollingAmount(goal.percent.toLong(), { percentText(it.toInt(), format.locale) }, type.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp).bigFigures(), name = "goal-percent-${goal.id}")
+                    RollingAmount(goal.percent.toLong(), { percentText(it.toInt(), format.locale) }, type.displayMedium.copy(fontSize = 46.sp, lineHeight = 52.sp), name = "goal-percent-${goal.id}")
                     Text(
                         when {
                             goal.done -> stringResource(DesignSystemR.string.designsystem_done)
                             goal.reached -> stringResource(R.string.feature_goals_ready)
                             else -> stringResource(R.string.feature_goals_to_go, format.money(goal.amount - goal.saved))
                         },
-                        style = type.bodyMedium.figures(),
+                        style = type.bodyMedium,
                         color = colors.muted,
                     )
                 }
@@ -196,10 +194,10 @@ private fun OneGoal(goal: Goal, plan: Plan, state: GoalsUiState.Ready, actions: 
                 }
             }
         }
-        Part(goal.follows != GoalFollows.Worth && onItsWay, 14.dp) {
+        Part(goal.follows != GoalFollows.Worth && onItsWay, 16.dp) {
             Monthly(goal, monthly, format, onMove = { monthly = it }) { if (monthly != goal.monthly) actions.setMonthly(goal, monthly) }
         }
-        Part(goal.reached && !goal.done, 14.dp) {
+        Part(goal.reached && !goal.done, 16.dp) {
             Button({ actions.markDone(goal) }, Modifier.fillMaxWidth().height(50.dp)) { Text(stringResource(R.string.feature_goals_mark_done)) }
         }
         if (goal.follows == GoalFollows.SetAside) {
@@ -248,7 +246,7 @@ private fun Deposits(goal: Goal, format: MoneyFormat, now: Instant, actions: Goa
                 val delete = stringResource(R.string.feature_goals_delete_named, "$day, $amount")
                 Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = PageMargin, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(day, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(format.money(d.amount, signed = true), style = MaterialTheme.typography.titleSmall.figures())
+                    Text(format.money(d.amount, signed = true), style = MaterialTheme.typography.titleSmall)
                     IconButton({ actions.deleteMoney(goal, d) }) { LineIcon(WalletIcons.close, contentDescription = delete, tint = WalletTheme.colors.muted, size = 16.dp) }
                 }
             }

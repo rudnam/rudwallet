@@ -17,6 +17,9 @@ services:
       # Go collects garbage before the limit above rather than being killed at
       # it. The rest is for what Go doesn't count.
       GOMEMLIMIT: 100MiB
+      # Phones and MCP clients set up before the move to save.rudnam.com still
+      # call this one; rudnam-infra keeps it answering.
+      FORMER_ORIGINS: https://wallet.rudnam.com
     networks:
       default:
       edge:

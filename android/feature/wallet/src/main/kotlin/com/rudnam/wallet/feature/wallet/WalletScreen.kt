@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -48,8 +49,8 @@ import com.rudnam.wallet.core.designsystem.R as DesignSystemR
 import com.rudnam.wallet.core.designsystem.component.AddFirst
 import com.rudnam.wallet.core.designsystem.component.EmptyState
 import com.rudnam.wallet.core.designsystem.component.HeaderLink
-import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.component.IconRowInset
+import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.PageLoading
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.RowDivider
@@ -60,7 +61,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Transaction
 import com.rudnam.wallet.core.model.Upcoming
 import com.rudnam.wallet.core.model.UpcomingItem
@@ -100,7 +100,7 @@ interface WalletNavigation {
 internal fun WalletDestination(
     navigation: WalletNavigation,
     snackbar: SnackbarHostState,
-    toCheck: LazyListScope.(first: Boolean) -> Unit,
+    toCheck: LazyListScope.(first: Boolean, below: Dp) -> Unit,
     viewModel: WalletViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -148,7 +148,7 @@ internal fun WalletScreen(
     onResend: () -> Unit = {},
     onTurnOnNotifications: () -> Unit = {},
     /** What's waiting for a check, under the tiles. */
-    toCheck: LazyListScope.(first: Boolean) -> Unit = {},
+    toCheck: LazyListScope.(first: Boolean, below: Dp) -> Unit = { _, _ -> },
 ) {
     Scaffold(
         // The app's scaffold already keeps clear of the navigation bar.
@@ -199,14 +199,14 @@ private fun Wallet(
     onReorder: (List<Long>) -> Unit,
     onResend: () -> Unit,
     onTurnOnNotifications: () -> Unit,
-    toCheck: LazyListScope.(first: Boolean) -> Unit,
+    toCheck: LazyListScope.(first: Boolean, below: Dp) -> Unit,
 ) {
     val format = rememberMoneyFormat(state.wallet.settings)
     val colors = WalletTheme.colors
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
+        verticalArrangement = Arrangement.spacedBy(32.dp),
     ) {
         state.me?.takeIf { it.confirmEmail }?.let { me ->
             item(key = "confirm", contentType = "notice") { Box(Modifier.animateItem()) { ConfirmEmailCard(me.email, state.confirmation, onResend) } }
@@ -257,7 +257,7 @@ private fun Wallet(
                 GoalTile(state.plan, format, { navigation.openPage(if (it != null) "goal?id=${it.id}" else "goals?new=1") }, Modifier.weight(1f).fillMaxHeight())
             }
         }
-        toCheck(state.latest.isEmpty())
+        toCheck(state.latest.isEmpty(), 0.dp)
         state.upcoming?.takeIf { it.next.isNotEmpty() }?.let { upcoming ->
             item(key = "coming-up", contentType = "coming-up") {
                 ComingUp(upcoming, state.wallet, format, Modifier.animateItem()) { navigation.openPage("upcoming") }
@@ -312,7 +312,7 @@ private fun ComingUp(upcoming: Upcoming, wallet: Wallet, format: MoneyFormat, mo
                         )
                     },
                     Modifier.clickable(onClick = onOpen),
-                    leading = { IconCircle(WalletIcons.warning, colors.attentionSoft, tint = colors.attention) },
+                    leading = { IconTile(WalletIcons.warning, colors.attention) },
                 )
             }
             upcoming.next.forEachIndexed { i, item ->
@@ -325,7 +325,7 @@ private fun ComingUp(upcoming: Upcoming, wallet: Wallet, format: MoneyFormat, mo
                     supporting = { Text(format.date(item.dueDate, "MMMd"), color = if (item.status == UpcomingStatus.Late) colors.danger else colors.muted) },
                     trailing = {
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(format.money(item.amount, signed = income), style = type.titleSmall.figures(), color = if (income) colors.positive else colors.text, maxLines = 1)
+                            Text(format.money(item.amount, signed = income), style = type.titleSmall, color = if (income) colors.positive else colors.text, maxLines = 1)
                             wallet.account(item.accountId)?.let { Text(it.name, style = type.bodySmall, color = colors.muted, maxLines = 1) }
                         }
                     },

@@ -11,7 +11,7 @@ import { AccountSheet, FundSheet } from './AccountSheet';
 import { CategoryPicker } from './CategoryPicker';
 import { Dialog } from './Dialog';
 import { kindNames } from './AddRecord';
-import { touch, typedIn } from './Amount';
+import { AmountField, touch } from './Amount';
 import { parseUnits, unitsInput } from './Funds';
 import { addTag, TagField } from './TagField';
 import { CategoryIcon, Icon, icons } from './Icon';
@@ -304,15 +304,14 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
           <span className="currency" aria-hidden="true">
             {currencySymbol(w.settings)}
           </span>
-          <input
-            inputMode={exp === 0 ? 'numeric' : 'decimal'}
-            autoComplete="off"
+          <AmountField
+            exp={exp}
             placeholder="0"
             // Grows with the number, so the currency sign stays beside it.
             size={Math.max(amount.length, 1)}
             required
             value={amount}
-            onChange={(e) => setAmount(typedIn(e.target))}
+            onType={setAmount}
           />
         </label>
         <div className="details">
@@ -324,7 +323,7 @@ export function TransactionForm({ record, onClose, onSaved }: Props) {
               {fund?.code && (
                 <label className="detail">
                   <span>{t('Units')}</span>
-                  <input value={units} inputMode="numeric" maxLength={20} autoComplete="off" placeholder={t('Optional')} onChange={(e) => setUnits(e.target.value)} />
+                  <AmountField exp={0} value={units} onType={setUnits} maxLength={20} placeholder={t('Optional')} />
                 </label>
               )}
             </>

@@ -51,7 +51,6 @@ export const ja = {
   Review: '確認',
   Budgets: '予算',
   Settings: '設定',
-  '{where}: Settings › Connectors › Add custom connector, paste this address, then allow it here.': '{where}: 設定 › コネクタ › カスタムコネクタを追加 で、このアドレスを貼り付けて、ここで許可してください。',
   'First account': '最初の口座',
   'Confirm known shops automatically': '知っているお店は自動で確定',
   'Set a budget': '予算を設定',
@@ -618,26 +617,16 @@ export const ja = {
   'Needs you': '要確認',
 
   // Settings › Payment notifications
-  'Turn it on in the Android app: {where}': 'Androidアプリの{where}でオンにしてください',
-  'Settings › Payment notifications': '設定 › 決済通知',
   'Recent notifications': '最近の通知',
   'Already recorded': '記録済みと照合',
 
   // Settings › AI assistants
   'AI assistants': 'AIアシスタント',
-  'In other apps': 'ほかのアプリ',
-  '{where}: add this address as a remote MCP server. If it can’t sign in by itself, make a token below and send it as the header {header}.':
-    '{where}: このアドレスをリモートMCPサーバーとして追加します。アプリが自分でログインできない場合は、下でトークンを発行して {header} ヘッダーで送ってください。',
   Connected: '接続済み',
   Open: '開く',
   'Disconnect "{name}"? It can no longer reach your wallet.': '「{name}」の接続を解除しますか？あなたのデータにアクセスできなくなります。',
-  'MCP server address': 'MCPサーバーのアドレス',
   "Copy this token now. It won't be shown again.": 'このトークンを今コピーしてください。二度と表示されません。',
-  'New connection': '新しい接続',
   'Make a token': 'トークンを発行',
-  'run (tap to copy)': '次を実行（タップでコピー）',
-  'open Settings → Developer → Edit Config, and add this to {file} (it needs Node.js). Then restart Claude Desktop.':
-    '設定 → 開発者 → 構成を編集 を開き、{file} に次を追加します（Node.jsが必要です）。その後Claude Desktopを再起動してください。',
   Connections: '接続',
   Disconnect: '接続を解除',
 
@@ -659,8 +648,6 @@ export const ja = {
   'Pick a category': 'カテゴリを選択',
 
   // Connecting an app such as Claude (OAuth)
-  'In the Claude app': 'Claudeアプリ',
-  'How to connect with a token': 'トークンで接続する方法',
   'Sign in to connect an app such as Claude to Save.': 'ClaudeなどのアプリをSaveにつなぐには、ログインしてください。',
   'Connect {app}': '{app}と接続',
   '{app} is asking to reach Save, signed in as {email}. It will be able to:': '{app}が、{email} でログイン中のSaveへのアクセスを求めています。次のことができるようになります:',
@@ -733,7 +720,6 @@ export const ja = {
   // How things stand: budgets, what's usual, and what a tap files
   'Your account': 'アカウント',
   '{amount} over': '{amount}超過',
-  '{amount} a day': '1日あたり{amount}',
   'spent': '支出',
   'Confirm all {n}': '{n}件すべてを確定',
   '{payee} is under {category}': '{payee}を「{category}」に登録しました',
@@ -786,7 +772,6 @@ export const ja = {
 
   // Tracking from email
   'Track from email': 'メールから記録',
-  'Paste this to an assistant that’s connected to Save and can read your mail.': 'Saveに接続済みで、メールを読めるアシスタントに貼り付けてください。',
   'Set up email tracking in Save. Read Save’s email tracking guide and follow it.': 'Saveで、メールからの記録を設定して。Saveのメール記録ガイドを読んで、その手順に従って。',
   'Copy prompt': 'プロンプトをコピー',
 
@@ -856,10 +841,16 @@ export const ja = {
   'Delete {name}': '{name}を削除',
   'Deleted {name}': '{name}を削除しました',
   'Enter the amount as a number.': '金額を数字で入力してください。',
-  Plan: 'これからの計画',
   'Saved so far': '貯まった額',
   'Saved each month ({currency})': '毎月の貯金（{currency}）',
-  '{amount}, as usual': '{amount}（いつもの額）',
+  Address: 'アドレス',
+  'Copy and open Claude': 'コピーしてClaudeを開く',
+  'Connect with a token': 'トークンで接続',
+  'Turn it on in the Android app.': 'Androidアプリでオンにしてください。',
+  'Saving each month': '毎月の貯金額',
+  'Your usual': 'いつもの額',
+  'Use your usual, {amount}': 'いつもの額（{amount}）にする',
+  'In 10 years': '10年後',
   'Growth a year (%)': '年間の増え方（%）',
   'Birth year': '生まれた年',
   'Already recorded as': '記録済みの内容',

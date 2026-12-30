@@ -1,5 +1,5 @@
 // When a goal is reached, in words, and how that moves with what's saved.
-import type { Goal, PlanSettings } from '../../api';
+import type { Goal, Plan, PlanSettings } from '../../api';
 import { t } from '../../i18n';
 import { locale } from '../../language';
 import { addMonths, dayKey, monthStart, parseDay } from '../../money';
@@ -31,4 +31,33 @@ export function readyAt(g: Pick<Goal, 'amount' | 'saved'> & { next_add?: string 
   const soon = g.next_add?.slice(0, 7) === dayKey(now).slice(0, 7) ? 1 : 0;
   const months = Math.ceil(left / monthly) - soon;
   return months > maxMonths ? null : dayKey(addMonths(now, months)).slice(0, 7);
+}
+
+/**
+ * The years ahead putting this much aside each month, growing this much a year
+ * (hundredths of a percent): when each goal that goes by net worth is reached,
+ * null if never, and what there is in ten years. The server's own reckoning
+ * (internal/goals/plan.go, ahead), done here so it follows the slider.
+ */
+export function aheadWith({ goals, past }: Pick<Plan, 'goals' | 'past'>, monthly: number, growth: number): { ready: Map<number, string | null>; inTenYears: number } {
+  const now = monthStart(new Date());
+  const rate = (1 + growth / 10_000) ** (1 / 12);
+  const open = goals.filter((g) => !g.done_at && g.saved < g.amount);
+  const worth = new Map(open.filter((g) => g.follows === 'worth').map((g) => [g.id, -1]));
+  const spent = new Map<number, number>(); // by how many months from now
+  for (const g of open) {
+    if (!g.spends || worth.has(g.id) || !g.ready) continue;
+    const at = parseDay(`${g.ready}-01`);
+    const n = (at.getFullYear() - now.getFullYear()) * 12 + at.getMonth() - now.getMonth();
+    spent.set(n, (spent.get(n) ?? 0) + g.amount);
+  }
+  let value = past[past.length - 1]?.value ?? 0;
+  let inTenYears = value;
+  for (let n = 0; n <= 60 * 12; n++) {
+    if (n > 0) value = Math.min((value > 0 ? value * rate : value) + monthly, 1e15);
+    if (n === 120) inTenYears = Math.round(value);
+    for (const g of open) if (worth.get(g.id) === -1 && value >= g.amount) worth.set(g.id, n);
+    value -= spent.get(n) ?? 0;
+  }
+  return { ready: new Map([...worth].map(([id, n]) => [id, n < 0 ? null : dayKey(addMonths(now, n)).slice(0, 7)])), inTenYears };
 }

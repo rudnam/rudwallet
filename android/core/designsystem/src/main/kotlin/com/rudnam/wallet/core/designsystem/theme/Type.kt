@@ -12,14 +12,14 @@ import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.R
 
 /**
- * Figtree, as on the website (web/src/fonts, converted by
+ * Inter, as on the website (web/src/fonts, converted by
  * android/fonts.py). It has Latin only: Japanese falls back to the phone's
  * own font, as the design decided.
  */
-val Figtree = FontFamily(
-    Font(R.font.figtree_regular, FontWeight.Normal),
-    Font(R.font.figtree_medium, FontWeight.Medium),
-    Font(R.font.figtree_semibold, FontWeight.SemiBold),
+val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
 )
 
 /**
@@ -32,24 +32,24 @@ internal fun textLocales(phone: android.os.LocaleList): LocaleList {
     return LocaleList((tags + "ja").distinct().map(::Locale))
 }
 
-/** Material 3's type scale in Figtree: heavy headings and figures, tighter as they grow, and text at 17sp. */
+/** Material 3's type scale in Inter: heavier headings and figures, and text at 17sp; the website's sizes. */
 internal fun walletTypography(locales: LocaleList): Typography {
-    val base = TextStyle(fontFamily = Figtree, letterSpacing = 0.sp, localeList = locales)
+    val base = TextStyle(fontFamily = Inter, letterSpacing = 0.sp, localeList = locales)
     fun heavy(size: Double, line: Double, spacing: Double) =
         base.copy(fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight.SemiBold, letterSpacing = spacing.em)
     return Typography(
-        displayLarge = heavy(52.0, 58.0, -0.025),
+        displayLarge = heavy(52.0, 58.0, -0.02),
         // What a page is about: net worth, an account's balance.
-        displayMedium = heavy(43.0, 49.0, -0.022),
-        displaySmall = heavy(34.0, 41.0, -0.022),
+        displayMedium = heavy(40.0, 47.0, -0.005),
+        displaySmall = heavy(32.0, 39.0, -0.005),
         // A page's name.
-        headlineLarge = heavy(32.0, 38.0, -0.018),
-        headlineMedium = heavy(28.0, 34.0, -0.018),
+        headlineLarge = heavy(28.0, 34.0, -0.012),
+        headlineMedium = heavy(26.0, 32.0, -0.012),
         // A tile's figure.
-        headlineSmall = heavy(25.0, 30.0, -0.02),
-        titleLarge = heavy(22.0, 28.0, -0.012),
+        headlineSmall = heavy(23.0, 28.0, -0.005),
+        titleLarge = heavy(20.0, 26.0, -0.008),
         // A group's name, over it.
-        titleMedium = heavy(20.0, 26.0, -0.01),
+        titleMedium = heavy(18.0, 24.0, -0.006),
         // A row's title and amount.
         titleSmall = base.copy(fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium),
         bodyLarge = base.copy(fontSize = 17.sp, lineHeight = 23.sp),
@@ -61,10 +61,6 @@ internal fun walletTypography(locales: LocaleList): Typography {
     )
 }
 
-/** Figures that line up: tabular, lining numerals (the website's font-variant-numeric). */
+/** Figures that change where they stand (what a chart is pointed at, a count) or line up in a table: each as wide as the next. */
 fun TextStyle.figures(): TextStyle =
-    copy(fontFeatureSettings = listOfNotNull(fontFeatureSettings, "lnum", "tnum").joinToString(", "))
-
-/** A figure on its own, set large: lining numerals as wide as each is, so a 1 leaves no hole. */
-fun TextStyle.bigFigures(): TextStyle =
-    copy(fontFeatureSettings = listOfNotNull(fontFeatureSettings, "lnum", "pnum").joinToString(", "))
+    copy(fontFeatureSettings = listOfNotNull(fontFeatureSettings, "tnum").joinToString(", "))

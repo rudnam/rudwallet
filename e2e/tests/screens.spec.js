@@ -192,9 +192,10 @@ for (const [name, viewport] of [
     await page.goto('/app/#/records');
     await expect(page.getByRole('button', { name: /Rent/ })).toBeVisible();
     await expect(page.getByText('1 possible duplicate')).toBeVisible();
+    // The icon, not the edge of the button round it, ends where the page does.
     const recordsGap = await page.locator('.page-head').getByRole('button', { name: 'Search' }).evaluate((el) => {
       const head = el.closest('.page-head');
-      return Math.abs(head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight) - el.getBoundingClientRect().right);
+      return Math.abs(head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight) - el.querySelector('svg').getBoundingClientRect().right);
     });
     expect(recordsGap).toBeLessThanOrEqual(1);
     await shot('4-records');
@@ -299,6 +300,14 @@ for (const [name, viewport] of [
     await page.getByRole('button', { name: 'New goal' }).click();
     await expect(page.getByRole('dialog', { name: 'New goal' })).toBeVisible();
     await shot('6-new-goal');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot('6-new-goal-dark');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Saving / }).click();
+    await expect(page.getByRole('dialog', { name: 'Saving each month' })).toBeVisible();
+    await shot('6-plan-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await shot('6-plan');
     await page.keyboard.press('Escape');
 
     await page.goto('/app/#/settings');
@@ -394,10 +403,10 @@ for (const [name, viewport] of [
     await page.goto('/app/#/settings?section=claude');
     await expect(page.getByTestId('mcp-url')).toBeVisible();
     await shot('12-settings-claude');
-    await page.getByLabel('New connection').fill('Claude Desktop');
+    await page.getByText('Connect with a token').click();
+    await page.getByLabel('Name', { exact: true }).fill('Claude Desktop');
     await page.getByRole('button', { name: 'Make a token' }).click();
     await expect(page.getByTestId('mcp-token')).toBeVisible();
-    await page.getByText('How to connect').click();
     await shot('13-settings-claude-connected');
     // A Claude connector asks to connect.
     const reg = await (await page.request.post('/oauth/register', { data: { client_name: 'Claude', redirect_uris: ['https://claude.ai/api/mcp/auth_callback'] } })).json();

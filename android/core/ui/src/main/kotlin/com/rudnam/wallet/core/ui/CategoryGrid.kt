@@ -22,21 +22,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.rudnam.wallet.core.designsystem.component.Give
-import com.rudnam.wallet.core.designsystem.component.IconCircle
+import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.gives
 import com.rudnam.wallet.core.designsystem.component.rememberHaptics
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.mixedWith
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.Wallet
@@ -76,10 +75,10 @@ fun CategoryGrid(
             Row(Modifier.fillMaxWidth()) {
                 for (c in row) {
                     if (c != null) {
-                        Choice(c.name, enabled, { pick(c) }, Modifier.weight(1f)) { CategoryIcon(c, Modifier.size(52.dp)) }
+                        Choice(c.name, enabled, { pick(c) }, Modifier.weight(1f)) { CategoryIcon(c, Modifier.size(44.dp)) }
                     } else {
                         Choice(stringResource(R.string.core_ui_all), enabled, { all = true }, Modifier.weight(1f)) {
-                            IconCircle(WalletIcons.more, Color(0xFF8B8781).mixedWith(Color.Black, colors.categoryMix), Modifier.size(52.dp))
+                            IconTile(WalletIcons.more, colors.sunken, colors.muted, Modifier.size(44.dp))
                         }
                     }
                 }
@@ -109,7 +108,7 @@ private fun Choice(name: String, enabled: Boolean, onClick: () -> Unit, modifier
         Text(
             name,
             Modifier.padding(horizontal = 2.dp),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 13.sp, lineHeight = 16.sp, lineBreak = LineBreak.Heading),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.25.sp, lineHeight = 15.5.sp, letterSpacing = (-0.01).em, lineBreak = LineBreak.Heading),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** One of [WalletIcons]' line icons, in the content colour unless given another. */
+/** One of [WalletIcons], in the content colour unless given another. */
 @Composable
 fun LineIcon(
     path: String,
@@ -17,8 +17,7 @@ fun LineIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
     size: Dp = 24.dp,
-    stroke: Float = 1.7f,
-    filled: Boolean = false,
+    bold: Boolean = false,
 ) {
-    Icon(WalletIcons.line(path, stroke, filled), contentDescription, modifier.size(size), tint)
+    Icon(WalletIcons.icon(path, bold), contentDescription, modifier.size(size), tint)
 }

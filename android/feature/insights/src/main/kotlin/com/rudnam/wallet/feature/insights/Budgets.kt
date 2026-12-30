@@ -44,8 +44,8 @@ import com.rudnam.wallet.core.designsystem.component.BudgetBar
 import com.rudnam.wallet.core.designsystem.component.Button
 import com.rudnam.wallet.core.designsystem.component.FormField
 import com.rudnam.wallet.core.designsystem.component.HeaderLink
-import com.rudnam.wallet.core.designsystem.component.IconCircle
 import com.rudnam.wallet.core.designsystem.component.IconRowInset
+import com.rudnam.wallet.core.designsystem.component.IconTile
 import com.rudnam.wallet.core.designsystem.component.PageMargin
 import com.rudnam.wallet.core.designsystem.component.QuietButton
 import com.rudnam.wallet.core.designsystem.component.Rows
@@ -56,7 +56,6 @@ import com.rudnam.wallet.core.designsystem.icon.LineIcon
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletMotion
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
-import com.rudnam.wallet.core.designsystem.theme.figures
 import com.rudnam.wallet.core.model.Category
 import com.rudnam.wallet.core.model.CategoryKind
 import com.rudnam.wallet.core.model.Wallet
@@ -113,14 +112,14 @@ internal fun BudgetsSection(
                 Box(Modifier.padding(top = 12.dp)) { QuietButton(onClick = actions::create) { Text(stringResource(R.string.feature_insights_new_budget)) } }
             } else if (heading != null && heading > 0) {
                 Column {
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             stringResource(R.string.feature_insights_heading_for, format.monthName(YearMonth.from(state.period.from))),
                             Modifier.weight(1f, fill = false).alignByBaseline(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.muted,
                         )
-                        Text(format.money(heading), Modifier.alignByBaseline(), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold).figures())
+                        Text(format.money(heading), Modifier.alignByBaseline(), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
                     }
                 }
             }
@@ -146,7 +145,7 @@ private fun BudgetRow(pace: BudgetPace, state: InsightsUiState.Ready, edit: Bool
                 Text(b.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     stringResource(R.string.feature_insights_of, format.money(pace.spent), format.money(b.amount)),
-                    style = MaterialTheme.typography.bodySmall.figures(),
+                    style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -161,17 +160,12 @@ private fun BudgetRow(pace: BudgetPace, state: InsightsUiState.Ready, edit: Bool
                 if (editing) {
                     LineIcon(WalletIcons.edit, contentDescription = null, tint = colors.muted, size = 20.dp)
                 } else {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            if (pace.over) stringResource(R.string.feature_insights_over, format.money(pace.spent - b.amount)) else stringResource(R.string.feature_insights_left, format.money(b.amount - pace.spent)),
-                            style = MaterialTheme.typography.titleSmall.figures(),
-                            color = if (pace.over) colors.danger else colors.text,
-                            maxLines = 1,
-                        )
-                        pace.perDay?.let {
-                            Text(stringResource(R.string.feature_insights_a_day, format.money(it)), style = MaterialTheme.typography.bodySmall.figures(), color = colors.muted, maxLines = 1)
-                        }
-                    }
+                    Text(
+                        if (pace.over) stringResource(R.string.feature_insights_over, format.money(pace.spent - b.amount)) else stringResource(R.string.feature_insights_left, format.money(b.amount - pace.spent)),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (pace.over) colors.danger else colors.text,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -187,7 +181,7 @@ private fun BudgetRow(pace: BudgetPace, state: InsightsUiState.Ready, edit: Bool
 /** A budget's mark: its category's or, for all spending, the budgets glyph. */
 @Composable
 internal fun BudgetMark(category: Category?, modifier: Modifier = Modifier) {
-    if (category == null) IconCircle(WalletIcons.budgets, WalletTheme.colors.action, modifier, tint = WalletTheme.colors.onAction) else CategoryIcon(category, modifier)
+    if (category == null) IconTile(WalletIcons.budgets, WalletTheme.colors.sunken, WalletTheme.colors.text, modifier) else CategoryIcon(category, modifier)
 }
 
 /** Making or changing a budget: its category, monthly limit and name; a budget being changed can be deleted. */

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/rudnam/wallet-app/internal/config"
 )
 
 // oauthPost posts a form or JSON body the way a client's server does: no
@@ -242,5 +244,43 @@ func TestMCPSignIn(t *testing.T) {
 	alice.headers["Origin"] = "https://evil.example"
 	if code, _ := decide(alice, true, pkce(verifier)); code != 403 {
 		t.Errorf("cross-site approval: %d", code)
+	}
+}
+
+// The site has moved: a client that connected at the old address, which still
+// reaches the server, goes on being answered under it, and everyone else gets
+// the new one.
+func TestMCPAfterTheSiteMoved(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t, func(c *config.Config) {
+		c.PublicOrigin = "https://new.example"
+		c.FormerOrigins = []string{"https://old.example"}
+	})
+	for host, origin := range map[string]string{
+		"old.example":   "https://old.example",
+		"new.example":   "https://new.example",
+		"other.example": "https://new.example",
+	} {
+		ask := func(method, path string) (*http.Response, map[string]any) {
+			req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader("{}"))
+			req.Host = host
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			var out map[string]any
+			json.NewDecoder(resp.Body).Decode(&out)
+			return resp, out
+		}
+		if resp, _ := ask("POST", "/mcp"); !strings.Contains(resp.Header.Get("WWW-Authenticate"), `resource_metadata="`+origin+`/`) {
+			t.Errorf("%s: 401 points to %s", host, resp.Header.Get("WWW-Authenticate"))
+		}
+		if _, res := ask("GET", "/.well-known/oauth-protected-resource/mcp"); res["resource"] != origin+"/mcp" {
+			t.Errorf("%s: resource %v", host, res["resource"])
+		}
+		if _, as := ask("GET", "/.well-known/oauth-authorization-server"); as["issuer"] != origin || as["token_endpoint"] != origin+"/oauth/token" {
+			t.Errorf("%s: sign-in server %v", host, as)
+		}
 	}
 }

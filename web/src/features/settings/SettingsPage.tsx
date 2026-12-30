@@ -4,10 +4,11 @@
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { categoryPath, inOrder, isSubcategory, subcategoriesOf } from '../../categories';
 import { api, errorMessage, type Me, type Account, type AccountKind, type Category, type ImportResult, type PayPayPreview, type BudgetBakersPreview, type MUFGPreview, type MUFGResult, type MUFGRole, type StatementBank, type MUFGBalance, skipAccount } from '../../api';
+import { AmountField } from '../../components/Amount';
 import { CategoryIcon, glyphKey, glyphs, Icon, icons, Plus } from '../../components/Icon';
 import { Dialog } from '../../components/Dialog';
 import { SubHead } from '../../components/SubHead';
-import { amountInput, currencyOptions, parseAmount } from '../../money';
+import { amountInput, currencyOptions, grouped, parseAmount } from '../../money';
 import { href, type Route } from '../../router';
 import { useToast } from '../../toast';
 import { useWallet } from '../../wallet';
@@ -33,10 +34,10 @@ const swatches = ['#c8463d', '#d97757', '#b08a3e', '#4f8a4c', '#2a8a8a', '#3b6ea
  * The menu, in groups. An `app` section is listed only in the Android app,
  * though its page still opens on the web.
  */
-const sections: { id: string; label: Key; title: Key; glyph: string; group: Key; app?: boolean; hidden?: boolean }[] = [
+const sections: { id: string; label: Key; title: Key; glyph: keyof typeof icons; group: Key; app?: boolean; hidden?: boolean }[] = [
   { id: 'accounts', label: 'Accounts', title: 'Accounts', glyph: 'bank', group: 'Money' },
-  { id: 'categories', label: 'Categories', title: 'Categories', glyph: 'other', group: 'Money' },
-  { id: 'rules', label: 'Shops and cards', title: 'Shops and cards', glyph: 'shopping', group: 'Money' },
+  { id: 'categories', label: 'Categories', title: 'Categories', glyph: 'categories', group: 'Money' },
+  { id: 'rules', label: 'Shops and cards', title: 'Shops and cards', glyph: 'shops', group: 'Money' },
   { id: 'notifications', label: 'Payment notifications', title: 'Payment notifications', glyph: 'card', group: 'Recording payments' },
   { id: 'import', label: 'Import', title: 'Import records', glyph: 'download', group: 'Recording payments' },
   { id: 'appearance', label: 'Appearance', title: 'Appearance', glyph: 'appearance', group: 'App' },
@@ -119,7 +120,7 @@ export function SettingsPage({
                   <li key={s.id}>
                     <a className="menu-row" href={href('settings', { section: s.id })}>
                       <span className="menu-icon" aria-hidden="true">
-                        <Icon d={s.glyph in icons ? icons[s.glyph as keyof typeof icons] : glyphs[s.glyph].d} className="glyph" />
+                        <Icon d={icons[s.glyph]} className="glyph" />
                       </span>
                       <span className="grow">{t(s.label)}</span>
                       <span className="muted small">{summary[s.id]}</span>
@@ -279,7 +280,7 @@ function ReconcileForm({ account, onDone }: { account: Account; onDone: () => vo
     <form className="stack" onSubmit={reconcile}>
       <label className="field">
         {t('What it really holds ({currency})', { currency: w.settings.currency })}
-        <input inputMode="decimal" placeholder={amountInput(Math.max(account.balance, 0), exp)} value={counted} onChange={(e) => setCounted(e.target.value)} />
+        <AmountField exp={exp} inputMode="decimal" placeholder={grouped(amountInput(Math.max(account.balance, 0), exp))} value={counted} onType={setCounted} />
         <span className="muted small">{t('In the app: {amount}', { amount: w.money(account.balance) })}</span>
       </label>
       {error && (
@@ -309,7 +310,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
   const card = kind === 'credit_card';
   // Cards are entered as what's owed: -¥12,000 shows as "12000".
   const shown = account ? (account.kind === 'credit_card' ? -account.initial_balance : account.initial_balance) : 0;
-  const [balance, setBalance] = useState(account ? (shown < 0 ? '-' : '') + amountInput(Math.abs(shown), exp) : '');
+  const [balance, setBalance] = useState(account ? (shown < 0 ? '-' : '') + grouped(amountInput(Math.abs(shown), exp)) : '');
   const [color, setColor] = useState(account?.color ?? '');
   const [archived, setArchived] = useState(account?.archived ?? false);
   const [deleting, setDeleting] = useState(false);
@@ -404,7 +405,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
             )}
             <label className="field">
               {balanceLabel}
-              <input inputMode="decimal" placeholder="0" value={balance} onChange={(e) => setBalance(e.target.value)} />
+              <AmountField exp={exp} inputMode="decimal" placeholder="0" value={balance} onType={setBalance} />
             </label>
             <fieldset className="chip-pick">
               <legend>{t('Colour')}</legend>

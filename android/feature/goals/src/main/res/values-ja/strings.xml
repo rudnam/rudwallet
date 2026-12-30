@@ -37,9 +37,11 @@
     <string name="feature_goals_by_hand">自分で追加</string>
     <string name="feature_goals_spent">達成したら使う</string>
     <string name="feature_goals_delete_question">この目標を削除しますか？</string>
-    <string name="feature_goals_plan">これからの計画</string>
+    <string name="feature_goals_saving_monthly">毎月の貯金額</string>
     <string name="feature_goals_saved_monthly">毎月の貯金（%1$s）</string>
-    <string name="feature_goals_as_usual">%1$s（いつもの額）</string>
+    <string name="feature_goals_your_usual">いつもの額</string>
+    <string name="feature_goals_use_usual">いつもの額（%1$s）にする</string>
+    <string name="feature_goals_ten_years">10年後</string>
     <string name="feature_goals_growth">年間の増え方（%）</string>
     <string name="feature_goals_birth_year">生まれた年</string>
     <string name="feature_goals_enter_name">名前を入力してください。</string>

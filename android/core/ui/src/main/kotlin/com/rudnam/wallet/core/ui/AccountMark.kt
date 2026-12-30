@@ -1,21 +1,13 @@
 package com.rudnam.wallet.core.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.times
-import com.rudnam.wallet.core.designsystem.component.ListLeadingGap
-import com.rudnam.wallet.core.designsystem.component.PageMargin
-import com.rudnam.wallet.core.designsystem.icon.LineIcon
+import com.rudnam.wallet.core.designsystem.component.IconTile
+import com.rudnam.wallet.core.designsystem.component.ListLeadingSize
 import com.rudnam.wallet.core.designsystem.icon.WalletIcons
 import com.rudnam.wallet.core.designsystem.theme.WalletTheme
 import com.rudnam.wallet.core.designsystem.theme.ink
@@ -24,25 +16,15 @@ import com.rudnam.wallet.core.designsystem.theme.parseHexColor
 import com.rudnam.wallet.core.model.Account
 import com.rudnam.wallet.core.model.AccountKind
 
-val AccountMarkSize = DpSize(46.dp, 31.dp)
-val AccountMarkShape = RoundedCornerShape(7.dp)
-
-/** Where a hairline starts between rows that open with an [AccountMark]: at their text. */
-val AccountRowInset = PageMargin + AccountMarkSize.width + ListLeadingGap
-
-/** An account as a small card in its own colour, with its kind's icon; [height] smaller in a menu or beside other text. */
+/** An account as a tile in its own colour, with its kind's icon in white; [size] smaller in a menu or beside other text. */
 @Composable
-fun AccountMark(account: Account, modifier: Modifier = Modifier, height: Dp = AccountMarkSize.height) = AccountMark(account.color, account.kind, modifier, height)
+fun AccountMark(account: Account, modifier: Modifier = Modifier, size: Dp = ListLeadingSize) = AccountMark(account.color, account.kind, modifier, size)
 
 @Composable
-fun AccountMark(color: String, kind: AccountKind, modifier: Modifier = Modifier, height: Dp = AccountMarkSize.height) {
+fun AccountMark(color: String, kind: AccountKind, modifier: Modifier = Modifier, size: Dp = ListLeadingSize) {
     val colors = WalletTheme.colors
     val hue = parseHexColor(color) ?: colors.muted
-    val scale = height / AccountMarkSize.height
-    val shape = if (scale == 1f) AccountMarkShape else RoundedCornerShape(7.dp * scale)
-    Box(modifier.size(AccountMarkSize * scale).background(hue.mixedWith(Color.Black, colors.cardMix), shape), contentAlignment = Alignment.Center) {
-        LineIcon(WalletIcons.glyphs.getValue(kindGlyph(kind)), contentDescription = null, tint = hue.ink(), size = 18.dp * scale, stroke = 2f)
-    }
+    IconTile(WalletIcons.glyphs.getValue(kindGlyph(kind)), hue.mixedWith(Color.Black, colors.cardMix), hue.ink(), modifier.size(size))
 }
 
 private fun kindGlyph(kind: AccountKind): String = when (kind) {
