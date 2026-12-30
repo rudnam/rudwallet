@@ -281,7 +281,7 @@ a.button.secondary:hover { background: var(--accent-soft); }
 }
 .nav-link.on { color: var(--text); font-weight: 600; }
 .nav-icon { width: 24px; height: 24px; flex: none; }
-.nav-icon, .glyph, .inline-icon, .picker-caret, .picker-tick { fill: currentColor; }
+.nav-icon, .glyph, .inline-icon, .picker-caret, .picker-tick, .grouped-chevron { fill: currentColor; }
 /* Small, or on a dark button, a line needs to be a little thicker to look the same. */
 .inline-icon, .picker-caret, .picker-tick, .step-button .nav-icon, .stepper .nav-icon, .nav-add-center .glyph, .new-record .glyph { stroke: currentColor; stroke-width: 7; }
 .nav-link .nav-icon { transition: transform 0.18s var(--ease); }
@@ -464,9 +464,10 @@ a.button.secondary:hover { background: var(--accent-soft); }
 .grouped-count { font-size: var(--text-xs); font-weight: 450; color: var(--muted); }
 .grouped-chevron { width: 16px; height: 16px; flex: none; color: var(--muted); transition: transform 0.18s var(--ease); }
 .grouped-chevron.open { transform: rotate(90deg); }
+.grouped-chevron-spacer { width: 16px; height: 16px; flex: none; }
 .grouped-accounts { list-style: none; margin: 0; padding: 0 0 6px; }
 .grouped-account {
-  display: flex; align-items: center; gap: 10px; padding: 8px var(--inset) 8px calc(var(--inset) + 52px);
+  display: flex; align-items: center; gap: 10px; padding: 8px calc(var(--inset) + 28px) 8px calc(var(--inset) + 52px);
   color: var(--text); text-decoration: none; font-size: var(--text-sm); font-weight: 500;
 }
 .grouped-account:hover { background: var(--fill); }
@@ -696,6 +697,7 @@ button.record:hover:not(:disabled), a.record:hover { background: color-mix(in sr
 .record-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 560; overflow-wrap: anywhere; }
 .record .grow { display: flex; flex-direction: column; gap: 4px; }
 .record > .grow.record-title { display: block; }
+.record > .grow.account-name { display: block; }
 /* A category: its icon, in its colour on a pale tile of it. */
 .cat-icon {
   flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;

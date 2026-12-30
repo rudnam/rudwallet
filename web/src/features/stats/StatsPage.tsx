@@ -252,11 +252,11 @@ export function StatsPage({ route }: { route: Route }) {
         </div>
 
         <div>
+          <div className="section-head">
+            <h2>{t('Where it went')}</h2>
+          </div>
           <div key={`lists-${shown?.key ?? 'loading'}`} className={['insight-lists', stepClass, stale].filter(Boolean).join(' ')}>
             <section>
-              <div className="section-head">
-                <h2>{t('Where it went')}</h2>
-              </div>
               {s === undefined ? (
                 <div className="card waiting" />
               ) : spending.length === 0 ? (

@@ -32,11 +32,14 @@ export function Turning({ value: amount, id, partsOf }: { value: number; id?: st
   useLayoutEffect(() => {
     if (!moving || !figure.current) return;
     for (const el of figure.current.querySelectorAll<HTMLElement>('.digit')) {
-      const old = document.createElement('span');
-      old.textContent = el.style.getPropertyValue('--d');
-      el.after(old);
-      const [from, to] = [old, el].map((e) => e.getBoundingClientRect().width);
-      old.remove();
+      const probe = document.createElement('span');
+      el.after(probe);
+      probe.textContent = el.style.getPropertyValue('--d');
+      const from = probe.getBoundingClientRect().width;
+      probe.textContent = el.textContent;
+      const to = probe.getBoundingClientRect().width;
+      probe.remove();
+      el.style.width = `${to}px`;
       const delay = Number(el.style.getPropertyValue('--i')) * 18;
       if (Math.abs(from - to) > 0.3) el.animate([{ width: `${from}px` }, { width: `${to}px` }], { duration: 500, delay, easing: ease, fill: 'backwards' });
     }
