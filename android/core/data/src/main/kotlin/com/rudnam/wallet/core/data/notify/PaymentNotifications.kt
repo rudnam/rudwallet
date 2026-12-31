@@ -39,7 +39,19 @@ val PAYMENT_APPS = setOf(
     "com.google.android.apps.walletnfcrel", // Google Wallet
     "jp.ne.paypay.android.app", // PayPay
     "com.smbc_card.vpass", // Vpass (三井住友カード, the Amazon Mastercard among them)
+    OSAIFU_KEITAI, // what the phone's own Suica or PASMO pays
 )
+
+/** おサイフケータイ. */
+const val OSAIFU_KEITAI = "com.felicanetworks.mfm.main"
+
+/**
+ * When a notification says its payment was: the time it carries, which stays
+ * when the app updates it, else when it was posted. Osaifu-Keitai can post
+ * two at once (a fare, then "No charge"), so each of its goes by its own post.
+ */
+fun paidAt(packageName: String, whenMillis: Long, postTime: Long): Long =
+    if (whenMillis == 0L || packageName == OSAIFU_KEITAI) postTime else whenMillis
 
 /**
  * Payment notifications waiting to reach the server, kept on the phone until

@@ -8,6 +8,7 @@ import com.rudnam.wallet.core.data.notify.PaymentApps
 import com.rudnam.wallet.core.data.notify.PaymentNotificationOutbox
 import com.rudnam.wallet.core.data.notify.PaymentNotificationSender
 import com.rudnam.wallet.core.data.notify.mayBePayment
+import com.rudnam.wallet.core.data.notify.paidAt
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -53,9 +54,7 @@ class PaymentListener : NotificationListenerService() {
         val text = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT)
         if (title == null && text == null) return false
         if (picked != null && !mayBePayment(title?.toString().orEmpty(), text?.toString().orEmpty())) return false
-        // The time the notification carries is when the payment was made, and stays the same when the app updates it.
-        val whenMillis = if (n.`when` != 0L) n.`when` else sbn.postTime
-        outbox.add(sbn.packageName, whenMillis, title?.toString().orEmpty(), text?.toString().orEmpty(), picked)
+        outbox.add(sbn.packageName, paidAt(sbn.packageName, n.`when`, sbn.postTime), title?.toString().orEmpty(), text?.toString().orEmpty(), picked)
         return true
     }
 }

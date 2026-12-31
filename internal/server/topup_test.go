@@ -161,3 +161,62 @@ func TestRepeatedPayPayNotification(t *testing.T) {
 		}
 	})
 }
+
+// What the phone's own Suica pays is spent from its account, under public
+// transport, once however often it's notified. The balance tells two equal
+// fares apart, and an equal payment by a card is another payment.
+func TestMobileSuicaPayments(t *testing.T) {
+	t.Parallel()
+	u := newTopUps(t)
+	o := overview(t, u.client)
+	transit, shop := categoryID(t, o, "Public transport"), categoryID(t, o, "Convenience stores")
+	suica := func(after time.Duration, text string) notify.Notification {
+		t.Helper()
+		return post(t, u.client, notify.Incoming{Package: "com.felicanetworks.mfm.main", When: u.at.Add(after).UnixMilli(),
+			Title: "モバイルSuica", Text: text})[0]
+	}
+	u.emailed("1", -time.Hour)
+	// One already typed in is that payment.
+	var typed wallet.Transaction
+	u.want(201, "POST", "/api/transactions", map[string]any{"kind": "expense", "amount": 100, "account_id": u.suica.ID,
+		"occurred_at": u.at, "payee": "Bus"}, &typed)
+	if n := suica(20*time.Second, "-100Yen Balance:1,900Yen"); n.Status != "matched" || *n.TransactionID != typed.ID {
+		t.Errorf("typed in before: %+v", n)
+	}
+	if n := suica(21*time.Second, "No charge Balance:1,900Yen"); n.Status != "ignored" {
+		t.Errorf("nothing charged: %+v", n)
+	}
+	back := suica(2*time.Hour, "-100Yen Balance:1,800Yen")
+	if r := u.record(*back.TransactionID); back.Status != "payment" || r.Status != "confirmed" || r.AccountID != u.suica.ID ||
+		r.CategoryID == nil || *r.CategoryID != transit || r.Payee != "モバイルSuica" {
+		t.Errorf("fare back: %+v %+v", back, r)
+	}
+	if n := suica(3*time.Hour, "-100Yen Balance:1,800Yen"); n.Status != "matched" || *n.TransactionID != *back.TransactionID {
+		t.Errorf("notified again: %+v", n)
+	}
+	if got := u.balance(u.suica.ID); got != 1800 {
+		t.Errorf("Suica has %d, the card 1800", got)
+	}
+	// A vending machine's ¥100 on PayPay Card isn't the fare.
+	if n := u.notified(2*time.Hour+30*time.Minute, 100); n.Status != "payment" {
+		t.Errorf("the card's payment: %+v", n)
+	}
+	// Filed elsewhere for good, the card's payments go there.
+	u.want(200, "PUT", "/api/transactions/"+itoa(*back.TransactionID), map[string]any{"kind": "expense", "amount": 100, "account_id": u.suica.ID,
+		"category_id": shop, "payee": "モバイルSuica", "occurred_at": u.at.Add(2 * time.Hour), "status": "confirmed", "remember": true}, nil)
+	if r := u.record(*suica(4*time.Hour, "-150Yen Balance:1,650Yen").TransactionID); r.CategoryID == nil || *r.CategoryID != shop {
+		t.Errorf("after filing it elsewhere: %+v", r)
+	}
+}
+
+// Without one account that's plainly the card's, the payment waits.
+func TestMobileSuicaWithoutItsAccount(t *testing.T) {
+	t.Parallel()
+	c := newClient(t, newTestServer(t))
+	me := newInvestor(t, c, "a@example.com")
+	n := post(t, c, notify.Incoming{Package: "com.felicanetworks.mfm.main", When: time.Now().UnixMilli(),
+		Title: "モバイルSuica", Text: "-100Yen Balance:2,900Yen"})[0]
+	if r := me.record(*n.TransactionID); r.Status != "review" {
+		t.Errorf("record %+v", r)
+	}
+}

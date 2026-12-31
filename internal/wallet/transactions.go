@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -372,6 +373,10 @@ type Payment struct {
 	// time didn't, so OccurredAt is only when it came: one sent again hours
 	// later looks like another payment (see repeats).
 	Untimed bool
+	// TransitCard is set when the phone's own Suica or PASMO paid: from the
+	// account named after the card, and, unless the user filed the card's
+	// payments elsewhere, under public transport.
+	TransitCard bool
 	// Unsure is set when the payment was read by general rules (an app the
 	// user picked), which can be wrong: it always waits for review.
 	Unsure bool
@@ -471,6 +476,11 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 			return t, false, err
 		}
 	}
+	if learned == nil && p.TransitCard {
+		if learned, err = s.transitAccount(ctx, userID, p.Merchant); err != nil {
+			return t, false, err
+		}
+	}
 	if same, ok, err := s.reportedBefore(ctx, userID, t, p.Day); err != nil || ok {
 		return same, ok, err
 	}
@@ -545,6 +555,15 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 			return t, false, err
 		}
 	}
+	if t.CategoryID == nil && p.TransitCard && t.Kind == "expense" {
+		cats, err := s.Categories(ctx, userID)
+		if err != nil {
+			return t, false, err
+		}
+		g := ImportCategory{Kind: t.Kind}
+		suggestNamed(cats, &g, "Public transport")
+		t.CategoryID = g.CategoryID
+	}
 	suggested := t.CategoryID == nil && p.CategoryID != nil && t.Kind != "transfer"
 	if suggested {
 		t.CategoryID = p.CategoryID
@@ -559,6 +578,9 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		   -- sender, are two payments (the same one twice is caught before
 		   -- this): compare with other sources.
 		   AND NOT (source = $10 AND source_label = $5)
+		   -- A transit card says what it paid itself, often a fare that costs
+		   -- the same as another: only its own account can have it already.
+		   AND (account_id = $6 OR NOT ($11 OR source_label LIKE 'Osaifu-Keitai · %'))
 		   -- Chained transfers (A -> B and B -> C) are not duplicates of each other.
 		   AND ($2 <> 'transfer' OR account_id = $6 OR to_account_id = $7)
 		   -- A record made another way that a notification already matched is
@@ -569,7 +591,7 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 		       AND (n.package = 'email') = ($10 = 'email')))
 		 ORDER BY abs(julianday(occurred_at) - julianday($4)) LIMIT 1`,
 		userID, t.Kind, t.Amount, t.OccurredAt, t.SourceLabel, t.AccountID, t.ToAccountID,
-		t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour), t.Source).Scan(&dup)
+		t.OccurredAt.Add(-24*time.Hour), t.OccurredAt.Add(24*time.Hour), t.Source, p.TransitCard).Scan(&dup)
 	switch {
 	case err == nil:
 		t.DuplicateOfID = &dup
@@ -787,6 +809,35 @@ func (s *Store) LearnedAccount(ctx context.Context, userID int64, source string)
 		return nil, err
 	}
 	return &id, nil
+}
+
+// transitAccount is the account of a phone's transit card, before the user
+// has placed it: the only e-money account named after it ("Suica" for
+// "モバイルSuica"), or nil.
+func (s *Store) transitAccount(ctx context.Context, userID int64, card string) (*int64, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, name FROM wallet_accounts WHERE user_id = $1 AND kind = 'e_money' AND NOT archived`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	words := cardWords.FindAllString(PayeeKey(card), -1)
+	var found *int64
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		if !slices.ContainsFunc(words, func(w string) bool { return strings.Contains(PayeeKey(name), w) }) {
+			continue
+		}
+		if found != nil {
+			return nil, rows.Err()
+		}
+		found = &id
+	}
+	return found, rows.Err()
 }
 
 // defaultAccount is the user's default account, else their first.

@@ -168,6 +168,26 @@ func (s *Store) stuck(ctx context.Context, userID int64, now time.Time, limit in
 	return out, rows.Err()
 }
 
+// sameBalance reports whether a transit card's payment was notified before,
+// within a day either side, and its record if it still has one. The text
+// gives the balance left as well as the amount, so two payments differ in it.
+func (s *Store) sameBalance(ctx context.Context, userID int64, n Notification) (*int64, bool, error) {
+	var tx sql.NullInt64
+	err := s.db.QueryRowContext(ctx,
+		`SELECT transaction_id FROM payment_notifications
+		 WHERE user_id = $1 AND id <> $2 AND package = $3 AND title = $4 AND body = $5
+		   AND status IN ('payment', 'matched') AND posted_at >= $6 AND posted_at <= $7
+		 ORDER BY id LIMIT 1`,
+		userID, n.ID, n.Package, n.Title, n.Text, n.PostedAt.Add(-24*time.Hour), n.PostedAt.Add(24*time.Hour)).Scan(&tx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil || !tx.Valid {
+		return nil, err == nil, err
+	}
+	return &tx.Int64, true, nil
+}
+
 func (s *Store) finish(ctx context.Context, userID int64, n Notification) (Notification, error) {
 	return scan(s.db.QueryRowContext(ctx,
 		`UPDATE payment_notifications SET status = $3, detail = $4, transaction_id = $5, template_id = $6
@@ -282,6 +302,16 @@ func (s *Service) process(ctx context.Context, userID int64, n Notification, at 
 		return s.store.finish(ctx, userID, n)
 	}
 	p := r.Payment
+	if p.TransitCard {
+		tx, again, err := s.store.sameBalance(ctx, userID, n)
+		if err != nil {
+			return n, err
+		}
+		if again {
+			n.Status, n.Detail, n.TransactionID = "matched", "Already recorded, so it wasn't added again.", tx
+			return s.store.finish(ctx, userID, n)
+		}
+	}
 	switch {
 	case p.OccurredAt.IsZero(): // the time the notification itself gives, if any, is better
 		p.OccurredAt = at

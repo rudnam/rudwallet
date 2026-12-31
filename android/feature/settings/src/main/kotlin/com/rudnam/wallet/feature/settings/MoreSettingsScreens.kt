@@ -397,7 +397,7 @@ internal fun NotificationsScreen(
     teaching?.let { TeachSheet(it, actions::teach, onDismiss = { actions.startTeaching(null) }, step0 = teachStep) }
     var triedAccess by rememberSaveable { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.feature_settings_notifications), navigation) {
-        // PayPay and Vpass are Japan's.
+        // PayPay, Vpass and Osaifu-Keitai are Japan's.
         val japan = wallet == null || wallet.settings.currency == "JPY"
         item {
             WalletPanel(Modifier.fillMaxWidth()) {
