@@ -24,7 +24,7 @@ import (
 // just around the amount and the shop (Template), so the app's next
 // notifications worded the same way are read by it: surely, so they may be
 // confirmed by themselves, unlike those read by general rules (ParseAny).
-// PayPay, Google Wallet and Vpass are read by built-in code (Parse) instead.
+// PayPay, Google Wallet, Vpass and Osaifu-Keitai are read by built-in code (Parse) instead.
 
 // Template is one notification layout the user taught RudWallet.
 type Template struct {

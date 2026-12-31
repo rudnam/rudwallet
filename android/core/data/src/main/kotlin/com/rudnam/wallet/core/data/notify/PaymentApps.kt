@@ -58,6 +58,7 @@ class PhonePaymentApps @Inject constructor(@ApplicationContext private val conte
     /** Kept as "package\tlabel", so the name shows even for an app removed since. */
     private fun load(): List<PhoneApp> = prefs.getStringSet(PICKED, emptySet()).orEmpty()
         .map { it.substringBefore('\t').let { pkg -> PhoneApp(pkg, it.substringAfter('\t', pkg)) } }
+        .filter { it.packageName !in PAYMENT_APPS } // picked before it was built in
         .sortedWith(compareBy(Collator.getInstance()) { it.label })
 
     private fun save(apps: List<PhoneApp>) {

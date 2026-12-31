@@ -15,11 +15,14 @@ var apps = map[string]string{
 	"com.google.android.apps.walletnfcrel": "Google Wallet",
 	payPayApp:                              "PayPay",
 	vpassApp:                               "Vpass",
+	osaifuKeitaiApp:                        "Osaifu-Keitai",
 }
 
 const (
 	payPayApp = "jp.ne.paypay.android.app"
 	vpassApp  = "com.smbc_card.vpass" // 三井住友カード's app, for its cards (the Amazon Mastercard among them)
+	// おサイフケータイ, which reports what the phone's own Suica or PASMO pays.
+	osaifuKeitaiApp = "com.felicanetworks.mfm.main"
 )
 
 // Read is what a notification turned out to be.
@@ -73,6 +76,8 @@ func Parse(pkg, title, text, mine string) Read {
 		return payPay(title, text)
 	case vpassApp:
 		return vpass(title, text)
+	case osaifuKeitaiApp:
+		return osaifuKeitai(title, text)
 	}
 	all := title + "\n" + text
 	number, currency, found := findAmount(all, mine)
@@ -267,6 +272,39 @@ func vpass(title, text string) Read {
 	if t := vpassTime.FindStringSubmatch(fields["日時"]); t != nil {
 		n := func(i int) int { v, _ := strconv.Atoi(t[i]); return v }
 		p.OccurredAt = time.Date(n(1), time.Month(n(2)), n(3), n(4), n(5), 0, 0, jst)
+	}
+	return Read{Status: "payment", Payment: p}
+}
+
+var (
+	// The transit cards a phone can hold, by the name Osaifu-Keitai titles
+	// their notifications with: "モバイルSuica".
+	transitCard = regexp.MustCompile(`(?i)suica|pasmo|icoca`)
+	// What a card paid, and what's left: "-100Yen Balance:2,900Yen" (after
+	// halfWidth). The Japanese wording is the likely one, not yet seen.
+	osaifuPaid = regexp.MustCompile(`(?i)^[-−]\s*¥?\s*(\d[\d,]*)\s*(?:yen|円)?\s*(?:balance|残高)`)
+	// Money put on the card, which what paid for it reports, and a gate
+	// passed or the card read without paying: "No charge Balance:2,900Yen".
+	osaifuNotPaid = regexp.MustCompile(`(?i)^\+|no charge|チャージ|入金`)
+)
+
+// osaifuKeitai reads what the phone's own transit card paid. It names
+// neither the shop nor the station, so the payment goes under the card's
+// name. The app reports other things too (that it's running, other e-money).
+func osaifuKeitai(title, text string) Read {
+	m := osaifuPaid.FindStringSubmatch(text)
+	switch {
+	case !transitCard.MatchString(title):
+		return Read{Status: "ignored", Detail: "Not a transit card's payment."}
+	case m == nil && osaifuNotPaid.MatchString(text):
+		return Read{Status: "ignored", Detail: "Not a payment made (nothing charged, or a top-up)."}
+	case m == nil:
+		return Read{Status: "unparsed", Detail: "Couldn't read what the card paid."}
+	}
+	p := wallet.Payment{Currency: "JPY", Merchant: title, Source: "Osaifu-Keitai · " + title, TransitCard: true}
+	var ok bool
+	if p.Amount, ok = minorUnits(m[1], 0); !ok || p.Amount <= 0 {
+		return Read{Status: "unparsed", Detail: "Couldn't read the amount " + m[1] + "円."}
 	}
 	return Read{Status: "payment", Payment: p}
 }

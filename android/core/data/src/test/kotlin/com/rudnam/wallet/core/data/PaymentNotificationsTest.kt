@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import com.rudnam.wallet.core.data.notify.PaymentAsker
 import com.rudnam.wallet.core.data.notify.PaymentNotificationOutbox
+import com.rudnam.wallet.core.data.notify.paidAt
 import com.rudnam.wallet.core.datastore.SessionStore
 import com.rudnam.wallet.core.model.PaymentAsk
 import com.rudnam.wallet.core.model.TransactionKind
@@ -56,6 +57,13 @@ class PaymentNotificationsTest {
             got += notifications
             return NetworkNotifications(notifications.mapIndexed { i, n -> NetworkNotification(i + 1L, ask = ask.takeIf { "?" in n.text }) })
         }
+    }
+
+    @Test
+    fun `Osaifu-Keitai's go by when each was posted, others by the time they carry`() {
+        assertEquals(20L, paidAt("com.felicanetworks.mfm.main", 10, 20))
+        assertEquals(10L, paidAt("jp.ne.paypay.android.app", 10, 20))
+        assertEquals(20L, paidAt("jp.ne.paypay.android.app", 0, 20))
     }
 
     @Test

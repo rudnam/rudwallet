@@ -52,6 +52,7 @@ val builtInApps = listOf(
     PhoneApp("com.google.android.apps.walletnfcrel", "Google Wallet"),
     PhoneApp("jp.ne.paypay.android.app", "PayPay"),
     PhoneApp("com.smbc_card.vpass", "Vpass"),
+    PhoneApp("com.felicanetworks.mfm.main", "Osaifu-Keitai"),
 )
 
 /** An app and its switch. [ownSwitch]: the row does something else, so the switch is tapped (and read out) by itself. */

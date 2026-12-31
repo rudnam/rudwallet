@@ -47,6 +47,16 @@ func TestParse(t *testing.T) {
 		{name: "too many decimals", pkg: gw, title: "Shop", text: "¥550.5",
 			status: "unparsed"},
 
+		// Osaifu-Keitai: what the phone's own Suica paid.
+		{name: "suica", pkg: osaifuKeitaiApp, title: "モバイルSuica", text: "-100Yen Balance:2,900Yen",
+			status: "payment", amount: 100, currency: "JPY", merchant: "モバイルSuica", source: "Osaifu-Keitai · モバイルSuica"},
+		{name: "suica, japanese", pkg: osaifuKeitaiApp, title: "モバイルSuica", text: "－1,280円　残高：1,620円",
+			status: "payment", amount: 1280, currency: "JPY", merchant: "モバイルSuica", source: "Osaifu-Keitai · モバイルSuica"},
+		{name: "suica, nothing charged", pkg: osaifuKeitaiApp, title: "モバイルSuica", text: "No charge Balance:2,900Yen", status: "ignored"},
+		{name: "suica top-up", pkg: osaifuKeitaiApp, title: "モバイルSuica", text: "+2,000Yen Balance:4,900Yen", status: "ignored"},
+		{name: "suica, worded anew", pkg: osaifuKeitaiApp, title: "モバイルSuica", text: "100Yen, 2,900Yen left", status: "unparsed"},
+		{name: "osaifu-keitai running", pkg: osaifuKeitaiApp, title: "Osaifu-Keitai app is running.", text: "Tap for more information.", status: "ignored"},
+
 		// PayPay, as the app words them (full-width colons and all).
 		{name: "paypay card", pkg: pp, title: "支払いを受け付けました", text: "お店：ベルマート豊橋店\n金額：1,291円\n日時：2026年10月16日 20:19",
 			status: "payment", amount: 1291, currency: "JPY", merchant: "ベルマート豊橋店", source: "PayPay Card"},
