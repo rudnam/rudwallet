@@ -190,6 +190,7 @@ func payPay(title, text string) Read {
 				p.OccurredAt = time.Date(n(1), time.Month(n(2)), n(3), n(4), n(5), 0, 0, jst)
 			}
 		}
+		p.Untimed = p.OccurredAt.IsZero()
 	case strings.Contains(text, "取引が完了しました"), strings.Contains(text, "支払いが完了しました"):
 		p.Source, p.Merchant = "PayPay", fields["店舗名"]
 		if m := payPayTo.FindStringSubmatch(text); m != nil && p.Merchant == "" {

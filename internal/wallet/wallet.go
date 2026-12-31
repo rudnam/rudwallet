@@ -88,6 +88,9 @@ type Transaction struct {
 	// KeepFund: whoever changes the record didn't mention its fund (older
 	// apps don't know them), so it keeps the one it has if that still fits.
 	KeepFund bool `json:"-"`
+	// Repeat: DuplicateOfID is the payment this one's notification may have
+	// reported before (see repeats), so the user is asked, not told after.
+	Repeat bool `json:"-"`
 }
 
 type Budget struct {
