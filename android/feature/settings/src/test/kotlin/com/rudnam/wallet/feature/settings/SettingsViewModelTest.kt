@@ -172,4 +172,12 @@ class SettingsViewModelTest {
         assertEquals(listOf(99L), settings.deletedCategories)
         assertEquals(ChangeMessage.Saved, vm.messages.value.last())
     }
+
+    @Test
+    fun `every account kind's default colour is selectable in the colour picker`() {
+        for (kind in AccountKind.entries) {
+            val defaultColor = com.rudnam.wallet.core.ui.kindColor(kind)
+            assertTrue("Expected $kind default colour $defaultColor to be in swatches", swatches.any { it.equals(defaultColor, ignoreCase = true) })
+        }
+    }
 }

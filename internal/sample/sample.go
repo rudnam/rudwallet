@@ -135,7 +135,7 @@ func New(now time.Time, months int, lang string) Wallet {
 	w.Accounts = []Account{
 		{Key: AccountBank, Name: n["bank"], Kind: "bank", Balance: 420000, Color: "#3b6ea8"},
 		{Key: AccountCard, Name: n["card"], Kind: "credit_card", Balance: 0, Color: "#c8463d"},
-		{Key: AccountPayPay, Name: n["paypay"], Kind: "e_money", Balance: 3000, Color: "#d4553f"},
+		{Key: AccountPayPay, Name: n["paypay"], Kind: "e_money", Balance: 3000, Color: "#d97757"},
 		{Key: AccountStocks, Name: n["stocks"], Kind: "investment", Color: "#5b4a8a"},
 	}
 

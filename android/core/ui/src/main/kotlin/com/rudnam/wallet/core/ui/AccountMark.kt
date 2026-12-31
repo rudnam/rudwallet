@@ -52,7 +52,7 @@ fun kindName(kind: AccountKind): Int = when (kind) {
 fun kindColor(kind: AccountKind): String = when (kind) {
     AccountKind.Bank -> "#3b6ea8"
     AccountKind.CreditCard -> "#c8463d"
-    AccountKind.EMoney -> "#d4553f"
+    AccountKind.EMoney -> "#d97757"
     AccountKind.Cash -> "#4f8a4c"
     AccountKind.Savings -> "#b08a3e"
     AccountKind.Investment -> "#5b4a8a"

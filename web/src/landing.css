@@ -146,7 +146,7 @@ button.acc-row:hover { background: color-mix(in srgb, var(--sunken) 55%, var(--s
 }
 .acc-mark.bank { --c: #3b6ea8; }
 .acc-mark.card { --c: #c8463d; }
-.acc-mark.emoney { --c: #d4553f; }
+.acc-mark.emoney { --c: #d97757; }
 .acc-mark.cash { --c: #4f8a4c; }
 .acc-mark.invest { --c: #5b4a8a; }
 .acc-row:hover .acc-mark { transform: scale(1.06); }
@@ -167,7 +167,7 @@ button.acc-row:hover { background: color-mix(in srgb, var(--sunken) 55%, var(--s
 .acc-sub-dot.bank-alt { background: #5a89bf; }
 .acc-sub-dot.card { background: #c8463d; }
 .acc-sub-dot.card-alt { background: #d96b63; }
-.acc-sub-dot.emoney { background: #d4553f; }
+.acc-sub-dot.emoney { background: #d97757; }
 .acc-sub-dot.cash { background: #4f8a4c; }
 .acc-sub-dot.savings { background: #b08a3e; }
 .acc-sub-name { flex: 1; }
