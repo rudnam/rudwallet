@@ -305,8 +305,10 @@ func (s *Service) record(ctx context.Context, userID int64, n Notification, p wa
 	if matched {
 		n.Status, n.Detail = "matched", "Already recorded, so it wasn't added again."
 	}
-	if !matched && t.DuplicateOfID != nil {
-		// A possible duplicate is set aside rather than left to review.
+	if !matched && t.DuplicateOfID != nil && !t.Repeat {
+		// A possible duplicate is set aside rather than left to review,
+		// unless only the same app reported it: nothing else says whether
+		// it's one payment or two, so the user does.
 		// The notification is linked first, so bringing the record back
 		// links it again.
 		if n, err = s.store.finish(ctx, userID, n); err != nil {

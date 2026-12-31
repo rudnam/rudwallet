@@ -368,6 +368,10 @@ type Payment struct {
 	// (PayPay's 支払いが完了しました after 支払いを受け付けました), so that
 	// record, the same amount on the same day, is this payment.
 	Day time.Time
+	// Untimed is set when a notification that usually gives the payment's
+	// time didn't, so OccurredAt is only when it came: one sent again hours
+	// later looks like another payment (see repeats).
+	Untimed bool
 	// Unsure is set when the payment was read by general rules (an app the
 	// user picked), which can be wrong: it always waits for review.
 	Unsure bool
@@ -412,6 +416,10 @@ func (p Payment) via() string {
 // typed in at the till and the phone's notification are minutes apart.
 const SameMoment = 15 * time.Minute
 
+// repeatWindow is how long after a payment its notification may come again.
+// Short of a day, so the same purchase every morning isn't taken for one.
+const repeatWindow = 12 * time.Hour
+
 // CreateFromNotification records a payment from a phone notification or an email,
 // unless it was already recorded another way (an import, or by hand): that
 // record is returned instead (matched). Each record matches at most one
@@ -422,7 +430,8 @@ const SameMoment = 15 * time.Minute
 // merchant. It waits for review unless the user turned on auto-confirm, the
 // category is known, the account wasn't a guess and the payment wasn't read
 // by general rules (Unsure). A record with the same amount within a day is flagged
-// as a possible duplicate, and never confirmed automatically.
+// as a possible duplicate, and never confirmed automatically; so is one whose
+// notification may be an earlier one sent again (Repeat).
 func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Payment) (Transaction, bool, error) {
 	st, err := s.Settings(ctx, userID)
 	if err != nil {
@@ -470,6 +479,9 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	} else if ok {
 		same, err = s.fillFund(ctx, userID, same, p)
 		return same, true, err
+	}
+	if same, ok, err := s.sameAsTransfer(ctx, userID, t, learned, p, st.AutoConfirm); err != nil || ok {
+		return same, ok, err
 	}
 
 	// guessed: no rule for the card and no default account, so the account
@@ -564,10 +576,18 @@ func (s *Store) CreateFromNotification(ctx context.Context, userID int64, p Paym
 	case !errors.Is(err, sql.ErrNoRows):
 		return t, false, err
 	}
+	if t.DuplicateOfID == nil && p.Untimed {
+		if t.DuplicateOfID, err = s.repeats(ctx, userID, t); err != nil {
+			return t, false, err
+		}
+		t.Repeat = t.DuplicateOfID != nil
+	}
 	if st.AutoConfirm && !p.Unsure && !guessed && !suggested && (t.CategoryID != nil || t.Kind == "transfer") && t.DuplicateOfID == nil && t.Amount > 0 {
 		t.Status = "confirmed"
 	}
+	repeat := t.Repeat
 	t, err = s.Create(ctx, userID, t)
+	t.Repeat = repeat
 	return t, false, err
 }
 
@@ -601,6 +621,80 @@ func (s *Store) samePayment(ctx context.Context, userID int64, t Transaction, le
 		return t, false, err
 	}
 	return same, true, nil
+}
+
+// sameAsTransfer finds the record of this payment when one report calls it
+// an expense and the other a transfer: a card's notification names Suica as
+// it would a shop, while the email, or the user, says the money went to
+// their Suica. It must be from the same account, within SameMoment, and not
+// yet claimed by a report of this kind. The transfer knows more, so an
+// expense a notification made becomes it.
+func (s *Store) sameAsTransfer(ctx context.Context, userID int64, t Transaction, from *int64, p Payment, autoConfirm bool) (Transaction, bool, error) {
+	other := "transfer"
+	switch {
+	case from == nil || t.Amount <= 0 || !p.Day.IsZero():
+		return t, false, nil
+	case t.Kind == "transfer" && p.ToAccountID != nil && *p.ToAccountID != *from:
+		other = "expense"
+	case t.Kind != "expense":
+		return t, false, nil
+	}
+	same, err := tagged(ctx, s.db)(scanTx(s.db.QueryRowContext(ctx,
+		`SELECT `+txColumns+` FROM transactions
+		 WHERE user_id = $1 AND kind = $2 AND amount = $3 AND account_id = $4
+		   AND occurred_at >= $6 AND occurred_at <= $7
+		   AND source <> $8 AND (kind = 'transfer' OR source = 'notification')
+		   AND NOT EXISTS (SELECT 1 FROM payment_notifications n WHERE n.transaction_id = transactions.id
+		     AND (n.package = 'email') = ($8 = 'email'))
+		 ORDER BY abs(julianday(occurred_at) - julianday($5)), id LIMIT 1`,
+		userID, other, t.Amount, *from, t.OccurredAt, t.OccurredAt.Add(-SameMoment), t.OccurredAt.Add(SameMoment), t.Source)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return t, false, nil
+	}
+	if err != nil {
+		return t, false, err
+	}
+	if same.Kind == "expense" {
+		same.Kind, same.ToAccountID, same.CategoryID = "transfer", p.ToAccountID, nil
+		same.FundID, same.Units, same.Tags = p.FundID, p.Units, nil // nil tags: keep them
+		if autoConfirm {
+			same.Status = "confirmed"
+		}
+		same, err = s.Update(ctx, userID, same, false)
+	}
+	return same, err == nil, err
+}
+
+// repeats finds the payment an untimed notification may be reporting again:
+// the same shop, amount and account, reported by the same app earlier within
+// repeatWindow. Within SameMoment they are two payments, as two taps in a
+// row are. The record may have become a transfer since, or been an email's
+// that the first notification was matched to.
+func (s *Store) repeats(ctx context.Context, userID int64, t Transaction) (*int64, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, payee FROM transactions
+		 WHERE user_id = $1 AND kind IN ($2, 'transfer') AND amount = $3 AND amount > 0 AND account_id = $4
+		   AND occurred_at >= $5 AND occurred_at < $6
+		   AND (source = 'notification' AND source_label = $7
+		     OR source <> 'notification' AND EXISTS (SELECT 1 FROM payment_notifications n
+		       WHERE n.user_id = $1 AND n.transaction_id = transactions.id AND n.package <> 'email'))
+		 ORDER BY occurred_at DESC, id DESC`,
+		userID, t.Kind, t.Amount, t.AccountID, t.OccurredAt.Add(-repeatWindow), t.OccurredAt.Add(-SameMoment), t.SourceLabel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var payee string
+		if err := rows.Scan(&id, &payee); err != nil {
+			return nil, err
+		}
+		if PayeeKey(payee) == PayeeKey(t.Payee) {
+			return &id, nil
+		}
+	}
+	return nil, rows.Err()
 }
 
 // fillFund adds what an email says was bought to a record that doesn't say.
