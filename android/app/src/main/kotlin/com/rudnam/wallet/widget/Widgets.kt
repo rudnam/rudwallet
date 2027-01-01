@@ -6,15 +6,18 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.net.toUri
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
@@ -91,9 +94,7 @@ class GoalsWidget : AppWidgetProvider() {
 /** New record: one button that opens the app on the record sheet. Needs no connecting. */
 class NewRecordWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val views = RemoteViews(context.packageName, R.layout.widget_new_record)
-        views.setOnClickPendingIntent(R.id.root, WidgetViews.open(context, "add"))
-        manager.updateAppWidget(ids, views)
+        manager.updateAppWidget(ids, WidgetViews.newRecord(context))
     }
 }
 
@@ -124,6 +125,10 @@ class WidgetsWorker @AssistedInject constructor(
         }
         for (id in manager.getAppWidgetIds(ComponentName(applicationContext, GoalsWidget::class.java))) {
             manager.updateAppWidget(id, WidgetViews.goals(applicationContext, data, manager.getAppWidgetOptions(id)))
+        }
+        val newRecordIds = manager.getAppWidgetIds(ComponentName(applicationContext, NewRecordWidget::class.java))
+        if (newRecordIds.isNotEmpty()) {
+            manager.updateAppWidget(newRecordIds, WidgetViews.newRecord(applicationContext))
         }
         return Result.success()
     }
@@ -189,40 +194,45 @@ internal object WidgetViews {
      * [labelled], with the label above the figure too.
      */
     internal fun month(c: Context, data: WidgetData, full: Boolean, labelled: Boolean = false, pace: Float = monthProgress()): RemoteViews {
-        val v = RemoteViews(c.packageName, if (full) R.layout.widget_month else R.layout.widget_month_row)
-        if (full) v.setOnClickPendingIntent(R.id.add, open(c, "add"))
-        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, c, data) }
+        val lc = localized(c)
+        val v = RemoteViews(lc.packageName, if (full) R.layout.widget_month else R.layout.widget_month_row)
+        v.setTextViewText(R.id.eyebrow, lc.getString(R.string.widget_spent_this_month))
+        if (full) {
+            v.setOnClickPendingIntent(R.id.add, open(lc, "add"))
+            v.setContentDescription(R.id.add, lc.getString(R.string.widget_add))
+        }
+        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, lc, data) }
         v.setViewVisibility(R.id.content, View.VISIBLE)
         v.setViewVisibility(R.id.message, View.GONE)
-        v.setOnClickPendingIntent(R.id.root, open(c, "home"))
-        v.setTextViewText(R.id.spent, money(s, s.spent))
+        v.setOnClickPendingIntent(R.id.root, open(lc, "home"))
+        v.setTextViewText(R.id.spent, money(lc, s, s.spent))
         if (!full && labelled) v.setViewVisibility(R.id.eyebrow, View.VISIBLE)
         val budget = s.budget
         if (!full) {
             // One row tall, there's the figure and the meter, no line: the figure turns red when over budget.
-            val over = budget?.let { meter(v, c, s.spent, it.amount, pace) }
+            val over = budget?.let { meter(v, lc, s.spent, it.amount, pace) }
             if (budget == null) v.setViewVisibility(R.id.meter_box, View.GONE)
-            v.setTextColor(R.id.spent, c.getColor(if (over == true) R.color.widget_danger else R.color.widget_text))
+            v.setTextColor(R.id.spent, lc.getColor(if (over == true) R.color.widget_danger else R.color.widget_text))
         } else if (budget != null) {
-            val over = meter(v, c, s.spent, budget.amount, pace)
-            v.setTextColor(R.id.detail, c.getColor(if (over) R.color.widget_danger else R.color.widget_muted))
+            val over = meter(v, lc, s.spent, budget.amount, pace)
+            v.setTextColor(R.id.detail, lc.getColor(if (over) R.color.widget_danger else R.color.widget_muted))
             v.setTextViewText(
                 R.id.detail,
                 if (over) {
-                    c.getString(R.string.widget_over_budget, money(s, s.spent - budget.amount))
+                    lc.getString(R.string.widget_over_budget, money(lc, s, s.spent - budget.amount))
                 } else {
-                    c.getString(R.string.widget_left, money(s, budget.amount - s.spent))
+                    lc.getString(R.string.widget_left, money(lc, s, budget.amount - s.spent))
                 },
             )
         } else {
             v.setViewVisibility(R.id.meter_box, View.GONE)
-            v.setTextColor(R.id.detail, c.getColor(R.color.widget_muted))
-            v.setTextViewText(R.id.detail, c.getString(R.string.widget_balance, money(s, s.balance)))
+            v.setTextColor(R.id.detail, lc.getColor(R.color.widget_muted))
+            v.setTextViewText(R.id.detail, lc.getString(R.string.widget_balance, money(lc, s, s.balance)))
         }
         if (s.reviewCount > 0) {
             v.setViewVisibility(R.id.review, View.VISIBLE)
-            v.setTextViewText(R.id.review, c.getString(R.string.widget_to_check, s.reviewCount))
-            v.setOnClickPendingIntent(R.id.review, open(c, "review"))
+            v.setTextViewText(R.id.review, lc.getString(R.string.widget_to_check, s.reviewCount))
+            v.setOnClickPendingIntent(R.id.review, open(lc, "review"))
         } else {
             v.setViewVisibility(R.id.review, View.GONE)
         }
@@ -234,15 +244,16 @@ internal object WidgetViews {
     private const val TITLE_DP = 42
 
     fun budgets(c: Context, data: WidgetData, options: Bundle?, pace: Float = monthProgress()): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_budgets)
-        v.setTextViewText(R.id.eyebrow, c.getString(R.string.widget_budgets_in, YearMonth.now().month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())))
+        val lc = localized(c)
+        val v = RemoteViews(lc.packageName, R.layout.widget_budgets)
+        v.setTextViewText(R.id.eyebrow, lc.getString(R.string.widget_budgets_in, YearMonth.now().month.getDisplayName(TextStyle.FULL_STANDALONE, locale(lc))))
         v.removeAllViews(R.id.rows)
-        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, c, data) }
-        v.setOnClickPendingIntent(R.id.root, open(c, "budgets"))
+        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, lc, data) }
+        v.setOnClickPendingIntent(R.id.root, open(lc, "budgets"))
         if (s.budgets.isEmpty()) {
             v.setViewVisibility(R.id.content, View.GONE)
             v.setViewVisibility(R.id.message, View.VISIBLE)
-            v.setTextViewText(R.id.message, c.getString(R.string.widget_no_budgets))
+            v.setTextViewText(R.id.message, lc.getString(R.string.widget_no_budgets))
             return v
         }
         v.setViewVisibility(R.id.content, View.VISIBLE)
@@ -251,14 +262,14 @@ internal object WidgetViews {
         val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
         val fits = if (height > 0) maxOf(1, (height - TITLE_DP) / ROW_DP) else 3
         for (b in s.budgets.take(fits)) {
-            val row = RemoteViews(c.packageName, R.layout.widget_budget_row)
+            val row = RemoteViews(lc.packageName, R.layout.widget_budget_row)
             row.setTextViewText(R.id.name, b.name)
-            val over = meter(row, c, b.spent, b.amount, pace)
+            val over = meter(row, lc, b.spent, b.amount, pace)
             row.setTextViewText(
                 R.id.left,
-                if (over) c.getString(R.string.widget_over, money(s, b.spent - b.amount)) else c.getString(R.string.widget_left, money(s, b.amount - b.spent)),
+                if (over) lc.getString(R.string.widget_over, money(lc, s, b.spent - b.amount)) else lc.getString(R.string.widget_left, money(lc, s, b.amount - b.spent)),
             )
-            row.setTextColor(R.id.left, c.getColor(if (over) R.color.widget_danger else R.color.widget_text))
+            row.setTextColor(R.id.left, lc.getColor(if (over) R.color.widget_danger else R.color.widget_text))
             v.addView(R.id.rows, row)
         }
         return v
@@ -266,19 +277,21 @@ internal object WidgetViews {
 
     /** Net worth: total balance and as many accounts as fit. */
     fun netWorth(c: Context, data: WidgetData, options: Bundle? = null): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_net_worth)
+        val lc = localized(c)
+        val v = RemoteViews(lc.packageName, R.layout.widget_net_worth)
+        v.setTextViewText(R.id.eyebrow, lc.getString(R.string.widget_net_worth_label))
         v.removeAllViews(R.id.rows)
-        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, c, data) }
+        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, lc, data) }
         v.setViewVisibility(R.id.content, View.VISIBLE)
         v.setViewVisibility(R.id.message, View.GONE)
-        v.setOnClickPendingIntent(R.id.root, open(c, "home"))
-        v.setTextViewText(R.id.balance, money(s, s.balance))
+        v.setOnClickPendingIntent(R.id.root, open(lc, "home"))
+        v.setTextViewText(R.id.balance, money(lc, s, s.balance))
         val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
         val fits = if (height > 0) maxOf(1, (height - 76) / 28) else 3
         for (a in s.accounts.take(fits)) {
-            val row = RemoteViews(c.packageName, R.layout.widget_account_row)
+            val row = RemoteViews(lc.packageName, R.layout.widget_account_row)
             row.setTextViewText(R.id.name, a.name)
-            row.setTextViewText(R.id.amount, money(s, a.balance))
+            row.setTextViewText(R.id.amount, money(lc, s, a.balance))
             v.addView(R.id.rows, row)
         }
         return v
@@ -286,14 +299,16 @@ internal object WidgetViews {
 
     /** Goals: active goals and how far along each one is. */
     fun goals(c: Context, data: WidgetData, options: Bundle? = null): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_goals)
+        val lc = localized(c)
+        val v = RemoteViews(lc.packageName, R.layout.widget_goals)
+        v.setTextViewText(R.id.eyebrow, lc.getString(R.string.widget_goals_label))
         v.removeAllViews(R.id.rows)
-        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, c, data) }
-        v.setOnClickPendingIntent(R.id.root, open(c, "goals"))
+        val s = (data as? WidgetData.Summary)?.summary ?: return v.also { message(it, lc, data) }
+        v.setOnClickPendingIntent(R.id.root, open(lc, "goals"))
         if (s.goals.isEmpty()) {
             v.setViewVisibility(R.id.content, View.GONE)
             v.setViewVisibility(R.id.message, View.VISIBLE)
-            v.setTextViewText(R.id.message, c.getString(R.string.widget_no_goals))
+            v.setTextViewText(R.id.message, lc.getString(R.string.widget_no_goals))
             return v
         }
         v.setViewVisibility(R.id.content, View.VISIBLE)
@@ -301,16 +316,40 @@ internal object WidgetViews {
         val height = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
         val fits = if (height > 0) maxOf(1, (height - TITLE_DP) / ROW_DP) else 3
         for (g in s.goals.take(fits)) {
-            val row = RemoteViews(c.packageName, R.layout.widget_goal_row)
+            val row = RemoteViews(lc.packageName, R.layout.widget_goal_row)
             row.setTextViewText(R.id.name, g.name)
             val pct = if (g.amount <= 0) 100 else ((g.saved * 100) / g.amount).toInt().coerceIn(0, 100)
             val progress = if (g.amount <= 0) 1000 else minOf(1000L, g.saved * 1000 / g.amount).toInt().coerceAtLeast(0)
             row.setProgressBar(R.id.meter, 1000, progress, false)
-            row.setTextViewText(R.id.progress_text, if (g.saved >= g.amount) c.getString(R.string.widget_goal_ready) else "$pct%")
+            row.setTextViewText(R.id.progress_text, if (g.saved >= g.amount) lc.getString(R.string.widget_goal_ready) else "$pct%")
             v.addView(R.id.rows, row)
         }
         return v
     }
+
+    /** New record: one button that opens the record sheet. */
+    fun newRecord(c: Context): RemoteViews {
+        val lc = localized(c)
+        val v = RemoteViews(lc.packageName, R.layout.widget_new_record)
+        v.setOnClickPendingIntent(R.id.root, open(lc, "add"))
+        v.setContentDescription(R.id.root, lc.getString(R.string.widget_add))
+        return v
+    }
+
+    /**
+     * A Context in the app's own language (AppCompat per-app locale), when one is set.
+     * The launcher inflates widget layouts in the phone's language, and on Android 12 and older
+     * applicationContext also stays in the phone's language, so widget strings are resolved here.
+     */
+    private fun localized(c: Context): Context {
+        val tags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        if (tags.isEmpty()) return c
+        val config = Configuration(c.resources.configuration)
+        config.setLocales(LocaleList.forLanguageTags(tags))
+        return c.createConfigurationContext(config)
+    }
+
+    private fun locale(c: Context): Locale = c.resources.configuration.locales[0] ?: Locale.getDefault()
 
     /** Signed out, or offline with nothing saved: one line, and a tap opens the app. */
     private fun message(v: RemoteViews, c: Context, data: WidgetData) {
@@ -371,8 +410,8 @@ internal object WidgetViews {
         return PendingIntent.getActivity(c, page.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    private fun money(s: WidgetSummary, minor: Long): String {
-        val format = NumberFormat.getCurrencyInstance().apply {
+    private fun money(c: Context, s: WidgetSummary, minor: Long): String {
+        val format = NumberFormat.getCurrencyInstance(locale(c)).apply {
             runCatching { currency = Currency.getInstance(s.currency) }
             minimumFractionDigits = s.currencyExponent
             maximumFractionDigits = s.currencyExponent

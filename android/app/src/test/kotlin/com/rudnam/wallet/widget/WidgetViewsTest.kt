@@ -123,4 +123,32 @@ class WidgetViewsTest {
         assertEquals("64%", rows.getChildAt(0).text(R.id.progress_text))
         assertEquals(context.getString(R.string.widget_goal_ready), rows.getChildAt(1).text(R.id.progress_text))
     }
+
+    @Test
+    fun `widget headers follow the app language even when the launcher uses another locale`() {
+        val jaConfig = android.content.res.Configuration(context.resources.configuration).apply {
+            setLocale(java.util.Locale.JAPANESE)
+        }
+        val jaContext = context.createConfigurationContext(jaConfig)
+
+        // Apply each Japanese-built RemoteViews into the English `context` (simulating an English launcher).
+        val monthFull = WidgetViews.month(jaContext, WidgetData.Summary(summary), full = true).apply(context, FrameLayout(context))
+        assertEquals("今月の支出", monthFull.text(R.id.eyebrow))
+        assertEquals("新しい記録", monthFull.findViewById<View>(R.id.add).contentDescription)
+
+        val monthRow = WidgetViews.month(jaContext, WidgetData.Summary(summary), full = false, labelled = true).apply(context, FrameLayout(context))
+        assertEquals("今月の支出", monthRow.text(R.id.eyebrow))
+
+        val monthSignedOut = WidgetViews.month(jaContext, WidgetData.SignedOut, full = true).apply(context, FrameLayout(context))
+        assertEquals("今月の支出", monthSignedOut.text(R.id.eyebrow))
+
+        val netWorth = WidgetViews.netWorth(jaContext, WidgetData.Summary(summary)).apply(context, FrameLayout(context))
+        assertEquals("純資産", netWorth.text(R.id.eyebrow))
+
+        val goals = WidgetViews.goals(jaContext, WidgetData.Summary(summary)).apply(context, FrameLayout(context))
+        assertEquals("目標", goals.text(R.id.eyebrow))
+
+        val newRecord = WidgetViews.newRecord(jaContext).apply(context, FrameLayout(context))
+        assertEquals("新しい記録", newRecord.contentDescription)
+    }
 }
